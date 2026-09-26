@@ -13,7 +13,7 @@ pub mod render_ctx {
     use crate::frame_stats::{FramePhase, PhaseTimer};
     use crate::render_ctx::PresentOutcome;
 
-    /// Quiver's inline OpenGL 3.3 Core renderer for Windows and Linux.
+    /// Quiver's inline OpenGL renderer for Windows/Linux and GLES 3 on Android.
     ///
     /// OpenGL contexts are current on the window thread; this adapter therefore
     /// does not move presentation to Quiver's optional raster thread.
@@ -67,9 +67,19 @@ pub mod render_ctx {
 
         /// Creates a WGL or EGL context for the native window and initializes Cupid.
         pub fn initialize(&mut self, window: &'static Window, size: PhysicalSize<u32>) {
+            self.try_initialize(window, size)
+                .unwrap_or_else(|error| panic!("create native OpenGL context: {error}"));
+        }
+
+        /// Attempts to create the native OpenGL context and renderer.
+        pub fn try_initialize(
+            &mut self,
+            window: &'static Window,
+            size: PhysicalSize<u32>,
+        ) -> Result<(), String> {
             if self.is_ready() {
                 self.resize(size);
-                return;
+                return Ok(());
             }
 
             let window_owner = Arc::new(window);
@@ -77,7 +87,7 @@ pub mod render_ctx {
                 window_owner,
                 (size.width, size.height),
             )
-            .unwrap_or_else(|error| panic!("create OpenGL 3.3 Core context: {error}"));
+            .map_err(|error| error.to_string())?;
             let renderer = RendererImpl::with_antialiasing(
                 &backend,
                 surface.format(),
@@ -89,6 +99,7 @@ pub mod render_ctx {
             self.renderer = Some(renderer);
             self.canvas = Some(CupidCanvas::new());
             self.surface_size = size;
+            Ok(())
         }
 
         /// Updates the drawable size after a native window resize.
