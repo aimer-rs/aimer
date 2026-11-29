@@ -556,8 +556,18 @@ impl Widget for HoverList {
     }
 }
 
+/// Where the list is scrolled to, one after another, as it slides under the pointer: down, back a little, down again and back.
+const SLIDE_WAYPOINTS: [f32; 10] = [0.0, 45.0, 105.0, 180.0, 90.0, 220.0, 265.0, 325.0, 250.0, 340.0];
+/// How far the list moves between two frames of the slide, in logical pixels.
+const SLIDE_STEP: f32 = 15.0;
+
 /// Slides a list of hover regions under a pointer that does not move, with the skip
 /// on or off, and returns what hover did frame by frame.
+///
+/// The list is moved by the controller, a fixed distance a frame, and not by the mouse
+/// wheel. The wheel glides on Linux by the time between frames, and a frame with the
+/// skip on is not as long as one with it off, so the two runs would be shown different
+/// frames of the same glide, and their traces would differ whatever hover did.
 fn slide_under_the_pointer(skip: bool, depth: usize) -> (Vec<(i32, usize)>, aimer_widget::CleanSkipStats) {
     aimer_widget::set_clean_subtree_skip(skip);
     aimer_widget::reset_clean_subtree_skip_stats();
@@ -583,18 +593,14 @@ fn slide_under_the_pointer(skip: bool, depth: usize) -> (Vec<(i32, usize)>, aime
         app.render_frame();
     }
     let mut trace = vec![(hovered.get(), transitions.get())];
-    for delta in [-45.0, -60.0, -75.0, 90.0, -130.0, -45.0, -60.0, 75.0, -90.0] {
-        app.send_window_event(WindowEvent::MouseWheel {
-            device_id: DeviceId::dummy(),
-            delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, delta)),
-            phase: TouchPhase::Moved,
-        });
-        let mut frames = 0;
-        while app.app.scroll_smoother.is_active() || frames == 0 {
+    for pair in SLIDE_WAYPOINTS.windows(2) {
+        let (from, to) = (pair[0], pair[1]);
+        let frames = ((to - from).abs() / SLIDE_STEP).ceil() as usize;
+        for frame in 1..=frames {
+            let offset = from + (to - from) * frame as f32 / frames as f32;
+            controller.jump_to(Vec2d { x: 0.0, y: offset });
             app.render_frame();
             trace.push((hovered.get(), transitions.get()));
-            frames += 1;
-            assert!(frames < 120, "the scroll never settled");
         }
     }
     (trace, aimer_widget::clean_subtree_skip_stats())
