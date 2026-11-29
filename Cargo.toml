@@ -80,6 +80,7 @@ aimer_storage.workspace = true
 aimer_persist.workspace = true
 aimer_shape.workspace = true
 aimer_collapsible.workspace = true
+aimer_pan_region.workspace = true
 aimer_canvas.workspace = true
 aimer_cupid.workspace = true
 aimer_std.workspace = true
@@ -346,6 +347,7 @@ members = [
     "interactions/picker",
     "interactions/feedback",
     "interactions/collapsible",
+    "interactions/pan_region",
     # routing
     "routing/router",
     "routing/navigation",
@@ -457,6 +459,7 @@ aimer_vault = { path = "services/vault" }
 aimer_passkey = { path = "services/passkey" }
 aimer_shape = { path = "cores/shape" }
 aimer_collapsible = { path = "interactions/collapsible" }
+aimer_pan_region = { path = "interactions/pan_region" }
 aimer_clipboard = { path = "native/clipboard" }
 aimer_haptics = { path = "native/haptics" }
 aimer_file_picker = { path = "native/file_picker" }

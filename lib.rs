@@ -14,6 +14,8 @@ pub use aimer_attribute::units::UnitContext;
 pub use aimer_canvas as canvas;
 pub use aimer_collapsible as collapsible;
 pub use aimer_collapsible::{CollapsibleList, ListBody, ListHeader};
+pub use aimer_pan_region as pan_region;
+pub use aimer_pan_region::{PanController, PanListener, PanRegion};
 pub use aimer_color::prelude::*;
 pub use aimer_container::*;
 pub use aimer_ctxmenu::{
@@ -217,6 +219,7 @@ mod public_api_tests {
         assert_reachable::<crate::dnd::FileDropPolicy>();
         assert_reachable::<crate::dnd::ReorderableList<u64>>();
         assert_reachable::<crate::collapsible::ListHeader>();
+        assert_reachable::<crate::pan_region::PanController>();
         assert_reachable::<crate::CollapsibleList>();
     }
 

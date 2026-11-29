@@ -1798,6 +1798,7 @@ mod tests {
     mod bypass_target;
     mod collapsed_chevron;
     mod collapsible_animation;
+    mod pan_region;
     mod compositor_reset;
     mod custom_theme_switch;
     mod shared_element_theme;
