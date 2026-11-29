@@ -1,0 +1,23 @@
+[package]
+name = "aimer_pan_region"
+version = "0.1.0"
+edition = "2024"
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+aimer_attribute.workspace = true
+aimer_container.workspace = true
+aimer_cupid.workspace = true
+aimer_events.workspace = true
+aimer_input.workspace = true
+aimer_space.workspace = true
+aimer_utils.workspace = true
+aimer_widget.workspace = true
+
+[dev-dependencies]
+aimer_text.workspace = true

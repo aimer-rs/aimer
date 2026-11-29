@@ -56,24 +56,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 .font_weight
                 .or(req.font_weight)
                 .unwrap_or(FontWeight::Normal.numeric());
-            let layout_width = if req.writing_mode.is_vertical() {
-                // Vertical-rl uses the width to anchor the rightmost column
-                // even when overflow is clip-only and no wrapping is done.
-                req.bounds_width
-            } else {
-                match req.overflow {
-                    TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => req.bounds_width,
-                    TextOverflowMode::Clip => 0.0,
-                }
-            };
-            let layout_height = if req.writing_mode.is_vertical() {
-                match req.overflow {
-                    TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => req.bounds_height,
-                    TextOverflowMode::Clip => 0.0,
-                }
-            } else {
-                0.0
-            };
+            let (layout_width, layout_height) = span_layout_bounds(req);
             let keys = span_layout_keys_with_writing_mode(
                 &self.shaping_cache,
                 &span.text,
@@ -115,22 +98,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     .font_weight
                     .or(req.font_weight)
                     .unwrap_or(FontWeight::Normal.numeric());
-                let layout_width = if req.writing_mode.is_vertical() {
-                    req.bounds_width
-                } else {
-                    match req.overflow {
-                        TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => req.bounds_width,
-                        TextOverflowMode::Clip => 0.0,
-                    }
-                };
-                let layout_height = if req.writing_mode.is_vertical() {
-                    match req.overflow {
-                        TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => req.bounds_height,
-                        TextOverflowMode::Clip => 0.0,
-                    }
-                } else {
-                    0.0
-                };
+                let (layout_width, layout_height) = span_layout_bounds(req);
                 let keys = span_layout_keys_with_writing_mode(
                     &self.shaping_cache,
                     &span.text,
@@ -329,22 +297,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     .font_weight
                     .or(req.font_weight)
                     .unwrap_or(FontWeight::Normal.numeric());
-                let layout_width = if req.writing_mode.is_vertical() {
-                    req.bounds_width
-                } else {
-                    match req.overflow {
-                        TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => req.bounds_width,
-                        TextOverflowMode::Clip => 0.0,
-                    }
-                };
-                let layout_height = if req.writing_mode.is_vertical() {
-                    match req.overflow {
-                        TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => req.bounds_height,
-                        TextOverflowMode::Clip => 0.0,
-                    }
-                } else {
-                    0.0
-                };
+                let (layout_width, layout_height) = span_layout_bounds(req);
                 let keys = span_layout_keys_with_writing_mode(
                     &self.shaping_cache,
                     &span.text,
@@ -771,22 +724,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     .font_weight
                     .or(req.font_weight)
                     .unwrap_or(FontWeight::Normal.numeric());
-                let layout_width = if req.writing_mode.is_vertical() {
-                    req.bounds_width
-                } else {
-                    match req.overflow {
-                        TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => req.bounds_width,
-                        TextOverflowMode::Clip => 0.0,
-                    }
-                };
-                let layout_height = if req.writing_mode.is_vertical() {
-                    match req.overflow {
-                        TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => req.bounds_height,
-                        TextOverflowMode::Clip => 0.0,
-                    }
-                } else {
-                    0.0
-                };
+                let (layout_width, layout_height) = span_layout_bounds(req);
                 self.visible_span_keys
                     .push(span_layout_keys_with_writing_mode(
                         &self.shaping_cache,
@@ -1315,6 +1253,30 @@ impl<B: GpuBackend> TextPipelineV2<B> {
     }
 }
 
+/// Returns `(layout_width, layout_height)` passed to the glyph-positioning stage.
+///
+/// Only [`TextOverflowMode::Wrap`] wraps text onto additional lines or columns
+/// against the request bounds. [`TextOverflowMode::Clip`] and
+/// [`TextOverflowMode::Ellipsis`] stay single-line so overflowing glyphs are
+/// never wrapped onto a second line. Vertical-rl always passes `bounds_width`
+/// so the rightmost column stays anchored.
+#[inline]
+pub(super) fn span_layout_bounds(req: &TextDrawRequest) -> (f32, f32) {
+    if req.writing_mode.is_vertical() {
+        let layout_height = match req.overflow {
+            TextOverflowMode::Wrap => req.bounds_height,
+            TextOverflowMode::Clip | TextOverflowMode::Ellipsis => 0.0,
+        };
+        (req.bounds_width, layout_height)
+    } else {
+        let layout_width = match req.overflow {
+            TextOverflowMode::Wrap => req.bounds_width,
+            TextOverflowMode::Clip | TextOverflowMode::Ellipsis => 0.0,
+        };
+        (layout_width, 0.0)
+    }
+}
+
 /// The weight and the italic a span of `request` is painted with: its own where it says, the
 /// request's where it does not, and the request's for the one span a request without spans has.
 #[inline]
@@ -1325,5 +1287,68 @@ fn span_paint_style(request: &TextDrawRequest, span_index: usize) -> (u16, bool)
             span.italic.unwrap_or(request.italic),
         ),
         None => (request.font_weight.unwrap_or(FontWeight::Normal.numeric()), request.italic),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_request(overflow: TextOverflowMode, writing_mode: TextWritingMode) -> TextDrawRequest {
+        TextDrawRequest {
+            x: 0.0,
+            y: 0.0,
+            text: Arc::from("Saltty"),
+            font_size: 24.0,
+            color: Rgba8::new(255, 255, 255, 255),
+            bounds_width: 68.0,
+            bounds_height: 30.0,
+            overflow,
+            horizontal_align: TextHorizontalAlign::Left,
+            writing_mode,
+            line_height: None,
+            shadow: None,
+            draw_glyphs: true,
+            font_family: FontFamily::SANS_SERIF,
+            font_style: FontStyle::Normal,
+            font_weight: Some(700),
+            language: None,
+            italic: false,
+            clip_rect: [0.0, 0.0, 68.0, 30.0],
+            clip_border_radius: [0.0; 4],
+            spans: Vec::new(),
+            alpha_ramp: None,
+        }
+    }
+
+    #[test]
+    fn ellipsis_overflow_does_not_pass_wrapping_bounds_to_layout() {
+        let horizontal = TextWritingMode::HorizontalTb;
+        assert_eq!(
+            span_layout_bounds(&sample_request(TextOverflowMode::Wrap, horizontal)),
+            (68.0, 0.0)
+        );
+        assert_eq!(
+            span_layout_bounds(&sample_request(TextOverflowMode::Clip, horizontal)),
+            (0.0, 0.0)
+        );
+        assert_eq!(
+            span_layout_bounds(&sample_request(TextOverflowMode::Ellipsis, horizontal)),
+            (0.0, 0.0)
+        );
+
+        let vertical = TextWritingMode::VerticalRl;
+        assert_eq!(
+            span_layout_bounds(&sample_request(TextOverflowMode::Wrap, vertical)),
+            (68.0, 30.0)
+        );
+        assert_eq!(
+            span_layout_bounds(&sample_request(TextOverflowMode::Clip, vertical)),
+            (68.0, 0.0)
+        );
+        assert_eq!(
+            span_layout_bounds(&sample_request(TextOverflowMode::Ellipsis, vertical)),
+            (68.0, 0.0)
+        );
     }
 }

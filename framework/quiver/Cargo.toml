@@ -87,6 +87,7 @@ web-sys = { workspace = true, features = ["Window", "Document", "HtmlElement", "
 aimer_render = { workspace = true, features = ["test-support"] }
 aimer_assets.workspace = true
 aimer_collapsible.workspace = true
+aimer_pan_region.workspace = true
 aimer_decoration.workspace = true
 aimer_svg.workspace = true
 # Locates widget content for the capture widget's tests.

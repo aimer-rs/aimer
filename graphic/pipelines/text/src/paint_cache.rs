@@ -343,22 +343,7 @@ mod tests {
 
     fn key(request: &TextDrawRequest) -> TextPaintCacheKey {
         let shaping_cache = crate::shaping_cache::ShapingCache::new(usize::MAX, usize::MAX);
-        let layout_width = if request.writing_mode.is_vertical() {
-            request.bounds_width
-        } else {
-            match request.overflow {
-                TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => request.bounds_width,
-                TextOverflowMode::Clip => 0.0,
-            }
-        };
-        let layout_height = if request.writing_mode.is_vertical() {
-            match request.overflow {
-                TextOverflowMode::Wrap | TextOverflowMode::Ellipsis => request.bounds_height,
-                TextOverflowMode::Clip => 0.0,
-            }
-        } else {
-            0.0
-        };
+        let (layout_width, layout_height) = crate::generic_prepare::span_layout_bounds(request);
         let span_keys = span_layout_keys_with_writing_mode(
             &shaping_cache,
             &request.text,
