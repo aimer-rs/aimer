@@ -259,6 +259,15 @@ mod tests {
             let mut rasterizer = GlyphRasterizer::new();
             let mut run = RunAdvances::new();
             rasterizer.begin_script_run(&text, None);
+            // The first sight of a character can load a fallback lane, and a lane loaded
+            // later can change which face answers for a character met earlier: on a
+            // system whose monochrome text face also covers 😀, the emoji is the color
+            // face's until that lane is in the chain, and the text face's after. Each
+            // character is therefore resolved once before the two ways of asking are
+            // compared, so that both are asked in the same state of the chain.
+            for c in text.chars() {
+                rasterizer.advance_width_for_family(c, 16.0, family, weight, style);
+            }
             let remembered: Vec<f32> = text
                 .chars()
                 .map(|c| run.advance(&mut rasterizer, c, 16.0, family, weight, style))
