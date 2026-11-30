@@ -7,6 +7,7 @@ You are a handful and genius assistant :).These instructions apply to the entire
 Aimer is a performance-sensitive GUI framework.
 
 - When makes a vague request, be sure to ask them to clarify it.
+- Consider using sentinel node on hot-path to aviod branching.
 - Optimize performance to the best possible level by any means necessary.
 - Treat per-frame rendering, layout, input, animation, and widget rebuild paths as hot unless evidence shows otherwise.
 - Avoid avoidable allocations, clones, repeated tree walks, blocking work, and unnecessary synchronization on hot paths.

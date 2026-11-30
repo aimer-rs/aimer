@@ -285,20 +285,28 @@ impl StatelessElement {
 
         #[cfg(feature = "frame-stats")]
         crate::rebuild_stats::record_stateless_build();
+        // The elements the new child is converted into wait for the carry below
+        // before they build; see `DeferredBuilds`.
+        let deferred = crate::widget::stateful::DeferredBuilds::enter();
         let new_child = rebuild_fn(ctx);
-
-        {
-            let child = unsafe { &*self.child.0.get() };
-            child.rebuild_if_dirty(ctx);
-        }
+        // The old child is not rebuilt in place first: it is about to be replaced,
+        // so what it would build is dropped, and the state of its dirty elements
+        // reaches the new child through the carry below, which applies what
+        // was queued for it. What the new child shares with it, a retained part,
+        // is rebuilt where it now stands, after the install.
 
         {
             let old_child = unsafe { &*self.child.0.get() };
-            crate::components::element::reconcile_carried_tree(
-                old_child.as_ref(),
-                new_child.as_ref(),
-                ctx,
-            );
+            // Only the subtree below this element is replaced, and it is
+            // registered again below, so the index of dirty paths outside it
+            // stays valid and the next pass walks the path to what changed.
+            crate::components::element::preserving_dirty_paths(|| {
+                crate::components::element::reconcile_carried_tree(
+                    old_child.as_ref(),
+                    new_child.as_ref(),
+                    ctx,
+                );
+            });
         }
 
         unsafe {
@@ -306,6 +314,10 @@ impl StatelessElement {
         }
 
         self.dirty_source.clear();
+        let installed = unsafe { &*self.child.0.get() };
+        // Whatever the carry left unbuilt is built before this returns.
+        deferred.finish(installed.as_ref(), ctx);
+        crate::components::element::rebuild_replaced_subtree(installed.as_ref(), ctx);
     }
 }
 

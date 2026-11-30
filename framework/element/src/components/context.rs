@@ -149,7 +149,9 @@ impl<'a> CanvasContext for BuildContext<'a> {
 pub struct BuildConsumer {
     dirty_source: Rc<DirtySource>,
     cleanups: RefCell<Vec<Box<dyn FnOnce()>>>,
-    dependencies: RefCell<HashSet<usize>>,
+    /// What the last build read, by identity; keyed by addresses the program made itself, so
+    /// no randomized hasher is needed, and every stateful element makes one of these.
+    dependencies: RefCell<HashSet<usize, aimer_cupid::utilities::IdBuildHasher>>,
     /// Parts of this scope's output kept between its builds; see
     /// [`BuildContext::retain`].
     retained: RefCell<retain::Slots>,
@@ -160,7 +162,7 @@ impl BuildConsumer {
         Rc::new(Self {
             dirty_source: DirtySource::new(dirty.clone()),
             cleanups: RefCell::new(Vec::new()),
-            dependencies: RefCell::new(HashSet::new()),
+            dependencies: RefCell::new(HashSet::default()),
             retained: RefCell::new(retain::Slots::default()),
         })
     }

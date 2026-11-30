@@ -4,5 +4,5 @@
 version = 1
 
 [steps."sync:builds/macos/jaime/Info.plist"]
-input = "fcc4d3af0afbf4c1bd4cb7535916a930a0fd67e8c02aa1ca204e5e31b0073b22"
-output = "5f0184a1cc9fb0651e69cd1c8c1b05c65af42f7d1a83d2711e0e63c492097a9f"
+input = "fd0d89a93e9add1a9ad3368a299bd3202c7eb0e413b1b399c5887ada1987fc01"
+output = "c5314b869db943523bbab0e8be291c57978eeda451402ce2f3bdc3703937151e"

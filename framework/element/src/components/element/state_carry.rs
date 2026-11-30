@@ -45,6 +45,34 @@ pub trait StateCarrier {
 
     /// This carrier as `Any`, so an implementation can reach its concrete type.
     fn as_any(&self) -> &dyn Any;
+
+    /// The old carrier the elements below this one were last carried from, and the tree
+    /// generation that happened in, or `None`; see [`carry_state_below_keyed`].
+    ///
+    /// A carrier that does not remember is carried below every time it is asked to be.
+    #[inline]
+    fn carried_below_from(&self) -> Option<(usize, u64)> {
+        None
+    }
+
+    /// Remembers that the elements below this one were carried from `old` during `generation`.
+    #[inline]
+    fn set_carried_below_from(&self, _old: usize, _generation: u64) {}
+
+    /// The old carrier whose child this one's child was just carried from by the adoption
+    /// itself, keyed states included, and the tree generation that happened in, or `None`.
+    ///
+    /// An adoption that builds the child from the live state carries it from the old child
+    /// right away; see [`carry_state_below_keyed`], which then has no keyed states left to
+    /// find.
+    #[inline]
+    fn keyed_carried_below_from(&self) -> Option<(usize, u64)> {
+        None
+    }
+
+    /// Remembers that the adoption carried the keyed states of the child from `old`.
+    #[inline]
+    fn set_keyed_carried_below_from(&self, _old: usize, _generation: u64) {}
 }
 
 /// If both elements are stateful with the same `debug_name`, adopt
@@ -82,27 +110,33 @@ struct KeyedStateIndex<'a> {
 impl<'a> KeyedStateIndex<'a> {
     fn from_subtree(root: &'a dyn Element) -> Self {
         let mut states = HashMap::new();
-        let mut pending = vec![root];
-
-        while let Some(current) = pending.pop() {
-            if let Some(stateful) = current.state_carrier()
-                && let Some(key) = stateful.carrier_key()
-            {
-                let identity = (key, stateful.carrier_name());
-                let should_replace = states
-                    .get(&identity)
-                    .is_none_or(|existing: &&dyn StateCarrier| {
-                        existing.carrier_revision() < stateful.carrier_revision()
-                    });
-                if should_replace {
-                    states.insert(identity, stateful);
-                }
-            }
-
-            pending.extend(element_children(current).into_iter().rev());
-        }
-
+        Self::index(root, &mut states);
         Self { states }
+    }
+
+    /// Adds the keyed states of `element` and everything below it, in preorder.
+    ///
+    /// Children are visited in place: nothing here needs a list of them, and a
+    /// list costs a copy of every node's children for the whole subtree. The state
+    /// of the highest revision wins, and of equal ones the first in preorder.
+    fn index(
+        element: &'a dyn Element,
+        states: &mut HashMap<(&'a Key, &'static str), &'a dyn StateCarrier>,
+    ) {
+        if let Some(stateful) = element.state_carrier()
+            && let Some(key) = stateful.carrier_key()
+        {
+            let identity = (key, stateful.carrier_name());
+            let should_replace = states
+                .get(&identity)
+                .is_none_or(|existing: &&dyn StateCarrier| {
+                    existing.carrier_revision() < stateful.carrier_revision()
+                });
+            if should_replace {
+                states.insert(identity, stateful);
+            }
+        }
+        element.structural_children(&mut |child| Self::index(child, states));
     }
 
     #[inline]
@@ -122,10 +156,6 @@ fn same_element(left: &dyn Element, right: &dyn Element) -> bool {
         left as *const dyn Element as *const (),
         right as *const dyn Element as *const (),
     ) || crate::components::element::same_retained_child(left, right)
-}
-
-fn element_children(element: &dyn Element) -> SmallVec<[&dyn Element; 8]> {
-    structural_children(element)
 }
 
 /// Recurse into the matched children of an old and new element tree, letting
@@ -164,6 +194,22 @@ pub fn carry_candidate_child_state(old: &dyn Element, new: &dyn Element, ctx: &B
     carry_child_state_as(old, new, ctx, Carry::Candidate);
 }
 
+/// What an adoption that has just built its child from the live state carries into it from
+/// the old child: the keyed states, and nothing else.
+///
+/// The positional carry that follows, which every adoption is followed by, pairs the same two
+/// children and hands over the runtime state and the unkeyed states. Doing that here as well
+/// walked every adopted subtree one more time, and, for a keyed element, did it without the
+/// care [`carry_state_below_keyed`] takes to descend only into pairs that agree on what they
+/// are.
+#[doc(hidden)]
+pub fn carry_candidate_keyed_state(old: &dyn Element, new: &dyn Element, ctx: &BuildContext) {
+    if same_element(old, new) {
+        return;
+    }
+    carry_keyed_child_state(old, new, ctx);
+}
+
 fn carry_child_state_as(old: &dyn Element, new: &dyn Element, ctx: &BuildContext, carry: Carry) {
     if same_element(old, new) {
         return;
@@ -175,12 +221,26 @@ fn carry_child_state_as(old: &dyn Element, new: &dyn Element, ctx: &BuildContext
 fn carry_keyed_child_state(old_root: &dyn Element, new: &dyn Element, ctx: &BuildContext) {
     new.with_rebuild_context(ctx, &mut |ctx| {
         let mut keyed_states = None;
-        carry_keyed_child_state_in_context(old_root, new, ctx, &mut keyed_states)
+        carry_keyed_child_state_in_context(old_root, Some(old_root), new, ctx, &mut keyed_states)
     });
 }
 
+/// Finds, for every keyed stateful element at or below `new`, the live state it
+/// stands for in the subtree of `old_root`, and carries it over.
+///
+/// `old_hint` is the element at the position of `new` in the old subtree, when
+/// the two trees still have the same shape down to here. A rebuild that changed
+/// nothing about which keyed elements exist leaves each one where it was, so the
+/// element at the same position with the same key is the state to take, and it
+/// is found without indexing the old subtree. That index costs a walk of
+/// everything below `old_root`, and every keyed element that adopts a state
+/// carries the elements below it in turn: the walks added up to the size of
+/// each subtree, once for every level of keyed elements above it. The index is
+/// built only for a keyed element whose position holds something else, which is
+/// one that moved.
 fn carry_keyed_child_state_in_context<'a>(
     old_root: &'a dyn Element,
+    old_hint: Option<&'a dyn Element>,
     new: &dyn Element,
     ctx: &BuildContext,
     keyed_states: &mut Option<KeyedStateIndex<'a>>,
@@ -189,9 +249,15 @@ fn carry_keyed_child_state_in_context<'a>(
         && let Some(new_stateful) = new.state_carrier()
         && let Some(key) = new_stateful.carrier_key()
     {
-        let old_stateful = keyed_states
-            .get_or_insert_with(|| KeyedStateIndex::from_subtree(old_root))
-            .get(key, new_stateful.carrier_name());
+        let in_place = old_hint.and_then(|hint| hint.state_carrier()).filter(|old| {
+            old.carrier_key() == Some(key) && old.carrier_name() == new_stateful.carrier_name()
+        });
+        let old_stateful = match in_place {
+            Some(old_stateful) => Some(old_stateful),
+            None => keyed_states
+                .get_or_insert_with(|| KeyedStateIndex::from_subtree(old_root))
+                .get(key, new_stateful.carrier_name()),
+        };
         if let Some(old_stateful) = old_stateful
             && old_stateful.carrier_revision() >= new_stateful.carrier_revision()
         {
@@ -201,14 +267,27 @@ fn carry_keyed_child_state_in_context<'a>(
         return;
     }
 
-    for child in element_children(new) {
+    // The old children are listed only when there is an old element at this
+    // position to take them from, and then only to pair them by position.
+    let old_children = old_hint
+        .filter(|hint| identities_are_compatible(*hint, new))
+        .map(ChildList::of);
+    let mut position = 0;
+    // Children are visited in place: the carry changes what is below a child, never
+    // the list this element keeps of them, and a copy of that list is a cost of
+    // every node of the walk.
+    new.structural_children(&mut |child| {
+        let hint = old_children
+            .as_ref()
+            .and_then(|children| children.get(position));
+        position += 1;
         // A descendant may publish inherited state (for example, a provider).
         // Keep entering each element's rebuild scope while sharing the keyed
         // index, otherwise a keyed state rebuild can see the bare frame context.
         child.with_rebuild_context(ctx, &mut |ctx| {
-            carry_keyed_child_state_in_context(old_root, child, ctx, keyed_states);
+            carry_keyed_child_state_in_context(old_root, hint, child, ctx, keyed_states);
         });
-    }
+    });
 }
 
 /// Hands the subtree below a keyed stateful element over to the element that
@@ -242,14 +321,40 @@ fn carry_state_below_keyed(old: &dyn StateCarrier, new: &dyn StateCarrier, ctx: 
     ) {
         return;
     }
+    // A keyed element inside what was just carried is reached again by the walk of every
+    // keyed element above it, as the pair it already is. Carrying that pair a second time
+    // changes nothing, since the lookups only look below `old`, but each level of keyed
+    // elements did it for the levels below, and the walks grew with the square of the depth.
+    // The memory is good for one generation of the tree, so a later rebuild carries again.
+    let pair = (
+        old as *const dyn StateCarrier as *const () as usize,
+        element_tree_generation(),
+    );
+    if new.carried_below_from() == Some(pair) {
+        return;
+    }
+    new.set_carried_below_from(pair.0, pair.1);
+    let keyed_already_carried = new.keyed_carried_below_from() == Some(pair);
     let (old, new) = (old.as_element(), new.as_element());
 
-    let mut keyed_states = None;
-    for child in element_children(new) {
-        child.with_rebuild_context(ctx, &mut |ctx| {
-            carry_keyed_child_state_in_context(old, child, ctx, &mut keyed_states);
-        });
+    // The adoption that built this element's child from the live state has already carried
+    // the keyed states of that child from the old one, pair for pair, and what this pass
+    // would look for again is found already.
+    if keyed_already_carried {
+        carry_matching_child_state(old, new, ctx);
+        return;
     }
+
+    let mut keyed_states = None;
+    let old_children = ChildList::of(old);
+    let mut position = 0;
+    new.structural_children(&mut |child| {
+        let hint = old_children.get(position);
+        position += 1;
+        child.with_rebuild_context(ctx, &mut |ctx| {
+            carry_keyed_child_state_in_context(old, hint, child, ctx, &mut keyed_states);
+        });
+    });
 
     carry_matching_child_state(old, new, ctx);
 }
@@ -257,19 +362,22 @@ fn carry_state_below_keyed(old: &dyn StateCarrier, new: &dyn StateCarrier, ctx: 
 /// Pairs the children of `old` and `new` by position and hands over the state of
 /// every pair that describes the same widget.
 fn carry_matching_child_state(old: &dyn Element, new: &dyn Element, ctx: &BuildContext) {
-    let old_children = element_children(old);
+    let old_children = ChildList::of(old);
     if old_children.is_empty() {
         return;
     }
 
-    let new_children = element_children(new);
-    for (old_child, new_child) in old_children.iter().zip(new_children.iter()) {
-        if !identities_are_compatible(*old_child, *new_child) {
-            continue;
+    // Paired by position; the new side is visited in place and stops pairing once
+    // the old side has no child left.
+    let mut index = 0;
+    new.structural_children(&mut |new_child| {
+        if let Some(old_child) = old_children.get(index)
+            && identities_are_compatible(old_child, new_child)
+        {
+            carry_matching_state(old_child, new_child, ctx);
         }
-
-        carry_matching_state(*old_child, *new_child, ctx);
-    }
+        index += 1;
+    });
 }
 
 /// Hands one compatible pair over, then continues into their children.
@@ -347,15 +455,17 @@ fn carry_unkeyed_child_state_in_context(old: &dyn Element, new: &dyn Element, ct
         }
     }
 
-    let old_children = element_children(old);
+    let old_children = ChildList::of(old);
     if old_children.is_empty() {
         return;
     }
 
-    let new_children = element_children(new);
-
-    for (old_child, new_child) in old_children.iter().zip(new_children.iter()) {
-        carry_unkeyed_child_state(*old_child, *new_child, ctx, carry);
-    }
+    let mut index = 0;
+    new.structural_children(&mut |new_child| {
+        if let Some(old_child) = old_children.get(index) {
+            carry_unkeyed_child_state(old_child, new_child, ctx, carry);
+        }
+        index += 1;
+    });
 }
 

@@ -7,7 +7,7 @@ use smallvec::SmallVec;
 
 use crate::base::BuildContext;
 use crate::components::element::{
-    Element, ElementId, ScopedCursor, complete_generated_tree_reconciliation,
+    ChildList, Element, ElementId, ScopedCursor, complete_generated_tree_reconciliation,
     has_scoped_rebuilds_since, identities_are_compatible, rename_scoped_rebuilds_since,
     scoped_rebuild_cursor, structural_children,
 };
@@ -92,6 +92,12 @@ pub struct ReconciliationMatch<'a> {
     old: &'a dyn Element,
     new: &'a dyn Element,
     kind: ReconciliationMatchKind,
+    /// Whether this pair is what a retained placement shows, on either side.
+    ///
+    /// Only such a node can be reached twice, once through each placement of the same
+    /// subtree, and everything below it only through it, so the duplicates a plan can hold
+    /// are found by looking at these alone.
+    placed: bool,
 }
 
 impl ReconciliationMatch<'_> {
@@ -135,19 +141,34 @@ impl<'a> ReconciliationPlan<'a> {
 
     /// Revalidates every match before any commit-time mutation occurs.
     pub fn validate(&self) -> Result<(), ReconciliationPlanError> {
-        let mut old_nodes = PlanSet::with_capacity_and_hasher(self.matches.len(), PlanBuildHasher::default());
-        let mut new_nodes = PlanSet::with_capacity_and_hasher(self.matches.len(), PlanBuildHasher::default());
+        // Sets of what has been seen, made on first use: a plan of a tree with no retained
+        // placement in it never needs one.
+        let mut old_nodes: Option<PlanSet<*const (dyn Element + '_)>> = None;
+        let mut new_nodes: Option<PlanSet<*const (dyn Element + '_)>> = None;
         for (index, element_match) in self.matches.iter().enumerate() {
             if !identities_are_compatible(element_match.old, element_match.new) {
                 return Err(ReconciliationPlanError::IncompatibleMatch { index });
             }
-            let old_pointer = object_pointer(element_match.old);
-            if !old_nodes.insert(old_pointer) {
-                return Err(ReconciliationPlanError::DuplicateOldNode { index });
-            }
-            let new_pointer = object_pointer(element_match.new);
-            if !new_nodes.insert(new_pointer) {
-                return Err(ReconciliationPlanError::DuplicateCandidateNode { index });
+            // A node can be reached twice only through a retained placement, which stands
+            // for one subtree seen from every place it is put, and then it is the subtree the
+            // placement shows that is reached twice: everything below it follows. Everywhere
+            // else the trees are trees, and hashing every node to find that out was the cost
+            // of this check.
+            if element_match.placed {
+                let old_pointer = object_pointer(element_match.old);
+                if !old_nodes
+                    .get_or_insert_with(PlanSet::default)
+                    .insert(old_pointer)
+                {
+                    return Err(ReconciliationPlanError::DuplicateOldNode { index });
+                }
+                let new_pointer = object_pointer(element_match.new);
+                if !new_nodes
+                    .get_or_insert_with(PlanSet::default)
+                    .insert(new_pointer)
+                {
+                    return Err(ReconciliationPlanError::DuplicateCandidateNode { index });
+                }
             }
             match element_match.kind {
                 ReconciliationMatchKind::Root if index == 0 => {}
@@ -210,13 +231,15 @@ impl<'a> ReconciliationPlan<'a> {
 
     fn refresh_reconciled_paint_state(&self) {
         let generation = crate::components::element::element_tree_generation();
+        let mut invalidated = Vec::with_capacity(self.matches.len());
         for element_match in &self.matches {
             let Some(id) = element_match.new.element_id() else {
                 continue;
             };
             element_match.new.set_subtree_generation(generation);
-            crate::components::element::mark_paint_element_invalidated(id);
+            invalidated.push(id);
         }
+        crate::components::element::mark_paint_elements_invalidated(&invalidated);
     }
 
     pub(crate) fn apply_identities(&self) {
@@ -308,6 +331,7 @@ pub fn plan_element_reconciliation<'a>(
             old,
             new,
             ReconciliationMatchKind::Root,
+            false,
             &mut matches,
             &mut visited_pairs,
         );
@@ -319,24 +343,38 @@ pub fn plan_element_reconciliation<'a>(
     }
 }
 
+/// `placed` says that this pair is what a retained placement shows, on either side; see
+/// [`ReconciliationMatch::placed`]. Such a pair can be reached again through another placement
+/// of the same subtree, so pairs like it are remembered and a repeat is not planned twice.
+/// Every other pair is reached once, as a tree is, and nothing needs remembering.
 fn collect_matches<'a>(
     old: &'a dyn Element,
     new: &'a dyn Element,
     kind: ReconciliationMatchKind,
+    placed: bool,
     matches: &mut Vec<ReconciliationMatch<'a>>,
     visited_pairs: &mut PlanSet<(*const (dyn Element + 'a), *const (dyn Element + 'a))>,
 ) {
-    if !visited_pairs.insert((object_pointer(old), object_pointer(new))) {
+    if placed && !visited_pairs.insert((object_pointer(old), object_pointer(new))) {
         return;
     }
-    matches.push(ReconciliationMatch { old, new, kind });
-    if crate::components::element::same_retained_child(old, new) {
+    matches.push(ReconciliationMatch {
+        old,
+        new,
+        kind,
+        placed,
+    });
+    let (old_retained, new_retained) = (old.retained_identity(), new.retained_identity());
+    // Two placements of one retained child: the same subtree on both sides.
+    if matches!((old_retained, new_retained), (Some(old), Some(new)) if old == new) {
         return;
     }
+    // What a placement shows is what its children are.
+    let placed_below = old_retained.is_some() || new_retained.is_some();
     // Only the old side needs random access (keyed lookup and claiming); the new
     // side is read in order, so it is visited in place rather than collected.
-    let old_children = structural_children(old);
-    let mut claimed = SmallVec::<[bool; 8]>::from_elem(false, old_children.len());
+    let old_children = ChildList::of(old);
+    let mut claimed = Claimed::new(old_children.len());
     // Most parents have no keyed child at all, and a map made for each of them is
     // made for nothing: it is built the first time an old child has a key.
     let mut keyed_candidates: Option<
@@ -346,7 +384,7 @@ fn collect_matches<'a>(
     // Keep old keyed children in source order for each complete identity. The
     // cursor preserves the existing duplicate-key behavior while making the
     // common keyed lookup O(1) instead of scanning every old sibling.
-    for (old_index, old_child) in old_children.iter().copied().enumerate() {
+    for (old_index, old_child) in old_children.iter().enumerate() {
         if let Some(old_key) = old_child.reconciliation_key() {
             keyed_candidates
                 .get_or_insert_with(HashMap::default)
@@ -372,25 +410,65 @@ fn collect_matches<'a>(
                 .map(|old_index| (old_index, ReconciliationMatchKind::Keyed))
         } else {
             old_children.get(new_index).and_then(|old_child| {
-                (!claimed[new_index]
+                (!claimed.get(new_index)
                     && old_child.reconciliation_key().is_none()
-                    && identities_are_compatible(*old_child, new_child))
+                    && identities_are_compatible(old_child, new_child))
                 .then_some((new_index, ReconciliationMatchKind::Positional))
             })
         };
         new_index += 1;
 
         if let Some((old_index, kind)) = selected {
-            claimed[old_index] = true;
+            claimed.set(old_index);
             collect_matches(
-                old_children[old_index],
+                old_children
+                    .get(old_index)
+                    .expect("a selected index is below the number of old children"),
                 new_child,
                 kind,
+                placed_below,
                 matches,
                 visited_pairs,
             );
         }
     });
+}
+
+/// Which old children a candidate has taken, as one bit each for the first 64.
+///
+/// A parent rarely has more than a few children, and a list of flags for every parent of
+/// a tree is made for nothing but to be looked into once per child.
+struct Claimed {
+    low: u64,
+    /// The flags of children past the 64th, which are rare.
+    high: Vec<bool>,
+}
+
+impl Claimed {
+    fn new(len: usize) -> Self {
+        Self {
+            low: 0,
+            high: if len > 64 { vec![false; len - 64] } else { Vec::new() },
+        }
+    }
+
+    #[inline]
+    fn get(&self, index: usize) -> bool {
+        if index < 64 {
+            self.low >> index & 1 == 1
+        } else {
+            self.high[index - 64]
+        }
+    }
+
+    #[inline]
+    fn set(&mut self, index: usize) {
+        if index < 64 {
+            self.low |= 1 << index;
+        } else {
+            self.high[index - 64] = true;
+        }
+    }
 }
 
 #[derive(Default)]
@@ -406,10 +484,10 @@ impl KeyedCandidates {
     }
 
     #[inline]
-    fn take(&mut self, claimed: &[bool]) -> Option<usize> {
+    fn take(&mut self, claimed: &Claimed) -> Option<usize> {
         while let Some(&old_index) = self.indices.get(self.next) {
             self.next += 1;
-            if !claimed[old_index] {
+            if !claimed.get(old_index) {
                 return Some(old_index);
             }
         }
@@ -484,6 +562,116 @@ mod tests {
     fn median_micros(mut samples: Vec<u128>) -> u128 {
         samples.sort_unstable();
         samples[samples.len() / 2]
+    }
+
+    /// A placement of a retained subtree: the same subtree can be placed in more than one
+    /// position, and then it is reached once through each.
+    struct Placement {
+        shared: std::rc::Rc<AnyElement>,
+        identity: usize,
+    }
+
+    impl VisitorElement for Placement {
+        fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
+            visitor(&*self.shared);
+        }
+
+        fn retained_identity(&self) -> Option<usize> {
+            Some(self.identity)
+        }
+    }
+
+    impl Element for Placement {
+        fn name(&self) -> &'static str {
+            "PlanPlacement"
+        }
+    }
+
+    impl EventElement for Placement {}
+    impl LayoutElement for Placement {}
+    impl Rebuildable for Placement {}
+    impl Drawable for Placement {
+        fn update(&self, _ctx: &BuildContext) {}
+    }
+
+    fn leaf() -> AnyElement {
+        Node { children: Vec::new() }.boxed()
+    }
+
+    /// A parent with two placements, each of the given subtree.
+    fn two_placements_of(subtree: std::rc::Rc<AnyElement>, identity: usize) -> AnyElement {
+        Node {
+            children: (0..2)
+                .map(|_| {
+                    Placement {
+                        shared: subtree.clone(),
+                        identity,
+                    }
+                    .boxed()
+                })
+                .collect(),
+        }
+        .boxed()
+    }
+
+    /// Two subtrees, each with the identity of the placement that holds it.
+    type Subtrees = ((AnyElement, usize), (AnyElement, usize));
+
+    /// A parent with two placements of subtrees of their own.
+    fn two_placements_apart(first: Subtrees) -> AnyElement {
+        Node {
+            children: [first.0, first.1]
+                .into_iter()
+                .map(|(subtree, identity)| {
+                    Placement {
+                        shared: std::rc::Rc::new(subtree),
+                        identity,
+                    }
+                    .boxed()
+                })
+                .collect(),
+        }
+        .boxed()
+    }
+
+    #[test]
+    fn a_node_placed_twice_in_the_old_tree_is_reported_when_both_places_are_paired() {
+        let old = two_placements_of(std::rc::Rc::new(leaf()), 1);
+        let new = two_placements_apart(((leaf(), 2), (leaf(), 3)));
+
+        let plan = plan_element_reconciliation(old.as_ref(), new.as_ref());
+
+        assert!(
+            matches!(plan.validate(), Err(ReconciliationPlanError::DuplicateOldNode { .. })),
+            "the shared old node was paired with two candidates and nothing said so"
+        );
+    }
+
+    #[test]
+    fn a_node_placed_twice_in_the_new_tree_is_reported_when_both_places_are_paired() {
+        let old = two_placements_apart(((leaf(), 2), (leaf(), 3)));
+        let new = two_placements_of(std::rc::Rc::new(leaf()), 1);
+
+        let plan = plan_element_reconciliation(old.as_ref(), new.as_ref());
+
+        assert!(
+            matches!(
+                plan.validate(),
+                Err(ReconciliationPlanError::DuplicateCandidateNode { .. })
+            ),
+            "the shared new node was paired with two old ones and nothing said so"
+        );
+    }
+
+    #[test]
+    fn distinct_subtrees_behind_placements_are_a_valid_plan() {
+        let old = two_placements_apart(((leaf(), 2), (leaf(), 3)));
+        let new = two_placements_apart(((leaf(), 4), (leaf(), 5)));
+
+        let plan = plan_element_reconciliation(old.as_ref(), new.as_ref());
+
+        assert_eq!(plan.matches().len(), 5);
+        assert!(plan.validate().is_ok());
     }
 
     #[test]

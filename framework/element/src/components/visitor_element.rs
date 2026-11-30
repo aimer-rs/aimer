@@ -4,6 +4,7 @@ use std::hash::{Hash, Hasher};
 use aimer_attribute::position::Vec2d;
 use smallvec::SmallVec;
 
+use crate::components::element::ChildList;
 use crate::{Element, ElementId, Key};
 // Only the intra-doc links below name these.
 #[cfg(doc)]
@@ -103,15 +104,19 @@ pub trait VisitorElement {
     /// [`Self::event_children`] or [`VisitorElement::visit_children`] exactly
     /// once, in structural order.
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
-        // CALLED.update(|c| c + 1);
-        let mut children: SmallVec<[&'a dyn Element; 8]> = SmallVec::new();
+        // The list is a fixed array on the stack: this runs for every element of every walk
+        // over the tree, and in the unoptimized build a general small vector spent more in
+        // its own bookkeeping than the walk spent on the children.
+        let mut children = ChildList::new();
         self.event_children(&mut |child| children.push(child));
         let event_child_count = children.len();
         let mut visual_index = 0;
         let mut seen: Option<HashSet<StructuralChildPointer<'a>>> = None;
         self.visit_children(&mut |child| {
             if visual_index < event_child_count
-                && std::ptr::eq(children[visual_index], child)
+                && children
+                    .get(visual_index)
+                    .is_some_and(|event| std::ptr::eq(event, child))
             {
                 visual_index += 1;
                 return
@@ -124,21 +129,19 @@ pub trait VisitorElement {
             } else if children.len() >= 16 {
                 let mut pointers: HashSet<StructuralChildPointer<'a>> = children
                     .iter()
-                    .map(|existing| StructuralChildPointer(std::ptr::from_ref(*existing)))
+                    .map(|existing| StructuralChildPointer(std::ptr::from_ref(existing)))
                     .collect();
                 let already_seen = !pointers.insert(child_pointer);
                 seen = Some(pointers);
                 already_seen
             } else {
-                children
-                    .iter()
-                    .any(|existing| std::ptr::eq(*existing, child))
+                children.iter().any(|existing| std::ptr::eq(existing, child))
             };
             if !already_seen {
                 children.push(child);
             }
         });
-        for child in children {
+        for child in children.iter() {
             visitor(child);
         }
     }
