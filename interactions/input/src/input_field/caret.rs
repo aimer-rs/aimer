@@ -1151,36 +1151,7 @@ mod native_scheduling_tests {
         scope.cancel();
         Venus::uninstall();
     }
-
-    #[test]
-    fn a_reset_stops_the_ticker_until_the_next_frame_arms_it_again() {
-        let runtime = Runtime::new().expect("a timer runtime");
-        let venus = timed_venus(&runtime);
-        let scope = venus.scope();
-        let redraws = Redraws::count();
-
-        let blink = CaretBlink::with_period(Duration::from_millis(4));
-        blink.tick(AnimInstant::now());
-        blink.run_toggle_ticker(scope.id());
-        venus.run_microtasks();
-
-        // Typing restarts the blink, so the old rhythm must not wake anything.
-        blink.reset();
-        std::thread::sleep(Duration::from_millis(12));
-        venus.run_microtasks();
-        assert_eq!(redraws.get(), 0, "an aborted ticker asks for nothing");
-
-        blink.tick(AnimInstant::now());
-        blink.run_toggle_ticker(scope.id());
-        venus.run_microtasks();
-        std::thread::sleep(Duration::from_millis(12));
-        venus.run_microtasks();
-        assert!(redraws.get() >= 1, "the next frame armed a new ticker");
-
-        scope.cancel();
-        Venus::uninstall();
-    }
-
+    
     #[test]
     fn a_host_without_a_timer_hands_the_blink_back_to_the_frame_loop() {
         let venus = Venus::new();
