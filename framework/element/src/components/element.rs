@@ -39,6 +39,7 @@ mod animation_only;
 #[cfg(target_arch = "wasm32")]
 #[path = "element/animation_only_stub.rs"]
 mod animation_only;
+mod child_list;
 mod clean_skip;
 mod compositor_applied;
 mod event;
@@ -47,6 +48,10 @@ mod frame_instant_tests;
 mod geometry_forward;
 #[cfg(test)]
 mod keep_reachable_tests;
+#[cfg(test)]
+mod mass_mark_tests;
+#[cfg(test)]
+mod structural_children_tests;
 mod live_children;
 mod node;
 #[cfg(test)]
@@ -57,6 +62,7 @@ mod render_context_tests;
 mod retained_window;
 mod scoped_rebuild;
 mod state_carry;
+pub(crate) use child_list::ChildList;
 #[cfg(test)]
 mod window_paint_state_tests;
 
@@ -85,7 +91,7 @@ pub use scoped_rebuild::{
 };
 use scoped_rebuild::{note_scoped_rebuild, note_unscoped_tree_change};
 pub use state_carry::{
-    StateCarrier, carry_candidate_child_state, carry_child_state, carry_stateful,
+    StateCarrier, carry_candidate_child_state, carry_candidate_keyed_state, carry_child_state, carry_stateful,
 };
 
 mod any_element;
@@ -207,6 +213,8 @@ aimer_tls::thread_local! {
     static REBUILD_PATH: RefCell<Vec<ElementId>> = const { RefCell::new(Vec::new()) };
     static REBUILD_FORCE_DESCEND_DEPTH: Cell<usize> = const { Cell::new(0) };
     static REBUILD_MARK_DEPTH: Cell<usize> = const { Cell::new(0) };
+    /// How many sources the mark in progress has registered a dirty path for.
+    static MARK_PATHS_REGISTERED: Cell<usize> = const { Cell::new(0) };
     static PLACEMENT_MARK_DEPTH: Cell<usize> = const { Cell::new(0) };
     static PLACEMENT_SKIP_SUSPENDED: Cell<usize> = const { Cell::new(0) };
     static PLACEMENT_MARKS_SUSPENDED: Cell<usize> = const { Cell::new(0) };
@@ -218,7 +226,8 @@ aimer_tls::thread_local! {
     /// Paint invalidation metadata is retained for the current pair of
     /// rebuild/tree generations so a retained scroll tile can distinguish a
     /// local dirty element from an unrelated branch's rebuild.
-    static PAINT_INVALIDATED_LOCAL_ELEMENTS: RefCell<HashSet<ElementId>> = RefCell::new(HashSet::new());
+    static PAINT_INVALIDATED_LOCAL_ELEMENTS: RefCell<HashSet<ElementId, IdBuildHasher>> =
+        RefCell::new(HashSet::default());
     /// Visual event changes invalidate one element's retained list for the
     /// next collection, then are consumed without dirtying later frames.
     static EVENT_PAINT_INVALIDATIONS: RefCell<HashSet<ElementId>> = RefCell::new(HashSet::new());
@@ -802,6 +811,27 @@ pub(crate) fn mark_paint_element_invalidated(element: ElementId) {
     note_pending_paint_insertion();
 }
 
+/// Marks the retained paint of every element in `elements` as stale until it is resolved.
+///
+/// The same as calling [`mark_paint_element_invalidated`] for each, with the set borrowed once
+/// and the pending insertions counted once: a reconciliation marks every element it matched,
+/// and what it spent on each of them was mostly the borrow and the counter.
+pub(crate) fn mark_paint_elements_invalidated(elements: &[ElementId]) {
+    if elements.is_empty() {
+        return;
+    }
+    PAINT_INVALIDATED_LOCAL_ELEMENTS.with(|set| {
+        let mut set = set.borrow_mut();
+        for element in elements {
+            if set.len() >= MAX_PENDING_LOCAL_PAINT_INVALIDATIONS {
+                set.clear();
+            }
+            set.insert(*element);
+        }
+    });
+    note_pending_paint_insertion();
+}
+
 #[inline]
 pub(crate) fn mark_event_paint_invalidated(element: ElementId) {
     EVENT_PAINT_INVALIDATIONS.with(|invalidations| {
@@ -905,6 +935,9 @@ pub fn begin_rebuild_mark() -> (RebuildMarkGuard, bool) {
         depth.set(depth.get() + 1);
         outermost
     });
+    if outermost {
+        MARK_PATHS_REGISTERED.with(|registered| registered.set(0));
+    }
     (RebuildMarkGuard, outermost)
 }
 
@@ -1223,8 +1256,10 @@ impl DirtySource {
                 if let Some(path) = path {
                     queue_element_invalidation(Some(path.clone()), ElementChangeKind::Unknown);
                     record_local_paint_invalidation_path(&path);
-                    add_dirty_path(&path);
-                    self.indexed.set(true);
+                    if registering_a_dirty_path_pays() {
+                        add_dirty_path(&path);
+                        self.indexed.set(true);
+                    }
                 } else {
                     mark_paint_invalidations_unknown();
                     invalidate_dirty_paths();
@@ -1250,6 +1285,12 @@ impl DirtySource {
     pub fn set_path(&self, path: &[ElementId]) {
         let old_path = self.path.borrow().clone();
         if old_path.as_deref() == Some(path) {
+            // A source marked while registering paths did not pay is registered by the
+            // pass that reaches it, which is what completes the index it leaves behind.
+            if self.dirty.get() && !self.indexed.get() {
+                add_dirty_path(path);
+                self.indexed.set(true);
+            }
             return;
         }
         // A subtree walked on its own — an animation rebuilding the child it
@@ -1336,6 +1377,39 @@ struct DirtyEdge {
     paths: usize,
     /// Where the parent last found the child, so the next lookup is one probe.
     hint: Cell<usize>,
+}
+
+/// How many dirty paths one mark registers before it stops.
+///
+/// Registering a path costs a few hash operations for every element on it, and it pays by
+/// letting the next pass skip what no path leads to. A pass that skips nothing costs far
+/// less than a path to register once a mark has reached this many sources: a mark of a
+/// whole tree, a theme change or a window resize, which makes every source dirty and
+/// leaves nothing to skip. Past it the index is discarded, so the pass walks everything and
+/// registers what it finds dirty on the way.
+const MARK_PATHS_REGISTERED_LIMIT: usize = 64;
+
+/// Whether the dirty source being marked should register its path in the index.
+///
+/// Not while the index cannot be used, since the pass that follows walks everything, and not
+/// once the mark in progress has registered [`MARK_PATHS_REGISTERED_LIMIT`] paths.
+fn registering_a_dirty_path_pays() -> bool {
+    if !DIRTY_PATHS_READY.with(Cell::get) {
+        return false;
+    }
+    // A mark outside any mark scope stands alone, and counts from zero.
+    if REBUILD_MARK_DEPTH.with(|depth| depth.get() == 0) {
+        MARK_PATHS_REGISTERED.with(|registered| registered.set(0));
+    }
+    let registered = MARK_PATHS_REGISTERED.with(|registered| {
+        registered.set(registered.get() + 1);
+        registered.get()
+    });
+    if registered > MARK_PATHS_REGISTERED_LIMIT {
+        invalidate_dirty_paths();
+        return false;
+    }
+    true
 }
 
 fn add_dirty_path(path: &[ElementId]) {

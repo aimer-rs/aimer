@@ -16,8 +16,8 @@
     <string>jaime</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <!-- aimer:overridden by [package] in Aimer.toml: <key>CFBundleShortVersionString</key>
+    <string>1.0</string> -->
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSMinimumSystemVersion</key>
@@ -63,5 +63,9 @@
         </dict>
     </array>
     <!-- aimer:documents:end -->
+    <!-- aimer:version:start: generated from [package] in Aimer.toml, edits between the markers are overwritten -->
+    <key>CFBundleShortVersionString</key>
+    <string>0.0.1</string>
+    <!-- aimer:version:end -->
 </dict>
 </plist>

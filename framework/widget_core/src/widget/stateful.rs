@@ -1178,10 +1178,10 @@ aimer_tls::thread_local! {
 /// [`finish`](DeferredBuilds::finish) then builds whatever is still waiting
 /// (elements with nothing to adopt) before the rebuild returns, so no element
 /// outside of a rebuild is ever left without a child.
-struct DeferredBuilds;
+pub(crate) struct DeferredBuilds;
 
 impl DeferredBuilds {
-    fn enter() -> Self {
+    pub(crate) fn enter() -> Self {
         DEFERRED_BUILD_DEPTH.with(|depth| depth.set(depth.get() + 1));
         Self
     }
@@ -1192,7 +1192,7 @@ impl DeferredBuilds {
 
     /// Leaves the scope, and if it was the outermost one, builds every element
     /// under `root` that is still waiting for its first build.
-    fn finish(self, root: &dyn Element, ctx: &BuildContext) {
+    pub(crate) fn finish(self, root: &dyn Element, ctx: &BuildContext) {
         // Walk while the scope is still entered: what the walk builds converts
         // more widgets into elements, and those wait too, until the walk reaches
         // them. Leaving first would reset the count of what is waiting.
@@ -1260,6 +1260,12 @@ pub struct StatefulElement {
     /// [`PendingChild`] until the carry adopts a live state into this element or
     /// the scope builds it.
     pending: Cell<bool>,
+    /// The old carrier the elements below this one were last carried from, and when; see
+    /// `StateCarrier::carried_below_from`.
+    carried_below_from: Cell<Option<(usize, u64)>>,
+    /// The old element whose child the adoption carried the keyed states of this one's
+    /// child from, and when; see `StateCarrier::keyed_carried_below_from`.
+    keyed_carried_below_from: Cell<Option<(usize, u64)>>,
     /// Marked when this element (or its state's own `set_state`) requests a
     /// rebuild. Wrapped in `RefCell` so `adopt_state_from` can *repoint* it to
     /// the OLD element's flag during reconciliation, see `adopt_state_from`
@@ -1393,6 +1399,8 @@ impl StatefulElement {
                     failed: live.failed,
                     failure: live.failure,
                     pending: Cell::new(false),
+                    carried_below_from: Cell::new(None),
+                    keyed_carried_below_from: Cell::new(None),
                 };
                 let updater = element
                     .state_updater()
@@ -1560,6 +1568,8 @@ impl StatefulElement {
             failed,
             failure,
             pending: Cell::new(defer_first_build),
+            carried_below_from: Cell::new(None),
+            keyed_carried_below_from: Cell::new(None),
         };
         if defer_first_build {
             DEFERRED_BUILD_PENDING.with(|pending| pending.set(pending.get() + 1));
@@ -1674,12 +1684,12 @@ impl StatefulElement {
             rf(ctx)
         };
 
-        // Then let nested dirty StatefulElements in the existing subtree rebuild
-        // in-place, now that the parent-provided context is populated.
-        {
-            let child = unsafe { &*self.child.0.get() };
-            Self::propagate_rebuild(child.as_ref(), ctx);
-        }
+        // The nested dirty elements of the existing subtree are not rebuilt in
+        // place first: the subtree is about to be replaced, so what they would
+        // build is dropped. Their state reaches the new child through the carry
+        // below, which applies what was queued for it, and what the new child
+        // shares with the old one, a retained part, is rebuilt where it now
+        // stands, after the install.
 
         // Carry live state from nested StatefulElements in the old tree into the
         // freshly-built new tree before replacing. This preserves runtime state
@@ -1689,14 +1699,23 @@ impl StatefulElement {
             BuildPhase::ReconcileChildren,
             || {
                 let old_child = unsafe { &*self.child.0.get() };
-                crate::components::element::reconcile_carried_tree(
-                    old_child.as_ref(),
-                    new_child.as_ref(),
-                    ctx,
-                );
+                // Only the subtree below this element is replaced, and it is
+                // registered again below, so the index of dirty paths outside
+                // it stays valid: the next pass then walks the path to what
+                // changed and not the whole tree.
+                crate::components::element::preserving_dirty_paths(|| {
+                    crate::components::element::reconcile_carried_tree(
+                        old_child.as_ref(),
+                        new_child.as_ref(),
+                        ctx,
+                    );
+                });
             },
         );
         if let Err(diagnostic) = child_reconciliation {
+            // The reconciliation stopped half way, so what it left in the index
+            // cannot be trusted.
+            crate::components::element::invalidate_dirty_paths();
             let error = {
                 let dirty_source = self.dirty_source.borrow();
                 recover_failure(
@@ -1727,6 +1746,7 @@ impl StatefulElement {
         // Whatever the carry left unbuilt is built before this returns.
         let installed = unsafe { &*self.child.0.get() };
         deferred.finish(installed.as_ref(), ctx);
+        crate::components::element::rebuild_replaced_subtree(installed.as_ref(), ctx);
     }
 
     /// Walk the element tree and rebuild any nested dirty `StatefulElement`s.
@@ -1949,7 +1969,7 @@ impl StatefulElement {
             || {
                 if was_pending {
                     let old_child = unsafe { &*old.child.0.get() };
-                    crate::components::element::carry_candidate_child_state(
+                    crate::components::element::carry_candidate_keyed_state(
                         old_child.as_ref(),
                         new_child.as_ref(),
                         ctx,
@@ -1985,6 +2005,14 @@ impl StatefulElement {
             let cur_gen = self.rebuild_generation.get();
             self.last_rebuilt_generation.set(cur_gen);
             return;
+        }
+        // The keyed states of the new child were carried from the old child just now, pair
+        // for pair; `carry_state_below_keyed` need not look for them again.
+        if was_pending {
+            self.keyed_carried_below_from.set(Some((
+                old as *const StatefulElement as *const () as usize,
+                crate::components::element::element_tree_generation(),
+            )));
         }
         // Install the newly-built child, replacing the old subtree.
         // Safety: single-threaded reconciliation; old child is not used past this
@@ -2290,6 +2318,25 @@ impl crate::components::element::StateCarrier for StatefulElement {
     #[inline]
     fn as_any(&self) -> &dyn Any {
         self
+    }
+
+    #[inline]
+    fn carried_below_from(&self) -> Option<(usize, u64)> {
+        self.carried_below_from.get()
+    }
+
+    #[inline]
+    fn set_carried_below_from(&self, old: usize, generation: u64) {
+        self.carried_below_from.set(Some((old, generation)));
+    }
+    #[inline]
+    fn keyed_carried_below_from(&self) -> Option<(usize, u64)> {
+        self.keyed_carried_below_from.get()
+    }
+
+    #[inline]
+    fn set_keyed_carried_below_from(&self, old: usize, generation: u64) {
+        self.keyed_carried_below_from.set(Some((old, generation)));
     }
 }
 
