@@ -100,6 +100,13 @@ struct RawOpacity {
 }
 
 impl Drawable for RawOpacity {
+    // `update` only forwards to the child, and the alpha is the child node's presentation set from
+    // a field: nothing here reads the clock or the tree, so a repeat does what the last walk did.
+    #[inline]
+    fn reusable_walk(&self) -> bool {
+        true
+    }
+
     fn update(&self, ctx: &BuildContext) {
         self.child.update(ctx);
     }
@@ -168,7 +175,37 @@ impl Element for RawOpacity {
 
 #[cfg(test)]
 mod tests {
-    use super::normalized_opacity;
+    use super::*;
+
+    struct Plain;
+
+    impl VisitorElement for Plain {}
+
+    impl Element for Plain {
+        fn name(&self) -> &'static str {
+            "Plain"
+        }
+    }
+
+    impl aimer_widget::EventElement for Plain {}
+    impl LayoutElement for Plain {}
+    impl aimer_widget::Rebuildable for Plain {}
+
+    impl Drawable for Plain {
+        fn update(&self, _ctx: &BuildContext) {}
+    }
+
+    /// `update` forwards to the child and the alpha is a field, so walking it again does what the
+    /// last walk did. An opacity that said otherwise kept everything above it from being left alone.
+    #[test]
+    fn opacity_promises_a_repeatable_walk() {
+        let opacity = RawOpacity {
+            child: Plain.boxed(),
+            opacity: 0.5,
+        };
+
+        assert!(opacity.reusable_walk());
+    }
 
     #[test]
     fn opacity_is_clamped_to_valid_canvas_range() {

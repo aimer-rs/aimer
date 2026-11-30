@@ -831,12 +831,14 @@ struct KeyedLevel {
     depth: usize,
     keyed: bool,
     walks: Rc<Cell<usize>>,
+    builds: Rc<Cell<usize>>,
 }
 
 struct KeyedLevelState {
     depth: usize,
     keyed: bool,
     walks: Rc<Cell<usize>>,
+    builds: Rc<Cell<usize>>,
 }
 
 impl Widget for KeyedLevel {
@@ -854,10 +856,12 @@ impl State<KeyedLevel> for KeyedLevelState {
             depth: widget.depth,
             keyed: widget.keyed,
             walks: widget.walks,
+            builds: widget.builds,
         }
     }
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+        this.builds.set(this.builds.get() + 1);
         let next: AnyWidget = if this.depth == 0 {
             WalkProbe {
                 walks: this.walks.clone(),
@@ -868,6 +872,7 @@ impl State<KeyedLevel> for KeyedLevelState {
                 depth: this.depth - 1,
                 keyed: this.keyed,
                 walks: this.walks.clone(),
+                builds: this.builds.clone(),
             }
             .boxed()
         };
@@ -888,6 +893,7 @@ fn probe_walks_for_chain(levels: usize, keyed: bool) -> usize {
                 depth: levels,
                 keyed,
                 walks: shared.clone(),
+                builds: Rc::default(),
             }
             .to_element(ctx)
         },
@@ -1048,6 +1054,75 @@ fn moved_chains_of_keyed_elements_keep_the_state_of_every_level() {
             "{key} lost its state when its chain moved"
         );
     }
+}
+
+/// A stateful root that builds a chain of keyed levels, so a rebuild of it runs inside the
+/// keyed-state scope of a stateful rebuild.
+struct ChainRoot {
+    levels: usize,
+    keyed: bool,
+    builds: Rc<Cell<usize>>,
+}
+
+struct ChainRootState {
+    levels: usize,
+    keyed: bool,
+    builds: Rc<Cell<usize>>,
+}
+
+impl Widget for ChainRoot {
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        StatefulElement::from_widget::<Self, ChainRootState>(self, ctx, "ChainRoot", None)
+    }
+}
+
+impl State<ChainRoot> for ChainRootState {
+    fn create(widget: ChainRoot) -> Self {
+        ChainRootState {
+            levels: widget.levels,
+            keyed: widget.keyed,
+            builds: widget.builds,
+        }
+    }
+
+    fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+        KeyedLevel {
+            depth: this.levels,
+            keyed: this.keyed,
+            walks: Rc::default(),
+            builds: this.builds.clone(),
+        }
+    }
+}
+
+/// Keyed elements a stateful rebuild creates share the live state of the ones they stand for,
+/// dirty flag included. They are built from it as they are created, so they are clean, and
+/// the pass over the new subtree has nothing left to build again.
+#[test]
+fn a_whole_tree_rebuild_under_a_stateful_root_builds_each_keyed_level_once() {
+    const LEVELS: usize = 4;
+    let context = dummy_build_context();
+    let builds = Rc::new(Cell::new(0));
+    let root = ChainRoot {
+        levels: LEVELS,
+        keyed: true,
+        builds: builds.clone(),
+    }
+    .to_element(&context);
+    root.rebuild_if_dirty(&context);
+    root.mark_needs_rebuild();
+    root.rebuild_if_dirty(&context);
+
+    let before = builds.get();
+    root.mark_needs_rebuild();
+    root.rebuild_if_dirty(&context);
+
+    assert_eq!(
+        builds.get() - before,
+        LEVELS + 1,
+        "one whole-tree rebuild must build each of the {} keyed levels once",
+        LEVELS + 1
+    );
 }
 
 /// A stateless widget whose build output is one counted leaf.

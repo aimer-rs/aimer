@@ -52,6 +52,7 @@ use aimer::{
     Expanded, Key, Opacity, Rebuildable, Resizable, Row, ScrollAxis, ScrollController, Scrollable, SizedBox,
     Stack, State, StateUpdater, StateView, StatefulElement, StatelessElement, Text, Vec2d, Widget,
 };
+use aimer::{Drawable, EventElement, LayoutElement, VisitorElement};
 use aimer_canvas::{FrameCanvas, InnerCanvas};
 use aimer_widget::base::WindowHandle;
 
@@ -205,25 +206,35 @@ fn row_line(
     on_enter: impl Fn() + 'static,
     on_exit: impl Fn() + 'static,
 ) -> impl Widget {
-    Opacity::new().opacity(1.0).child(
-        MouseRegion::new()
-            .on_hover_enter(on_enter)
-            .on_hover_exit(on_exit)
-            .child(
-                GestureDetector::new()
-                    .on_gesture(|_: GestureEvent| {})
+    // The wrappers a file-tree row has in the editor: a drop zone and a drag target around the
+    // row, and the opacity a dragged row is dimmed with. Both build their content from a closure
+    // that runs again on every rebuild of the wrapper, so what it needs is shared.
+    let (enter, exit) = (Rc::new(on_enter), Rc::new(on_exit));
+    aimer::dnd::DropZone::new().child(move |_| {
+        let (enter, exit, name) = (enter.clone(), exit.clone(), name.clone());
+        aimer::dnd::DragTarget::<u32>::new().child(move |_| {
+            let (enter, exit, name) = (enter.clone(), exit.clone(), name.clone());
+            Opacity::new().opacity(1.0).child(
+                MouseRegion::new()
+                    .on_hover_enter(move || enter())
+                    .on_hover_exit(move || exit())
                     .child(
-                        Container::new()
-                            .color(background)
-                            .padding(LayoutSpacing::new().left(depth * 12 + 6).right(8))
-                            .child(Row::new().children([
-                                SizedBox::new().width(14.0).height(14.0).boxed(),
-                                SizedBox::new().width(16.0).height(16.0).boxed(),
-                                Expanded::new().child(Text::new(name)).boxed(),
-                            ])),
+                        GestureDetector::new()
+                            .on_gesture(|_: GestureEvent| {})
+                            .child(
+                                Container::new()
+                                    .color(background)
+                                    .padding(LayoutSpacing::new().left(depth * 12 + 6).right(8))
+                                    .child(Row::new().children([
+                                        SizedBox::new().width(14.0).height(14.0).boxed(),
+                                        SizedBox::new().width(16.0).height(16.0).boxed(),
+                                        Expanded::new().child(Text::new(name)).boxed(),
+                                    ])),
+                            ),
                     ),
-            ),
-    )
+            )
+        })
+    })
 }
 
 impl State<FileRow> for FileRowState {
@@ -748,6 +759,48 @@ fn percentile(sorted: &[f64], fraction: f64) -> f64 {
     sorted[index]
 }
 
+/// A stateful root, whose rebuild runs inside the keyed-state scope the framework opens for
+/// every stateful rebuild, as most real trees have somewhere above their keyed elements.
+#[derive(Clone)]
+struct StatefulShell {
+    content: Rc<Content>,
+}
+
+struct StatefulShellState {
+    content: Rc<Content>,
+}
+
+impl Widget for StatefulShell {
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        StatefulElement::new_with_name::<Self, StatefulShellState>(self, ctx, "StatefulShell", None)
+            .0
+            .boxed()
+    }
+}
+
+impl State<StatefulShell> for StatefulShellState {
+    fn create(widget: StatefulShell) -> Self {
+        Self {
+            content: widget.content,
+        }
+    }
+
+    fn adopt_config_from(&mut self, new: Self) {
+        self.content = new.content;
+    }
+
+    fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+        shell(&this.content)
+    }
+}
+
+/// What the tree hangs from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Root {
+    Stateless,
+    Stateful,
+}
+
 /// How many times a scenario repeats: rounds, warm-up operations, measured operations.
 #[derive(Clone, Copy)]
 struct Effort(usize, usize, usize);
@@ -763,6 +816,7 @@ impl Effort {
 fn measure(
     label: &str,
     effort: Effort,
+    root_kind: Root,
     content: &Rc<Content>,
     runtime: &tokio::runtime::Runtime,
     trigger: impl Fn(&AnyElement),
@@ -777,13 +831,16 @@ fn measure(
     for _ in 0..rounds {
         let context = context(runtime);
         let shared = Rc::clone(content);
-        let root = StatelessElement::from_builder(
-            &context,
-            move |context| shell(&shared).into_element(context),
-            None,
-            "RefractorShell",
-        )
-        .boxed();
+        let root = match root_kind {
+            Root::Stateless => StatelessElement::from_builder(
+                &context,
+                move |context| shell(&shared).into_element(context),
+                None,
+                "RefractorShell",
+            )
+            .boxed(),
+            Root::Stateful => StatefulShell { content: shared }.to_element(&context),
+        };
         root.rebuild_if_dirty(&context);
         for _ in 0..warmup {
             trigger(&root);
@@ -869,6 +926,27 @@ impl State<TrivialStateful> for TrivialState {
     }
 }
 
+/// An element that is only its size, to see what moving a large element costs.
+struct Fat<const BYTES: usize> {
+    bytes: [u8; BYTES],
+}
+
+impl<const BYTES: usize> VisitorElement for Fat<BYTES> {}
+
+impl<const BYTES: usize> Element for Fat<BYTES> {
+    fn name(&self) -> &'static str {
+        "Fat"
+    }
+}
+
+impl<const BYTES: usize> Drawable for Fat<BYTES> {
+    fn update(&self, _ctx: &BuildContext) {}
+}
+
+impl<const BYTES: usize> EventElement for Fat<BYTES> {}
+impl<const BYTES: usize> LayoutElement for Fat<BYTES> {}
+impl<const BYTES: usize> Rebuildable for Fat<BYTES> {}
+
 /// `create`: what each part of making a file row costs, one element tree made and dropped at a
 /// time, outside any rebuild.
 fn creation_costs(runtime: &tokio::runtime::Runtime) {
@@ -906,6 +984,27 @@ fn creation_costs(runtime: &tokio::runtime::Runtime) {
         println!("{label:<48} {:>9.0} ns", samples[samples.len() / 2]);
     };
     println!("made and dropped, p50 of 7 rounds of {ITERATIONS}:");
+    fn fat<const BYTES: usize>() -> AnyElement {
+        Fat::<BYTES> {
+            bytes: black_box([7u8; BYTES]),
+        }
+        .boxed()
+    }
+    measure("element of 16 bytes boxed", &|| {
+        black_box(fat::<16>());
+    });
+    measure("element of 128 bytes boxed", &|| {
+        black_box(fat::<128>());
+    });
+    measure("element of 256 bytes boxed", &|| {
+        black_box(fat::<256>());
+    });
+    measure("element of 512 bytes boxed", &|| {
+        black_box(fat::<512>());
+    });
+    measure("element of 1024 bytes boxed", &|| {
+        black_box(fat::<1024>());
+    });
     measure("a bare SizedBox", &|| {
         black_box(SizedBox::new().width(14.0).height(14.0).to_element(&context));
     });
@@ -975,9 +1074,108 @@ fn creation_costs(runtime: &tokio::runtime::Runtime) {
     });
 }
 
+/// `frames [rows] [passes]`: the frames a hover glide over the file tree costs, in the headless app.
+///
+/// The pointer moves down the sidebar a few pixels at a time, `passes` times; each move is
+/// one event and one frame. Rows set their own state as the pointer enters and leaves them, as
+/// they do in the editor, so each frame has one or two rows rebuilt and repainted.
+fn hover_frames(target: usize, passes: usize) {
+    use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
+    use aimer::quiver::winit::event::{DeviceId, WindowEvent};
+    use aimer::{AimerApp, HeadlessOptions};
+
+    let content = content(target, 4);
+    let mut app = AimerApp::start_headless_with(
+        shell(&content),
+        HeadlessOptions {
+            size: PhysicalSize::new(1100, 720),
+            scale_factor: 1.0,
+        },
+    );
+    for _ in 0..6 {
+        app.render_frame();
+    }
+    let device_id = DeviceId::dummy();
+    let mut frames = Vec::new();
+    let mut events = Vec::new();
+    aimer::frame_stats::reset_frame_content_stats();
+    aimer::frame_stats::reset_frame_breakdown();
+    // Which subtrees a frame walks and why they could not be left alone.
+    aimer_widget::set_clean_skip_blocker_probe(true);
+    aimer_widget::reset_clean_subtree_skip_stats();
+    // `VERIFY=1`: walk what would be left alone and report any difference as a violation.
+    let verify = std::env::var_os("VERIFY").is_some();
+    aimer_widget::set_clean_skip_verify(verify);
+    for _ in 0..passes {
+        let mut y = 60.0;
+        while y < 700.0 {
+            let start = Instant::now();
+            app.send_window_event(WindowEvent::CursorMoved {
+                device_id,
+                position: PhysicalPosition::new(120.0, y),
+            });
+            events.push(start.elapsed().as_secs_f64() * 1e6);
+            let start = Instant::now();
+            app.render_frame();
+            frames.push(start.elapsed().as_secs_f64() * 1e6);
+            y += 6.0;
+        }
+    }
+    let report = |label: &str, mut values: Vec<f64>| {
+        values.sort_by(f64::total_cmp);
+        println!(
+            "{label:<8} p50 {:>9.1} us   p95 {:>9.1} us   ({} samples)",
+            values[values.len() / 2],
+            values[(values.len() * 95 / 100).min(values.len() - 1)],
+            values.len()
+        );
+    };
+    println!("{} rows, hover glide, headless 1100x720", content.rows);
+    let frames_taken = frames.len();
+    report("event", events);
+    report("frame", frames);
+    let steps = frames_taken as f64;
+    if verify {
+        let violations = aimer_widget::clean_skip_violations();
+        println!(
+            "verify: {} violations over {:.1} verified skips per frame",
+            violations.len(),
+            aimer_widget::clean_subtree_skip_stats().verified as f64 / frames_taken as f64
+        );
+        for violation in violations.iter().take(8) {
+            println!("  {violation:?}");
+        }
+    }
+    let skip = aimer_widget::clean_subtree_skip_stats();
+    println!(
+        "clean skip per frame: visits {:.0}  skips {:.1}  records {:.1}  tree queries {:.1}",
+        skip.visits as f64 / steps,
+        skip.skips as f64 / steps,
+        skip.records as f64 / steps,
+        skip.tree_queries as f64 / steps
+    );
+    for (name, count) in aimer_widget::clean_skip_blockers().into_iter().take(14) {
+        println!("  per frame {:>8.1}  {name}", count as f64 / steps);
+    }
+    let content = aimer::frame_stats::frame_content_stats();
+    println!(
+        "per frame: draw-commands {:.1}  drawn-nodes {:.1}  retained-layers {:.1}  text-commands {:.1}",
+        content.average_draw_commands(),
+        content.average_drawn_nodes(),
+        content.average_retained_layers(),
+        content.average_text_commands(),
+    );
+}
+
 fn main() {
     let runtime = runtime();
     let _guard = runtime.enter();
+    if std::env::args().nth(1).as_deref() == Some("frames") {
+        let target = std::env::args().nth(2).and_then(|n| n.parse().ok()).unwrap_or(200);
+        let passes = std::env::args().nth(3).and_then(|n| n.parse().ok()).unwrap_or(3);
+        hover_frames(target, passes);
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("create") {
         creation_costs(&runtime);
         return;
@@ -994,20 +1192,21 @@ fn main() {
     );
     for target in TREE_SIZES {
         let content = content(target, 4);
-        measure("full dirty", Effort::HEAVY, &content, &runtime, |root| root.mark_needs_rebuild());
-        measure("hover one row", Effort::LIGHT, &content, &runtime, |_| {
+        measure("full dirty", Effort::HEAVY, Root::Stateless, &content, &runtime, |root| root.mark_needs_rebuild());
+        measure("full dirty, stateful root", Effort::HEAVY, Root::Stateful, &content, &runtime, |root| root.mark_needs_rebuild());
+        measure("hover one row", Effort::LIGHT, Root::Stateless, &content, &runtime, |_| {
             PROBES
                 .with(|probes| probes.leaf.get())
                 .expect("a leaf row was built")
                 .set_state(|state| state.revision = state.revision.wrapping_add(1));
         });
-        measure("toggle one folder", Effort::LIGHT, &content, &runtime, |_| {
+        measure("toggle one folder", Effort::LIGHT, Root::Stateless, &content, &runtime, |_| {
             PROBES
                 .with(|probes| probes.folder.get())
                 .expect("a folder row was built")
                 .set_state(|state| state.revision = state.revision.wrapping_add(1));
         });
-        measure("switch tab", Effort::LIGHT, &content, &runtime, |_| {
+        measure("switch tab", Effort::LIGHT, Root::Stateless, &content, &runtime, |_| {
             PROBES
                 .with(|probes| probes.tabs.get())
                 .expect("the tab bar was built")
@@ -1025,6 +1224,6 @@ fn main() {
     println!("nesting sweep, {} target rows", DEPTH_SWEEP_ROWS);
     for max_depth in 0..=5 {
         let content = content(DEPTH_SWEEP_ROWS, max_depth);
-        measure("full dirty", Effort::HEAVY, &content, &runtime, |root| root.mark_needs_rebuild());
+        measure("full dirty", Effort::HEAVY, Root::Stateless, &content, &runtime, |root| root.mark_needs_rebuild());
     }
 }

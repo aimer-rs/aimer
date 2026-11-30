@@ -442,6 +442,8 @@ pub struct EventDispatcher {
     indexed_unscoped: u64,
     /// How many times the path index was rebuilt in full and patched in place.
     index_work: (u64, u64),
+    /// How many times the event tree was built in full, and how many times it was patched.
+    event_tree_work: (u64, u64),
     /// Makes every path-index synchronization a full rebuild. Tests set it to
     /// compare the patched index with a rebuilt one.
     index_patching_disabled: bool,
@@ -452,6 +454,8 @@ pub struct EventDispatcher {
     /// generation reports, and every pointer to a dropped row is dangling.
     indexed_live_children: u64,
     scoped_cursor: ScopedCursor,
+    /// The ranges of the path index (positions in `indexed_elements`) the last patch refreshed.
+    patched_ranges: Vec<(usize, usize)>,
     /// Whether the event tree must be rebuilt because the path index was.
     event_tree_stale: bool,
     generation_checked_frame: Option<u64>,
@@ -495,10 +499,12 @@ impl EventDispatcher {
             paths_dirty: true,
             indexed_unscoped: u64::MAX,
             index_work: (0, 0),
+            event_tree_work: (0, 0),
             index_patching_disabled: false,
             indexed_tree_generation: u64::MAX,
             indexed_live_children: u64::MAX,
             scoped_cursor: ScopedCursor::default(),
+            patched_ranges: Vec::new(),
             event_tree_stale: true,
             generation_checked_frame: None,
             hit_chain_cache: None,
@@ -525,6 +531,14 @@ impl EventDispatcher {
     #[doc(hidden)]
     pub fn path_index_work(&self) -> (u64, u64) {
         self.index_work
+    }
+
+    /// How many times the event tree was built in full, and how many times it was patched in
+    /// place after a subtree was replaced by one that registers the same targets. For tests and
+    /// diagnostics.
+    #[doc(hidden)]
+    pub fn event_tree_work(&self) -> (u64, u64) {
+        self.event_tree_work
     }
 
     /// Turns patching of the path index off or on. Off, every synchronization
@@ -1758,7 +1772,12 @@ impl EventDispatcher {
             self.index_work.1 += 1;
             self.indexed_subtree_generation = generation;
             self.paths_dirty = false;
-            self.event_tree_stale = true;
+            // What the patch refreshed are same-shaped replacements, which keep every identity
+            // the event tree stores. It stays as it is when the replacements register the same
+            // targets in the same places, and is built again when they do not.
+            if !self.patch_event_tree() {
+                self.event_tree_stale = true;
+            }
             return;
         }
         let mut next_path_indices = HashMap::with_capacity(self.path_indices.len());
@@ -1825,6 +1844,7 @@ impl EventDispatcher {
                 &mut self.event_target_by_element,
                 &self.path_indices,
             );
+            self.event_tree_work.0 += 1;
             self.event_tree_stale = false;
         } else if !self.event_tree.elements().is_empty() {
             for (element_id, target) in &self.event_target_by_element {

@@ -467,6 +467,14 @@ impl LayoutElement for RawDropZone {
 }
 
 impl Drawable for RawDropZone {
+    // `update` saves the child's bounds from the canvas transform and the child's size, then
+    // forwards, as `RawMouseRegion` does. The transform it reads is part of the subtree's key, so an
+    // identical key means the same bounds.
+    #[inline]
+    fn reusable_walk(&self) -> bool {
+        true
+    }
+
     fn can_paint(&self, _ctx: &BuildContext) -> bool {
         true
     }
@@ -547,6 +555,25 @@ mod tests {
         };
 
         assert_eq!(zone.event_tree_role(), EventTreeRole::IndexedTarget);
+    }
+
+    /// `update` saves the child's bounds from the canvas transform and the child's size, and
+    /// forwards; the record of a subtree already keys on the transform it read. A zone that said
+    /// otherwise kept every row of a list, and everything above the list, from being left alone.
+    #[test]
+    fn drop_zone_promises_a_repeatable_walk() {
+        let zone = RawDropZone {
+            child: TestElement.boxed(),
+            logic: Rc::new(ZoneLogic {
+                id: 1,
+                extensions: None,
+                pending: Rc::new(RefCell::new(Vec::new())),
+                updater: StateUpdater::empty(),
+            }),
+            bounds: InteractionBounds::new(),
+        };
+
+        assert!(zone.reusable_walk());
     }
 
     fn allowed() -> Vec<String> {

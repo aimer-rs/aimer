@@ -447,6 +447,7 @@ pub(crate) fn pass_skips_subtree(element: ElementId) -> bool {
 /// rebuilt root stale, to be refreshed when the traversal reaches it.
 pub(crate) fn begin_full_traversal() {
     WALKS.with(|walks| walks.set((walks.get().0 + 1, walks.get().1)));
+    super::clean_skip::begin_pointer_regions();
     REGISTRY.with(|registry| {
         let mut registry = registry.borrow_mut();
         if registry.is_empty() {
@@ -546,7 +547,6 @@ pub fn with_v2_animation_only_context<R>(
             element_nodes,
             last_element_node: Cell::new(None),
             prepared_root: Cell::new(None),
-            dirty: RefCell::default(),
         })));
     });
     let _context = V2RenderContextGuard;
