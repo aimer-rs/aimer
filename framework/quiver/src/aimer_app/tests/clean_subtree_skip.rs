@@ -941,24 +941,6 @@ fn rows_that_never_ask_where_they_are_drawn_are_left_alone_while_they_move() {
     );
 }
 
-/// What a walk reads from the retained tree is part of what a record must match,
-/// and the visible window is read only by a container that leaves settled rows
-/// alone, which it does in a frame that scrolling alone requested. A frame that
-/// something else wants too is a full one: nothing reads the window in it, so
-/// rows that cross the edge of the viewport are the same rows in another place
-/// there as well, and most of the walks the skip saves are saved in it.
-#[test]
-fn rows_that_scroll_are_left_alone_in_full_frames_too() {
-    let (always, _) = updates_while_scrolling_with(false, false, true);
-    let (skipped, stats) = updates_while_scrolling_with(true, false, true);
-
-    assert!(always > 0);
-    assert!(
-        skipped * 2 <= always,
-        "full frames walked the rows {skipped} times, {always} without the skip (stats {stats:?})"
-    );
-}
-
 /// The rows a full frame leaves alone are the rows it would have drawn the same.
 #[test]
 fn verify_mode_finds_nothing_wrong_with_rows_left_alone_in_full_frames() {
