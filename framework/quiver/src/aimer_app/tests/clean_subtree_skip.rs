@@ -505,11 +505,17 @@ struct HoverList {
     /// How many boxes each region wraps its content in: a region is only worth
     /// leaving alone once its subtree has a few elements.
     depth: usize,
+    /// When set, the content of every region ends in a leaf that counts its updates here, so that a
+    /// region that was walked can be told from one that was left alone.
+    leaf_updates: Option<Rc<Cell<usize>>>,
 }
 
 /// A 200 by 60 box in `depth` more of the same.
-fn nested_box(depth: usize) -> aimer_widget::AnyWidget {
-    let mut widget = SizedBox::new().width(Dimension::Px(200.0)).height(Dimension::Px(60.0)).boxed();
+fn nested_box(depth: usize, leaf_updates: Option<Rc<Cell<usize>>>) -> aimer_widget::AnyWidget {
+    let mut widget = match leaf_updates {
+        Some(updates) => PlaceLeaf { updates, reads_place: false }.boxed(),
+        None => SizedBox::new().width(Dimension::Px(200.0)).height(Dimension::Px(60.0)).boxed(),
+    };
     for _ in 0..depth {
         widget = SizedBox::new()
             .width(Dimension::Px(200.0))
@@ -538,7 +544,7 @@ impl Widget for HoverList {
                         exit.0.set(exit.0.get() - 1);
                         exit.1.set(exit.1.get() + 1);
                     })
-                    .child(nested_box(self.depth))
+                    .child(nested_box(self.depth, self.leaf_updates.clone()))
                     .boxed()
             })
             .collect::<Vec<_>>();
@@ -579,6 +585,7 @@ fn slide_under_the_pointer(skip: bool, depth: usize) -> (Vec<(i32, usize)>, aime
             hovered: hovered.clone(),
             transitions: transitions.clone(),
             depth,
+            leaf_updates: None,
         },
         HeadlessOptions {
             size: PhysicalSize::new(200, 300),
@@ -636,6 +643,93 @@ fn hover_follows_regions_that_are_left_alone_while_they_slide_under_the_pointer(
     );
     assert!(stats.skips > 0, "no region was left alone, so the scene proves nothing: {stats:?}");
     assert_eq!(without, with, "hover differs when subtrees are left alone; stats {stats:?}");
+}
+
+/// How far the pointer moves between two frames of a glide down the list, in logical pixels.
+const GLIDE_STEP: f32 = 6.0;
+/// How many boxes each region wraps its content in during a glide: seven are too few for a subtree to
+/// be worth a record, and the region on top of them makes eight. What is left alone is then the region
+/// and what is below it, which depends on the pointer, and never what is below it alone.
+const GLIDE_DEPTH: usize = 6;
+
+/// Glides a pointer down a list that does not move, over regions that are big enough to be left alone,
+/// and returns what hover did frame by frame.
+///
+/// Every frame has the pointer in a different place, so a region that read where it is would be a
+/// different walk each time. One that only compared it with itself is the same walk until the pointer
+/// reaches it.
+fn glide_over_the_regions(
+    skip: bool,
+    verify: bool,
+) -> (Vec<(i32, usize)>, aimer_widget::CleanSkipStats, usize) {
+    aimer_widget::set_clean_subtree_skip(skip);
+    aimer_widget::set_clean_skip_verify(verify);
+    aimer_widget::reset_clean_subtree_skip_stats();
+    let (hovered, transitions) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let updates = Rc::new(Cell::new(0));
+    let mut app = AimerApp::start_headless_with(
+        HoverList {
+            controller: ScrollController::new(),
+            hovered: hovered.clone(),
+            transitions: transitions.clone(),
+            depth: GLIDE_DEPTH,
+            leaf_updates: Some(updates.clone()),
+        },
+        HeadlessOptions {
+            size: PhysicalSize::new(200, 300),
+            scale_factor: 1.0,
+        },
+    );
+    for _ in 0..6 {
+        app.render_frame();
+    }
+    let mut trace = vec![(hovered.get(), transitions.get())];
+    aimer_widget::reset_clean_subtree_skip_stats();
+    updates.set(0);
+    let mut y = 5.0;
+    while y < 295.0 {
+        app.send_window_event(WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: PhysicalPosition::new(100.0, y as f64),
+        });
+        app.render_frame();
+        trace.push((hovered.get(), transitions.get()));
+        y += GLIDE_STEP;
+    }
+    (trace, aimer_widget::clean_subtree_skip_stats(), updates.get())
+}
+
+/// A pointer that glides over a list of regions leaves the ones it is not over alone, and hover is
+/// the same as when every frame walks everything.
+#[test]
+fn regions_the_pointer_is_not_over_are_left_alone_while_it_glides_over_the_list() {
+    let (without, _, walked_without) = glide_over_the_regions(false, false);
+    let (with, stats, walked) = glide_over_the_regions(true, false);
+
+    assert!(
+        without.last().expect("a trace").1 > without[0].1 + 4,
+        "the pointer never crossed a region, so the scene proves nothing: {without:?}"
+    );
+    assert_eq!(without, with, "hover differs when subtrees are left alone; stats {stats:?}");
+    // Without the skip every visible region is walked in every frame. With it, only the one or two the
+    // pointer is over, and the ones it just left, are.
+    assert!(
+        walked * 3 < walked_without,
+        "the regions' content was updated {walked} times against {walked_without} when nothing is left alone, so \
+         regions were walked again for a pointer that was not over them; stats {stats:?}"
+    );
+}
+
+/// What leaving the regions alone while the pointer glides would have lost, if anything, is found by
+/// walking each of them and comparing.
+#[test]
+fn nothing_is_lost_by_leaving_regions_alone_while_the_pointer_glides_over_them() {
+    let (_, stats, _) = glide_over_the_regions(true, true);
+    let violations = aimer_widget::clean_skip_violations();
+    aimer_widget::set_clean_skip_verify(false);
+
+    assert!(stats.verified > 0, "verify mode had nothing to check, so this proved nothing: {stats:?}");
+    assert!(violations.is_empty(), "a region was left alone that a walk would have changed: {violations:?}");
 }
 
 /// A leaf that counts its updates and, if it `reads_place`, asks the canvas where

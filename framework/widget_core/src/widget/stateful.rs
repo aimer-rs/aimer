@@ -1380,6 +1380,10 @@ impl StatefulElement {
             }
 
             let child = (live.rebuild_fn)(ctx);
+            // Built from the live state, mutations applied: what the shared flag said was left to
+            // do is done. Left set, the pass over the replaced subtree built it again, and
+            // then again for every level of keyed elements above.
+            live.dirty_source.clear();
             return recover_operation(debug_name, BuildPhase::KeyedState, || {
                 let element = StatefulElement {
                     child: SyncChild(UnsafeCell::new(child)),

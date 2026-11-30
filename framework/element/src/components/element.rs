@@ -97,7 +97,7 @@ pub use state_carry::{
 mod any_element;
 pub use any_element::AnyElement;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) use clean_skip::{note_cursor_read, note_frame_requested};
+pub(crate) use clean_skip::{note_cursor_read, note_frame_requested, note_pointer_region_read};
 pub use event::{
     ElementPath, EventDispatchContext, EventDispatcher, broadcast_event, dispatch_event,
     dispatch_focused_event, focus_is_settling_between_events,
@@ -106,6 +106,9 @@ pub use event::{
 #[cfg(target_arch = "wasm32")]
 #[inline]
 pub(crate) fn note_cursor_read() {}
+#[cfg(target_arch = "wasm32")]
+#[inline]
+pub(crate) fn note_pointer_region_read(_region: (f32, f32, f32, f32)) {}
 #[cfg(not(target_arch = "wasm32"))]
 #[doc(hidden)]
 pub use clean_skip::clean_skip_frame_requesters;
@@ -135,7 +138,18 @@ static RETAINED_RENDER_STRUCTURE_GENERATION: AtomicU64 = AtomicU64::new(0);
 /// Local paint invalidations kept for elements that have not been drawn yet.
 const MAX_PENDING_LOCAL_PAINT_INVALIDATIONS: usize = 1 << 16;
 
+/// How many insertions into the pending paint sets the log of them keeps (see `PendingLog`).
+#[cfg(not(test))]
+pub(crate) const PENDING_LOG_CAPACITY: usize = 1 << 14;
+#[cfg(test)]
+pub(crate) const PENDING_LOG_CAPACITY: usize = 64;
+
 static REBUILD_INVALIDATION_GENERATION: AtomicU64 = AtomicU64::new(0);
+/// Advances whenever something may have changed paint without naming an element: an invalidation
+/// with no owner, an opaque producer, a full repaint. What names an element is pending until that
+/// element is drawn (see `PendingLog`), which is how a retained subtree learns it was touched; this
+/// counts what that cannot tell it.
+static UNTRACKED_PAINT_GENERATION: AtomicU64 = AtomicU64::new(0);
 static LAYOUT_INVALIDATION_GENERATION: AtomicU64 = AtomicU64::new(0);
 /// Advances with every layout invalidation except an extent correction; see
 /// [`text_layout_epoch`].
@@ -231,11 +245,8 @@ aimer_tls::thread_local! {
     /// Visual event changes invalidate one element's retained list for the
     /// next collection, then are consumed without dirtying later frames.
     static EVENT_PAINT_INVALIDATIONS: RefCell<HashSet<ElementId>> = RefCell::new(HashSet::new());
-    /// Advances whenever an element may have been added to either set above, or one was replaced.
-    /// Taking an element out does not advance it: what is worked out from the sets (see
-    /// `DirtyNodes`) can then name an element that is no longer pending, which makes a walk that
-    /// was not needed and never leaves a stale one alone.
-    static PENDING_PAINT_INSERTIONS: Cell<u64> = const { Cell::new(0) };
+    /// What was added to either set above, and what was taken out of them, in order; see `DirtyNodes`.
+    static PENDING_LOG: RefCell<PendingLog> = const { RefCell::new(PendingLog::new()) };
     /// Damage accumulated by retained paint owners during the current frame.
     /// The target is thread-local because widget trees and their canvases are
     /// single-threaded; the finished [`DamageSet`] is copied into the frame
@@ -292,6 +303,11 @@ pub struct ElementNodeMap {
     nodes: HashMap<ElementId, RenderNodeId, IdBuildHasher>,
     /// Allocated on the first question: a map nobody asks about costs nothing.
     recent: std::cell::OnceCell<Box<[Cell<Option<(ElementId, RenderNodeId)>>]>>,
+    /// The nodes that have a pending paint invalidation at or below them, kept for as long as this
+    /// map is the window's: a frame's scope is made again for each draw, and thousands of
+    /// invalidations that are not drawn stand through all of them. See [`clean_skip::DirtyNodes`].
+    /// A map belongs to one render tree.
+    dirty: RefCell<clean_skip::DirtyNodes>,
 }
 
 impl ElementNodeMap {
@@ -305,6 +321,8 @@ impl ElementNodeMap {
         if let Some(recent) = self.recent.get_mut() {
             recent[Self::slot(element)].set(None);
         }
+        // What was worked out from the mapping is not worked out from this one.
+        *self.dirty.get_mut() = clean_skip::DirtyNodes::default();
         self.nodes.insert(element, node)
     }
 
@@ -334,6 +352,12 @@ impl ElementNodeMap {
         self.get(element).is_some()
     }
 
+    /// The nodes with a pending paint invalidation at or below them, for the scopes of this map.
+    #[inline]
+    pub(crate) fn dirty_nodes(&self) -> &RefCell<clean_skip::DirtyNodes> {
+        &self.dirty
+    }
+
     #[inline(never)]
     fn get_by_hash(
         &self,
@@ -359,6 +383,7 @@ impl Default for ElementNodeMap {
         Self {
             nodes: HashMap::default(),
             recent: std::cell::OnceCell::new(),
+            dirty: RefCell::default(),
         }
     }
 }
@@ -368,6 +393,7 @@ impl FromIterator<(ElementId, RenderNodeId)> for ElementNodeMap {
         Self {
             nodes: entries.into_iter().collect(),
             recent: std::cell::OnceCell::new(),
+            dirty: RefCell::default(),
         }
     }
 }
@@ -401,9 +427,6 @@ pub(crate) struct V2RenderScope {
     /// cannot go stale. An element without a node is not remembered.
     last_element_node: Cell<Option<(ElementId, RenderNodeId)>>,
     prepared_root: Cell<Option<ElementId>>,
-    /// The nodes with a pending paint invalidation at or below them, worked out once for the scope
-    /// and again only when it can have changed; see [`clean_skip`].
-    pub(crate) dirty: RefCell<clean_skip::DirtyNodes>,
 }
 
 impl std::ops::Deref for V2RenderContext {
@@ -469,7 +492,6 @@ pub fn with_v2_render_tree_context<R>(
                 element_nodes,
                 last_element_node: Cell::new(None),
                 prepared_root: Cell::new(prepared_root),
-                dirty: RefCell::default(),
             })));
     });
     let _guard = V2RenderContextGuard;
@@ -576,7 +598,8 @@ impl WindowPaintState {
                 &mut self.event_invalidations,
             )
         });
-        note_pending_paint_insertion();
+        // The sets were swapped whole, so the log says nothing about them.
+        reset_pending_log();
         crate::element_invalidation::swap_pending(&mut self.queue);
     }
 
@@ -593,7 +616,8 @@ impl WindowPaintState {
                 .borrow_mut()
                 .extend(self.event_invalidations.drain());
         });
-        note_pending_paint_insertion();
+        // Absorbed whole, and not through the insertions the log is made of.
+        reset_pending_log();
         full |= crate::element_invalidation::absorb_pending(&mut self.queue);
         self.frame_damage = None;
         self.damage_owners.clear();
@@ -652,7 +676,11 @@ pub fn take_paint_frame_damage(width: u32, height: u32) -> DamageSet {
     let damage = FRAME_PAINT_DAMAGE
         .with(|damage| damage.borrow_mut().take())
         .unwrap_or_else(|| DamageSet::full(width, height));
-    EVENT_PAINT_INVALIDATIONS.with(|invalidations| invalidations.borrow_mut().clear());
+    EVENT_PAINT_INVALIDATIONS.with(|invalidations| {
+        for element in invalidations.borrow_mut().drain() {
+            log_pending(element, false);
+        }
+    });
     damage
 }
 
@@ -706,10 +734,10 @@ fn current_event_frame() -> Option<u64> {
 
 fn record_local_paint_invalidation_path(path: &[ElementId]) {
     if let Some(element) = path.last().copied() {
-        PAINT_INVALIDATED_LOCAL_ELEMENTS.with(|elements| {
-            elements.borrow_mut().insert(element);
-        });
-        note_pending_paint_insertion();
+        let added = PAINT_INVALIDATED_LOCAL_ELEMENTS.with(|elements| elements.borrow_mut().insert(element));
+        if added {
+            log_pending(element, true);
+        }
     }
 }
 
@@ -724,6 +752,9 @@ fn queue_element_invalidation_for(
     change: ElementChangeKind,
     damage_hint: Option<DamageRect>,
 ) {
+    if element_id.is_none() {
+        UNTRACKED_PAINT_GENERATION.fetch_add(1, Ordering::Release);
+    }
     let revisions = current_element_invalidation_revisions();
     let queued_during_frame = FRAME_PAINT_DAMAGE.with(|damage| damage.borrow().is_some());
     crate::element_invalidation::enqueue(
@@ -792,7 +823,11 @@ fn mark_paint_invalidations_unknown() {
 pub fn take_local_paint_invalidated(element: ElementId) -> bool {
     PAINT_INVALIDATED_LOCAL_ELEMENTS.with(|elements| {
         let mut elements = elements.borrow_mut();
-        !elements.is_empty() && elements.remove(&element)
+        let removed = !elements.is_empty() && elements.remove(&element);
+        if removed {
+            log_pending(element, false);
+        }
+        removed
     })
 }
 
@@ -805,10 +840,12 @@ pub(crate) fn mark_paint_element_invalidated(element: ElementId) {
         // is bounded rather than trusted to drain.
         if elements.len() >= MAX_PENDING_LOCAL_PAINT_INVALIDATIONS {
             elements.clear();
+            reset_pending_log();
         }
-        elements.insert(element);
+        if elements.insert(element) {
+            log_pending(element, true);
+        }
     });
-    note_pending_paint_insertion();
 }
 
 /// Marks the retained paint of every element in `elements` as stale until it is resolved.
@@ -825,19 +862,22 @@ pub(crate) fn mark_paint_elements_invalidated(elements: &[ElementId]) {
         for element in elements {
             if set.len() >= MAX_PENDING_LOCAL_PAINT_INVALIDATIONS {
                 set.clear();
+                reset_pending_log();
             }
-            set.insert(*element);
+            if set.insert(*element) {
+                log_pending(*element, true);
+            }
         }
     });
-    note_pending_paint_insertion();
 }
 
 #[inline]
 pub(crate) fn mark_event_paint_invalidated(element: ElementId) {
     EVENT_PAINT_INVALIDATIONS.with(|invalidations| {
-        invalidations.borrow_mut().insert(element);
+        if invalidations.borrow_mut().insert(element) {
+            log_pending(element, true);
+        }
     });
-    note_pending_paint_insertion();
 }
 
 #[inline]
@@ -847,7 +887,11 @@ pub fn take_event_paint_invalidated(element: ElementId) -> bool {
         let mut invalidations = invalidations.borrow_mut();
         // Asked of every element every frame, and almost always empty: hashing
         // the element only to find that out is the whole cost.
-        !invalidations.is_empty() && invalidations.remove(&element)
+        let removed = !invalidations.is_empty() && invalidations.remove(&element);
+        if removed {
+            log_pending(element, false);
+        }
+        removed
     })
 }
 
@@ -1127,16 +1171,74 @@ pub(crate) fn draw_depth_is_zero() -> bool {
     DRAW_DEPTH.with(|depth| depth.get() == 0)
 }
 
-/// Says that the sets of pending paint invalidations may have gained an element.
-#[inline]
-fn note_pending_paint_insertion() {
-    PENDING_PAINT_INSERTIONS.with(|count| count.set(count.get().wrapping_add(1)));
+/// What was done to the sets of pending paint invalidations, oldest first: an element added to one,
+/// or taken out of one.
+///
+/// An element stays pending until its paint is resolved, and a row that is not drawn is never asked,
+/// so thousands can stay pending while a few are added and resolved each frame. A consumer that works
+/// something out from the sets reads what happened since it last looked instead of all that is
+/// pending. Positions only grow: `base` is the position of `entries[0]`.
+pub(crate) struct PendingLog {
+    base: u64,
+    entries: Vec<(ElementId, bool)>,
 }
 
-/// How many times the sets of pending paint invalidations may have gained an element.
+impl PendingLog {
+    const fn new() -> Self {
+        Self {
+            base: 0,
+            entries: Vec::new(),
+        }
+    }
+
+    fn end(&self) -> u64 {
+        self.base + self.entries.len() as u64
+    }
+}
+
+/// Records that `element` was added to a pending set (`added`), or taken out of one.
 #[inline]
-pub(crate) fn pending_paint_insertions() -> u64 {
-    PENDING_PAINT_INSERTIONS.with(Cell::get)
+fn log_pending(element: ElementId, added: bool) {
+    PENDING_LOG.with(|log| {
+        let mut log = log.borrow_mut();
+        if log.entries.len() >= PENDING_LOG_CAPACITY {
+            // The oldest half goes; whoever has not read it is told to start over.
+            let dropped = PENDING_LOG_CAPACITY / 2;
+            log.entries.drain(..dropped);
+            log.base += dropped as u64;
+        }
+        log.entries.push((element, added));
+    });
+}
+
+/// Forgets what the log holds, for sets that changed in a way it does not describe: every reader is
+/// then behind it, and starts over.
+fn reset_pending_log() {
+    PENDING_LOG.with(|log| {
+        let mut log = log.borrow_mut();
+        log.base = log.end();
+        log.entries.clear();
+    });
+}
+
+/// The position after the last element logged.
+#[inline]
+pub(crate) fn pending_log_end() -> u64 {
+    PENDING_LOG.with(|log| log.borrow().end())
+}
+
+/// Calls `visit(element, added)` for each change since position `cursor`, and returns the position
+/// to ask from next time. `None` when the log no longer reaches back to `cursor`: what happened
+/// since is only known from the sets themselves.
+pub(crate) fn pending_logged_since(cursor: u64, mut visit: impl FnMut(ElementId, bool)) -> Option<u64> {
+    PENDING_LOG.with(|log| {
+        let log = log.borrow();
+        let start = usize::try_from(cursor.checked_sub(log.base)?).ok()?;
+        for (id, added) in log.entries.get(start..)? {
+            visit(*id, *added);
+        }
+        Some(log.end())
+    })
 }
 
 /// Whether any element's paint was invalidated and has not yet been resolved.
@@ -2365,6 +2467,13 @@ fn advance_layout_generation_only() {
         })
         .expect("exhausted all layout invalidation generations");
     queue_element_invalidation(None, ElementChangeKind::Layout);
+}
+
+/// How many times paint may have changed without an element being named for it; see
+/// `UNTRACKED_PAINT_GENERATION`.
+#[inline]
+pub(crate) fn untracked_paint_generation() -> u64 {
+    UNTRACKED_PAINT_GENERATION.load(Ordering::Acquire)
 }
 
 /// Returns the generation of the most recent rebuild invalidation.

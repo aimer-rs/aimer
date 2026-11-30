@@ -102,6 +102,10 @@ struct ContextKey {
 struct Reads {
     /// The pointer position was asked for.
     cursor: bool,
+    /// What the pointer was only compared with: the smallest rectangle that holds every region read
+    /// (see `BuildContext::cursor_pos_in`), as the bits of `[left, top, right, bottom]`. A pointer
+    /// outside it is outside all of them, and tells nothing apart.
+    region: Option<[u32; 4]>,
     /// The canvas transform was asked for.
     transform: bool,
     /// The visible window of an element was asked for, to leave rows that are
@@ -111,7 +115,7 @@ struct Reads {
 
 impl Reads {
     #[cfg(test)]
-    const NONE: Self = Self { cursor: false, transform: false, window: false };
+    const NONE: Self = Self { cursor: false, region: None, transform: false, window: false };
 }
 
 /// What a subtree can tell of the visible rectangle it is given, as bits.
@@ -199,6 +203,12 @@ impl ContextKey {
                 miss("differs: pointer");
                 return false;
             }
+        } else if let Some(region) = reads.region {
+            let cursor = ctx.cursor_pos_unobserved();
+            if !same_for_the_regions(region, self.cursor, [cursor.x.to_bits(), cursor.y.to_bits()]) {
+                miss("differs: pointer in a region it was compared with");
+                return false;
+            }
         }
         if reads.transform && self.transform != Some(ctx.canvas.get_transform_unobserved()) {
             miss("differs: canvas transform");
@@ -213,7 +223,11 @@ impl ContextKey {
         let position = ctx.parent_pos();
         // Asked of the field directly so that building a key is not itself a
         // read: it would make every subtree look like it depends on the pointer.
-        let cursor = if reads.cursor { ctx.cursor_pos_unobserved() } else { Vec2d::default() };
+        let cursor = if reads.cursor || reads.region.is_some() {
+            ctx.cursor_pos_unobserved()
+        } else {
+            Vec2d::default()
+        };
         let constraint = ctx.box_constraint;
         Self {
             size: [ctx.parent_size.width.to_bits(), ctx.parent_size.height.to_bits()],
@@ -264,6 +278,15 @@ fn context_hash(ctx: &BuildContext, reads: Reads) -> u64 {
         let cursor = ctx.cursor_pos_unobserved();
         mix(cursor.x.to_bits());
         mix(cursor.y.to_bits());
+    } else if let Some(region) = reads.region {
+        // Where the pointer is only matters while it is inside what it was compared with.
+        let cursor = ctx.cursor_pos_unobserved();
+        let inside = inside_bits(region, [cursor.x.to_bits(), cursor.y.to_bits()]);
+        mix(u32::from(inside));
+        if inside {
+            mix(cursor.x.to_bits());
+            mix(cursor.y.to_bits());
+        }
     }
     if reads.transform {
         let transform = ctx.canvas.get_transform_unobserved();
@@ -271,6 +294,71 @@ fn context_hash(ctx: &BuildContext, reads: Reads) -> u64 {
         mix(transform.cols[2][1].to_bits());
     }
     hash
+}
+
+/// Whether a pointer is inside `region`, edges included, as a rectangle that holds every region is
+/// compared with it.
+#[inline]
+fn inside_bits(region: [u32; 4], pointer: [u32; 2]) -> bool {
+    let [left, top, right, bottom] = region.map(f32::from_bits);
+    let [x, y] = pointer.map(f32::from_bits);
+    left <= x && x <= right && top <= y && y <= bottom
+}
+
+/// Whether a pointer at `before` and one at `now` are the same to a subtree that only compared it with
+/// `region`: the same place, or outside it both times.
+#[inline]
+fn same_for_the_regions(region: [u32; 4], before: [u32; 2], now: [u32; 2]) -> bool {
+    before == now || (!inside_bits(region, before) && !inside_bits(region, now))
+}
+
+aimer_tls::thread_local! {
+    /// The regions the pointer was compared with since the full traversal began, in order, and how many
+    /// reads there were in all. A subtree's regions are what was added while it was walked.
+    static REGIONS: RefCell<Vec<[f32; 4]>> = const { RefCell::new(Vec::new()) };
+    static REGION_LEN: Cell<usize> = const { Cell::new(0) };
+    static REGION_READS: Cell<u64> = const { Cell::new(0) };
+    /// A region read was not kept, or could not be: what read it must count as reading the pointer.
+    static REGION_OVERFLOW: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Starts a traversal's log of regions the pointer was compared with.
+pub(crate) fn begin_pointer_regions() {
+    REGIONS.with(|regions| regions.borrow_mut().clear());
+    REGION_LEN.with(|len| len.set(0));
+    REGION_OVERFLOW.with(|overflow| overflow.set(false));
+}
+
+/// Records that the pointer was compared with `region`, `(x, y, width, height)`, and nothing else
+/// was asked of it.
+pub(crate) fn note_pointer_region_read(region: (f32, f32, f32, f32)) {
+    let (x, y, width, height) = region;
+    note_region_rectangle([x, y, x + width, y + height]);
+}
+
+/// [`note_pointer_region_read`] for the rectangle as `[left, top, right, bottom]`, which is how a
+/// record holds it: turned into a width and back, an edge can move by a rounding.
+fn note_region_rectangle(rectangle: [f32; 4]) {
+    REGION_READS.with(|reads| reads.set(reads.get() + 1));
+    if !rectangle.iter().all(|edge| edge.is_finite()) || REGION_LEN.with(Cell::get) >= REGION_LOG_CAPACITY {
+        REGION_OVERFLOW.with(|overflow| overflow.set(true));
+        return;
+    }
+    REGIONS.with(|regions| regions.borrow_mut().push(rectangle));
+    REGION_LEN.with(|len| len.set(len.get() + 1));
+}
+
+/// What the pointer was compared with since the log held `start` regions, as one rectangle.
+fn regions_since(start: usize) -> Option<[u32; 4]> {
+    REGIONS.with(|regions| {
+        let regions = regions.borrow();
+        let mut held = regions.get(start..)?.iter();
+        let first = *held.next()?;
+        let union = held.fold(first, |union, next| {
+            [union[0].min(next[0]), union[1].min(next[1]), union[2].max(next[2]), union[3].max(next[3])]
+        });
+        Some(union.map(f32::to_bits))
+    })
 }
 
 /// What the retained tree shows of a subtree's root, for the inputs a walk reads
@@ -314,7 +402,7 @@ impl TreeKey {
                 }
                 other => other,
             },
-            world: if reads.cursor || !relative { world_bounds(element) } else { None },
+            world: if reads.cursor || reads.region.is_some() || !relative { world_bounds(element) } else { None },
         }
     }
 
@@ -367,6 +455,11 @@ struct Record {
     tree: u64,
     layout: u64,
     rebuild: u64,
+    /// `unscoped_element_tree_generation` and `untracked_paint_generation` when the record was
+    /// made: a record whose `tree` or `rebuild` has moved is still the same walk if neither of
+    /// these did, because every change since named the elements it touched (see [`try_skip`]).
+    unscoped: u64,
+    untracked: u64,
     /// How many elements the walk visited, so a skip can count them.
     visits: u64,
     key: ContextKey,
@@ -395,6 +488,9 @@ pub(crate) struct Entry {
     impure: u64,
     tree: u64,
     cursor: u64,
+    /// How many region reads there had been, and how many the log held.
+    regions: u64,
+    region_start: usize,
     transform: u64,
     window: u64,
 }
@@ -601,6 +697,8 @@ pub(crate) fn enter() -> Entry {
         impure: IMPURE.with(Cell::get),
         tree: element_tree_generation(),
         cursor: CURSOR_READS.with(Cell::get),
+        regions: REGION_READS.with(Cell::get),
+        region_start: REGION_LEN.with(Cell::get),
         transform: aimer_canvas::transform_reads(),
         window: WINDOW_READS.with(Cell::get),
     }
@@ -648,7 +746,8 @@ fn invalidated_within(root: ElementId) -> bool {
         return true;
     };
     scope
-        .dirty
+        .element_nodes
+        .dirty_nodes()
         .borrow_mut()
         .holds(&scope, root_node)
 }
@@ -660,51 +759,133 @@ fn invalidated_within(root: ElementId) -> bool {
 /// elements pending, so the walk of a frame did that for most of its elements. The ancestors of every
 /// pending element are collected once instead, and a question is one lookup.
 ///
-/// What is collected stands while nothing it was made from changed: the pending sets only gain elements
-/// where [`pending_paint_insertions`] counts it, and the tree's parents only change where its topology
-/// revision does. The mapping of elements to nodes cannot change within a scope, which owns this.
-/// An element taken out of the sets is not noticed: the answer can then be "invalidated" for a subtree
-/// that no longer is, which is walked and not skipped. That is the safe side of being wrong.
+/// What is kept stands while nothing it was made from changed, and follows what happened to the
+/// pending sets: [`pending_logged_since`] reads each element added or taken out, and the tree's
+/// parents only change where its topology revision does. It is collected in full again when the
+/// topology moved, when the log no longer reaches back, or when what the log says does not fit what
+/// is kept. The mapping of elements to nodes cannot change while the map that owns this is the same.
+///
+/// Every node holds how many pending elements are at it and how many of its children have any below
+/// them, so it is clean exactly when that is zero, and a change is passed up to the parent only where
+/// a node becomes dirty or clean. Rows that are not drawn stay pending, so thousands of
+/// invalidations stand through every frame while a hover adds and resolves a handful: their
+/// ancestors are dirty already, and what a change costs is the levels it has to cross to find that
+/// out, not all that is pending.
 #[derive(Default)]
 pub(crate) struct DirtyNodes {
-    /// What the set was collected under: the insertions into the pending sets, and the topology of the
-    /// tree. `None` before it was collected.
-    made_for: Option<(u64, u64)>,
-    nodes: HashSet<RenderNodeId, IdBuildHasher>,
+    /// The topology of the tree the counts were made under. `None` before they were made.
+    topology: Option<u64>,
+    /// How much of the log of changes the counts include.
+    cursor: u64,
+    counts: HashMap<RenderNodeId, u32, IdBuildHasher>,
+    /// How many pending elements have no node, so are counted nowhere above: all that is known of
+    /// them is that something was rebuilt somewhere.
+    unplaced: u32,
 }
 
 impl DirtyNodes {
     /// Whether a pending invalidation is at or below `node`.
     fn holds(&mut self, scope: &V2RenderScope, node: RenderNodeId) -> bool {
-        let stamp = (pending_paint_insertions(), scope.tree.topology_revision());
-        if self.made_for != Some(stamp) {
-            self.collect(scope);
-            self.made_for = Some(stamp);
+        self.refresh(scope);
+        self.counts.contains_key(&node)
+    }
+
+    /// Whether an element is pending that has no node, and so cannot say what is above it.
+    fn has_unplaced(&mut self, scope: &V2RenderScope) -> bool {
+        self.refresh(scope);
+        self.unplaced > 0
+    }
+
+    /// Brings the counts up to what the pending sets hold now.
+    fn refresh(&mut self, scope: &V2RenderScope) {
+        let topology = scope.tree.topology_revision();
+        let mut current = self.topology == Some(topology);
+        if current && pending_log_end() != self.cursor {
+            let mut fits = true;
+            let read = pending_logged_since(self.cursor, |pending, added| {
+                fits = fits && self.apply(scope, pending, added);
+            });
+            match read {
+                Some(cursor) if fits => self.cursor = cursor,
+                _ => current = false,
+            }
         }
-        self.nodes.contains(&node)
+        if !current {
+            self.collect(scope);
+            self.topology = Some(topology);
+        }
+    }
+
+    /// Counts `pending` in, or out, at its node and above it. `false` when taking it out finds nothing
+    /// counted there, which the counts cannot be trusted after.
+    fn apply(&mut self, scope: &V2RenderScope, pending: ElementId, added: bool) -> bool {
+        #[cfg(test)]
+        PENDING_VISITS.with(|visits| visits.set(visits.get() + 1));
+        let Some(mut node) = scope.node_for_element(pending) else {
+            // No retained paint to be stale, and no place in the tree to flag above it.
+            if added {
+                self.unplaced += 1;
+                return true;
+            }
+            return match self.unplaced.checked_sub(1) {
+                Some(rest) => {
+                    self.unplaced = rest;
+                    true
+                }
+                None => false,
+            };
+        };
+        loop {
+            if added {
+                let count = self.counts.entry(node).or_insert(0);
+                *count += 1;
+                // Not the first below this node: what is above it counts this node already.
+                if *count > 1 {
+                    return true;
+                }
+            } else {
+                let Some(count) = self.counts.get_mut(&node) else {
+                    return false;
+                };
+                *count -= 1;
+                if *count > 0 {
+                    return true;
+                }
+                self.counts.remove(&node);
+            }
+            match scope.tree.parent_of(node) {
+                Ok(Some(parent)) => node = parent,
+                _ => return true,
+            }
+        }
     }
 
     fn collect(&mut self, scope: &V2RenderScope) {
-        self.nodes.clear();
-        let nodes = &mut self.nodes;
+        self.counts.clear();
+        self.unplaced = 0;
+        // Taken before the sets are read: what is logged from here on is read next time.
+        self.cursor = pending_log_end();
         any_pending_paint_invalidation(|pending| {
-            #[cfg(test)]
-            PENDING_VISITS.with(|visits| visits.set(visits.get() + 1));
-            // An invalidated element without a node has no retained paint to be stale.
-            let Some(mut node) = scope.node_for_element(pending) else {
-                return false;
-            };
-            // Up to the first node that is held already: everything above it is too.
-            while nodes.insert(node) {
-                match scope.tree.parent_of(node) {
-                    Ok(Some(parent)) => node = parent,
-                    _ => break,
-                }
-            }
+            self.apply(scope, pending, true);
             false
         });
     }
 }
+
+/// Whether a pending paint invalidation names an element that has no node in the retained tree.
+/// With no tree to ask, one is assumed.
+fn pending_without_a_node() -> bool {
+    let Some(scope) = current_v2_render_context() else {
+        return true;
+    };
+    scope.element_nodes.dirty_nodes().borrow_mut().has_unplaced(&scope)
+}
+
+/// How many region reads one traversal keeps; see `cursor_pos_in`.
+#[cfg(not(test))]
+pub(crate) const REGION_LOG_CAPACITY: usize = 1 << 14;
+#[cfg(test)]
+pub(crate) const REGION_LOG_CAPACITY: usize = 8;
 
 /// The retained tree's geometry revision, or zero when none is active.
 #[inline]
@@ -742,9 +923,30 @@ pub(crate) fn try_skip(element: ElementId, ctx: &BuildContext) -> Decision {
             miss("skip: the slot holds another element");
             return None;
         }
-        if (record.tree, record.layout, record.rebuild) != generations {
-            miss("skip: a generation moved");
+        if record.layout != generations.1 {
+            miss("skip: the layout generation moved");
             return None;
+        }
+        if (record.tree, record.rebuild) != (generations.0, generations.2) {
+            // The tree and rebuild generations move for every rebuild anywhere, so one row's hover
+            // used to retire the record of every subtree on the page. A rebuild that named the
+            // element it touched, and replaced a subtree it can place, left everything else as it
+            // was: those elements are pending until drawn, so a subtree that holds one is found by
+            // `invalidated_within` below. What cannot be told that way retires the record as before.
+            if record.unscoped != unscoped_element_tree_generation() {
+                miss("skip: the tree changed in a way no subtree describes");
+                return None;
+            }
+            if record.untracked != untracked_paint_generation() {
+                miss("skip: paint changed without naming an element");
+                return None;
+            }
+            if pending_without_a_node() {
+                miss("skip: a rebuilt element has no node to place it by");
+                return None;
+            }
+            record.tree = generations.0;
+            record.rebuild = generations.2;
         }
         if let Some(reason) = frame_blocker() {
             miss(reason);
@@ -799,6 +1001,9 @@ pub(crate) fn try_skip(element: ElementId, ctx: &BuildContext) -> Decision {
     // one that does not need them.
     if reads.cursor {
         note_cursor_read();
+    }
+    if let Some(region) = reads.region {
+        note_region_rectangle(region.map(f32::from_bits));
     }
     if reads.transform {
         aimer_canvas::note_transform_read();
@@ -1002,8 +1207,13 @@ pub(crate) fn leave(element: ElementId, ctx: &BuildContext, entry: Entry) {
         miss("record: the tree changed during the walk");
         return;
     }
+    // What was only compared with a region is what the log gained; if it could not keep all of it, the
+    // subtree read the pointer itself.
+    let compared = REGION_READS.with(Cell::get) != entry.regions;
+    let lost = compared && REGION_OVERFLOW.with(Cell::get);
     let reads = Reads {
-        cursor: CURSOR_READS.with(Cell::get) != entry.cursor,
+        cursor: CURSOR_READS.with(Cell::get) != entry.cursor || lost,
+        region: if compared && !lost { regions_since(entry.region_start) } else { None },
         // With position independence off, every subtree counts as having read it.
         transform: aimer_canvas::transform_reads() != entry.transform
             || !RELATIVE_WINDOW.with(Cell::get),
@@ -1045,6 +1255,8 @@ pub(crate) fn leave(element: ElementId, ctx: &BuildContext, entry: Entry) {
             tree: element_tree_generation(),
             layout: layout_invalidation_generation(),
             rebuild: rebuild_invalidation_generation(),
+            unscoped: unscoped_element_tree_generation(),
+            untracked: untracked_paint_generation(),
             visits,
             key,
             tree_key,

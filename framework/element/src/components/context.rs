@@ -289,6 +289,20 @@ impl<'a> BuildContext<'a> {
         self.cursor_pos
     }
 
+    /// The pointer position, for a caller that compares it with `region` and does nothing else with it.
+    ///
+    /// `region` is `(x, y, width, height)` in the same coordinates as [`cursor_pos`](Self::cursor_pos),
+    /// and the comparison is whether the pointer is inside it, edges included. That is a promise the
+    /// walk of a subtree can use: a pointer that is outside the region before and after a move gives
+    /// the caller the same answer, so a subtree that only read it this way is the same walk for both,
+    /// where one that read [`cursor_pos`](Self::cursor_pos) is a different walk for every position.
+    /// A hover region is the case: while the pointer glides over a list, only the rows it crosses differ.
+    #[inline]
+    pub fn cursor_pos_in(&self, region: (f32, f32, f32, f32)) -> Vec2d {
+        crate::components::element::note_pointer_region_read(region);
+        self.cursor_pos
+    }
+
     /// The pointer position, without counting as a read of it. For the framework's
     /// own bookkeeping, which must not make a subtree look pointer-dependent.
     #[doc(hidden)]

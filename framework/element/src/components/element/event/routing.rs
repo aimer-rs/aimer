@@ -346,6 +346,8 @@ impl EventDispatcher {
             patches.push((start, check.pointers));
         }
 
+        self.patched_ranges.clear();
+        self.patched_ranges.extend(outermost.iter().copied());
         for (start, pointers) in patches {
             for (offset, pointer) in pointers.into_iter().enumerate() {
                 self.indexed_elements[start + offset].element = pointer;
@@ -353,6 +355,130 @@ impl EventDispatcher {
         }
         self.scoped_cursor = scoped_rebuild_cursor();
         self.indexed_tree_generation = element_tree_generation();
+        true
+    }
+}
+
+/// One element a build of the event tree registers, found by walking a replaced subtree.
+struct Registration<'a> {
+    element: &'a dyn Element,
+    id: ElementId,
+    /// The closest registered ancestor within the walk, as a position in the list of registrations.
+    parent: Option<usize>,
+    /// The registrations below this one, itself included.
+    size: usize,
+}
+
+/// Lists what [`build_indexed_event_tree`] would register below `element`, in the order it would
+/// register it. `None` where it could not say, that is where the build itself would not hold.
+fn collect_registrations<'a>(
+    element: &'a dyn Element,
+    parent: Option<usize>,
+    path_indices: &HashMap<ElementId, usize>,
+    out: &mut Vec<Registration<'a>>,
+) -> Option<()> {
+    let role = element.event_tree_role();
+    let mut parent = parent;
+    let own = if matches!(
+        role,
+        EventTreeRole::IndexedTarget | EventTreeRole::IndexedHitTestBoundary
+    ) {
+        let id = element.element_id().filter(|id| path_indices.contains_key(id))?;
+        out.push(Registration {
+            element,
+            id,
+            parent,
+            size: 1,
+        });
+        parent = Some(out.len() - 1);
+        Some(out.len() - 1)
+    } else {
+        None
+    };
+    let mut complete = Some(());
+    element.event_children(&mut |child| {
+        if complete.is_some() {
+            complete = collect_registrations(child, parent, path_indices, out);
+        }
+    });
+    complete?;
+    if let Some(own) = own {
+        out[own].size = out.len() - own;
+    }
+    Some(())
+}
+
+impl EventDispatcher {
+    /// Keeps the event tree after a path patch, where it is what a build would make.
+    ///
+    /// A patch refreshes subtrees that were replaced by ones of the same shape, and a replacement
+    /// keeps the identity of every element. The event tree stores identities, links between them
+    /// and bounds, so it holds as long as each replaced subtree registers the same targets, in the
+    /// same order and below the same parents; only the bounds are read again. Anything else, a role
+    /// that changed or an event child that is no longer there, is a change the tree does not
+    /// describe, and `false` says it has to be built again. Nothing is changed in that case.
+    pub(super) fn patch_event_tree(&mut self) -> bool {
+        if self.event_tree_stale || self.patched_ranges.is_empty() {
+            return false;
+        }
+        let ranges = self.patched_ranges.clone();
+        let mut updates: Vec<(EventTargetId, &dyn Element)> = Vec::new();
+        for (start, end) in ranges {
+            // SAFETY: the path patch refreshed every pointer in the range just now, so each one
+            // is the element that stands there in the tree.
+            let root: &dyn Element = unsafe { &*self.indexed_elements[start].element };
+            let mut registrations = Vec::new();
+            if collect_registrations(root, None, &self.path_indices, &mut registrations).is_none() {
+                return false;
+            }
+
+            // What was registered below `root` before: every element of the range that has a target.
+            let mut before = 0usize;
+            for position in start..end {
+                // SAFETY: as above, for the whole range.
+                let element: &dyn Element = unsafe { &*self.indexed_elements[position].element };
+                if element
+                    .element_id()
+                    .is_some_and(|id| self.event_target_by_element.contains_key(&id))
+                {
+                    before += 1;
+                }
+            }
+            if before != registrations.len() {
+                return false;
+            }
+
+            // Each registration must stand where its target stands: in a run, in order, with the
+            // parent and the extent the tree recorded.
+            let mut first = None;
+            for (position, registration) in registrations.iter().enumerate() {
+                let Some(&target) = self.event_target_by_element.get(&registration.id) else {
+                    return false;
+                };
+                let first = *first.get_or_insert(target.index());
+                if target.index() != first + position {
+                    return false;
+                }
+                let Some(entry) = self.event_tree.get(target) else {
+                    return false;
+                };
+                if let Some(parent) = registration.parent {
+                    let parent_target = EventTargetId::from_index(first + parent);
+                    if entry.parent() != Some(parent_target) {
+                        return false;
+                    }
+                }
+                if entry.subtree_range(target).end != target.index() + registration.size {
+                    return false;
+                }
+                updates.push((target, registration.element));
+            }
+        }
+        for (target, element) in updates {
+            let bounds = bounds_from_element(element);
+            self.event_tree.update_bounds(target, bounds);
+        }
+        self.event_tree_work.1 += 1;
         true
     }
 }

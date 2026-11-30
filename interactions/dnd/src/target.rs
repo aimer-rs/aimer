@@ -424,6 +424,14 @@ impl<T: 'static> LayoutElement for RawDragTarget<T> {
 }
 
 impl<T: 'static> Drawable for RawDragTarget<T> {
+    // `update` saves the child's bounds from the canvas transform and the child's size, then
+    // forwards, as `RawMouseRegion` does. The transform it reads is part of the subtree's key, so an
+    // identical key means the same bounds.
+    #[inline]
+    fn reusable_walk(&self) -> bool {
+        true
+    }
+
     fn can_paint(&self, _ctx: &BuildContext) -> bool {
         true
     }
@@ -504,6 +512,23 @@ mod tests {
         };
 
         assert_eq!(target.event_tree_role(), EventTreeRole::IndexedTarget);
+    }
+
+    /// See `drop_zone_promises_a_repeatable_walk`: the same `update`.
+    #[test]
+    fn drag_target_promises_a_repeatable_walk() {
+        let target = RawDragTarget::<u32> {
+            child: TestElement.boxed(),
+            logic: Rc::new(TargetLogic {
+                id: 1,
+                will_accept: None,
+                on_accept: None,
+                updater: StateUpdater::empty(),
+            }),
+            bounds: InteractionBounds::new(),
+        };
+
+        assert!(target.reusable_walk());
     }
 
     #[test]

@@ -299,6 +299,19 @@ impl<E: Element> RawMouseRegion<E> {
         }
     }
 
+    /// The pointer, for the one thing hover does with it: compare it with this region's bounds.
+    ///
+    /// Reported to the walk as a comparison with those bounds, so that a pointer gliding somewhere else
+    /// does not make this subtree a different walk every frame: it is the same until the pointer reaches
+    /// the region. Without bounds nothing is inside, and the pointer does not matter.
+    #[inline]
+    fn pointer_for_hover(&self, ctx: &BuildContext) -> Vec2d {
+        match self.cached_bounds.get_bounds() {
+            Some(bounds) => ctx.cursor_pos_in((bounds.x, bounds.y, bounds.width, bounds.height)),
+            None => ctx.cursor_pos_unobserved(),
+        }
+    }
+
     /// Reconciles hover with the last-known cursor while painting.
     ///
     /// A region the cursor is over must not *start* hovering while a pointer
@@ -589,7 +602,7 @@ impl<E: Element> Drawable for RawMouseRegion<E> {
     fn update(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
         self.cached_bounds.measure(&ctx.canvas, ctx.scale, child_size.width, child_size.height);
-        self.sync_hover_from_paint(ctx.cursor_pos());
+        self.sync_hover_from_paint(self.pointer_for_hover(ctx));
         self.child.update(ctx);
     }
 
@@ -630,7 +643,7 @@ impl<E: Element> Drawable for RawMouseRegion<E> {
         let child_size = self.child.computed_size(ctx);
         self.cached_bounds.measure(&ctx.canvas, ctx.scale, child_size.width, child_size.height);
 
-        self.sync_hover_from_paint(ctx.cursor_pos());
+        self.sync_hover_from_paint(self.pointer_for_hover(ctx));
         self.child.forward_paint_geometry(ctx);
     }
 }

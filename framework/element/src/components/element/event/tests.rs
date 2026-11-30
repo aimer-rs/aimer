@@ -15,6 +15,7 @@ mod core;
 mod dispatch;
 mod dispatch_profile;
 mod event_tree;
+mod event_tree_patch;
 mod focus;
 mod live_children;
 mod path_patch;

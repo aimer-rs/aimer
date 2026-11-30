@@ -163,3 +163,132 @@ fn a_rebuilt_root_late_in_the_tree_does_not_keep_the_leaves_before_it_from_being
         aimer_widget::clean_skip_blockers()
     );
 }
+
+#[test]
+fn a_widget_that_rebuilds_every_frame_does_not_make_the_leaves_beside_it_be_walked_every_frame() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let updates = Rc::new(Cell::new(0));
+    let updater: Updater = Rc::new(RefCell::new(None));
+    let mut app = start(updates.clone(), updater.clone());
+    let rebuild = || {
+        updater
+            .borrow()
+            .as_ref()
+            .expect("the widget was built")
+            .set_state(|state| state.value = state.value.wrapping_add(1));
+    };
+    // A hover rebuilds a row each frame; every rebuild moves the tree and rebuild generations.
+    for step in 0..6 {
+        rebuild();
+        move_pointer(&mut app, 400.0 + step as f32);
+    }
+    let before = updates.get();
+
+    for step in 0..6 {
+        rebuild();
+        move_pointer(&mut app, 410.0 + step as f32);
+    }
+
+    assert_eq!(
+        updates.get(),
+        before,
+        "the leaves were walked again in frames where only the widget beside them rebuilt; blockers {:?}",
+        aimer_widget::clean_skip_blockers()
+    );
+}
+
+type SwapUpdater = Rc<RefCell<Option<StateUpdater<Swapping>>>>;
+
+/// A widget whose child is a different shape from one rebuild to the next, so each rebuild
+/// installs a subtree whose root has a new identity.
+struct Swap {
+    updater: SwapUpdater,
+}
+
+struct Swapping {
+    value: u8,
+    updater: SwapUpdater,
+}
+
+impl State<Swap> for Swapping {
+    fn create(widget: Swap) -> Self {
+        Swapping { value: 0, updater: widget.updater }
+    }
+
+    fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+        *this.updater.borrow_mut() = Some(this.updater());
+        let tile = |shade: u8| {
+            SizedBox::new()
+                .width(Dimension::Px(48.0))
+                .height(Dimension::Px(24.0))
+                .color(Color::Rgb(shade, 0, 0))
+                .boxed()
+        };
+        if this.value % 2 == 0 {
+            tile(this.value.wrapping_mul(30)).boxed()
+        } else {
+            Column::new().children(vec![tile(0), tile(this.value.wrapping_mul(30))]).boxed()
+        }
+    }
+}
+
+impl Widget for Swap {
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        StatefulElement::new_with_name::<Self, Swapping>(self, ctx, "StaleRootsSwap", None)
+            .0
+            .boxed()
+    }
+}
+
+/// The soundness case of leaving the records of unrelated subtrees alone: a rebuild that replaces a
+/// subtree under a new identity has no node to flag the subtrees above it by, so what retires them
+/// is the rebuilt element itself. Verify mode walks every subtree that would be left alone and
+/// reports any difference.
+#[test]
+fn a_subtree_replaced_under_a_new_identity_is_not_hidden_from_the_subtrees_above_it() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    aimer_widget::set_clean_subtree_skip(true);
+    aimer_widget::set_clean_skip_verify(true);
+    let updates = Rc::new(Cell::new(0));
+    let updater: SwapUpdater = Rc::new(RefCell::new(None));
+    let leaves = Column::new()
+        .children(
+            (0..LEAVES)
+                .map(|_| Leaf { updates: updates.clone() }.boxed())
+                .collect::<Vec<_>>(),
+        )
+        .boxed();
+    let swap = Swap { updater: updater.clone() }.boxed();
+    let mut app = AimerApp::start_headless_with(
+        Column::new().children(vec![leaves, swap]),
+        HeadlessOptions {
+            size: PhysicalSize::new(200, 800),
+            scale_factor: 1.0,
+        },
+    );
+    app.pump_frames(4);
+
+    for step in 0..10 {
+        updater
+            .borrow()
+            .as_ref()
+            .expect("the widget was built")
+            .set_state(|state| state.value = state.value.wrapping_add(1));
+        move_pointer(&mut app, 400.0 + step as f32);
+    }
+    let violations = aimer_widget::clean_skip_violations();
+    aimer_widget::set_clean_skip_verify(false);
+
+    assert!(
+        violations.is_empty(),
+        "a subtree was left alone that a walk would have changed: {violations:?}"
+    );
+    assert!(
+        aimer_widget::clean_subtree_skip_stats().verified > 0,
+        "verify mode never had a subtree to check, so this proved nothing"
+    );
+}
