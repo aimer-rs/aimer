@@ -395,8 +395,10 @@ impl<W: Widget + 'static> Widget for Scrollable<W> {
         hasher.write_f32(self.key_scroll_strength);
         self.axis.hash(&mut hasher);
         self.scroll_bar_placement.hash(&mut hasher);
-        self.vertical_scroll_bar.hash(&mut hasher);
-        self.horizontal_scroll_bar.hash(&mut hasher);
+        // Named explicitly: `Option<W: Widget>` is a widget too, whose own
+        // `hash` would otherwise be a second candidate here.
+        Hash::hash(&self.vertical_scroll_bar, &mut hasher);
+        Hash::hash(&self.horizontal_scroll_bar, &mut hasher);
         self.key.hash(&mut hasher);
         self.remember_scroll_offset.hash(&mut hasher);
         self.controller.hash(&mut hasher);

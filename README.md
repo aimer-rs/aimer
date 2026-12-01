@@ -63,9 +63,34 @@ wgpu (the opt-in `wgpu` feature).
 
 >  **Tier 1** are the renderers the table above relies on. New renderer features land
 here first, and a regression here is fixed before anything else.
->
+
 > **Tier 2** are working on a best-effort basis. A feature may arrive later than on tier 1,
 and a tier 2 problem does not block a release.
+
+
+## AI usage
+
+
+AI tools assist with Aimer's development not brain replacement like some **project**, audits, testing, documentation, and
+project maintenance. Maintainers direct product design and architecture, review
+generated changes, and remain responsible for everything that ships.
+
+Contributors are welcome to use AI tools. You must understand, review, and
+validate what you submit, explain your decisions, and address feedback. The
+same quality standards apply regardless of how a contribution was produced.
+
+Submit only work you can stand behind. AI-generated code, test results, and
+claims need verification before they become part of a contribution.
+
+The final merge are perform by Aimer's team after it have been reviewed.
+
+> This is not AI slop project, if there are slops it will be our slop, anyway if you think it's, We `respect` your mind, because We alway respect people :)
+
+## Benchmark and Comparison
+
+Benchmark ? who need that ? We prefer build the real thing instead of making comparison between other like some **Project**.
+
+> Practice is the Sole Criterion for Testing Truth
 
 ## Built with Aimer
 
@@ -80,33 +105,17 @@ and a tier 2 problem does not block a release.
 
 ### Refractor 
 
-It's a code-editor that provide daily-use coding editor. I am built it for find the issue on complex layout, as the result it work without any issue. currently I am using it for daily code editing. I also add rust-analyzer and some rust config files support too.
+It's a code-editor that provide daily-use coding editor. We built it for find the issue on complex layout, as the result it work without any issue. currently We are using it for daily code editing.
 
 ![screenshot of Refrector](.assets/refractor-screenshot.png)
 
 ### Saltty
 
-Saltty is a terminal enumator that build using **Aimer**. In Saltty, **Aimer**  handles the entire GUI, platform, input, and rendering layer around the terminal engine. The pty is provided by `wezterm` project and `vte-parsing` is provided by `alacritty` project. It's just simple light and fast, Mostly it enough for my daily use. It's also intergrated into the the Refractor too.
+Saltty is a terminal enumator that build using **Aimer**. In Saltty, **Aimer**  handles the entire GUI, platform, input, and rendering layer around the terminal engine. The pty is provided by `wezterm` project and `vte-parsing` is provided by `alacritty` project. It's just simple light and fast, Mostly it enough for our daily use. It's also intergrated into the the Refractor too.
 
 ![Saltty is too saltty](.assets/saltty-screenshot.png)
 
-## AI usage
 
-
-AI tools assist with Aimer's development, audits, testing, documentation, and
-project maintenance. Maintainers direct product design and architecture, review
-generated changes, and remain responsible for everything that ships.
-
-Contributors are welcome to use AI tools. You must understand, review, and
-validate what you submit, explain your decisions, and address feedback. The
-same quality standards apply regardless of how a contribution was produced.
-
-Submit only work you can stand behind. AI-generated code, test results, and
-claims need verification before they become part of a contribution.
-
-The final merge are perform by Aimer's team after it have been reviewed.
-
-> This is not AI slop project, anyway if you think it's, We `respect` your mind, because We alway respect people :)
 
 ## License
 
