@@ -102,8 +102,8 @@ impl<D: Decoration + 'static> Container<RequiredChild, D> {
     /// Padding is measured in logical pixels and defaults to zero on every
     /// side. It reduces the constraints available to the child.
     #[inline]
-    pub fn padding(mut self, padding: LayoutSpacing) -> Self {
-        self.padding = padding;
+    pub fn padding(mut self, padding: impl Into<LayoutSpacing>) -> Self {
+        self.padding = padding.into();
         self
     }
 
@@ -112,8 +112,8 @@ impl<D: Decoration + 'static> Container<RequiredChild, D> {
     /// Margin is measured in logical pixels and defaults to zero on every side.
     /// It contributes to the container's layout footprint but is not painted.
     #[inline]
-    pub fn margin(mut self, margin: LayoutSpacing) -> Self {
-        self.margin = margin;
+    pub fn margin(mut self, margin: impl Into<LayoutSpacing>) -> Self {
+        self.margin = margin.into();
         self
     }
 

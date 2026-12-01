@@ -57,8 +57,8 @@ impl Padding {
     /// [`LayoutSpacing::horizontal`], or the side-specific builders to create
     /// the value. Insets use the build context's scale and parent constraint.
     #[inline]
-    pub fn padding(mut self, padding: LayoutSpacing) -> Self {
-        self.padding = padding;
+    pub fn padding(mut self, padding: impl Into<LayoutSpacing>) -> Self {
+        self.padding = padding.into();
         self
     }
 
@@ -125,8 +125,8 @@ impl Margin {
     /// [`LayoutSpacing::horizontal`], or the side-specific builders to create
     /// the value. Insets use the build context's scale and parent constraint.
     #[inline]
-    pub fn margin(mut self, margin: LayoutSpacing) -> Self {
-        self.margin = margin;
+    pub fn margin(mut self, margin: impl Into<LayoutSpacing>) -> Self {
+        self.margin = margin.into();
         self
     }
 
