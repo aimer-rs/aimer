@@ -181,6 +181,30 @@ impl OverlayLayer {
         Self::host_element(scope.wrap(element), position)
     }
 
+    /// Hosts `element` as [`Self::host_element_in`] does, while also driving
+    /// paint-only opacity each frame via `opacity` (clamped to `0.0..=1.0`).
+    #[doc(hidden)]
+    pub fn host_element_in_with_opacity(
+        element: AnyElement,
+        position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
+        opacity: Rc<dyn Fn() -> f32>,
+        scope: crate::scope::ModalScope,
+    ) -> OverlayContentHandle {
+        Self::host_element_with_opacity(scope.wrap(element), position, opacity)
+    }
+
+    /// Hosts `element` as [`Self::host_element_in`] does, while also driving
+    /// paint-only `(opacity, scale)` each frame (centered on the child).
+    #[doc(hidden)]
+    pub fn host_element_in_with_presentation(
+        element: AnyElement,
+        position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
+        presentation: Rc<dyn Fn() -> (f32, f32)>,
+        scope: crate::scope::ModalScope,
+    ) -> OverlayContentHandle {
+        Self::host_element_with_presentation(scope.wrap(element), position, presentation)
+    }
+
     /// Hosts `element` as [`Self::host_element`] does, for an element built where
     /// `scope` was taken.
     ///
@@ -190,6 +214,40 @@ impl OverlayLayer {
     pub fn host_element(
         element: AnyElement,
         position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
+    ) -> OverlayContentHandle {
+        Self::host_element_inner(element, position, None)
+    }
+
+    /// Hosts `element` as [`Self::host_element`] does, while also driving
+    /// paint-only opacity each frame via `opacity` (clamped to `0.0..=1.0`).
+    #[doc(hidden)]
+    pub fn host_element_with_opacity(
+        element: AnyElement,
+        position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
+        opacity: Rc<dyn Fn() -> f32>,
+    ) -> OverlayContentHandle {
+        Self::host_element_inner(
+            element,
+            position,
+            Some(Rc::new(move || (opacity(), 1.0))),
+        )
+    }
+
+    /// Hosts `element` as [`Self::host_element`] does, while also driving
+    /// paint-only `(opacity, scale)` each frame (centered on the child).
+    #[doc(hidden)]
+    pub fn host_element_with_presentation(
+        element: AnyElement,
+        position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
+        presentation: Rc<dyn Fn() -> (f32, f32)>,
+    ) -> OverlayContentHandle {
+        Self::host_element_inner(element, position, Some(presentation))
+    }
+
+    fn host_element_inner(
+        element: AnyElement,
+        position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
+        presentation: Option<Rc<dyn Fn() -> (f32, f32)>>,
     ) -> OverlayContentHandle {
         let id = NEXT_ID.with(|next_id| {
             let id = next_id.get();
@@ -201,7 +259,12 @@ impl OverlayLayer {
             element: OverlayFollower {
                 child: element,
                 position,
+                presentation,
                 anchor: Cell::new(None),
+                cached_size: Cell::new(ResolvedSize {
+                    width: 0.0,
+                    height: 0.0,
+                }),
             }
             .boxed(),
         });
@@ -269,10 +332,12 @@ impl HostedContents {
 struct OverlayFollower {
     child: AnyElement,
     position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
+    presentation: Option<Rc<dyn Fn() -> (f32, f32)>>,
     /// Where the node was placed, in device pixels. Read on first use rather
     /// than when hosted: `position` may borrow state that its caller still
     /// holds while hosting.
     anchor: Cell<Option<aimer_attribute::Vec2d>>,
+    cached_size: Cell<ResolvedSize>,
 }
 
 impl OverlayFollower {
@@ -337,7 +402,9 @@ impl LayoutElement for OverlayFollower {
             max_width: ctx.parent_size.width,
             max_height: ctx.parent_size.height,
         };
-        self.child.computed_size(&loose)
+        let size = self.child.computed_size(&loose);
+        self.cached_size.set(size);
+        size
     }
 }
 
@@ -360,12 +427,35 @@ impl Drawable for OverlayFollower {
         self.sync_paint_geometry(ctx);
         let anchor = self.anchor();
         let now = (self.position)();
+        let (opacity, scale) = self.presentation.as_ref().map_or((1.0, 1.0), |f| {
+            let (opacity, scale) = f();
+            (
+                if opacity.is_finite() {
+                    opacity.clamp(0.0, 1.0)
+                } else {
+                    1.0
+                },
+                if scale.is_finite() {
+                    scale.max(0.0)
+                } else {
+                    1.0
+                },
+            )
+        });
         // The tree is in logical pixels and `position` is in device pixels.
-        let shift = aimer_cupid::utilities::Mat3::translate(
-            (now.x - anchor.x) / ctx.scale,
-            (now.y - anchor.y) / ctx.scale,
-        );
-        ctx.set_local_v2_child_presentation_at(0, shift, 1.0)
+        let dx = (now.x - anchor.x) / ctx.scale;
+        let dy = (now.y - anchor.y) / ctx.scale;
+        let transform = if (scale - 1.0).abs() > f32::EPSILON {
+            let size = self.cached_size.get();
+            let cx = size.width * 0.5;
+            let cy = size.height * 0.5;
+            aimer_cupid::utilities::Mat3::translate(dx + cx, dy + cy)
+                .mul(&aimer_cupid::utilities::Mat3::scale(scale, scale))
+                .mul(&aimer_cupid::utilities::Mat3::translate(-cx, -cy))
+        } else {
+            aimer_cupid::utilities::Mat3::translate(dx, dy)
+        };
+        ctx.set_local_v2_child_presentation_at(0, transform, opacity)
     }
 
     fn child_context_at<'a>(

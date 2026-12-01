@@ -15,7 +15,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use aimer_animation::{AnimInstant, Curve, curves};
+use aimer_animation::{AnimInstant, AnyCurve, Curve, curves};
 use aimer_attribute::position::Vec2d;
 use aimer_events::window::request_animation_frame;
 use aimer_modal::{ModalScope, OverlayContentHandle, OverlayLayer, OverlayLayerHandle};
@@ -25,8 +25,286 @@ use aimer_widget::{AnyWidget, Widget};
 use crate::DragSession;
 use crate::target::clear_hover;
 
-/// How long a refused drop takes to travel back to where it came from.
-const SPRING_BACK_DURATION: Duration = Duration::from_millis(180);
+/// Inputs passed to a custom return motion on each frame of a refused drag's
+/// flight back to its origin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DragReturnFrame {
+    /// Where the feedback's top-left corner was when the drop was refused, in
+    /// logical window coordinates.
+    pub from: Vec2d,
+    /// Where the feedback's top-left corner is returning to, in logical window
+    /// coordinates.
+    pub to: Vec2d,
+    /// Time elapsed since the return flight began.
+    pub elapsed: Duration,
+}
+
+/// Output of evaluating one frame of a [`DragReturnAnimation`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DragReturnStep {
+    /// The feedback's top-left corner, in logical window coordinates.
+    pub position: Vec2d,
+    /// The feedback's opacity in `0.0..=1.0`.
+    pub opacity: f32,
+    /// The feedback's scale around its center (`1.0` is unscaled).
+    pub scale: f32,
+}
+
+#[derive(Clone)]
+struct TimedReturn {
+    min_duration: Duration,
+    max_duration: Duration,
+    curve: AnyCurve,
+    /// Normalized progress `0.0..1.0` at which fade-out begins, or `None` for
+    /// no fade-out.
+    fade_start: Option<f32>,
+    /// Target scale at the end of the return flight (`1.0` = no scaling).
+    scale_to: f32,
+}
+
+impl Default for TimedReturn {
+    #[inline]
+    fn default() -> Self {
+        Self {
+            min_duration: DragReturnAnimation::DEFAULT_DURATION,
+            max_duration: DragReturnAnimation::DEFAULT_DURATION,
+            curve: curves::EASE_OUT.into_any(),
+            fade_start: None,
+            scale_to: 1.0,
+        }
+    }
+}
+
+#[derive(Clone)]
+enum DragReturnKind {
+    Timed(TimedReturn),
+    Custom(Rc<dyn Fn(DragReturnFrame) -> Option<Vec2d>>),
+}
+
+/// How a dragged feedback animates back to its origin when a drop is refused or
+/// cancelled.
+///
+/// By default the feedback glides back over [`Self::DEFAULT_DURATION`] using
+/// [`curves::EASE_OUT`]. Use [`Self::none`] to hide immediately without
+/// animating, or [`Self::custom`] to supply an arbitrary motion function.
+///
+/// # Examples
+///
+/// ```
+/// use std::time::Duration;
+/// use aimer_animation::curves;
+/// use aimer_dnd::DragReturnAnimation;
+///
+/// let anim = DragReturnAnimation::new()
+///     .duration(Duration::from_millis(220))
+///     .curve(curves::EASE_OUT);
+/// let _instant = DragReturnAnimation::none();
+/// ```
+#[derive(Clone)]
+pub struct DragReturnAnimation {
+    kind: DragReturnKind,
+}
+
+impl DragReturnAnimation {
+    /// Default time a refused drop takes to travel back to where it came from.
+    pub const DEFAULT_DURATION: Duration = Duration::from_millis(180);
+    /// Default normalized progress where [`Self::fade_out`] begins dissolving
+    /// the feedback, keeping it clearly visible during the first half of flight.
+    pub const DEFAULT_FADE_START: f32 = 0.55;
+    /// Logical travel distance (px) at which [`Self::duration_range`] reaches
+    /// its `max` duration.
+    const DISTANCE_REFERENCE: f32 = 600.0;
+
+    /// Creates the default ease-out return animation.
+    #[inline]
+    pub fn new() -> Self {
+        Self {
+            kind: DragReturnKind::Timed(TimedReturn::default()),
+        }
+    }
+
+    /// Disables the return animation so a refused drop hides immediately.
+    #[inline]
+    pub fn none() -> Self {
+        Self {
+            kind: DragReturnKind::Timed(TimedReturn {
+                min_duration: Duration::ZERO,
+                max_duration: Duration::ZERO,
+                curve: curves::LINEAR.into_any(),
+                fade_start: None,
+                scale_to: 1.0,
+            }),
+        }
+    }
+
+    fn into_timed(self) -> TimedReturn {
+        match self.kind {
+            DragReturnKind::Timed(timed) => timed,
+            DragReturnKind::Custom(_) => TimedReturn::default(),
+        }
+    }
+
+    /// Sets a fixed duration for a timed return animation.
+    ///
+    /// A zero duration hides immediately on refusal. Calling this on a
+    /// [`Self::custom`] animation replaces it with a timed ease-out animation.
+    #[inline]
+    pub fn duration(self, duration: Duration) -> Self {
+        let mut timed = self.into_timed();
+        timed.min_duration = duration;
+        timed.max_duration = duration;
+        Self {
+            kind: DragReturnKind::Timed(timed),
+        }
+    }
+
+    /// Adapts the return duration to the travel distance, interpolating from
+    /// `min` for very short drags up to `max` for long drags.
+    #[inline]
+    pub fn duration_range(self, min: Duration, max: Duration) -> Self {
+        let mut timed = self.into_timed();
+        timed.min_duration = min;
+        timed.max_duration = max.max(min);
+        Self {
+            kind: DragReturnKind::Timed(timed),
+        }
+    }
+
+    /// Sets the easing curve of a timed return animation.
+    #[inline]
+    pub fn curve(self, curve: impl Curve) -> Self {
+        let mut timed = self.into_timed();
+        timed.curve = curve.into_any();
+        Self {
+            kind: DragReturnKind::Timed(timed),
+        }
+    }
+
+    /// Controls whether the feedback fades from opacity `1.0` to `0.0` during
+    /// the final portion of its return flight (starting at
+    /// [`Self::DEFAULT_FADE_START`]).
+    #[inline]
+    pub fn fade_out(self, fade_out: bool) -> Self {
+        let mut timed = self.into_timed();
+        timed.fade_start = fade_out.then_some(Self::DEFAULT_FADE_START);
+        Self {
+            kind: DragReturnKind::Timed(timed),
+        }
+    }
+
+    /// Enables fade-out starting at normalized progress `start` (clamped to
+    /// `0.0..=0.95`), so `0.0` fades across the whole flight and `0.55` holds
+    /// full opacity until the feedback approaches its origin.
+    #[inline]
+    pub fn fade_out_from(self, start: f32) -> Self {
+        let mut timed = self.into_timed();
+        let clamped = if start.is_finite() {
+            start.clamp(0.0, 0.95)
+        } else {
+            Self::DEFAULT_FADE_START
+        };
+        timed.fade_start = Some(clamped);
+        Self {
+            kind: DragReturnKind::Timed(timed),
+        }
+    }
+
+    /// Scales the feedback around its center from `1.0` toward `scale` as it
+    /// returns (for example `0.92` for a subtle settle-down).
+    #[inline]
+    pub fn scale_to(self, scale: f32) -> Self {
+        let mut timed = self.into_timed();
+        timed.scale_to = if scale.is_finite() {
+            scale.clamp(0.0, 2.0)
+        } else {
+            1.0
+        };
+        Self {
+            kind: DragReturnKind::Timed(timed),
+        }
+    }
+
+    /// Uses `motion` to compute the feedback's logical top-left corner on each
+    /// frame of the return flight. Returning `None` ends the animation and
+    /// removes the overlay.
+    #[inline]
+    pub fn custom(motion: impl Fn(DragReturnFrame) -> Option<Vec2d> + 'static) -> Self {
+        Self {
+            kind: DragReturnKind::Custom(Rc::new(motion)),
+        }
+    }
+
+    /// Evaluates the feedback's logical top-left corner for `frame`, or `None`
+    /// once the return animation has finished.
+    #[inline]
+    pub fn evaluate(&self, frame: DragReturnFrame) -> Option<Vec2d> {
+        self.evaluate_step(frame).map(|step| step.position)
+    }
+
+    /// Evaluates the logical position, paint opacity, and center-anchored scale
+    /// for `frame`, or `None` once the return animation has finished.
+    pub fn evaluate_step(&self, frame: DragReturnFrame) -> Option<DragReturnStep> {
+        match &self.kind {
+            DragReturnKind::Timed(timed) => {
+                let duration = duration_for_distance(
+                    timed.min_duration,
+                    timed.max_duration,
+                    frame.from,
+                    frame.to,
+                );
+                if duration.is_zero() {
+                    return None;
+                }
+                let t = (frame.elapsed.as_secs_f32() / duration.as_secs_f32()).clamp(0.0, 1.0);
+                if t >= 1.0 {
+                    return None;
+                }
+                let eased = timed.curve.transform(t);
+                let opacity = match timed.fade_start {
+                    Some(start) if t > start => {
+                        let fade_t = ((t - start) / (1.0 - start)).clamp(0.0, 1.0);
+                        (1.0 - curves::EASE_IN.transform(fade_t)).clamp(0.0, 1.0)
+                    }
+                    _ => 1.0,
+                };
+                let scale = 1.0 + (timed.scale_to - 1.0) * eased;
+                Some(DragReturnStep {
+                    position: Vec2d {
+                        x: frame.from.x + (frame.to.x - frame.from.x) * eased,
+                        y: frame.from.y + (frame.to.y - frame.from.y) * eased,
+                    },
+                    opacity,
+                    scale,
+                })
+            }
+            DragReturnKind::Custom(motion) => motion(frame).map(|position| DragReturnStep {
+                position,
+                opacity: 1.0,
+                scale: 1.0,
+            }),
+        }
+    }
+}
+
+fn duration_for_distance(min: Duration, max: Duration, from: Vec2d, to: Vec2d) -> Duration {
+    if min == max {
+        return min;
+    }
+    let dx = to.x - from.x;
+    let dy = to.y - from.y;
+    let dist = (dx * dx + dy * dy).sqrt();
+    let ratio = (dist / DragReturnAnimation::DISTANCE_REFERENCE).clamp(0.0, 1.0);
+    let min_secs = min.as_secs_f32();
+    let max_secs = max.as_secs_f32();
+    Duration::from_secs_f32(min_secs + (max_secs - min_secs) * ratio)
+}
+
+impl Default for DragReturnAnimation {
+    #[inline]
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// Which way a drag is allowed to move.
 ///
@@ -103,6 +381,9 @@ struct OverlayState {
     /// The last position the follower reported, kept for the frame after a
     /// spring-back arrives and the feedback is about to go.
     last_position: Rc<Cell<Vec2d>>,
+    /// The last `(opacity, scale)` the follower reported, kept for the final
+    /// frame before the overlay is removed.
+    last_presentation: Rc<Cell<(f32, f32)>>,
     /// Where inside the feedback the pointer grabbed it, so the card does not
     /// jump to have its corner under the cursor.
     grab_offset: Vec2d,
@@ -110,16 +391,123 @@ struct OverlayState {
     /// returns to.
     start: Vec2d,
     axis: DragAxis,
+    return_animation: DragReturnAnimation,
     spring: Option<SpringBack>,
     /// Set by the release that asked for a drop, cleared by the frame that
     /// settles it.
     resolving: bool,
     on_completed: Option<Rc<dyn Fn(bool)>>,
+    on_finished: Option<Rc<dyn Fn()>>,
 }
 
 aimer_tls::thread_local! {
     static OVERLAY: RefCell<Option<OverlayState>> = const { RefCell::new(None) };
     static HANDLE: RefCell<Option<OverlayLayerHandle>> = const { RefCell::new(None) };
+}
+
+/// Builder for presenting a [`DragOverlay`] with custom scope, return
+/// animation, and lifecycle callbacks.
+///
+/// Created via [`DragOverlay::builder`] and presented with
+/// [`DragOverlayBuilder::show`].
+pub struct DragOverlayBuilder {
+    scope: Option<ModalScope>,
+    build: Option<Rc<dyn Fn() -> AnyWidget>>,
+    grab_offset: Vec2d,
+    start: Vec2d,
+    axis: DragAxis,
+    return_animation: DragReturnAnimation,
+    on_finished: Option<Rc<dyn Fn()>>,
+}
+
+impl Default for DragOverlayBuilder {
+    #[inline]
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DragOverlayBuilder {
+    /// Creates a new builder with default free-axis motion and the default
+    /// ease-out return animation.
+    #[inline]
+    pub fn new() -> Self {
+        Self {
+            scope: None,
+            build: None,
+            grab_offset: Vec2d { x: 0.0, y: 0.0 },
+            start: Vec2d { x: 0.0, y: 0.0 },
+            axis: DragAxis::Free,
+            return_animation: DragReturnAnimation::new(),
+            on_finished: None,
+        }
+    }
+
+    /// Attaches `scope` so the feedback reads providers from the place the drag
+    /// originated.
+    #[inline]
+    pub fn scope(mut self, scope: ModalScope) -> Self {
+        self.scope = Some(scope);
+        self
+    }
+
+    /// Sets the widget builder painted as the floating drag feedback.
+    #[inline]
+    pub fn feedback(mut self, build: impl Fn() -> AnyWidget + 'static) -> Self {
+        self.build = Some(Rc::new(build));
+        self
+    }
+
+    /// Sets an optional pre-wrapped feedback builder.
+    #[inline]
+    pub fn feedback_rc(mut self, build: Option<Rc<dyn Fn() -> AnyWidget>>) -> Self {
+        self.build = build;
+        self
+    }
+
+    /// Sets the vector from the feedback's top-left corner to the pointer.
+    #[inline]
+    pub fn grab_offset(mut self, grab_offset: Vec2d) -> Self {
+        self.grab_offset = grab_offset;
+        self
+    }
+
+    /// Sets where the pointer was when the drag began—the point a refused drop
+    /// returns to.
+    #[inline]
+    pub fn start(mut self, start: Vec2d) -> Self {
+        self.start = start;
+        self
+    }
+
+    /// Constrains the feedback's movement along an axis.
+    #[inline]
+    pub fn axis(mut self, axis: DragAxis) -> Self {
+        self.axis = axis;
+        self
+    }
+
+    /// Configures how the feedback animates back when a drop is refused or
+    /// cancelled.
+    #[inline]
+    pub fn return_animation(mut self, animation: DragReturnAnimation) -> Self {
+        self.return_animation = animation;
+        self
+    }
+
+    /// Registers a callback fired once the overlay actually disappears—either
+    /// immediately on an accepted drop, after the return animation finishes, or
+    /// if the overlay is hidden or replaced by a new drag.
+    #[inline]
+    pub fn on_finished(mut self, on_finished: impl Fn() + 'static) -> Self {
+        self.on_finished = Some(Rc::new(on_finished));
+        self
+    }
+
+    /// Presents the configured drag overlay.
+    pub fn show(self) {
+        DragOverlay::show_configured(self);
+    }
 }
 
 /// The drag feedback layer.
@@ -129,6 +517,13 @@ aimer_tls::thread_local! {
 pub struct DragOverlay;
 
 impl DragOverlay {
+    /// Returns a [`DragOverlayBuilder`] for configuring the feedback, return
+    /// animation, and completion callback before showing the overlay.
+    #[inline]
+    pub fn builder() -> DragOverlayBuilder {
+        DragOverlayBuilder::new()
+    }
+
     /// Starts painting `build`'s output at the pointer.
     ///
     /// `grab_offset` is the vector from the feedback's top-left corner to the
@@ -140,7 +535,12 @@ impl DragOverlay {
         start: Vec2d,
         axis: DragAxis,
     ) {
-        Self::show_scoped(None, build, grab_offset, start, axis);
+        Self::builder()
+            .feedback_rc(build)
+            .grab_offset(grab_offset)
+            .start(start)
+            .axis(axis)
+            .show();
     }
 
     /// Starts painting `build`'s output at the pointer, as [`Self::show`] does,
@@ -153,31 +553,45 @@ impl DragOverlay {
         start: Vec2d,
         axis: DragAxis,
     ) {
-        Self::show_scoped(Some(scope), build, grab_offset, start, axis);
+        Self::builder()
+            .scope(scope)
+            .feedback_rc(build)
+            .grab_offset(grab_offset)
+            .start(start)
+            .axis(axis)
+            .show();
     }
 
-    fn show_scoped(
-        scope: Option<ModalScope>,
-        build: Option<Rc<dyn Fn() -> AnyWidget>>,
-        grab_offset: Vec2d,
-        start: Vec2d,
-        axis: DragAxis,
-    ) {
-        OVERLAY.with_borrow_mut(|overlay| {
+    fn show_configured(config: DragOverlayBuilder) {
+        let origin_corner = Vec2d {
+            x: config.start.x - config.grab_offset.x,
+            y: config.start.y - config.grab_offset.y,
+        };
+        let previous_finished = OVERLAY.with_borrow_mut(|overlay| {
+            let prev = overlay
+                .take()
+                .and_then(|mut state| state.on_finished.take());
             *overlay = Some(OverlayState {
-                build,
-                scope,
+                build: config.build,
+                scope: config.scope,
                 hosted: None,
                 scale: Rc::new(Cell::new(1.0)),
-                last_position: Rc::new(Cell::new(start)),
-                grab_offset,
-                start,
-                axis,
+                last_position: Rc::new(Cell::new(origin_corner)),
+                last_presentation: Rc::new(Cell::new((1.0, 1.0))),
+                grab_offset: config.grab_offset,
+                start: config.start,
+                axis: config.axis,
+                return_animation: config.return_animation,
                 spring: None,
                 resolving: false,
                 on_completed: None,
+                on_finished: config.on_finished,
             });
+            prev
         });
+        if let Some(finished) = previous_finished {
+            finished();
+        }
         HANDLE.with_borrow_mut(|handle| {
             if handle.is_none() {
                 *handle = Some(OverlayLayer::install(Rc::new(|ctx, _canvas| tick(ctx))));
@@ -189,28 +603,53 @@ impl DragOverlay {
     /// Removes the feedback immediately, as an accepted drop does.
     pub fn hide() {
         clear_hover();
-        OVERLAY.with_borrow_mut(|overlay| *overlay = None);
+        let finished = OVERLAY.with_borrow_mut(|overlay| {
+            overlay
+                .take()
+                .and_then(|mut state| state.on_finished.take())
+        });
+        if let Some(finished) = finished {
+            finished();
+        }
         request_animation_frame();
     }
 
-    /// Sends the feedback back to where the drag started, then removes it.
+    /// Sends the feedback back to where the drag started using its configured
+    /// [`DragReturnAnimation`], then removes it.
     ///
     /// This is the only feedback a refused drop gives: the card visibly does
     /// not stay where it was let go.
     pub fn spring_back() {
         clear_hover();
-        let springing = OVERLAY.with_borrow_mut(|overlay| {
+        let (springing, finished) = OVERLAY.with_borrow_mut(|overlay| {
             let Some(state) = overlay.as_mut() else {
-                return false;
+                return (false, None);
             };
-            let from = state.painted_position();
+            let from = if DragSession::is_active() {
+                state.painted_position()
+            } else {
+                state.last_position.get()
+            };
+            let frame = DragReturnFrame {
+                from,
+                to: state.origin_corner(),
+                elapsed: Duration::ZERO,
+            };
+            if state.return_animation.evaluate(frame).is_none() {
+                let done = state.on_finished.take();
+                *overlay = None;
+                return (false, done);
+            }
             state.spring = Some(SpringBack {
                 started: Cell::new(None),
                 from,
             });
-            true
+            (true, None)
         });
-        if springing {
+        if let Some(finished) = finished {
+            finished();
+            request_animation_frame();
+        } else if springing {
             request_animation_frame();
         }
     }
@@ -268,12 +707,18 @@ impl OverlayState {
         }
     }
 
-    /// Where a spring-back has reached, or `None` once it has arrived.
-    fn spring_position(&self, now: AnimInstant) -> Option<Vec2d> {
-        let target = Vec2d {
+    /// Where the feedback's top-left corner returns to, in logical window
+    /// pixels.
+    #[inline]
+    fn origin_corner(&self) -> Vec2d {
+        Vec2d {
             x: self.start.x - self.grab_offset.x,
             y: self.start.y - self.grab_offset.y,
-        };
+        }
+    }
+
+    /// Where a spring-back has reached, or `None` once it has arrived.
+    fn spring_step(&self, now: AnimInstant) -> Option<DragReturnStep> {
         let spring = self.spring.as_ref()?;
         let started = match spring.started.get() {
             Some(started) => started,
@@ -282,16 +727,25 @@ impl OverlayState {
                 now
             }
         };
-        let elapsed = now.duration_since(started).as_secs_f32();
-        let t = (elapsed / SPRING_BACK_DURATION.as_secs_f32()).clamp(0.0, 1.0);
-        if t >= 1.0 {
-            return None;
-        }
-        let eased = curves::EASE_OUT.transform(t);
-        Some(Vec2d {
-            x: spring.from.x + (target.x - spring.from.x) * eased,
-            y: spring.from.y + (target.y - spring.from.y) * eased,
+        let elapsed = now.duration_since(started);
+        self.return_animation.evaluate_step(DragReturnFrame {
+            from: spring.from,
+            to: self.origin_corner(),
+            elapsed,
         })
+    }
+
+    fn spring_position(&self, now: AnimInstant) -> Option<Vec2d> {
+        self.spring_step(now).map(|step| step.position)
+    }
+
+    fn presentation_now(&self) -> Option<(f32, f32)> {
+        if self.spring.is_some() {
+            self.spring_step(AnimInstant::now())
+                .map(|step| (step.opacity, step.scale))
+        } else {
+            Some((1.0, 1.0))
+        }
     }
 }
 
@@ -303,11 +757,14 @@ impl OverlayState {
 /// removing it per drag would cost a modal-host command each time and it does
 /// nothing at all when no drag is in flight.
 fn tick(ctx: &BuildContext) -> bool {
-    OVERLAY.with_borrow_mut(|overlay| {
+    let (completed_cb, finished_cb) = OVERLAY.with_borrow_mut(|overlay| {
         let Some(state) = overlay.as_mut() else {
-            return true;
+            return (None, None);
         };
         state.scale.set(ctx.scale);
+
+        let mut completed_cb: Option<(Rc<dyn Fn(bool)>, bool)> = None;
+        let mut finished_cb: Option<Rc<dyn Fn()>> = None;
 
         if state.resolving {
             state.resolving = false;
@@ -316,17 +773,30 @@ fn tick(ctx: &BuildContext) -> bool {
             clear_hover();
             let accepted = !DragSession::is_active();
             if let Some(completed) = state.on_completed.take() {
-                completed(accepted);
+                completed_cb = Some((completed, accepted));
             }
             if accepted {
+                finished_cb = state.on_finished.take();
                 *overlay = None;
                 request_animation_frame();
-                return true;
+                return (completed_cb, finished_cb);
             }
-            // Refused: the payload is still in flight and has to be dropped,
-            // and the feedback has to visibly fail to stay where it was let go.
-            DragSession::cancel_any();
+            // Refused: capture the painted position *before* cancelling the
+            // session, otherwise `DragSession::position()` is already `None`
+            // and the feedback would jump straight to `start`.
             let from = state.painted_position();
+            DragSession::cancel_any();
+            let initial = DragReturnFrame {
+                from,
+                to: state.origin_corner(),
+                elapsed: Duration::ZERO,
+            };
+            if state.return_animation.evaluate(initial).is_none() {
+                finished_cb = state.on_finished.take();
+                *overlay = None;
+                request_animation_frame();
+                return (completed_cb, finished_cb);
+            }
             state.spring = Some(SpringBack {
                 started: Cell::new(None),
                 from,
@@ -337,9 +807,10 @@ fn tick(ctx: &BuildContext) -> bool {
             if state.spring_position(AnimInstant::now()).is_some() {
                 request_animation_frame();
             } else {
+                finished_cb = state.on_finished.take();
                 *overlay = None;
                 request_animation_frame();
-                return true;
+                return (completed_cb, finished_cb);
             }
         }
 
@@ -347,16 +818,34 @@ fn tick(ctx: &BuildContext) -> bool {
             && let Some(build) = state.build.clone()
         {
             let position = follower_position(&state.scale, &state.last_position);
+            let presentation = follower_presentation(&state.last_presentation);
             state.hosted = Some(match &state.scope {
                 Some(scope) => {
                     let element = scope.with(ctx, |ctx| build().to_element(ctx));
-                    OverlayLayer::host_element_in(element, position, scope.clone())
+                    OverlayLayer::host_element_in_with_presentation(
+                        element,
+                        position,
+                        presentation,
+                        scope.clone(),
+                    )
                 }
-                None => OverlayLayer::host_element(build().to_element(ctx), position),
+                None => OverlayLayer::host_element_with_presentation(
+                    build().to_element(ctx),
+                    position,
+                    presentation,
+                ),
             });
         }
-        true
-    })
+        (completed_cb, finished_cb)
+    });
+
+    if let Some((completed, accepted)) = completed_cb {
+        completed(accepted);
+    }
+    if let Some(finished) = finished_cb {
+        finished();
+    }
+    true
 }
 
 /// The place the hosted feedback asks for each time the render tree syncs, in
@@ -382,6 +871,17 @@ fn follower_position(
             x: logical.x * scale.get(),
             y: logical.y * scale.get(),
         }
+    })
+}
+
+fn follower_presentation(last: &Rc<Cell<(f32, f32)>>) -> Rc<dyn Fn() -> (f32, f32)> {
+    let last = Rc::clone(last);
+    Rc::new(move || {
+        let value = OVERLAY
+            .with_borrow(|overlay| overlay.as_ref().and_then(OverlayState::presentation_now))
+            .unwrap_or_else(|| last.get());
+        last.set(value);
+        value
     })
 }
 
@@ -482,6 +982,256 @@ mod tests {
         assert_eq!(
             DragAxis::Horizontal.constrain(start, now),
             Vec2d { x: 30.0, y: 4.0 }
+        );
+    }
+
+    #[test]
+    fn a_refused_drop_springs_back_from_the_release_point_to_the_start() {
+        DragSession::cancel_any();
+        DragOverlay::hide();
+
+        let pointer = PointerKey::new(PointerSource::Mouse, 0);
+        let start = Vec2d { x: 100.0, y: 100.0 };
+        let grab_offset = Vec2d { x: 20.0, y: 10.0 };
+        let release = Vec2d { x: 300.0, y: 250.0 };
+        let finished = Rc::new(Cell::new(false));
+        let finished_in = Rc::clone(&finished);
+
+        assert!(DragSession::begin(pointer, DragPayload::new(7u32), start));
+        DragOverlay::builder()
+            .feedback(|| {
+                Container::new()
+                    .width(120)
+                    .height(60)
+                    .child(ZeroSizedBox)
+                    .boxed()
+            })
+            .grab_offset(grab_offset)
+            .start(start)
+            .axis(DragAxis::Free)
+            .on_finished(move || finished_in.set(true))
+            .show();
+        DragSession::update(pointer, release);
+
+        let ctx = headless_context(800.0, 600.0);
+        assert!(tick(&ctx));
+
+        let completed = Rc::new(Cell::new(None));
+        let completed_in = Rc::clone(&completed);
+        DragOverlay::resolve_on_next_frame(Some(Rc::new(move |accepted| {
+            completed_in.set(Some(accepted));
+        })));
+        assert!(tick(&ctx));
+
+        assert_eq!(completed.get(), Some(false));
+        assert!(DragOverlay::is_showing(), "overlay stays up while springing back");
+        assert!(!finished.get(), "on_finished waits until the return flight lands");
+
+        let (from, mid, end) = OVERLAY.with_borrow(|overlay| {
+            let state = overlay.as_ref().expect("overlay is springing back");
+            let spring = state.spring.as_ref().expect("spring animation started");
+            let started = spring.started.get().expect("spring start instant recorded");
+            let mid = state.spring_position(started + DragReturnAnimation::DEFAULT_DURATION / 2);
+            let end = state.spring_position(started + DragReturnAnimation::DEFAULT_DURATION);
+            (spring.from, mid, end)
+        });
+        assert_eq!(
+            from,
+            Vec2d { x: 280.0, y: 240.0 },
+            "spring-back must start from the release position, not the origin"
+        );
+        let mid = mid.expect("mid-flight position should be present");
+        assert!(mid.x < 280.0 && mid.x > 80.0, "expected mid.x between 80 and 280, got {}", mid.x);
+        assert!(mid.y < 240.0 && mid.y > 90.0, "expected mid.y between 90 and 240, got {}", mid.y);
+        assert!(end.is_none(), "spring-back should finish at DEFAULT_DURATION");
+
+        DragOverlay::hide();
+        assert!(finished.get(), "hiding an in-flight overlay notifies on_finished");
+        DragSession::cancel_any();
+    }
+
+    #[test]
+    fn spring_back_preserves_last_painted_position_even_after_session_cancel() {
+        DragSession::cancel_any();
+        DragOverlay::hide();
+
+        let pointer = PointerKey::new(PointerSource::Mouse, 0);
+        let start = Vec2d { x: 100.0, y: 100.0 };
+        let grab_offset = Vec2d { x: 20.0, y: 10.0 };
+        let release = Vec2d { x: 300.0, y: 250.0 };
+
+        assert!(DragSession::begin(pointer, DragPayload::new(7u32), start));
+        DragOverlay::show(
+            Some(Rc::new(|| {
+                Container::new()
+                    .width(120)
+                    .height(60)
+                    .child(ZeroSizedBox)
+                    .boxed()
+            })),
+            grab_offset,
+            start,
+            DragAxis::Free,
+        );
+        DragSession::update(pointer, release);
+
+        let ctx = headless_context(800.0, 600.0);
+        assert!(tick(&ctx));
+        let _ = device_corner();
+
+        DragSession::cancel(pointer);
+        DragOverlay::spring_back();
+
+        let from = OVERLAY.with_borrow(|overlay| {
+            overlay
+                .as_ref()
+                .expect("overlay is springing back")
+                .spring
+                .as_ref()
+                .expect("spring animation started")
+                .from
+        });
+        assert_eq!(
+            from,
+            Vec2d { x: 280.0, y: 240.0 },
+            "spring_back must start from the last painted position even if the session was cancelled first"
+        );
+
+        DragSession::cancel_any();
+        DragOverlay::hide();
+    }
+
+    #[test]
+    fn return_animation_none_hides_immediately_and_fires_on_finished() {
+        DragSession::cancel_any();
+        DragOverlay::hide();
+
+        let pointer = PointerKey::new(PointerSource::Mouse, 0);
+        let start = Vec2d { x: 50.0, y: 50.0 };
+        let finished = Rc::new(Cell::new(false));
+        let finished_in = Rc::clone(&finished);
+
+        assert!(DragSession::begin(pointer, DragPayload::new(7u32), start));
+        DragOverlay::builder()
+            .start(start)
+            .return_animation(DragReturnAnimation::none())
+            .on_finished(move || finished_in.set(true))
+            .show();
+        DragSession::update(pointer, Vec2d { x: 200.0, y: 200.0 });
+
+        let ctx = headless_context(800.0, 600.0);
+        assert!(tick(&ctx));
+
+        DragOverlay::resolve_on_next_frame(None);
+        assert!(tick(&ctx));
+
+        assert!(!DragOverlay::is_showing());
+        assert!(finished.get());
+        DragSession::cancel_any();
+    }
+
+    #[test]
+    fn custom_return_animation_drives_motion_and_ends_on_none() {
+        let anim = DragReturnAnimation::custom(|frame| {
+            if frame.elapsed >= Duration::from_millis(100) {
+                None
+            } else {
+                Some(Vec2d {
+                    x: frame.from.x - 10.0,
+                    y: frame.to.y + 5.0,
+                })
+            }
+        });
+        let frame = DragReturnFrame {
+            from: Vec2d { x: 100.0, y: 80.0 },
+            to: Vec2d { x: 20.0, y: 10.0 },
+            elapsed: Duration::from_millis(40),
+        };
+        assert_eq!(anim.evaluate(frame), Some(Vec2d { x: 90.0, y: 15.0 }));
+        assert_eq!(
+            anim.evaluate(DragReturnFrame {
+                elapsed: Duration::from_millis(100),
+                ..frame
+            }),
+            None
+        );
+    }
+
+    #[test]
+    fn fade_out_holds_full_opacity_until_fade_start_then_dissolves_and_scales() {
+        let anim = DragReturnAnimation::new()
+            .duration(Duration::from_millis(200))
+            .curve(curves::LINEAR)
+            .fade_out(true)
+            .scale_to(0.9);
+        let from = Vec2d { x: 200.0, y: 100.0 };
+        let to = Vec2d { x: 0.0, y: 0.0 };
+
+        // At 50% (before DEFAULT_FADE_START = 0.55): still full opacity, halfway scaled.
+        let mid = anim
+            .evaluate_step(DragReturnFrame {
+                from,
+                to,
+                elapsed: Duration::from_millis(100),
+            })
+            .expect("mid step");
+        assert!((mid.position.x - 100.0).abs() < 0.01);
+        assert!((mid.opacity - 1.0).abs() < 0.001, "opacity should hold at 1.0 before fade_start");
+        assert!((mid.scale - 0.95).abs() < 0.01, "scale should be halfway to 0.9, got {}", mid.scale);
+
+        // At 80% (past DEFAULT_FADE_START): fading out smoothly and continuing to scale down.
+        let late = anim
+            .evaluate_step(DragReturnFrame {
+                from,
+                to,
+                elapsed: Duration::from_millis(160),
+            })
+            .expect("late step");
+        assert!(late.opacity > 0.0 && late.opacity < 1.0, "expected fading opacity, got {}", late.opacity);
+        assert!(late.scale < mid.scale && late.scale > 0.9);
+
+        assert!(
+            anim.evaluate_step(DragReturnFrame {
+                from,
+                to,
+                elapsed: Duration::from_millis(200),
+            })
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn duration_range_adapts_duration_to_travel_distance() {
+        let anim = DragReturnAnimation::new()
+            .duration_range(Duration::from_millis(180), Duration::from_millis(300))
+            .curve(curves::LINEAR);
+        let to = Vec2d { x: 0.0, y: 0.0 };
+
+        // Short drag (0px) finishes at min_duration (180ms).
+        assert!(
+            anim.evaluate_step(DragReturnFrame {
+                from: Vec2d { x: 0.0, y: 0.0 },
+                to,
+                elapsed: Duration::from_millis(180),
+            })
+            .is_none()
+        );
+        // Long drag (600px) is still in flight at 200ms and finishes at 300ms.
+        assert!(
+            anim.evaluate_step(DragReturnFrame {
+                from: Vec2d { x: 600.0, y: 0.0 },
+                to,
+                elapsed: Duration::from_millis(200),
+            })
+            .is_some()
+        );
+        assert!(
+            anim.evaluate_step(DragReturnFrame {
+                from: Vec2d { x: 600.0, y: 0.0 },
+                to,
+                elapsed: Duration::from_millis(300),
+            })
+            .is_none()
         );
     }
 }

@@ -29,7 +29,7 @@ use aimer_widget::{
     PointerKey, Rebuildable, RequiredChild, VisitorElement, Widget,
 };
 
-use crate::overlay::{DragAxis, DragOverlay};
+use crate::overlay::{DragAxis, DragOverlay, DragReturnAnimation};
 use crate::{DragPayload, DragSession};
 
 /// When a press turns into a drag.
@@ -114,6 +114,7 @@ pub struct Draggable<W = RequiredChild> {
     child_when_dragging: Option<AnyWidget>,
     start_mode: Option<DragStartMode>,
     axis: DragAxis,
+    return_animation: DragReturnAnimation,
     on_drag_completed: Option<Rc<dyn Fn(bool)>>,
 }
 
@@ -135,6 +136,7 @@ impl Draggable {
             child_when_dragging: None,
             start_mode: None,
             axis: DragAxis::Free,
+            return_animation: DragReturnAnimation::new(),
             on_drag_completed: None,
         }
     }
@@ -192,6 +194,14 @@ impl<W> Draggable<W> {
         self
     }
 
+    /// Configures how the feedback animates back when a drop is refused or
+    /// cancelled.
+    #[inline]
+    pub fn return_animation(mut self, animation: DragReturnAnimation) -> Self {
+        self.return_animation = animation;
+        self
+    }
+
     /// Runs when the drag ends, with whether a target accepted it.
     #[inline]
     pub fn on_drag_completed<F: Fn(bool) + 'static>(mut self, on_drag_completed: F) -> Self {
@@ -209,6 +219,7 @@ impl<W> Draggable<W> {
             child_when_dragging: self.child_when_dragging,
             start_mode: self.start_mode,
             axis: self.axis,
+            return_animation: self.return_animation,
             on_drag_completed: self.on_drag_completed,
         }
     }
@@ -223,6 +234,7 @@ impl<W: Widget + 'static> Widget for Draggable<W> {
             feedback: self.feedback.clone(),
             start_mode: self.start_mode,
             axis: self.axis,
+            return_animation: self.return_animation,
             on_drag_completed: self.on_drag_completed.clone(),
             scope: ModalScope::capture(ctx),
             bounds: InteractionBounds::new(),
@@ -251,6 +263,7 @@ struct RawDraggable {
     feedback: Option<Rc<dyn Fn() -> AnyWidget>>,
     start_mode: Option<DragStartMode>,
     axis: DragAxis,
+    return_animation: DragReturnAnimation,
     on_drag_completed: Option<Rc<dyn Fn(bool)>>,
     /// What the card inherits, for the feedback to inherit it too: the feedback
     /// is shown by the overlay, which is outside of every provider.
@@ -307,13 +320,14 @@ impl RawDraggable {
             x: press.at.x - corner.x,
             y: press.at.y - corner.y,
         };
-        DragOverlay::show_in(
-            self.scope.clone(),
-            self.feedback.clone(),
-            grab_offset,
-            press.at,
-            self.axis,
-        );
+        DragOverlay::builder()
+            .scope(self.scope.clone())
+            .feedback_rc(self.feedback.clone())
+            .grab_offset(grab_offset)
+            .start(press.at)
+            .axis(self.axis)
+            .return_animation(self.return_animation.clone())
+            .show();
         self.dragging.set(true);
         true
     }

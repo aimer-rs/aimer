@@ -53,7 +53,8 @@ impl LayoutSpacing {
 
     /// For Left and right
     #[inline]
-    pub const fn horizontal(space: impl Into<Spacing>) -> Self {
+    pub fn horizontal(space: impl Into<Spacing>) -> Self {
+        let space: Spacing = space.into();
         Self {
             left: space,
             right: space,
