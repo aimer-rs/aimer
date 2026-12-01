@@ -127,7 +127,9 @@ pub use crate::file_drop::{
 pub use crate::insertion::{
     InsertionList, InsertionState, ListAxis, insertion_slot, slot_after_removal,
 };
-pub use crate::overlay::{DragAxis, DragOverlay};
+pub use crate::overlay::{
+    DragAxis, DragOverlay, DragOverlayBuilder, DragReturnAnimation, DragReturnFrame, DragReturnStep,
+};
 pub use crate::reorder::{
     DropLocation, InsertionIndicator, KeyboardReorder, ReorderDrag, ReorderError, ReorderItem,
     ReorderOutcome, ReorderableList, StableKey, StableKeyError,
