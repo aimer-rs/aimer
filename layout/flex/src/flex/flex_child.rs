@@ -1,5 +1,6 @@
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::Rebuildable;
+use aimer_simd::kernels::{distribute_shares_f32, positive_sum_f32};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{ContentHash, ContentHasher};
 use aimer_widget::{
@@ -240,12 +241,12 @@ pub(crate) fn distribute_flex_space(remaining: f32, weights: &[f32]) -> Vec<f32>
 #[inline]
 pub(crate) fn distribute_flex_space_in_place(remaining: f32, weights: &mut [f32]) {
     debug_assert!(remaining >= 0.0);
-    let total = positive_weight_sum_scalar(weights);
+    let total = positive_sum_f32(weights);
     if total <= 0.0 {
         mark_non_flex_weights(weights);
         return;
     }
-    distribute_positive_weight_shares(remaining, total, weights);
+    distribute_shares_f32(weights, remaining, total);
 }
 
 #[cfg(test)]
@@ -260,6 +261,7 @@ pub(crate) fn distribute_flex_space_in_place_scalar_reference(remaining: f32, we
     distribute_positive_weight_shares_scalar(remaining, total, weights);
 }
 
+#[cfg(test)]
 #[inline]
 fn positive_weight_sum_scalar(weights: &[f32]) -> f32 {
     let mut total = 0.0;
@@ -280,52 +282,7 @@ fn mark_non_flex_weights(weights: &mut [f32]) {
     }
 }
 
-#[cfg(all(
-    test,
-    not(feature = "force-scalar"),
-    not(debug_assertions),
-    target_arch = "aarch64"
-))]
-const SELECTED_DISTRIBUTION_KERNEL: &str = "aarch64-neon";
-
-#[cfg(all(
-    test,
-    not(feature = "force-scalar"),
-    not(debug_assertions),
-    target_arch = "x86_64"
-))]
-const SELECTED_DISTRIBUTION_KERNEL: &str = "x86_64-sse2";
-
-#[cfg(all(
-    test,
-    any(
-        feature = "force-scalar",
-        debug_assertions,
-        not(any(target_arch = "aarch64", target_arch = "x86_64"))
-    )
-))]
-const SELECTED_DISTRIBUTION_KERNEL: &str = "scalar";
-
-#[cfg(all(
-    not(feature = "force-scalar"),
-    not(debug_assertions),
-    any(target_arch = "aarch64", target_arch = "x86_64")
-))]
-#[inline]
-fn distribute_positive_weight_shares(remaining: f32, total: f32, weights: &mut [f32]) {
-    distribute_positive_weight_shares_simd(remaining, total, weights);
-}
-
-#[cfg(any(
-    feature = "force-scalar",
-    debug_assertions,
-    not(any(target_arch = "aarch64", target_arch = "x86_64"))
-))]
-#[inline]
-fn distribute_positive_weight_shares(remaining: f32, total: f32, weights: &mut [f32]) {
-    distribute_positive_weight_shares_scalar(remaining, total, weights);
-}
-
+#[cfg(test)]
 #[inline]
 fn distribute_positive_weight_shares_scalar(remaining: f32, total: f32, weights: &mut [f32]) {
     for weight in weights {
@@ -335,94 +292,6 @@ fn distribute_positive_weight_shares_scalar(remaining: f32, total: f32, weights:
             *weight = -0.0;
         }
     }
-}
-
-#[cfg(all(
-    not(feature = "force-scalar"),
-    not(debug_assertions),
-    target_arch = "aarch64"
-))]
-#[inline]
-fn distribute_positive_weight_shares_simd(remaining: f32, total: f32, weights: &mut [f32]) {
-    use std::arch::aarch64::{
-        float32x4_t, vbslq_f32, vceqq_f32, vcgtq_f32, vdivq_f32, vdupq_n_f32, vld1q_f32, vmulq_f32,
-        vmvnq_u32, vorrq_u32, vst1q_f32,
-    };
-
-    let remaining_value = remaining;
-    let total_value = total;
-    let mut chunks = weights.chunks_exact_mut(4);
-    let remaining = unsafe { vdupq_n_f32(remaining_value) };
-    let total = unsafe { vdupq_n_f32(total_value) };
-    let zero = unsafe { vdupq_n_f32(0.0) };
-    let negative_zero = unsafe { vdupq_n_f32(-0.0) };
-
-    for chunk in &mut chunks {
-        // SAFETY: chunks_exact_mut guarantees four initialized f32 values and
-        // vld1q/vst1q accept unaligned pointers. The masks only select values
-        // from this same four-lane chunk, so no bounds or aliasing invariant is
-        // added beyond the mutable slice borrow.
-        unsafe {
-            let values: float32x4_t = vld1q_f32(chunk.as_ptr());
-            let positive = vcgtq_f32(values, zero);
-            let zero_or_nan = vorrq_u32(
-                vceqq_f32(values, zero),
-                vmvnq_u32(vceqq_f32(values, values)),
-            );
-            let shares = vmulq_f32(remaining, vdivq_f32(values, total));
-            let non_positive = vbslq_f32(zero_or_nan, negative_zero, values);
-            let result = vbslq_f32(positive, shares, non_positive);
-            vst1q_f32(chunk.as_mut_ptr(), result);
-        }
-    }
-
-    distribute_positive_weight_shares_scalar(remaining_value, total_value, chunks.into_remainder());
-}
-
-#[cfg(all(
-    not(feature = "force-scalar"),
-    not(debug_assertions),
-    target_arch = "x86_64"
-))]
-#[inline]
-fn distribute_positive_weight_shares_simd(remaining: f32, total: f32, weights: &mut [f32]) {
-    use std::arch::x86_64::{
-        _mm_and_ps, _mm_andnot_ps, _mm_cmpeq_ps, _mm_cmpgt_ps, _mm_cmpunord_ps, _mm_div_ps,
-        _mm_loadu_ps, _mm_mul_ps, _mm_or_ps, _mm_set1_ps, _mm_setzero_ps, _mm_storeu_ps,
-    };
-
-    let remaining_value = remaining;
-    let total_value = total;
-    let mut chunks = weights.chunks_exact_mut(4);
-    let remaining = unsafe { _mm_set1_ps(remaining_value) };
-    let total = unsafe { _mm_set1_ps(total_value) };
-    let zero = unsafe { _mm_setzero_ps() };
-    let negative_zero = unsafe { _mm_set1_ps(-0.0) };
-
-    for chunk in &mut chunks {
-        // SAFETY: chunks_exact_mut guarantees four initialized f32 values and
-        // loadu/storeu accept unaligned pointers. The masks only select values
-        // from this same four-lane chunk, so no bounds or aliasing invariant is
-        // added beyond the mutable slice borrow.
-        unsafe {
-            let values = _mm_loadu_ps(chunk.as_ptr());
-            let positive = _mm_cmpgt_ps(values, zero);
-            let zero_or_nan =
-                _mm_or_ps(_mm_cmpeq_ps(values, zero), _mm_cmpunord_ps(values, values));
-            let shares = _mm_mul_ps(remaining, _mm_div_ps(values, total));
-            let non_positive = _mm_or_ps(
-                _mm_and_ps(zero_or_nan, negative_zero),
-                _mm_andnot_ps(zero_or_nan, values),
-            );
-            let result = _mm_or_ps(
-                _mm_and_ps(positive, shares),
-                _mm_andnot_ps(positive, non_positive),
-            );
-            _mm_storeu_ps(chunk.as_mut_ptr(), result);
-        }
-    }
-
-    distribute_positive_weight_shares_scalar(remaining_value, total_value, chunks.into_remainder());
 }
 
 #[cfg(test)]
@@ -489,27 +358,6 @@ mod in_place_tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn selected_dispatch_matches_build_configuration() {
-        let expected = if cfg!(all(
-            not(feature = "force-scalar"),
-            not(debug_assertions),
-            target_arch = "aarch64"
-        )) {
-            "aarch64-neon"
-        } else if cfg!(all(
-            not(feature = "force-scalar"),
-            not(debug_assertions),
-            target_arch = "x86_64"
-        )) {
-            "x86_64-sse2"
-        } else {
-            "scalar"
-        };
-
-        assert_eq!(super::SELECTED_DISTRIBUTION_KERNEL, expected);
     }
 }
 
