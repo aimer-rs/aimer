@@ -15,6 +15,8 @@ mod bytes;
 pub use bytes::{count_byte, find_byte, find_byte_at_least, find_byte_outside, is_ascii};
 mod graphemes;
 pub use graphemes::simple_grapheme_count;
+mod downscale;
+pub use downscale::downscale_rgba8;
 mod shares;
 pub use shares::{distribute_shares_f32, positive_sum_f32};
 
