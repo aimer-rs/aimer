@@ -7,8 +7,8 @@
 [![Rust Edition: 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20iOS%20%7C%20Android%20%7C%20Web%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#platform-support)
 
-**A high-performance, asynchronous, declarative GUI framework for Rust.**
-
+**A high-performance, asynchronous, declarative GUI framework for Rust.** 
+ 
  **A**imer **I**s **M**ade **E**ntirely in **R**ust
 
 </div>
@@ -22,11 +22,22 @@ Learn moew at [Aimer Website](https://aimer.rs)
 
 ## Why Aimer
 
-- **Declarative** Write user interfaces using declarative pattern.
-- **Built for frame time.** Scoped rebuilds, incremental render sync and allocation-free hot paths, debug
-  builds is fast as release builds.
-- **One renderer, everywhere.** `Cupid` is a 2D vector and text engine, handle all the render work in `Aimer` framework, highly portable regardless of GPU backend.
-- **Async from the ground up.** `Venus` runs futures aligned to the frame, no any update in helf of frame.
+- You need a simple to use UI framework.
+- You need a framework that well-tested and design by human brain.
+- You need to deploy on all platform.
+- You need a consistance looking on all platforms.
+- You feel disgusted by the low quality AI slop project.
+
+## Benchmark and Comparison
+
+Benchmark ? who need that ? We prefer build the real thing instead of making comparison with other tools like some **Project** does.
+
+> Practice is the Sole Criterion for Testing Truth
+
+#### Why we mention this ?
+ 
+Because we saw some projects is making comparison with no any clue and regardless of user experiences. We need to improve the framework by using the tools that built by the framework itself so we know where is the weakness. Which api is need some shorthand or helper function. Our's develop experience is reflect to the user's develop experience too.
+
 
 ## Hello World
 
@@ -43,9 +54,10 @@ fn main() {
 }
 ```
 
-## Platform Support & Backends
+## Platform Support
 
 ### Tier 1
+
 
 | Platform       | Graphics Backend            |    Status    |
 |:---------------|:----------------------------|:------------:|
@@ -56,41 +68,19 @@ fn main() {
 | **Windows**    | Direct3D 12                 | ✅ Supported |
 | **Linux**      | Vulkan with OpenGL fallback | ✅ Supported |
 
-### Tier 2
-
-wgpu (the opt-in `wgpu` feature).
-
-
->  **Tier 1** are the renderers the table above relies on. New renderer features land
-here first, and a regression here is fixed before anything else.
-
-> **Tier 2** are working on a best-effort basis. A feature may arrive later than on tier 1,
-and a tier 2 problem does not block a release.
-
-
 ## AI usage
 
 
-AI tools assist with Aimer's development not brain replacement like some **project**, audits, testing, documentation, and
-project maintenance. Maintainers direct product design and architecture, review
-generated changes, and remain responsible for everything that ships.
+AI tools assist with Aimer's development not brain replacement like some **project** does. Maintainers direct product design and architecture, review changes, and remain responsible for everything that ships.
 
-Contributors are welcome to use AI tools. You must understand, review, and
-validate what you submit, explain your decisions, and address feedback. The
-same quality standards apply regardless of how a contribution was produced.
+Contributors are welcome to use AI tools as assist tool. You must understand, review, andvalidate what you submit, explain your decisions, and address feedback. Thesame quality standards apply regardless of how a contribution was produced.
 
-Submit only work you can stand behind. AI-generated code, test results, and
-claims need verification before they become part of a contribution.
+Submit only work you can stand behind. AI-generated code, test results, and claims need verification before they become part of a contribution.
 
 The final merge are perform by Aimer's team after it have been reviewed.
 
 > This is not AI slop project, if there are slops it will be our slop, anyway if you think it's, We `respect` your mind, because We alway respect people :)
 
-## Benchmark and Comparison
-
-Benchmark ? who need that ? We prefer build the real thing instead of making comparison between other like some **Project**.
-
-> Practice is the Sole Criterion for Testing Truth
 
 ## Built with Aimer
 

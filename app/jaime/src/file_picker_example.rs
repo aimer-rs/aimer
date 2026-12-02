@@ -20,7 +20,7 @@ use std::pin::Pin;
 use aimer::file_picker::{FileFilter, FilePicker, PickError, PickedFile};
 use aimer::image_picker::{ImagePicker, MediaKind};
 use aimer::input::button::Button;
-use aimer::style::{FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle, Theme, ThemeData};
+use aimer::style::{FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData};
 use aimer::*;
 
 /// Lines of the log kept on screen.
@@ -217,10 +217,10 @@ impl State<FilePickerExample> for FilePickerExampleState {
             .child(
                 Container::new()
                     .color(theme.background_color)
-                    .padding(LayoutSpacing::all(Spacing::Px(32)))
+                    .padding(LayoutSpacing::all(32))
                     .child(
                         Column::new()
-                            .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                            .gaps(LayoutSpacing::all(12))
                             .children([
                                 Text::new("File & image pickers")
                                     .text_style(
@@ -242,7 +242,7 @@ impl State<FilePickerExample> for FilePickerExampleState {
                                 )
                                 .boxed(),
                                 Row::new()
-                                    .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                                    .gaps(LayoutSpacing::all(12))
                                     .children(operations.map(|operation| {
                                         action(
                                             operation.title(),
@@ -287,7 +287,7 @@ where
         } else {
             theme.primary_color
         })
-        .padding(LayoutSpacing::all(Spacing::Px(12)))
+        .padding(LayoutSpacing::all(12))
         .box_child(
             Button::new()
                 .disabled(busy)

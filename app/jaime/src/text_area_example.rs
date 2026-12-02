@@ -116,7 +116,7 @@ impl StatelessWidget for TextAreaExample {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(Column::new().children(vec![
                     Text::new("TextArea")
                         .text_style(
@@ -141,7 +141,7 @@ impl StatelessWidget for TextAreaExample {
                         .focus_decoration(theme::input_focus_decoration(&theme))
                         .cursor_color(theme::input_cursor_color(&theme))
                         .selection_color(theme.primary_color.with_alpha(0.28))
-                        .padding(LayoutSpacing::all(Spacing::Px(12)))
+                        .padding(LayoutSpacing::all(12))
                         .on_changed(|text: String| {
                             println!("TextArea contains {} bytes", text.len())
                         })
@@ -160,7 +160,7 @@ impl StatelessWidget for TextAreaExample {
                         .focus_decoration(theme::input_focus_decoration(&theme))
                         .cursor_color(theme::input_cursor_color(&theme))
                         .selection_color(theme.primary_color.with_alpha(0.28))
-                        .padding(LayoutSpacing::all(Spacing::Px(12)))
+                        .padding(LayoutSpacing::all(12))
                         .boxed(),
                     TextArea::new()
                         .controller(self.message.clone())
@@ -172,7 +172,7 @@ impl StatelessWidget for TextAreaExample {
                         .focus_decoration(theme::input_focus_decoration(&theme))
                         .cursor_color(theme::input_cursor_color(&theme))
                         .selection_color(theme.primary_color.with_alpha(0.28))
-                        .padding(LayoutSpacing::all(Spacing::Px(12)))
+                        .padding(LayoutSpacing::all(12))
                         .boxed(),
                 ]))
     }

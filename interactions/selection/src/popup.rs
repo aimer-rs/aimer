@@ -22,7 +22,7 @@ use aimer_input::gesture::gesture_detector::GestureDetector;
 use aimer_input::input::TextField;
 use aimer_modal::{AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle, OverflowPolicy};
 use aimer_scroll::{ScrollController, Scrollable};
-use aimer_style::{LayoutSpacing, Spacing, TextStyle, ThemeTokens, apply_state_layer};
+use aimer_style::{LayoutSpacing, TextStyle, ThemeTokens, apply_state_layer};
 use aimer_text::Text;
 use aimer_widget::base::{BuildContext, Vec2d};
 use aimer_widget::{
@@ -472,7 +472,7 @@ impl<T: Clone + PartialEq + 'static> State<PopupPanel<T>> for PanelState<T> {
             let panel = Rc::clone(model);
             children.push(
                 Container::new()
-                    .padding(LayoutSpacing::all(Spacing::Px(tokens.spacing.x_small as u32)))
+                    .padding(LayoutSpacing::all(tokens.spacing.x_small))
                     .child(
                         SizedBox::new().height(field_height).child(
                         TextField::new()
@@ -549,7 +549,7 @@ fn on_key<T: Clone + PartialEq + 'static>(
 fn status_text(tokens: &ThemeTokens, text: &str, height: f32) -> AnyWidget {
     Container::new()
         .height(height)
-        .padding(LayoutSpacing::all(Spacing::Px(tokens.spacing.small as u32)))
+        .padding(LayoutSpacing::all(tokens.spacing.small))
         .child(
             Text::new(text.to_owned()).text_style(
                 TextStyle::new()
@@ -642,12 +642,12 @@ fn default_row<T>(tokens: &ThemeTokens, row_height: f32, state: OptionState<'_, 
     };
     Container::new()
         .height(row_height)
-        .padding(LayoutSpacing::all(Spacing::Px(tokens.spacing.x_small as u32)))
+        .padding(LayoutSpacing::all(tokens.spacing.x_small))
         .color(background)
         .child(
             Row::new()
                 .vertical_alignment(BoxAlignment::Center)
-                .gaps(LayoutSpacing::all(Spacing::Px(tokens.spacing.small as u32)))
+                .gaps(LayoutSpacing::all(tokens.spacing.small))
                 .children([
                     tick,
                     Text::new(state.label().to_owned())

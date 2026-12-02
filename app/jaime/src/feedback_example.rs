@@ -14,7 +14,7 @@ use aimer::feedback::{
 };
 use aimer::input::button::Button;
 use aimer::style::{
-    AnimatedTheme, BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle, Theme,
+    AnimatedTheme, BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme,
     ThemeData,
 };
 use aimer::{
@@ -336,7 +336,7 @@ impl State<FeedbackExample> for FeedbackExampleState {
                     .vertical_scroll_bar(None)
                     .child(
                         Column::new()
-                            .gaps(LayoutSpacing::all(Spacing::Px(14)))
+                            .gaps(LayoutSpacing::all(14))
                             .children([
                                 Text::new("A compact, deterministic feedback lab")
                                     .text_style(
@@ -361,14 +361,14 @@ impl State<FeedbackExample> for FeedbackExampleState {
                                     "Progress and motion",
                                     "Determinate and indeterminate indicators keep their visual state while motion preferences change.",
                                     Column::new()
-                                        .gaps(LayoutSpacing::all(Spacing::Px(10)))
+                                        .gaps(LayoutSpacing::all(10))
                                         .children([
                                             Row::new()
                                                 .vertical_alignment(aimer::BoxAlignment::Center)
-                                                .gaps(LayoutSpacing::all(Spacing::Px(18)))
+                                                .gaps(LayoutSpacing::all(18))
                                                 .children([
                                                     Column::new()
-                                                        .gaps(LayoutSpacing::all(Spacing::Px(6)))
+                                                        .gaps(LayoutSpacing::all(6))
                                                         .children([
                                                             Text::new(format!(
                                                                 "Determinate · {:.0}%",
@@ -392,7 +392,7 @@ impl State<FeedbackExample> for FeedbackExampleState {
                                                         ]),
                                                     Column::new()
                                                         .horizontal_alignment(aimer::BoxAlignment::Center)
-                                                        .gaps(LayoutSpacing::all(Spacing::Px(4)))
+                                                        .gaps(LayoutSpacing::all(4))
                                                         .children([
                                                             spinner.boxed(),
                                                             Text::new(format!(
@@ -410,7 +410,7 @@ impl State<FeedbackExample> for FeedbackExampleState {
                                                 ])
                                                 .boxed(),
                                             Row::new()
-                                                .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                                                .gaps(LayoutSpacing::all(8))
                                                 .children([
                                                     advance_progress,
                                                     reset_progress,
@@ -425,13 +425,13 @@ impl State<FeedbackExample> for FeedbackExampleState {
                                     "Toasts and tooltips",
                                     "Queue, replace, timeout, action, and dismiss transient feedback through one explicit overlay host.",
                                     Row::new()
-                                        .gaps(LayoutSpacing::all(Spacing::Px(14)))
+                                        .gaps(LayoutSpacing::all(14))
                                         .children([
                                             Container::new()
                                                 .width(Dimension::Percent(50.0))
                                                 .child(
                                                     Column::new()
-                                                        .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                                                        .gaps(LayoutSpacing::all(8))
                                                         .children([
                                                             status_banner(
                                                                 this.queue.active().map_or(
@@ -453,7 +453,7 @@ impl State<FeedbackExample> for FeedbackExampleState {
                                                             )
                                                             .boxed(),
                                                             Row::new()
-                                                                .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                                                                .gaps(LayoutSpacing::all(8))
                                                                 .children([
                                                                     queue_toast,
                                                                     advance_toast,
@@ -468,7 +468,7 @@ impl State<FeedbackExample> for FeedbackExampleState {
                                                 .width(Dimension::Percent(50.0))
                                                 .child(
                                                     Column::new()
-                                                        .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                                                        .gaps(LayoutSpacing::all(8))
                                                         .children([
                                                             status_banner(
                                                                 StatusKind::Info,
@@ -476,7 +476,7 @@ impl State<FeedbackExample> for FeedbackExampleState {
                                                                 app_theme,
                                                             ),
                                                             Row::new()
-                                                                .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                                                                .gaps(LayoutSpacing::all(8))
                                                                 .children([show_tooltip, hide_tooltip])
                                                                 .boxed(),
                                                             Text::new(announcement_summary)
@@ -497,7 +497,7 @@ impl State<FeedbackExample> for FeedbackExampleState {
                                     "Status presentation slots",
                                     "The same slot supports loading, success, warning, and error tones with assertive errors.",
                                     Column::new()
-                                        .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                                        .gaps(LayoutSpacing::all(8))
                                         .children([
                                             status_banner(
                                                 StatusKind::Loading,
@@ -605,7 +605,7 @@ fn feedback_card(
 ) -> AnyWidget {
     Container::new()
         .width(Dimension::Percent(100.0))
-        .padding(LayoutSpacing::all(Spacing::Px(16)))
+        .padding(LayoutSpacing::all(16))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)
@@ -613,7 +613,7 @@ fn feedback_card(
         )
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(9)))
+                .gaps(LayoutSpacing::all(9))
                 .children([
                     Text::new(title)
                         .text_style(

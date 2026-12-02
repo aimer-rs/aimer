@@ -183,7 +183,7 @@ impl State<DragBoard> for DragBoardState {
 
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
                     .horizontal_alignment(BoxAlignment::Start)
@@ -210,7 +210,7 @@ impl State<DragBoard> for DragBoardState {
                             .child(
                                 Row::new()
                                     .vertical_alignment(BoxAlignment::Start)
-                                    .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                                    .gaps(LayoutSpacing::all(16))
                                     .children(
                                         (0..COLUMNS.len())
                                             .map(|index| this.column(index, app_theme))
@@ -388,7 +388,7 @@ fn column_body(
     Container::new()
         .width(Dimension::Px(COLUMN_WIDTH))
         .height(Dimension::Percent(100.0))
-        .padding(LayoutSpacing::all(Spacing::Px(12)))
+        .padding(LayoutSpacing::all(12))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)
@@ -442,7 +442,7 @@ fn card_tile(title: &'static str, locked: bool, alpha: f32, app_theme: ThemeData
     Container::new()
         .width(Dimension::Px(COLUMN_WIDTH - 24.0))
         .height(Dimension::Px(CARD_HEIGHT))
-        .padding(LayoutSpacing::all(Spacing::Px(10)))
+        .padding(LayoutSpacing::all(10))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(background)
@@ -470,7 +470,7 @@ fn new_card_chip(app_theme: ThemeData) -> AnyWidget {
         Container::new()
             .width(Dimension::Px(160.0))
             .height(Dimension::Px(36.0))
-            .padding(LayoutSpacing::all(Spacing::Px(8)))
+            .padding(LayoutSpacing::all(8))
             .box_decoration(
                 BoxDecoration::new()
                     .background_color(app_theme.primary_color)

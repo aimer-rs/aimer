@@ -10,7 +10,7 @@
 //! here has to be set to get a menu that looks right; see
 //! [`ContextMenuStyle::for_shape`].
 
-use aimer_style::{BoxDecoration, LayoutSpacing, Spacing, TextStyle};
+use aimer_style::{BoxDecoration, LayoutSpacing, TextStyle};
 use aimer_widget::base::Color;
 
 use crate::shape::ContextMenuShape;
@@ -210,7 +210,7 @@ impl ContextMenuStyle {
             panel: BoxDecoration::new()
                 .background_color(PANEL_COLOR)
                 .border_radius(LIST_RADIUS),
-            padding: LayoutSpacing::vertical(Spacing::Px(LIST_VERTICAL_PADDING)),
+            padding: LayoutSpacing::vertical(LIST_VERTICAL_PADDING),
             label: label_style(LIST_FONT_SIZE),
             disabled_label_color: DISABLED_LABEL_COLOR,
             highlight_color: HIGHLIGHT_COLOR,
@@ -414,7 +414,7 @@ mod tests {
     fn every_part_of_the_look_can_be_replaced() {
         let styled = ContextMenuStyle::list()
             .panel(BoxDecoration::new().background_color(Color::Rgba(1, 2, 3, 4)))
-            .padding(LayoutSpacing::all(Spacing::Px(3)))
+            .padding(LayoutSpacing::all(3))
             .label(TextStyle::new().font_size(20))
             .disabled_label_color(Color::Rgba(5, 5, 5, 5))
             .highlight_color(Color::Rgba(6, 6, 6, 6))
@@ -429,7 +429,7 @@ mod tests {
             styled.panel.background_color.get(),
             Some(Color::Rgba(1, 2, 3, 4))
         );
-        assert!(styled.padding == LayoutSpacing::all(Spacing::Px(3)));
+        assert!(styled.padding == LayoutSpacing::all(3));
         assert_eq!(styled.label.font_size, 20);
         assert_eq!(styled.disabled_label_color, Color::Rgba(5, 5, 5, 5));
         assert_eq!(styled.highlight_color, Color::Rgba(6, 6, 6, 6));

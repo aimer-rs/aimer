@@ -52,7 +52,7 @@ impl State<MyList> for MyListState {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing { top: Spacing::Px(105), ..Default::default() })
+            .padding(LayoutSpacing { top: Dimension::Px(105.0), ..Default::default() })
             .child(
                 Column::new()
                     .children(vec![
@@ -60,14 +60,14 @@ impl State<MyList> for MyListState {
                             .height(Dimension::Px(90.0))
                             .box_decoration(BoxDecoration::new()
                                 .background_color(theme.surface_color))
-                            .padding(LayoutSpacing::vertical(Spacing::Px(10)))
+                            .padding(LayoutSpacing::vertical(10))
                             .child(
                                 Row::new()
-                                    .gaps(LayoutSpacing::all(Spacing::Px(10)))
+                                    .gaps(LayoutSpacing::all(10))
                                     .children(vec![
                                         Container::new()
                                             .width(Dimension::Px(50.0))
-                                            .margin(LayoutSpacing { left: Spacing::Px(10), ..Default::default() })
+                                            .margin(LayoutSpacing { left: Dimension::Px(10.0), ..Default::default() })
                                             .child(
                                                 Text::new(format!("Item {}", this.list.len()))
                                                     .text_align(TextAlign::MidLeft)
@@ -79,10 +79,10 @@ impl State<MyList> for MyListState {
                                         Expanded::new()
 
                                             .box_child(Container::new()
-                                            .padding(LayoutSpacing::all(Spacing::Px(10)))
+                                            .padding(LayoutSpacing::all(10))
                                             .child(
                                                 TextField::new()
-                                                    .padding(LayoutSpacing::all(Spacing::Px(10)))
+                                                    .padding(LayoutSpacing::all(10))
                                                     .text_align(TextAlign::MidLeft)
                                                     .text_style(TextStyle::new().font_weight(FontWeight::Bolder))
                                                     .controller(this.input_controller.clone())
@@ -144,7 +144,7 @@ impl State<MyList> for MyListState {
 
 
                                         Container::new()
-                                            .padding(LayoutSpacing::all(Spacing::Px(10)))
+                                            .padding(LayoutSpacing::all(10))
                                             .width(Dimension::Px(100.0))
                                             .child(
                                                 Button::new()
@@ -194,7 +194,7 @@ impl State<MyList> for MyListState {
                             .child(Column::new()
                                 .children(this.list.iter().map(|item| {
                                     Container::new()
-                                        .margin(LayoutSpacing { top: Spacing::Px(10), ..Default::default() })
+                                        .margin(LayoutSpacing { top: Dimension::Px(10.0), ..Default::default() })
                                         .color(theme.surface_color)
                                         .height(Dimension::Px(50.0))
                                         .child(
@@ -203,7 +203,7 @@ impl State<MyList> for MyListState {
                                                     Expanded::new()
                                                         .child(
                                                             Container::new()
-                                                                .padding(LayoutSpacing { left: Spacing::Px(10), ..Default::default() })
+                                                                .padding(LayoutSpacing { left: Dimension::Px(10.0), ..Default::default() })
                                                                 .child(
                                                                     Text::new(format!("Item : {}", item.text))
                                                                         .text_align(TextAlign::MidLeft)

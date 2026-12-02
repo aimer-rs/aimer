@@ -1,5 +1,5 @@
 use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle, ThemeData,
+    BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, ThemeData,
 };
 use aimer::{
     Align, Alignment, AnyWidget, Column, Container, Expanded, Row, ScrollAxis, Scrollable, Text,
@@ -38,7 +38,7 @@ pub fn align_example(app_theme: ThemeData) -> impl Widget {
     ] {
         sections.push(
             Row::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                .gaps(LayoutSpacing::all(12))
                 .children(row.map(|(label, alignment)| {
                     Expanded::new()
                         .child(sample(label, alignment, app_theme))
@@ -56,7 +56,7 @@ pub fn align_example(app_theme: ThemeData) -> impl Widget {
         .child(
             Container::new().child(
                 Column::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                    .gaps(LayoutSpacing::all(16))
                     .children(sections),
             ),
         )
@@ -64,7 +64,7 @@ pub fn align_example(app_theme: ThemeData) -> impl Widget {
 
 fn sample(label: &'static str, alignment: Alignment, app_theme: ThemeData) -> AnyWidget {
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(6)))
+        .gaps(LayoutSpacing::all(6))
         .children([
             Text::new(label)
                 .text_style(

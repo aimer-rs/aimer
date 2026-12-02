@@ -1,6 +1,6 @@
 use aimer::Dimension::Percent;
 use aimer::console::debug;
-use aimer::style::{LayoutSpacing, Spacing};
+use aimer::style::LayoutSpacing;
 use aimer::{
     AimerApp, AnyElement, AnyWidget, BuildContext, Color, Container, Row, SizedBox,
     StatelessWidget, Widget,
@@ -51,7 +51,7 @@ impl StatelessWidget for ColorSync {
         Container::new()
             .width(Percent(100.0))
             .height(Percent(100.0))
-            .padding(LayoutSpacing::all(Spacing::Px(10)))
+            .padding(LayoutSpacing::all(10))
             .child(Row::new().children(children))
     }
 }

@@ -1,4 +1,4 @@
-use aimer::style::{LayoutSpacing, Spacing, TextDecoration, TextOverflow, TextStyle};
+use aimer::style::{LayoutSpacing, TextDecoration, TextOverflow, TextStyle};
 use aimer::{
     AimerApp, Container, Flex, FlexDirection, FontStyle, FontWeight, RichText, SelectionArea,
     SizedBox, SpanStyle, Text, TextSpan, Widget,
@@ -11,7 +11,7 @@ pub fn selectable_text_example() -> impl Widget {
 
     Container::new()
         .color(app_theme.background_color)
-        .padding(LayoutSpacing::all(Spacing::Px(32)))
+        .padding(LayoutSpacing::all(32))
         .child(
             Flex::new()
                 .direction(FlexDirection::Column)
@@ -33,7 +33,7 @@ pub fn selectable_text_example() -> impl Widget {
                     SizedBox::new().height(24).boxed(),
                     Container::new()
                         // .width(Percent(50.0))
-                        .padding(LayoutSpacing::all(Spacing::Px(20)))
+                        .padding(LayoutSpacing::all(20))
                         .color(theme::raised_surface(&app_theme))
                         .child(SelectionArea::new().selection_color(app_theme.primary_color.with_alpha(0.38)).child(
                             Flex::new().direction(FlexDirection::Column).children([

@@ -1,5 +1,5 @@
 use aimer_container::Container;
-use aimer_style::{LayoutSpacing, Spacing, TextStyle};
+use aimer_style::{LayoutSpacing, TextStyle};
 use aimer_text::Text;
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{AnyElement, RequiredChild, Widget};
@@ -130,7 +130,7 @@ impl<W: Widget + 'static> Widget for FeedbackSlot<W> {
 }
 
 /// A compact status banner backed by [`FeedbackSlot`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StatusBanner {
     kind: StatusKind,
     message: String,
@@ -148,7 +148,7 @@ impl StatusBanner {
             message: message.into(),
             background_color: None,
             foreground_color: Color::WHITE,
-            padding: LayoutSpacing::all(Spacing::Px(12)),
+            padding: LayoutSpacing::all(12),
         }
     }
 

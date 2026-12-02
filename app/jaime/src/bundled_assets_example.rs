@@ -1,7 +1,7 @@
 //! `#[aimer::assets]` showcase: typed handles for the files declared in
 //! `Aimer.toml`, with the font loaded lazily on first use.
 
-use aimer::style::{BoxFit, LayoutSpacing, Spacing, TextStyle, ThemeData};
+use aimer::style::{BoxFit, LayoutSpacing, TextStyle, ThemeData};
 use aimer::{
     AimerApp, AnyWidget, AssetImage, BundleAsset, Column, Container, Dimension, FontWeight, Row,
     SizedBox, SvgAsset, Text, Widget,
@@ -123,7 +123,7 @@ pub fn bundled_assets_example() -> impl Widget {
 
     Container::new()
         .color(app_theme.background_color)
-        .padding(LayoutSpacing::all(Spacing::Px(32)))
+        .padding(LayoutSpacing::all(32))
         .child(Column::new().children(children))
 }
 

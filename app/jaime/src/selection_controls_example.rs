@@ -11,7 +11,7 @@
 
 use aimer::input::button::Button;
 use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing, Spacing,
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
     TextAlign, TextStyle, Theme, ThemeData,
 };
 use aimer::{
@@ -52,7 +52,7 @@ impl SelectionControlsExample {
         app_theme: ThemeData,
     ) -> AnyWidget {
         Container::new()
-            .padding(LayoutSpacing::all(Spacing::Px(16)))
+            .padding(LayoutSpacing::all(16))
             .box_decoration(
                 BoxDecoration::new()
                     .background_color(app_theme.surface_color)
@@ -66,7 +66,7 @@ impl SelectionControlsExample {
             )
             .child(
                 Column::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                    .gaps(LayoutSpacing::all(8))
                     .children([
                         Text::new(title)
                             .text_style(
@@ -138,10 +138,10 @@ impl State<SelectionControlsExample> for SelectionControlsExampleState {
             .child(
                 Container::new()
                     .color(app_theme.background_color)
-                    .padding(LayoutSpacing::all(Spacing::Px(4)))
+                    .padding(LayoutSpacing::all(4))
                     .child(
                         Column::new()
-                            .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                            .gaps(LayoutSpacing::all(16))
                             .children([
                                 Text::new("Choice controls")
                                     .text_style(
@@ -246,7 +246,7 @@ impl State<CheckboxSection> for CheckboxSectionState {
                     checkbox_theme.primary_color
                 };
                 Row::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                    .gaps(LayoutSpacing::all(8))
                     .children([
                         Container::new()
                             .width(Dimension::Px(28.0))
@@ -301,7 +301,7 @@ impl State<CheckboxSection> for CheckboxSectionState {
             "Checkbox",
             format!("Proposed value: {:?}", this.value),
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(4)))
+                .gaps(LayoutSpacing::all(4))
                 .children([checkbox.boxed(), disabled_checkbox.boxed()])
                 .boxed(),
             app_theme,
@@ -565,7 +565,7 @@ impl State<AutocompleteSection> for AutocompleteSectionState {
                 updater.set_state(move |state| state.query = query);
             });
         let filters = Row::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(8)))
+            .gaps(LayoutSpacing::all(8))
             .children([
                 filter_chip("Query: \\\"ap\\\"", &this.updater(), "ap", app_theme),
                 filter_chip("Query: \\\"b\\\"", &this.updater(), "b", app_theme),
@@ -582,7 +582,7 @@ impl State<AutocompleteSection> for AutocompleteSectionState {
                     .unwrap_or("(none yet)")
             ),
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                .gaps(LayoutSpacing::all(8))
                 .children([filters, autocomplete.boxed()])
                 .boxed(),
             app_theme,

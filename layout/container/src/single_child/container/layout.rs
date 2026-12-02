@@ -75,10 +75,10 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
         let p_h = ctx.box_constraint.max_height;
         let threshold = 1_000_000.0f32;
 
-        let m_left = self.margin.left.value(p_w, scale);
-        let m_right = self.margin.right.value(p_w, scale);
-        let m_top = self.margin.top.value(p_h, scale);
-        let m_bottom = self.margin.bottom.value(p_h, scale);
+        let m_left = self.margin.left.resolve_inset(p_w, scale);
+        let m_right = self.margin.right.resolve_inset(p_w, scale);
+        let m_top = self.margin.top.resolve_inset(p_h, scale);
+        let m_bottom = self.margin.bottom.resolve_inset(p_h, scale);
 
         let box_width = match self.width {
             Dimension::Px(w) => w * scale,
@@ -106,10 +106,10 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
             let capped_w = box_width.min(threshold);
             let capped_h = box_height.min(threshold);
 
-            let p_left = self.padding.left.value(capped_w, scale);
-            let p_right = self.padding.right.value(capped_w, scale);
-            let p_top = self.padding.top.value(capped_h, scale);
-            let p_bottom = self.padding.bottom.value(capped_h, scale);
+            let p_left = self.padding.left.resolve_inset(capped_w, scale);
+            let p_right = self.padding.right.resolve_inset(capped_w, scale);
+            let p_top = self.padding.top.resolve_inset(capped_h, scale);
+            let p_bottom = self.padding.bottom.resolve_inset(capped_h, scale);
 
             let [bl, bt, br, bb] = self.decoration_insets(capped_w, capped_h, scale);
 
@@ -169,10 +169,10 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
         let p_h = ctx.box_constraint.max_height;
         let threshold = 1_000_000.0f32;
 
-        let m_left = self.margin.left.value(p_w, scale);
-        let m_right = self.margin.right.value(p_w, scale);
-        let m_top = self.margin.top.value(p_h, scale);
-        let m_bottom = self.margin.bottom.value(p_h, scale);
+        let m_left = self.margin.left.resolve_inset(p_w, scale);
+        let m_right = self.margin.right.resolve_inset(p_w, scale);
+        let m_top = self.margin.top.resolve_inset(p_h, scale);
+        let m_bottom = self.margin.bottom.resolve_inset(p_h, scale);
 
         let box_width = match self.width {
             Dimension::Px(w) => w * scale,
@@ -197,10 +197,10 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
         let capped_w = b_w.min(threshold);
         let capped_h = b_h.min(threshold);
 
-        let p_left = self.padding.left.value(capped_w, scale);
-        let p_right = self.padding.right.value(capped_w, scale);
-        let p_top = self.padding.top.value(capped_h, scale);
-        let p_bottom = self.padding.bottom.value(capped_h, scale);
+        let p_left = self.padding.left.resolve_inset(capped_w, scale);
+        let p_right = self.padding.right.resolve_inset(capped_w, scale);
+        let p_top = self.padding.top.resolve_inset(capped_h, scale);
+        let p_bottom = self.padding.bottom.resolve_inset(capped_h, scale);
 
         let [b_left, b_top, b_right, b_bottom] = self.decoration_insets(capped_w, capped_h, scale);
 
@@ -261,30 +261,30 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
 
         // `computed_size` adds the margin to the box, so a size read from the
         // content has to include it or a parent that hugs it clips the child.
-        if let Spacing::Px(v) = self.margin.left {
-            m_w += v as f32;
+        if let Dimension::Px(v) = self.margin.left {
+            m_w += v;
         }
-        if let Spacing::Px(v) = self.margin.right {
-            m_w += v as f32;
+        if let Dimension::Px(v) = self.margin.right {
+            m_w += v;
         }
-        if let Spacing::Px(v) = self.margin.top {
-            m_h += v as f32;
+        if let Dimension::Px(v) = self.margin.top {
+            m_h += v;
         }
-        if let Spacing::Px(v) = self.margin.bottom {
-            m_h += v as f32;
+        if let Dimension::Px(v) = self.margin.bottom {
+            m_h += v;
         }
 
-        if let Spacing::Px(v) = self.padding.left {
-            p_w += v as f32;
+        if let Dimension::Px(v) = self.padding.left {
+            p_w += v;
         }
-        if let Spacing::Px(v) = self.padding.right {
-            p_w += v as f32;
+        if let Dimension::Px(v) = self.padding.right {
+            p_w += v;
         }
-        if let Spacing::Px(v) = self.padding.top {
-            p_h += v as f32;
+        if let Dimension::Px(v) = self.padding.top {
+            p_h += v;
         }
-        if let Spacing::Px(v) = self.padding.bottom {
-            p_h += v as f32;
+        if let Dimension::Px(v) = self.padding.bottom {
+            p_h += v;
         }
 
         let [left, top, right, bottom] = self.decoration_insets(0.0, 0.0, 1.0);

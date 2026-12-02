@@ -1,5 +1,5 @@
 use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing, Spacing,
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
     TextStyle, ThemeData,
 };
 use aimer::{
@@ -19,7 +19,7 @@ pub fn collapsible_list_example() -> impl Widget {
 
     Container::new()
         .width(Dimension::Px(420.0))
-        .padding(LayoutSpacing::all(Spacing::Px(20)))
+        .padding(LayoutSpacing::all(20))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)
@@ -40,7 +40,7 @@ pub fn collapsible_list_example() -> impl Widget {
                 .body(
                     ListBody::new().child(
                         Column::new()
-                            .gaps(LayoutSpacing::all(Spacing::Px(10)))
+                            .gaps(LayoutSpacing::all(10))
                             .children([
                                 tag_row("Red", Color::Rgb(255, 82, 82), app_theme),
                                 tag_row("no-weapon-slot", Color::Transparent, app_theme),
@@ -58,7 +58,7 @@ pub fn collapsible_list_example() -> impl Widget {
 fn tag_row(label: &'static str, color: Color, app_theme: ThemeData) -> AnyWidget {
     Row::new()
         .vertical_alignment(BoxAlignment::Center)
-        .gaps(LayoutSpacing::all(Spacing::Px(14)))
+        .gaps(LayoutSpacing::all(14))
         .children([
             tag_swatch(color, app_theme),
             Text::new(label)

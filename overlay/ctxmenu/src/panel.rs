@@ -52,10 +52,10 @@ impl RawContextMenuPanel {
         let width = ctx.box_constraint.max_width;
         let height = ctx.box_constraint.max_height;
         (
-            self.style.padding.left.value(width, scale),
-            self.style.padding.top.value(height, scale),
-            self.style.padding.right.value(width, scale),
-            self.style.padding.bottom.value(height, scale),
+            self.style.padding.left.resolve_inset(width, scale),
+            self.style.padding.top.resolve_inset(height, scale),
+            self.style.padding.right.resolve_inset(width, scale),
+            self.style.padding.bottom.resolve_inset(height, scale),
         )
     }
 

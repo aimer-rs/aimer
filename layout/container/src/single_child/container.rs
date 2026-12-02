@@ -476,10 +476,10 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
         let parent_height = ctx.box_constraint.max_height;
         let scale = ctx.scale;
 
-        let m_left = self.margin.left.value(parent_width, scale);
-        let m_top = self.margin.top.value(parent_height, scale);
-        let m_right = self.margin.right.value(parent_width, scale);
-        let m_bottom = self.margin.bottom.value(parent_height, scale);
+        let m_left = self.margin.left.resolve_inset(parent_width, scale);
+        let m_top = self.margin.top.resolve_inset(parent_height, scale);
+        let m_right = self.margin.right.resolve_inset(parent_width, scale);
+        let m_bottom = self.margin.bottom.resolve_inset(parent_height, scale);
 
         (m_left, m_top, m_right, m_bottom)
     }
@@ -492,10 +492,10 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
         let (margin_left, margin_top, _, _) = self.margin(ctx);
         let width = size.width;
         let height = size.height;
-        let padding_left = self.padding.left.value(width, scale);
-        let padding_top = self.padding.top.value(height, scale);
-        let padding_right = self.padding.right.value(width, scale);
-        let padding_bottom = self.padding.bottom.value(height, scale);
+        let padding_left = self.padding.left.resolve_inset(width, scale);
+        let padding_top = self.padding.top.resolve_inset(height, scale);
+        let padding_right = self.padding.right.resolve_inset(width, scale);
+        let padding_bottom = self.padding.bottom.resolve_inset(height, scale);
         let [border_left, border_top, border_right, border_bottom] =
             self.decoration_insets(width, height, scale);
         let clip_size = ResolvedSize {
@@ -913,20 +913,20 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
             );
         }
 
-        let padding_left = self.padding.left.value(box_width, scale);
-        let padding_top = self.padding.top.value(box_height, scale);
+        let padding_left = self.padding.left.resolve_inset(box_width, scale);
+        let padding_top = self.padding.top.resolve_inset(box_height, scale);
         let [border_left, border_top, border_right, border_bottom] =
             self.decoration_insets(box_width, box_height, scale);
         let content_width = (box_width
             - padding_left
             - border_left
-            - self.padding.right.value(box_width, scale)
+            - self.padding.right.resolve_inset(box_width, scale)
             - border_right)
             .max(0.0);
         let content_height = (box_height
             - padding_top
             - border_top
-            - self.padding.bottom.value(box_height, scale)
+            - self.padding.bottom.resolve_inset(box_height, scale)
             - border_bottom)
             .max(0.0);
         let inset_x = m_left + padding_left + border_left;

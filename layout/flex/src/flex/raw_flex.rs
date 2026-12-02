@@ -547,10 +547,10 @@ impl RawFlex {
     pub(crate) fn resole_gaps(&self, ctx: &BuildContext) -> (f32, f32) {
         let max_width = ctx.box_constraint.max_width;
         let max_height = ctx.box_constraint.max_height;
-        let gap_x = self.gaps.left.value(max_width, ctx.scale)
-            + self.gaps.right.value(max_width, ctx.scale);
-        let gap_y = self.gaps.top.value(max_height, ctx.scale)
-            + self.gaps.bottom.value(max_height, ctx.scale);
+        let gap_x = self.gaps.left.resolve_inset(max_width, ctx.scale)
+            + self.gaps.right.resolve_inset(max_width, ctx.scale);
+        let gap_y = self.gaps.top.resolve_inset(max_height, ctx.scale)
+            + self.gaps.bottom.resolve_inset(max_height, ctx.scale);
 
         (gap_x, gap_y)
     }

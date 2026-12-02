@@ -49,7 +49,7 @@ impl Widget for Layout {
                         // short of the panel's edge, where the grab band begins.
                         aimer_container::Container::new()
                             .width(Dimension::Px(WIDTH))
-                            .padding(aimer_style::LayoutSpacing::horizontal(12.into()))
+                            .padding(aimer_style::LayoutSpacing::horizontal(12))
                             .child(
                                 Scrollable::new().child(
                                     Column::new()

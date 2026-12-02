@@ -29,7 +29,7 @@ impl StatelessWidget for HomeWidget {
                             .boxed(),
                         Row::new()
                             .gaps(LayoutSpacing {
-                                right: Spacing::Px(10),
+                                right: Dimension::Px(10.0),
                                 ..Default::default()
                             })
                             .children(vec![

@@ -2,7 +2,7 @@ use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::{EventElement, Rebuildable};
-use aimer_style::{LayoutSpacing, Spacing};
+use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
@@ -215,10 +215,10 @@ impl ResolvedSpacing {
 #[inline]
 fn resolve_spacing(spacing: LayoutSpacing, width: f32, height: f32, scale: f32) -> ResolvedSpacing {
     ResolvedSpacing {
-        left: spacing.left.value(width, scale),
-        top: spacing.top.value(height, scale),
-        right: spacing.right.value(width, scale),
-        bottom: spacing.bottom.value(height, scale),
+        left: spacing.left.resolve_inset(width, scale),
+        top: spacing.top.resolve_inset(height, scale),
+        right: spacing.right.resolve_inset(width, scale),
+        bottom: spacing.bottom.resolve_inset(height, scale),
     }
 }
 
@@ -252,14 +252,14 @@ fn translated_context<'a>(ctx: &BuildContext<'a>, spacing: ResolvedSpacing) -> B
 #[inline]
 fn add_spacing_to_size(mut size: Size, spacing: LayoutSpacing) -> Size {
     let width = match (size.width, spacing.left, spacing.right) {
-        (aimer_attribute::Dimension::Px(value), Spacing::Px(left), Spacing::Px(right)) => {
-            aimer_attribute::Dimension::Px(value + left as f32 + right as f32)
+        (aimer_attribute::Dimension::Px(value), aimer_attribute::Dimension::Px(left), aimer_attribute::Dimension::Px(right)) => {
+            aimer_attribute::Dimension::Px(value + left + right)
         }
         (value, _, _) => value,
     };
     let height = match (size.height, spacing.top, spacing.bottom) {
-        (aimer_attribute::Dimension::Px(value), Spacing::Px(top), Spacing::Px(bottom)) => {
-            aimer_attribute::Dimension::Px(value + top as f32 + bottom as f32)
+        (aimer_attribute::Dimension::Px(value), aimer_attribute::Dimension::Px(top), aimer_attribute::Dimension::Px(bottom)) => {
+            aimer_attribute::Dimension::Px(value + top + bottom)
         }
         (value, _, _) => value,
     };

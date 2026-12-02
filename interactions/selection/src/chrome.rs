@@ -2,7 +2,8 @@
 
 use aimer_container::Container;
 use aimer_flex::{BoxAlignment, Column, Row};
-use aimer_style::{LayoutSpacing, Spacing, TextStyle, ThemeTokens};
+use aimer_attribute::Dimension;
+use aimer_style::{LayoutSpacing, TextStyle, ThemeTokens};
 use aimer_text::Text;
 use aimer_widget::{AnyWidget, Widget};
 
@@ -42,7 +43,7 @@ pub(crate) fn labeled_row(
     }
     Row::new()
         .vertical_alignment(BoxAlignment::Center)
-        .gaps(LayoutSpacing::all(Spacing::Px(tokens.spacing.small as u32)))
+        .gaps(LayoutSpacing::all(tokens.spacing.small))
         .children(children)
         .boxed()
 }
@@ -61,16 +62,12 @@ pub(crate) fn control_shell(
     children.push(child);
     children.extend(error_text(tokens, error));
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(
-            tokens.spacing.x_small as u32,
-        )))
+        .padding(LayoutSpacing::all(tokens.spacing.x_small,))
         .color(surface_color(tokens, flags, disabled))
         .child(
             Column::new()
                 .horizontal_alignment(BoxAlignment::Start)
-                .gaps(LayoutSpacing::all(Spacing::Px(
-                    tokens.spacing.x_small as u32,
-                )))
+                .gaps(LayoutSpacing::all(tokens.spacing.x_small,))
                 .children(children),
         )
         .boxed()

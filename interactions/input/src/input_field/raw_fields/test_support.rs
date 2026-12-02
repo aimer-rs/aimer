@@ -5,7 +5,7 @@ use aimer_attribute::BoxConstraint;
 use aimer_attribute::size::ResolvedSize;
 use aimer_canvas::{FrameCanvas, InnerCanvas};
 use aimer_events::element::{ElementEvent, KeyAction, Modifiers};
-use aimer_style::{BoxDecoration, LayoutSpacing, Spacing, TextAlign, TextStyle};
+use aimer_style::{BoxDecoration, LayoutSpacing, TextAlign, TextStyle};
 use aimer_widget::base::{BuildContext, Color, Colors, WindowHandle};
 use aimer_widget::{EventElement, FocusNode};
 
@@ -71,7 +71,7 @@ pub(super) fn field_config(controller: impl Into<TextEditingController>) -> RawF
         inlays: None,
         underlines: None,
         current_line: None,
-        padding: LayoutSpacing::all(Spacing::Px(4)),
+        padding: LayoutSpacing::all(4),
         chrome: None,
         visual: None,
     }

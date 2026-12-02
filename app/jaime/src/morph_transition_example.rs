@@ -3,7 +3,7 @@ use std::time::Duration;
 use aimer::animation::{MorphStyle, MorphTransition, curves};
 use aimer::input::button::Button;
 use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextStyle, Theme, ThemeData,
+    BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
 };
 use aimer::{
     AnyWidget, BuildContext, Color, Column, Container, Dimension, Liquid, Positioned, Row,
@@ -133,7 +133,7 @@ fn card_content(card: &Card) -> AnyWidget {
         .width(Dimension::Px(card.width))
         .height(Dimension::Px(card.height))
         .color(card.color)
-        .padding(LayoutSpacing::all(Spacing::Px(16)))
+        .padding(LayoutSpacing::all(16))
         .child(Column::new().children(vec![
             Text::new(card.title)
                 .text_style(
@@ -208,7 +208,7 @@ fn controls_content(header: &Header) -> AnyWidget {
             Container::new()
                 .width(Dimension::Px(PILL_ICON))
                 .height(Dimension::Px(PILL_HEIGHT - 8.0))
-                .padding(LayoutSpacing::all(Spacing::Px(10)))
+                .padding(LayoutSpacing::all(10))
                 .child(Text::new(*icon).text_style(TextStyle::new().font_size(20).color(white)))
                 .boxed()
         })
@@ -225,7 +225,7 @@ fn controls_content(header: &Header) -> AnyWidget {
                     .background_color(surface)
                     .border_radius(24),
             )
-            .padding(LayoutSpacing::all(Spacing::Px(4)))
+            .padding(LayoutSpacing::all(4))
             .child(Row::new().children(icons))
             .boxed(),
     ];
@@ -240,7 +240,7 @@ fn controls_content(header: &Header) -> AnyWidget {
                         .background_color(Color::Rgba(62, 52, 110, 255))
                         .border_radius(24),
                 )
-                .padding(LayoutSpacing::all(Spacing::Px(12)))
+                .padding(LayoutSpacing::all(12))
                 .child(
                     Text::new(initials)
                         .text_style(TextStyle::new().font_size(17).font_weight(FontWeight::Bold).color(white)),
@@ -251,7 +251,7 @@ fn controls_content(header: &Header) -> AnyWidget {
     Container::new()
         .width(Dimension::Px(CONTROLS_WIDTH))
         .height(Dimension::Px(HEADER_HEIGHT - 8.0))
-        .padding(LayoutSpacing::all(Spacing::Px(0)))
+        .padding(LayoutSpacing::all(0))
         .child(Row::new().children(row))
         .boxed()
 }
@@ -273,7 +273,7 @@ fn back_button() -> impl Widget {
             Container::new()
                 .width(Dimension::Px(BACK_SIZE))
                 .height(Dimension::Px(BACK_SIZE))
-                .padding(LayoutSpacing::all(Spacing::Px(10)))
+                .padding(LayoutSpacing::all(10))
                 .child(Text::new("\u{2039}").text_style(TextStyle::new().font_size(26).color(white))),
         )
 }
@@ -344,7 +344,7 @@ impl MorphTransitionState {
                     )
                     .child(
                         Container::new()
-                            .padding(LayoutSpacing::all(Spacing::Px(10)))
+                            .padding(LayoutSpacing::all(10))
                             .child(
                                 Text::new(label)
                                     .text_style(TextStyle::new().font_size(15).color(text)),
@@ -404,7 +404,7 @@ impl State<MorphTransitionExample> for MorphTransitionState {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(28)))
+            .padding(LayoutSpacing::all(28))
             .child(Column::new().children(vec![
                 Text::new("Morph transition")
                     .text_style(

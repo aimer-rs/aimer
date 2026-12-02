@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use aimer::input::button::Button;
 use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle, Theme, ThemeData,
+    BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData,
 };
 use aimer::*;
 
@@ -58,7 +58,7 @@ impl MarkdownCustomBlock for TypedCallout {
         let app_theme = ThemeData::copied(ctx);
 
         Container::new()
-            .padding(LayoutSpacing::all(Spacing::Px(16)))
+            .padding(LayoutSpacing::all(16))
             .color(app_theme.surface_color)
             .child(
                 Column::new().children([
@@ -113,7 +113,7 @@ pub fn jaime_markdown_source() -> &'static str {
 
 pub fn jaime_markdown_content() -> MarkdownViewer {
     MarkdownViewer::new()
-        .padding(LayoutSpacing::all(Spacing::Px(16)))
+        .padding(LayoutSpacing::all(16))
         .theme(crate::theme::markdown_theme())
         .markdown(jaime_markdown_source())
 }
@@ -130,7 +130,7 @@ fn custom_markdown_content_with_press(on_press: impl Fn() + 'static) -> Markdown
     let on_press = Rc::new(on_press);
 
     MarkdownViewer::new()
-        .padding(LayoutSpacing::all(Spacing::Px(16)))
+        .padding(LayoutSpacing::all(16))
         .theme(crate::theme::markdown_theme())
         .markdown(CUSTOM_MARKDOWN)
         .custom_block(
@@ -143,7 +143,7 @@ fn custom_markdown_content_with_press(on_press: impl Fn() + 'static) -> Markdown
             ),
             |data| {
                 Container::new()
-                    .padding(LayoutSpacing::all(Spacing::Px(16)))
+                    .padding(LayoutSpacing::all(16))
                     .color(crate::theme::recessed_surface(&crate::theme::app_theme()))
                     .child(
                         Column::new().children([
@@ -228,7 +228,7 @@ pub fn custom_markdown_content() -> MarkdownViewer {
 
 pub fn typed_custom_markdown_content() -> MarkdownViewer {
     MarkdownViewer::new()
-        .padding(LayoutSpacing::all(Spacing::Px(16)))
+        .padding(LayoutSpacing::all(16))
         .theme(crate::theme::markdown_theme())
         .markdown(TYPED_CUSTOM_MARKDOWN)
         .typed_block::<TypedCallout>()

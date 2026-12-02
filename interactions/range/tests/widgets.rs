@@ -8,7 +8,7 @@ use aimer_container::Container;
 use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey};
 use aimer_events::pointer::{PointerButton, PointerInfo};
 use aimer_range::{RangeSlider, RangeThumb, Slider, SliderThumb, SliderTrail, RangeSliderState, SliderState};
-use aimer_style::{LayoutSpacing, Spacing};
+use aimer_style::LayoutSpacing;
 use aimer_widget::base::{BuildContext, Vec2d, WindowHandle};
 use aimer_widget::{
     Drawable, ErrorWidget, EventDispatcher, LayoutElement, Rebuildable, State, StateView, StatefulElement,
@@ -226,7 +226,7 @@ async fn slider_widget_dispatches_pointer_drag_when_nested_in_a_padded_container
         .width(200.0)
         .on_change(move |value| observed.borrow_mut().push(value));
     let element = Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(20)))
+        .padding(LayoutSpacing::all(20))
         .child(slider)
         .to_element(&ctx);
 

@@ -464,7 +464,8 @@ impl<W: Widget + 'static> Widget for Row<W> {
 
 #[cfg(test)]
 mod tests {
-    use aimer_style::{LayoutSpacing, Spacing};
+    use aimer_attribute::Dimension;
+    use aimer_style::LayoutSpacing;
 
     use super::{Column, Row};
     use crate::flex::{BoxAlignment, JustifyContent, OverflowBehavior};
@@ -482,22 +483,22 @@ mod tests {
         assert!(column.vertical_alignment == BoxAlignment::End);
         assert!(column.horizontal_alignment == BoxAlignment::Center);
         assert!(column.justify_content == Some(JustifyContent::SpaceAround));
-        assert!(column.gaps.top == Spacing::Px(8));
-        assert!(column.gaps.bottom == Spacing::Px(8));
+        assert!(column.gaps.top == Dimension::Px(8.0));
+        assert!(column.gaps.bottom == Dimension::Px(8.0));
         assert!(column.overflow == OverflowBehavior::Wrap);
 
         let row = Row::new()
             .vertical_alignment(BoxAlignment::Center)
             .horizontal_alignment(BoxAlignment::End)
             .justify_content(JustifyContent::SpaceEvenly)
-            .gaps(LayoutSpacing::horizontal(Spacing::Px(13)))
+            .gaps(LayoutSpacing::horizontal(13))
             .overflow(OverflowBehavior::Visible);
         assert!(row.children.is_empty());
         assert!(row.vertical_alignment == BoxAlignment::Center);
         assert!(row.horizontal_alignment == BoxAlignment::End);
         assert!(row.justify_content == Some(JustifyContent::SpaceEvenly));
-        assert!(row.gaps.left == Spacing::Px(13));
-        assert!(row.gaps.right == Spacing::Px(13));
+        assert!(row.gaps.left == Dimension::Px(13.0));
+        assert!(row.gaps.right == Dimension::Px(13.0));
         assert!(row.overflow == OverflowBehavior::Visible);
     }
 

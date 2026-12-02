@@ -101,6 +101,20 @@ impl Dimension {
             Dimension::Auto => parent_value,
         }
     }
+
+    /// Resolves this dimension as an inset: a padding, margin or gap.
+    ///
+    /// Same as [`resolve`](Dimension::resolve), except that [`Dimension::Auto`]
+    /// is `0.0`. An inset nobody asked for takes no room, where an automatic
+    /// size fills its parent.
+    #[inline(always)]
+    pub fn resolve_inset(&self, parent_value: f32, scale: f32) -> f32 {
+        match self {
+            Dimension::Px(v) => v * scale,
+            Dimension::Percent(p) => parent_value * (p / 100.0),
+            Dimension::Auto => 0.0,
+        }
+    }
 }
 
 /// CSS reference pixels per inch. Every absolute CSS length is defined from it.
@@ -420,5 +434,21 @@ mod cache_bounds_tests {
             !bounds.is_inside(200.0, 40.0),
             "point outside must be rejected"
         );
+    }
+}
+
+#[cfg(test)]
+mod resolve_inset_tests {
+    use super::*;
+
+    #[test]
+    fn inset_treats_auto_as_nothing() {
+        assert_eq!(Dimension::Auto.resolve_inset(200.0, 2.0), 0.0);
+    }
+
+    #[test]
+    fn inset_resolves_lengths_like_resolve() {
+        assert_eq!(Dimension::Px(8.0).resolve_inset(200.0, 2.0), 16.0);
+        assert_eq!(Dimension::Percent(25.0).resolve_inset(200.0, 2.0), 50.0);
     }
 }

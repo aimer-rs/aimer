@@ -232,7 +232,7 @@ impl StatelessWidget for CustomThemedPanel {
                             .height(32)
                             .boxed(),
                         Row::new()
-                            .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                            .gaps(LayoutSpacing::all(8))
                             .children(swatches)
                             .boxed(),
                         SizedBox::new()

@@ -1,4 +1,4 @@
-use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle, ThemeData};
+use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, ThemeData};
 use aimer::{AnyWidget, Column, Container, Dimension, Positioned, ScrollAxis, Scrollable, Stack, Text, Widget};
 
 use crate::theme;
@@ -6,7 +6,7 @@ use crate::theme;
 /// Demonstrates edge offsets, percentage positioning, and explicit stack layers.
 pub fn stack_positioned_example(app_theme: ThemeData) -> impl Widget {
     Scrollable::new().axis(ScrollAxis::Vertical).child(
-        Container::new().child(Column::new().gaps(LayoutSpacing::all(Spacing::Px(16))).children([
+        Container::new().child(Column::new().gaps(LayoutSpacing::all(16)).children([
             Text::new("Overlapping layers")
                 .text_style(TextStyle::new().font_size(20).font_weight(FontWeight::Bold)
                     .color(app_theme.on_background_color)).boxed(),

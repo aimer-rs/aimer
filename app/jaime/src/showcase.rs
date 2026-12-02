@@ -395,7 +395,7 @@ impl StatelessWidget for BackBar {
                             .child(
                                 Row::new()
                                     .vertical_alignment(BoxAlignment::Center)
-                                    .gaps(LayoutSpacing::all(Spacing::Px(6)))
+                                    .gaps(LayoutSpacing::all(6))
                                     .children(vec![
                                         Text::new("\u{2039}")
                                             .text_style(
@@ -576,7 +576,7 @@ impl StatelessWidget for ExampleButton {
                     .child(
                         Row::new()
                             .vertical_alignment(BoxAlignment::Center)
-                            .gaps(LayoutSpacing::all(Spacing::Px(10)))
+                            .gaps(LayoutSpacing::all(10))
                             .children(vec![
                                 Container::new()
                                     .width(Dimension::Px(24.0))
@@ -658,7 +658,7 @@ fn content(selected: ExampleId, app_theme: ThemeData) -> AnyWidget {
                 .child(
                     Container::new()
                         .width(Dimension::Percent(100.0))
-                        // .padding(LayoutSpacing::all(Spacing::Px(24)))
+                        // .padding(LayoutSpacing::all(24))
                         // .box_decoration(
                         //     BoxDecoration::new()
                         //         .background_color(theme::raised_surface(&app_theme))
@@ -784,7 +784,7 @@ fn border_outline_example(app_theme: ThemeData) -> AnyWidget {
         Container::new()
             .width(400.0)
             .height(400.0)
-            .margin(LayoutSpacing::all(Spacing::Px(30)))
+            .margin(LayoutSpacing::all(30))
             .box_decoration(
                 BoxDecoration::new()
                     .background_color(theme::recessed_surface(&app_theme))
@@ -836,7 +836,7 @@ fn demo_card(
     app_theme: ThemeData,
 ) -> AnyWidget {
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(28)))
+        .padding(LayoutSpacing::all(28))
         .child(Column::new().children(vec![
             Text::new(title)
                 .text_style(

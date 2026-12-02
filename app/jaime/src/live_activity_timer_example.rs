@@ -514,7 +514,7 @@ impl State<LiveActivityTimerExample> for LiveActivityTimerExampleState {
 
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(12)))
+            .padding(LayoutSpacing::all(12))
             .child(
                 Column::new()
                     .horizontal_alignment(BoxAlignment::Start)

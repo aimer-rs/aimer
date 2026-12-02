@@ -6,7 +6,7 @@ use aimer::animation::{
 };
 use aimer::input::button::Button;
 use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextStyle, Theme, ThemeData,
+    BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
 };
 use aimer::{
     BuildContext, Column, Container, Dimension, SizedBox, State, StateView, StateUpdater, StatefulWidget,
@@ -168,7 +168,7 @@ impl State<TweenKeyframeExample> for TweenKeyframeState {
                 )
                 .child(
                     Container::new()
-                        .padding(LayoutSpacing::all(Spacing::Px(10)))
+                        .padding(LayoutSpacing::all(10))
                         .child(
                             Text::new("Replay")
                                 .text_style(
@@ -182,7 +182,7 @@ impl State<TweenKeyframeExample> for TweenKeyframeState {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(28)))
+            .padding(LayoutSpacing::all(28))
             .child(Column::new().children(vec![
                 Text::new("Tween and keyframe animations")
                     .text_style(

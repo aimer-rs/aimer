@@ -36,7 +36,7 @@ use std::pin::Pin;
 use aimer::input::TextEditingController;
 use aimer::input::button::Button;
 use aimer::input::input::{InputType, TextField};
-use aimer::style::{FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle, Theme, ThemeData};
+use aimer::style::{FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData};
 use aimer::*;
 
 use self::flow::Operation;
@@ -142,10 +142,10 @@ impl State<PasskeyExample> for PasskeyExampleState {
             .child(
                 Container::new()
                     .color(theme.background_color)
-                    .padding(LayoutSpacing::all(Spacing::Px(32)))
+                    .padding(LayoutSpacing::all(32))
                     .child(
                         Column::new()
-                            .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                            .gaps(LayoutSpacing::all(12))
                             .children([
                                 Text::new("Passkeys")
                                     .text_style(
@@ -169,7 +169,7 @@ impl State<PasskeyExample> for PasskeyExampleState {
                                 field("Server", &this.server, "http://127.0.0.1:8787", &theme),
                                 field("Account name", &this.username, "alice@example.com", &theme),
                                 Row::new()
-                                    .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                                    .gaps(LayoutSpacing::all(12))
                                     .children([
                                         action("Check setup", &theme, this.busy, press(Operation::Check)),
                                         action("Register passkey", &theme, this.busy, press(Operation::Register)),
@@ -207,7 +207,7 @@ fn field(
     theme: &ThemeData,
 ) -> AnyWidget {
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(4)))
+        .gaps(LayoutSpacing::all(4))
         .children([
             Text::new(caption)
                 .text_style(
@@ -231,7 +231,7 @@ fn field(
                 .focus_decoration(crate::theme::input_focus_decoration(theme))
                 .cursor_color(crate::theme::input_cursor_color(theme))
                 .selection_color(theme.primary_color.with_alpha(0.28))
-                .padding(LayoutSpacing::all(Spacing::Px(12)))
+                .padding(LayoutSpacing::all(12))
                 .boxed(),
         ])
         .boxed()
@@ -249,7 +249,7 @@ where
         } else {
             theme.primary_color
         })
-        .padding(LayoutSpacing::all(Spacing::Px(12)))
+        .padding(LayoutSpacing::all(12))
         .box_child(
             Button::new()
                 .disabled(busy)

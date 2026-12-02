@@ -59,10 +59,10 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
             y: m_top,
         });
 
-        let p_left = self.padding.left.value(box_width, scale);
-        let p_top = self.padding.top.value(box_height, scale);
-        let _p_right = self.padding.right.value(box_width, scale);
-        let _p_bottom = self.padding.bottom.value(box_height, scale);
+        let p_left = self.padding.left.resolve_inset(box_width, scale);
+        let p_top = self.padding.top.resolve_inset(box_height, scale);
+        let _p_right = self.padding.right.resolve_inset(box_width, scale);
+        let _p_bottom = self.padding.bottom.resolve_inset(box_height, scale);
 
         let [b_left, b_top, b_right, b_bottom] =
             self.decoration_insets(box_width, box_height, scale);

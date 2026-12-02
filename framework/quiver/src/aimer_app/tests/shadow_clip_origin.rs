@@ -34,7 +34,7 @@ fn pill() -> impl Widget {
                     .box_shadow(vec![BoxShadow::new()
                         .color(Color::BLACK.with_opacity(40)).blur(18.0).offset_y(6.0)]))
                 .child(aimer_flex::Row::new()
-                    .gaps(LayoutSpacing::horizontal(8u32.into()))
+                    .gaps(LayoutSpacing::horizontal(8u32))
                     .children([button(), button(), button(), button()]))))
 }
 

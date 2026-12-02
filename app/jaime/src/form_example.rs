@@ -15,7 +15,7 @@ use aimer::input::button::Button;
 use aimer::input::input::{InputType, TextField};
 use aimer::style::{
     BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
-    Spacing, TextAlign, TextStyle, Theme, ThemeData,
+    TextAlign, TextStyle, Theme, ThemeData,
 };
 use aimer::{
     AimerApp, AnyWidget, BuildContext, Color, Column, Container, Dimension, FocusNode, Row, State, StateView,
@@ -237,7 +237,7 @@ impl FormExampleState {
         let submitted_updater = self.updater;
 
         Column::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(4)))
+            .gaps(LayoutSpacing::all(4))
             .children([
                 Text::new(label)
                     .text_style(
@@ -271,7 +271,7 @@ impl FormExampleState {
                             .primary_color
                             .with_alpha(0.28),
                     )
-                    .padding(LayoutSpacing::all(Spacing::Px(10)))
+                    .padding(LayoutSpacing::all(10))
                     .on_changed(move |value: String| {
                         changed_updater.set_state(move |state| {
                             let _ = state
@@ -350,7 +350,7 @@ impl State<FormExample> for FormExampleState {
         let submit_updater = this.updater();
         let reset_updater = this.updater();
         let buttons = Row::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(12)))
+            .gaps(LayoutSpacing::all(12))
             .children([
                 action_button("Submit", app_theme, true, move || {
                     submit_updater.set_state(|state| state.submit());
@@ -368,7 +368,7 @@ impl State<FormExample> for FormExampleState {
             |status| {
                 let is_rejected = status.starts_with("Rejected");
                 Container::new()
-                    .padding(LayoutSpacing::all(Spacing::Px(12)))
+                    .padding(LayoutSpacing::all(12))
                     .box_decoration(
                         BoxDecoration::new()
                             .background_color(theme::recessed_surface(&app_theme))
@@ -408,10 +408,10 @@ impl State<FormExample> for FormExampleState {
                     .background_color(app_theme.surface_color)
                     .border_radius(16),
             )
-            .padding(LayoutSpacing::all(Spacing::Px(24)))
+            .padding(LayoutSpacing::all(24))
             .child(
                 Column::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                    .gaps(LayoutSpacing::all(16))
                     .children([
                         Text::new("Forms and validation")
                             .text_style(

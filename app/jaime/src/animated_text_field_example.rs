@@ -58,10 +58,10 @@ impl Widget for AnimatedTextFieldExample {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(20)))
+                    .gaps(LayoutSpacing::all(20))
                     .children(vec![
                         Text::new("Animated TextField")
                             .text_style(
@@ -212,7 +212,7 @@ fn underline(palette: &Palette, label: &'static str, state: TextFieldVisualState
         curves::EASE_IN_OUT,
         move |&engaged: &f32| {
             let caption = palette.muted.lerp(palette.accent, engaged);
-            let inset = Spacing::Percent((50.0 * (1.0 - engaged)).round() as u32);
+            let inset = Dimension::Percent((50.0 * (1.0 - engaged)).round().max(0.0));
             Column::new().children([
                 Text::new(label)
                     .text_style(TextStyle::new().font_size(13).color(caption))

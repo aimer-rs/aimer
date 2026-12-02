@@ -38,9 +38,7 @@ impl Drop for ListItem {
 
 impl State<MyAnimatedList> for MyListState {
     fn create(widget: MyAnimatedList) -> Self {
-        MyListState {
-            list: vec![],
-        }
+        MyListState { list: vec![] }
     }
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -48,7 +46,8 @@ impl State<MyAnimatedList> for MyListState {
 
         {
             let now = AnimInstant::now();
-            let has_dismissed = this.list
+            let has_dismissed = this
+                .list
                 .iter()
                 .any(|item| {
                     item.pending_removal
@@ -129,14 +128,14 @@ impl State<MyAnimatedList> for MyListState {
                                         item.controller.clone(),
                                         AnimationEffect::SlideX { from: -1.0, to: 0.0 },
                                         Container::new()
-                                            .margin(LayoutSpacing { top: Spacing::Px(10), ..Default::default() })
+                                            .margin(LayoutSpacing { top: Dimension::Px(10.0), ..Default::default() })
                                             .color(theme.surface_color)
                                             .height(Dimension::Px(50.0))
                                             .child(
                                                 Row::new()
                                                     .children(vec![
                                                         Container::new()
-                                                            .padding(LayoutSpacing { left: Spacing::Px(10), ..Default::default() })
+                                                            .padding(LayoutSpacing { left: Dimension::Px(10.0), ..Default::default() })
                                                             .child(
                                                                 Text::new(format!("Item : {}", item.text))
                                                                     .text_align(TextAlign::MidLeft)
