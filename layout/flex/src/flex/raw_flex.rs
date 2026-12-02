@@ -2,7 +2,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use crate::flex::children_source::{ChildrenSource, EagerChildren};
-use crate::flex::flex_layout::{FlexLayout, FlexLayoutCache, LayerOrder};
+use crate::flex::flex_layout::{FlexLayout, FlexLayoutCache, LayerOrder, takes_no_slot};
 use crate::flex::flex_list::FlexList;
 use crate::flex::list_items::ListItems;
 use crate::flex::layout_transition::{FlexGeometrySnapshot, FlexItemGeometry, FlexSnapshotError};
@@ -392,8 +392,7 @@ impl RawFlex {
                         .get(index)
                         .ok_or(FlexSnapshotError::MissingKey)?;
                     let size = layout.size(index);
-                    let main =
-                        distribution.0 + layout.offset_f32(index) + distribution.1 * index as f32;
+                    let main = layout.position(index, distribution);
                     let (x, y) = if is_row {
                         (
                             main,
@@ -430,7 +429,7 @@ impl RawFlex {
     /// for the static prefix while the live context still culls dynamic rows.
     fn prepare_paint_partition(&self, ctx: &BuildContext) -> Option<(Rc<FlexLayout>, (f32, f32))> {
         let mut layout = self.flex_layout(ctx);
-        let mut distribution = self.main_distribution(ctx, layout.total(), layout.len());
+        let mut distribution = self.main_distribution(ctx, layout.total(), layout.present_len());
         let mut range = self.painted_range(ctx, &layout, distribution);
 
         // Only make the rows exist. The paint that follows decides which rows
@@ -449,7 +448,7 @@ impl RawFlex {
             } else {
                 ctx.window().request_redraw();
             }
-            distribution = self.main_distribution(ctx, layout.total(), layout.len());
+            distribution = self.main_distribution(ctx, layout.total(), layout.present_len());
             range = self.painted_range(ctx, &layout, distribution);
             self.children.reach(range.clone(), ctx);
             if rebuilt {
@@ -463,6 +462,9 @@ impl RawFlex {
         Some((layout, distribution))
     }
 }
+
+/// How many rows a prediction looks at for a present one to stand for the rest.
+const PROBE_ATTEMPTS: usize = 8;
 
 /// How often one frame reconciles its table with the children it is about to
 /// paint.
@@ -741,34 +743,13 @@ impl RawFlex {
                     .map(|(x, y, _, _)| if is_row { x } else { y });
                 (main_start.is_some_and(|start| start > 0.0) && len > 1).then_some(1)
             };
-            let index = self
+            let first = self
                 .children
                 .probe_index()
                 .or_else(cold_probe)
                 .unwrap_or(0)
                 .min(len - 1);
-            if self.children.get(index).is_none() {
-                self.children.window(index..index + 1, ctx);
-            }
-            let probe = self.children.get(index)?;
-            if probe.flex().is_some() {
-                // Distribution decides the size, so there is nothing to extrapolate
-                // from — and every share depends on the other children anyway.
-                self.children.materialize_all(ctx);
-                return None;
-            }
-
-            // Measured exactly as `FlexLayout::build` would, so a later
-            // revalidation compares like with like.
-            let mut child_ctx = ctx.clone();
-            if is_row {
-                child_ctx.box_constraint.max_width = f32::MAX;
-                child_ctx.box_constraint.max_height = max_cross;
-            } else {
-                child_ctx.box_constraint.max_height = f32::MAX;
-                child_ctx.box_constraint.max_width = max_cross;
-            }
-            probe.computed_size(&child_ctx)
+            self.probe_present_child(ctx, first, is_row, max_cross)?
             }
         };
 
@@ -786,6 +767,51 @@ impl RawFlex {
             layout.inherit_learned(&previous, previous_cross == max_cross);
         }
         Some(layout)
+    }
+
+    /// Measures one child to stand for all of them, starting at `first` and
+    /// passing over absent ones, whose size says nothing about the others.
+    ///
+    /// Returns `None`, after materializing every child so they can be measured,
+    /// when the child reached is a flex child or none of [`PROBE_ATTEMPTS`] is
+    /// present.
+    fn probe_present_child(
+        &self,
+        ctx: &BuildContext,
+        first: usize,
+        is_row: bool,
+        max_cross: f32,
+    ) -> Option<ResolvedSize> {
+        // Measured exactly as `FlexLayout::build` would, so a later
+        // revalidation compares like with like.
+        let mut child_ctx = ctx.clone();
+        if is_row {
+            child_ctx.box_constraint.max_width = f32::MAX;
+            child_ctx.box_constraint.max_height = max_cross;
+        } else {
+            child_ctx.box_constraint.max_height = f32::MAX;
+            child_ctx.box_constraint.max_width = max_cross;
+        }
+
+        let end = first.saturating_add(PROBE_ATTEMPTS).min(self.children.len());
+        for index in first..end {
+            if self.children.get(index).is_none() {
+                self.children.window(index..index + 1, ctx);
+            }
+            let probe = self.children.get(index)?;
+            // Distribution decides the size of a flex child, so there is nothing
+            // to extrapolate from — and every share depends on the other children
+            // anyway.
+            if probe.flex().is_some() {
+                break;
+            }
+            let size = probe.computed_size(&child_ctx);
+            if !takes_no_slot(probe, size) {
+                return Some(size);
+            }
+        }
+        self.children.materialize_all(ctx);
+        None
     }
 
     /// Compares the children about to be painted with the cached table, and
@@ -846,13 +872,14 @@ impl RawFlex {
                 return Reconciled::Stale;
             }
             let size = child.computed_size(&child_ctx);
-            if size == layout.size(index) {
+            let absent = takes_no_slot(child, size);
+            if size == layout.size(index) && absent == layout.is_absent(index) {
                 continue;
             }
             if !predicted {
                 return Reconciled::Stale;
             }
-            layout.refine(index, size);
+            layout.refine(index, size, absent);
             refined = true;
         }
 
@@ -931,8 +958,8 @@ impl RawFlex {
             return None;
         }
         let child_size = layout.size(index);
-        let distribution = self.main_distribution(ctx, layout.total(), layout.len());
-        let main = distribution.0 + layout.offset_f32(index) + distribution.1 * index as f32;
+        let distribution = self.main_distribution(ctx, layout.total(), layout.present_len());
+        let main = layout.position(index, distribution);
         let (offset_x, offset_y) = if self.is_row() {
             (
                 main,
@@ -1116,7 +1143,7 @@ impl Drawable for RawFlex {
         let mut layout = self.flex_layout(ctx);
         // The container's justification distributes free space along the main
         // axis; the cross axis is aligned per child.
-        let mut distribution = self.main_distribution(ctx, layout.total(), layout.len());
+        let mut distribution = self.main_distribution(ctx, layout.total(), layout.present_len());
         let mut range = self.painted_range(ctx, &layout, distribution);
         let reported = layout.total();
 
@@ -1141,7 +1168,7 @@ impl Drawable for RawFlex {
                 // a recorded child agrees with the table from now on.
                 ctx.window().request_redraw();
             }
-            distribution = self.main_distribution(ctx, layout.total(), layout.len());
+            distribution = self.main_distribution(ctx, layout.total(), layout.present_len());
             range = self.painted_range(ctx, &layout, distribution);
             self.children.window(range.clone(), ctx);
             if rebuilt {
@@ -1209,7 +1236,7 @@ impl Drawable for RawFlex {
             let child_size = layout.size(index);
             let c_w = child_size.width;
             let c_h = child_size.height;
-            let main = distribution.0 + layout.offset_f32(index) + distribution.1 * index as f32;
+            let main = layout.position(index, distribution);
 
             let (offset_x, offset_y) = if is_row {
                 (

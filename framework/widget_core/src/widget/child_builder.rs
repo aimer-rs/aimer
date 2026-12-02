@@ -494,6 +494,11 @@ impl LayoutElement for RetainedChildElement {
         self.child().map(LayoutElement::layer).unwrap_or_default()
     }
 
+    #[inline]
+    fn is_absent(&self) -> bool {
+        self.child().is_some_and(LayoutElement::is_absent)
+    }
+
     fn flex(&self) -> Option<f32> {
         self.child().and_then(LayoutElement::flex)
     }

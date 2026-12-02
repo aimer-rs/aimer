@@ -57,6 +57,11 @@ impl EventElement for Vacant {
 
 impl LayoutElement for Vacant {
     #[inline]
+    fn is_absent(&self) -> bool {
+        true
+    }
+
+    #[inline]
     fn is_layout_stable(&self) -> bool {
         true
     }
@@ -91,6 +96,9 @@ fn vacant_hash() -> Option<ContentHash> {
 ///
 /// # Notes
 ///
+/// - `Row`, `Column` and `Flex` give `None` no slot: it adds no gap and is not
+///   counted when justifying. A `FlexList` with a declared `item_extent` still
+///   reserves that extent, and a `Grid` still gives it a cell.
 /// - Flipping a slot between `None` and `Some` replaces the element in it,
 ///   because the two build different element types. Keep one `Some` where a
 ///   widget stays and only its content changes.

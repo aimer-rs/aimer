@@ -525,6 +525,11 @@ impl<E: Element + 'static> LayoutElement for ElementNode<E> {
         self.element.layer()
     }
 
+    #[inline]
+    fn is_absent(&self) -> bool {
+        self.element.is_absent()
+    }
+
     fn flex(&self) -> Option<f32> {
         self.element.flex()
     }
@@ -1168,6 +1173,11 @@ impl LayoutElement for AnyElement {
         self.as_ref().layer()
     }
 
+    #[inline]
+    fn is_absent(&self) -> bool {
+        self.as_ref().is_absent()
+    }
+
     fn flex(&self) -> Option<f32> {
         self.as_ref().flex()
     }
@@ -1550,6 +1560,11 @@ impl LayoutElement for Box<dyn Element> {
     }
     fn layer(&self) -> u32 {
         self.as_ref().layer()
+    }
+
+    #[inline]
+    fn is_absent(&self) -> bool {
+        self.as_ref().is_absent()
     }
 
     fn flex(&self) -> Option<f32> {

@@ -17,6 +17,10 @@
 //!   single stride instead of a full offset table, which turns the range lookup
 //!   into a division and keeps the memory flat.
 //!
+//! A child that is absent (see [`LayoutElement::is_absent`](aimer_widget::LayoutElement::is_absent))
+//! keeps its index but gets no slot: no gap surrounds it and justification does
+//! not count it. The table records those indices, which is almost always none.
+//!
 //! A table whose extents were *predicted* from a single probe carries a third
 //! part: a [`Refinement`] holding the exact extent of every child a frame
 //! actually painted. Correcting the prediction one child at a time is what lets
@@ -31,7 +35,7 @@ use std::rc::Rc;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
-use aimer_widget::ElementId;
+use aimer_widget::{Element, ElementId};
 use aimer_widget::base::BuildContext;
 
 use crate::flex::FlexDirection;
@@ -46,6 +50,33 @@ use crate::flex::flex_child::distribute_flex_space_in_place_scalar_reference;
 /// one vector carry both "is a flex child" and "with which weight" without a
 /// second allocation.
 const NOT_FLEX: f32 = -1.0;
+
+/// Whether `child`, which measured `size`, takes no slot in its container.
+///
+/// Only a child of no size is asked, so an ordinary child costs a comparison and
+/// no virtual call.
+#[inline]
+pub(crate) fn takes_no_slot(child: &dyn Element, size: ResolvedSize) -> bool {
+    size.width == 0.0 && size.height == 0.0 && child.is_absent()
+}
+
+/// How far justification shifts child `index`, counted in spaces between two
+/// children.
+///
+/// `absent` holds the ascending indices of the absent children. A present child
+/// is shifted by one space for every present child before it. An absent one
+/// stays with the present child before it, so it never counts as a child of its
+/// own.
+#[inline]
+pub(crate) fn justify_ordinal(absent: &[usize], index: usize) -> usize {
+    if absent.is_empty() {
+        return index;
+    }
+    match absent.binary_search(&index) {
+        Ok(position) => (index - position).saturating_sub(1),
+        Err(position) => index - position,
+    }
+}
 
 /// Where a table's extents came from.
 ///
@@ -74,6 +105,8 @@ struct MeasuredChildren {
     sizes: Vec<ResolvedSize>,
     /// Flex factors, or their allocated shares after numeric resolution.
     flex_weights: Vec<f32>,
+    /// Ascending indices of the children that take no slot.
+    absent: Vec<usize>,
     /// Main-axis extent consumed by regular children.
     sized_main: f32,
     /// Stable identity and generation metadata collected while measuring.
@@ -116,6 +149,8 @@ struct Refinement {
     tree: Vec<f64>,
     /// Exact size of every recorded child.
     sizes: HashMap<usize, ResolvedSize>,
+    /// Ascending indices of the recorded children that take no slot.
+    absent: Vec<usize>,
     /// Sum of every recorded delta, which is the correction the total carries.
     total: f64,
     /// Largest cross extent recorded.
@@ -128,6 +163,7 @@ impl Refinement {
         Self {
             tree: vec![0.0; len + 1],
             sizes: HashMap::new(),
+            absent: Vec::new(),
             total: 0.0,
             cross_max: 0.0,
         }
@@ -174,6 +210,9 @@ pub(crate) struct FlexLayout {
     stride: Option<f64>,
     /// Number of children the table describes.
     len: usize,
+    /// Ascending indices of the measured children that take no slot. A
+    /// predicted table records its own in [`Refinement::absent`].
+    absent: Vec<usize>,
     /// Stable identity and last installed-tree generation of each direct child,
     /// when every child opted into generation-independent sizing.
     child_metadata: Vec<(ElementId, u64)>,
@@ -235,14 +274,9 @@ impl FlexLayout {
         } else {
             (ctx.box_constraint.max_height, ctx.box_constraint.max_width)
         };
-        let total_gap = if len > 1 {
-            gap_main * (len - 1) as f32
-        } else {
-            0.0
-        };
-
         let mut child_ctx = ctx.clone();
         let mut measured = Self::measure_children(is_row, max_cross, children, &mut child_ctx);
+        let total_gap = gap_main * (len - measured.absent.len()).saturating_sub(1) as f32;
         let has_flex = !measured.flex_weights.is_empty();
 
         // This phase only operates on contiguous scalar data. It deliberately
@@ -263,7 +297,8 @@ impl FlexLayout {
             &mut measured,
         );
 
-        let mut layout = Self::from_sizes(measured.sizes, is_row, gap_main, has_flex);
+        let mut layout =
+            Self::from_sizes(measured.sizes, measured.absent, is_row, gap_main, has_flex);
         layout.child_metadata = measured.child_metadata;
         layout.unstable = measured
             .stamps
@@ -299,6 +334,7 @@ impl FlexLayout {
         // Allocated on first sight of a flex child; a plain list never pays for
         // it.
         let mut flex_weights: Vec<f32> = Vec::new();
+        let mut absent = Vec::new();
         let mut sized_main: f32 = 0.0;
 
         for index in 0..len {
@@ -335,6 +371,9 @@ impl FlexLayout {
             set_main(&mut child_ctx.box_constraint, is_row, f32::MAX);
             set_cross(&mut child_ctx.box_constraint, is_row, max_cross);
             let size = child.computed_size(child_ctx);
+            if takes_no_slot(child, size) {
+                absent.push(index);
+            }
             sized_main += main_of(size, is_row);
             sizes.push(size);
         }
@@ -342,6 +381,7 @@ impl FlexLayout {
         MeasuredChildren {
             sizes,
             flex_weights,
+            absent,
             sized_main,
             child_metadata,
             stable_children,
@@ -464,7 +504,7 @@ impl FlexLayout {
         origin: Origin,
     ) -> Self {
         if len == 0 {
-            return Self::from_sizes(Vec::new(), is_row, gap_main, false);
+            return Self::from_sizes(Vec::new(), Vec::new(), is_row, gap_main, false);
         }
 
         let cross = cross_of(size, is_row);
@@ -476,6 +516,7 @@ impl FlexLayout {
             sizes: vec![size],
             stride: Some(stride),
             len,
+            absent: Vec::new(),
             child_metadata: Vec::new(),
             stamps: RefCell::new(Vec::new()),
             unstable: Vec::new(),
@@ -492,15 +533,19 @@ impl FlexLayout {
 
     /// Turns per-child sizes into offsets, a total, and — when possible — a
     /// stride.
+    ///
+    /// `absent` holds the ascending indices of the children that take no slot.
+    /// Each sits where the child before it ends, which keeps offsets ordered.
     fn from_sizes(
         mut sizes: Vec<ResolvedSize>,
+        absent: Vec<usize>,
         is_row: bool,
         gap_main: f32,
         has_flex: bool,
     ) -> Self {
         let len = sizes.len();
         let mut cross_max: f32 = 0.0;
-        let mut uniform = len > 0;
+        let mut uniform = len > 0 && absent.is_empty();
         for size in &sizes {
             cross_max = cross_max.max(cross_of(*size, is_row));
             uniform &= *size == sizes[0];
@@ -517,6 +562,7 @@ impl FlexLayout {
                 sizes,
                 stride: Some(stride),
                 len,
+                absent,
                 child_metadata: Vec::new(),
                 stamps: RefCell::new(Vec::new()),
                 unstable: Vec::new(),
@@ -533,12 +579,20 @@ impl FlexLayout {
 
         let mut offsets = Vec::with_capacity(len + 1);
         let mut main_total: f64 = 0.0;
+        let mut next_absent = 0;
+        let mut placed = false;
         for (index, size) in sizes.iter().enumerate() {
-            offsets.push(main_total);
-            main_total += main_of(*size, is_row) as f64;
-            if index + 1 < len {
+            if next_absent < absent.len() && absent[next_absent] == index {
+                next_absent += 1;
+                offsets.push(main_total);
+                continue;
+            }
+            if placed {
                 main_total += gap_main as f64;
             }
+            offsets.push(main_total);
+            main_total += main_of(*size, is_row) as f64;
+            placed = true;
         }
         offsets.push(main_total);
 
@@ -547,6 +601,7 @@ impl FlexLayout {
             sizes,
             stride: None,
             len,
+            absent,
             child_metadata: Vec::new(),
             stamps: RefCell::new(Vec::new()),
             unstable: Vec::new(),
@@ -657,7 +712,8 @@ impl FlexLayout {
             let child_ctx = child_ctx.get_or_insert_with(|| ctx.clone());
             set_main(&mut child_ctx.box_constraint, is_row, f32::MAX);
             set_cross(&mut child_ctx.box_constraint, is_row, max_cross);
-            if child.computed_size(child_ctx) != self.size(index) {
+            let size = child.computed_size(child_ctx);
+            if size != self.size(index) || takes_no_slot(child, size) != self.is_absent(index) {
                 return false;
             }
             stamp.stable = stable;
@@ -739,11 +795,64 @@ impl FlexLayout {
 
         let mut total = self.total;
         let main = main_of(total, self.is_row) as f64 + refinement.total;
-        set_main_of(&mut total, self.is_row, saturate_f32(main));
+        // Negative only once every child turned out absent, which leaves the one
+        // gap the prediction subtracted.
+        set_main_of(&mut total, self.is_row, saturate_f32(main.max(0.0)));
         if refinement.cross_max > cross_of(total, self.is_row) {
             set_cross_of(&mut total, self.is_row, refinement.cross_max);
         }
         total
+    }
+
+    /// Whether child `index` takes no slot.
+    #[inline]
+    pub(crate) fn is_absent(&self, index: usize) -> bool {
+        if self.has_no_absent() {
+            return false;
+        }
+        self.with_absent(|absent| absent.binary_search(&index).is_ok())
+    }
+
+    /// Number of children that take a slot, which is what justification counts.
+    #[inline]
+    pub(crate) fn present_len(&self) -> usize {
+        self.len - self.with_absent(<[usize]>::len)
+    }
+
+    /// Main-axis start of child `index` once justification has added `leading`
+    /// before the first child and `between` between each two.
+    #[inline]
+    pub(crate) fn position(&self, index: usize, (leading, between): (f32, f32)) -> f32 {
+        // Without space between children there is nothing to count.
+        if between == 0.0 {
+            return leading + self.offset_f32(index);
+        }
+        let ordinal = if self.has_no_absent() {
+            index
+        } else {
+            self.with_absent(|absent| justify_ordinal(absent, index))
+        };
+        leading + self.offset_f32(index) + between * ordinal as f32
+    }
+
+    /// Whether this is known to hold no absent child without looking into what a
+    /// prediction has learned, which is the ordinary case on the paint path.
+    #[inline]
+    fn has_no_absent(&self) -> bool {
+        self.absent.is_empty() && self.origin != Origin::Estimated
+    }
+
+    /// Hands `read` the ascending indices of the absent children, which a
+    /// prediction learns as it is painted.
+    #[inline]
+    fn with_absent<R>(&self, read: impl FnOnce(&[usize]) -> R) -> R {
+        if self.origin != Origin::Estimated {
+            return read(&self.absent);
+        }
+        match self.refinement.borrow().as_ref() {
+            Some(refinement) => read(&refinement.absent),
+            None => read(&[]),
+        }
     }
 
     /// Resolved size of child `index`.
@@ -801,7 +910,7 @@ impl FlexLayout {
     ///
     /// Returns `false`, changing nothing, for a table that is not a prediction:
     /// a declared extent is authoritative and a measured one is exact already.
-    pub(crate) fn refine(&self, index: usize, size: ResolvedSize) -> bool {
+    pub(crate) fn refine(&self, index: usize, size: ResolvedSize, absent: bool) -> bool {
         if self.origin != Origin::Estimated || index >= self.len {
             return false;
         }
@@ -809,11 +918,30 @@ impl FlexLayout {
         let assumed = main_of(self.sizes[0], self.is_row) as f64;
         let mut slot = self.refinement.borrow_mut();
         let refinement = slot.get_or_insert_with(|| Box::new(Refinement::new(self.len)));
+        // What a child occupies beyond what was assumed of it. An absent one
+        // gives up its whole stride, gap included.
+        let stride = self.stride.unwrap_or(assumed);
+        let is_row = self.is_row;
+        let excess = |size: ResolvedSize, absent: bool| {
+            if absent {
+                -stride
+            } else {
+                main_of(size, is_row) as f64 - assumed
+            }
+        };
+        let slot_of_absent = refinement.absent.binary_search(&index);
         let previous = refinement
             .sizes
             .insert(index, size)
-            .map_or(assumed, |old| main_of(old, self.is_row) as f64);
-        let delta = main_of(size, self.is_row) as f64 - previous;
+            .map_or(0.0, |old| excess(old, slot_of_absent.is_ok()));
+        match slot_of_absent {
+            Ok(position) if !absent => {
+                refinement.absent.remove(position);
+            }
+            Err(position) if absent => refinement.absent.insert(position, index),
+            _ => {}
+        }
+        let delta = excess(size, absent) - previous;
         if delta != 0.0 {
             refinement.add(index, delta);
         }
@@ -861,10 +989,11 @@ impl FlexLayout {
         }
         let cross = cross_of(self.sizes[0], self.is_row);
         let inherit = |index: usize, mut size: ResolvedSize| {
-            if !same_cross {
+            let absent = previous.is_absent(index);
+            if !same_cross && !absent {
                 set_cross_of(&mut size, self.is_row, cross);
             }
-            self.refine(index, size);
+            self.refine(index, size, absent);
         };
         match previous.origin {
             Origin::Estimated => {
@@ -968,7 +1097,10 @@ impl FlexLayout {
             return 0..0;
         }
 
-        let offset = |index: usize| self.offset(index) + leading + between * index as f64;
+        let offset = |index: usize| {
+            let ordinal = self.with_absent(|absent| justify_ordinal(absent, index));
+            self.offset(index) + leading + between * ordinal as f64
+        };
         let partition = |keep: &dyn Fn(f64) -> bool| {
             let (mut low, mut high) = (0usize, self.len);
             while low < high {
@@ -1801,6 +1933,7 @@ mod tests {
                 for _ in 0..WARMUP {
                     let layout = black_box(FlexLayout::from_sizes(
                         black_box(inputs.next().expect("warmup input")),
+                        Vec::new(),
                         false,
                         0.0,
                         false,
@@ -1812,6 +1945,7 @@ mod tests {
                 for _ in 0..MEASURED {
                     let layout = black_box(FlexLayout::from_sizes(
                         black_box(inputs.next().expect("measured input")),
+                        Vec::new(),
                         false,
                         0.0,
                         false,
@@ -1867,7 +2001,7 @@ mod tests {
                     sized(main, 24.0 + index as f32, false)
                 })
                 .collect();
-            FlexLayout::from_sizes(sizes, false, 4.0, true)
+            FlexLayout::from_sizes(sizes, Vec::new(), false, 4.0, true)
         };
 
         let selected_layout = build(&selected);
@@ -1891,7 +2025,7 @@ mod tests {
                 height: *height,
             })
             .collect();
-        FlexLayout::from_sizes(sizes, false, gap, false)
+        FlexLayout::from_sizes(sizes, Vec::new(), false, gap, false)
     }
 
     #[test]
@@ -1947,6 +2081,7 @@ mod tests {
                     height: 10.0,
                 },
             ],
+            Vec::new(),
             true,
             0.0,
             false,
@@ -2120,7 +2255,8 @@ mod tests {
             ResolvedSize {
                 width: 10.0,
                 height: 500.0,
-            }
+            },
+            false
         ));
 
         assert_eq!(layout.offset(0), 0.0);
@@ -2144,9 +2280,9 @@ mod tests {
             height,
         };
 
-        layout.refine(7, tall(300.0));
-        layout.refine(3, tall(250.0));
-        layout.refine(7, tall(400.0));
+        layout.refine(7, tall(300.0), false);
+        layout.refine(3, tall(250.0), false);
+        layout.refine(7, tall(400.0), false);
 
         // Row 3 grew by 50 and row 7 by 200.
         assert_eq!(layout.offset(4), 4.0 * 200.0 + 50.0);
@@ -2167,6 +2303,7 @@ mod tests {
                 width: 10.0,
                 height: 800.0,
             },
+            false,
         );
 
         assert_eq!(layout.visible_range(0.0, 600.0), 0..2);
@@ -2186,6 +2323,7 @@ mod tests {
                 width: 90.0,
                 height: 200.0,
             },
+            false,
         );
 
         assert_eq!(layout.total().width, 90.0);
@@ -2204,9 +2342,9 @@ mod tests {
             height: 900.0,
         };
 
-        assert!(!declared.refine(5, tall));
-        assert!(!measured.refine(5, tall));
-        assert!(!predicted.refine(100_000, tall), "out of bounds");
+        assert!(!declared.refine(5, tall, false));
+        assert!(!measured.refine(5, tall, false));
+        assert!(!predicted.refine(100_000, tall, false), "out of bounds");
 
         assert_eq!(declared.total().height, 100.0 * 200.0);
         assert_eq!(measured.total().height, 100.0 * 200.0);
@@ -2236,6 +2374,7 @@ mod tests {
                     width: 10.0,
                     height: *height,
                 },
+                false,
             );
         }
 

@@ -80,6 +80,25 @@ pub trait LayoutElement: VisitorElement {
         None
     }
 
+    /// Whether this element stands for no content at all, as the one an
+    /// [`Option`] widget builds for `None` does.
+    ///
+    /// A container that spaces its children (`Row`, `Column`, `Flex`) gives an
+    /// absent child no slot: it adds no gap and is not counted when
+    /// justification hands out free space. This is not the same as measuring
+    /// nothing, since an empty box of zero size keeps its slot.
+    ///
+    /// # Invariants
+    ///
+    /// An element returning `true` must also report a zero
+    /// [`computed_size`](LayoutElement::computed_size); containers ask only
+    /// those children. A wrapper that adds nothing of its own to layout must
+    /// forward its child's answer.
+    #[inline]
+    fn is_absent(&self) -> bool {
+        false
+    }
+
     /// Returns whether this element's resolved size is independent of its
     /// descendants and runtime state for the same constraint and scale.
     ///
