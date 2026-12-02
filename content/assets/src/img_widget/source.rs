@@ -583,75 +583,12 @@ pub(super) fn upload_limit(window: &WindowHandle) -> u32 {
     upload_limit_for(size.width.max(size.height))
 }
 
-/// `source`, a `source_width` x `source_height` RGBA image, averaged down to
-/// `width` x `height`, which must not be larger.
-///
-/// Every output pixel is the mean of the block of source pixels it covers
-/// (a box filter), weighted by alpha so that a transparent pixel's color, which
-/// is meaningless, cannot darken the edge of a shape. Plain slice loops rather
-/// than `image::imageops::resize`: that is generic code that a debug build
-/// compiles without optimization, and took four seconds for a 12 megapixel
-/// photo where this takes a fraction of one.
+// Averaging blocks of pixels is compiled in `aimer_simd`, which is optimized
+// even in debug builds. `image::imageops::resize` is generic code that such a
+// build compiles without optimization, and took four seconds for a 12 megapixel
+// photo.
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn downscale_rgba(
-    source: &[u8],
-    source_width: u32,
-    source_height: u32,
-    width: u32,
-    height: u32,
-) -> Vec<u8> {
-    let (source_width, source_height) = (source_width as usize, source_height as usize);
-    let (width, height) = (width as usize, height as usize);
-    assert_eq!(source.len(), source_width * source_height * 4);
-    assert!(
-        (1..=source_width).contains(&width) && (1..=source_height).contains(&height),
-        "downscale_rgba only makes images smaller"
-    );
-
-    // The source columns each output column averages: `[start, end)`, never empty.
-    let columns: Vec<(usize, usize)> = (0..width)
-        .map(|x| {
-            let start = x * source_width / width;
-            let end = ((x + 1) * source_width).div_ceil(width).clamp(start + 1, source_width);
-            (start, end)
-        })
-        .collect();
-
-    let mut output = vec![0_u8; width * height * 4];
-    for (y, output_row) in output.chunks_exact_mut(width * 4).enumerate() {
-        let top = y * source_height / height;
-        let bottom = ((y + 1) * source_height).div_ceil(height).clamp(top + 1, source_height);
-        for (pixel, &(left, right)) in output_row.chunks_exact_mut(4).zip(&columns) {
-            // Sums of `channel * alpha`, of alpha, and the number of pixels.
-            let (mut red, mut green, mut blue, mut alpha, mut count) = (0_u64, 0_u64, 0_u64, 0_u64, 0_u64);
-            for row in top..bottom {
-                let start = (row * source_width + left) * 4;
-                let end = (row * source_width + right) * 4;
-                // Indexed rather than iterated: in a debug build every iterator
-                // step is a call, and this is the innermost loop of the scale.
-                let block = &source[start..end];
-                let mut at = 0;
-                while at < block.len() {
-                    let a = block[at + 3] as u64;
-                    red += block[at] as u64 * a;
-                    green += block[at + 1] as u64 * a;
-                    blue += block[at + 2] as u64 * a;
-                    alpha += a;
-                    at += 4;
-                }
-                count += (right - left) as u64;
-            }
-            if alpha == 0 {
-                continue; // fully transparent: the zeroed pixel
-            }
-            pixel[0] = ((red + alpha / 2) / alpha) as u8;
-            pixel[1] = ((green + alpha / 2) / alpha) as u8;
-            pixel[2] = ((blue + alpha / 2) / alpha) as u8;
-            pixel[3] = ((alpha + count / 2) / count) as u8;
-        }
-    }
-    output
-}
+pub(super) use aimer_simd::kernels::downscale_rgba8 as downscale_rgba;
 
 /// A decoded image as the cache holds it: scaled down to `limit` if it is
 /// larger, with its pixels prepared for the render thread.

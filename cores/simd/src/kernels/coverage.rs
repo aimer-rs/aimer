@@ -20,7 +20,10 @@ use crate::simd_traits::{Simd, SimdAdd};
 /// aimer_simd::kernels::add_u8_in_place(&mut counts, 4);
 /// assert_eq!(counts, [4, 8, 12]);
 /// ```
-#[inline]
+// Kept out of debug callers: inlined there, it is built without this crate's
+// `opt-level = 3`.
+#[cfg_attr(debug_assertions, inline(never))]
+#[cfg_attr(not(debug_assertions), inline)]
 pub fn add_u8_in_place(values: &mut [u8], amount: u8) {
     if amount == 0 {
         return;
@@ -88,7 +91,10 @@ fn add_constant_with<K: Simd<u8, 16> + SimdAdd<u8, 16>>(values: &mut [u8], amoun
 /// aimer_simd::kernels::normalize_coverage_u8(&mut counts, 4);
 /// assert_eq!(counts, [0, 128, 255]);
 /// ```
-#[inline]
+// Kept out of debug callers: inlined there, it is built without this crate's
+// `opt-level = 3`.
+#[cfg_attr(debug_assertions, inline(never))]
+#[cfg_attr(not(debug_assertions), inline)]
 pub fn normalize_coverage_u8(counts: &mut [u8], sample_grid: u32) {
     let denominator = sample_grid * sample_grid;
     match denominator {
