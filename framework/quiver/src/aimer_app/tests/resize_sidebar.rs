@@ -83,7 +83,7 @@ impl State<Sidebar> for SidebarState {
                             })
                             .child(
                                 aimer_container::Container::new()
-                                    .padding(aimer_style::LayoutSpacing::horizontal(12.into()))
+                                    .padding(aimer_style::LayoutSpacing::horizontal(12))
                                     .child(
                                         Column::new().vertical_alignment(aimer_flex::BoxAlignment::Start).children([
                                             aimer_flex::Expanded::new()

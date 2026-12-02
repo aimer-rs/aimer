@@ -303,7 +303,7 @@ fn navigation_item(
         .child(
             Row::new()
                 .vertical_alignment(BoxAlignment::Center)
-                .gaps(LayoutSpacing::all(Spacing::Px(13)))
+                .gaps(LayoutSpacing::all(13))
                 .children([
                     Container::new()
                         .width(Dimension::Px(25.0))
@@ -359,7 +359,7 @@ fn profile(app_theme: ThemeData) -> AnyWidget {
         .child(
             Row::new()
                 .vertical_alignment(BoxAlignment::Center)
-                .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                .gaps(LayoutSpacing::all(12))
                 .children([
                     Container::new()
                         .width(Dimension::Px(38.0))
@@ -445,7 +445,7 @@ fn library_content(app_theme: ThemeData) -> AnyWidget {
                         .axis(ScrollAxis::Horizontal)
                         .child(
                             Row::new()
-                                .gaps(LayoutSpacing::all(Spacing::Px(18)))
+                                .gaps(LayoutSpacing::all(18))
                                 .children(
                                     STATIONS
                                         .map(|station| station_card(station, app_theme).boxed()),
@@ -553,7 +553,7 @@ fn episode_row(
     app_theme: ThemeData,
 ) -> AnyWidget {
     Row::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(24)))
+        .gaps(LayoutSpacing::all(24))
         .children([
             Expanded::new()
                 .child(episode(left, app_theme))
@@ -574,7 +574,7 @@ fn episode(
         .child(
             Row::new()
                 .vertical_alignment(BoxAlignment::Center)
-                .gaps(LayoutSpacing::all(Spacing::Px(14)))
+                .gaps(LayoutSpacing::all(14))
                 .children([
                     Container::new()
                         .width(Dimension::Px(106.0))
@@ -670,7 +670,7 @@ fn player(app_theme: ThemeData, playback: Playback) -> AnyWidget {
         .child(
             Row::new()
                 .vertical_alignment(BoxAlignment::Center)
-                .gaps(LayoutSpacing::all(Spacing::Px(18)))
+                .gaps(LayoutSpacing::all(18))
                 .children([
                     Text::new(if playback.playing {
                         "↶  ◀  ⏸"
@@ -947,7 +947,7 @@ fn transport(
     updater: StateUpdater<MusicMenuState>,
 ) -> AnyWidget {
     Row::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(18)))
+        .gaps(LayoutSpacing::all(18))
         .horizontal_alignment(BoxAlignment::Center)
         .children([
             round_button("◀◀", 48.0, false, app_theme, move || {
@@ -1097,7 +1097,7 @@ fn queue_row(
                 .child(
                     Row::new()
                         .vertical_alignment(BoxAlignment::Center)
-                        .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                        .gaps(LayoutSpacing::all(12))
                         .children([
                             Container::new()
                                 .width(Dimension::Px(38.0))

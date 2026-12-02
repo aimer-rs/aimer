@@ -7,7 +7,7 @@ use aimer::data_view::{
     CollectionItem, CollectionModel, CollectionSlot, DataColumn, DataTable, SortDirection,
     SortState, TableRow, TreeKey, TreeNodeSpec, TreeView, WindowSpec,
 };
-use aimer::style::{LayoutSpacing, Spacing};
+use aimer::style::LayoutSpacing;
 use aimer::{AimerApp, AnyElement, BuildContext, Column, Container, Text, Widget};
 
 struct ExampleRow {
@@ -172,7 +172,7 @@ impl Widget for DataViewExample {
         let tree_summary = format!("tree visible IDs: {:?}", tree_ids);
 
         Container::new()
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new().children([
                     Text::new("Collections and data views").boxed(),

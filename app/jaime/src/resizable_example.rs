@@ -84,7 +84,7 @@ impl State<ResizableShowcase> for ResizableShowcaseState {
 
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(Column::new().children(vec![
                 this.title(app_theme),
                 this.readout(app_theme),
@@ -193,7 +193,7 @@ impl ResizableShowcaseState {
             })
             .box_child(
                 Container::new()
-                    .padding(LayoutSpacing::all(Spacing::Px(20)))
+                    .padding(LayoutSpacing::all(20))
                     .box_decoration(
                         BoxDecoration::new()
                             .background_color(app_theme.surface_color)
@@ -244,7 +244,7 @@ impl ResizableShowcaseState {
             .direction(Direction::RIGHT)
             .box_child(
                 Container::new()
-                    .padding(LayoutSpacing::all(Spacing::Px(12)))
+                    .padding(LayoutSpacing::all(12))
                     .box_decoration(
                         BoxDecoration::new()
                             .background_color(app_theme.surface_color)

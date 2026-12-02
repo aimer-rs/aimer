@@ -270,14 +270,14 @@ fn test_positioned() {
 fn test_border_outline() {
     AimerApp::start(
         Container::new()
-            .padding(LayoutSpacing::all(Spacing::Px(50)))
+            .padding(LayoutSpacing::all(50))
             .child(
                 Container::new().child(
                     Container::new()
-                        .padding(LayoutSpacing::all(Spacing::Px(10)))
+                        .padding(LayoutSpacing::all(10))
                         .child(
                             TextField::new()
-                                .padding(LayoutSpacing::all(Spacing::Px(10)))
+                                .padding(LayoutSpacing::all(10))
                                 .controller(TextEditingController::new())
                                 .text_align(TextAlign::MidLeft)
                                 .input_type(InputType::Text)
@@ -340,7 +340,7 @@ fn test_border_outline() {
 fn test_image() {
     AimerApp::start(
         Container::new()
-            .padding(LayoutSpacing::all(Spacing::Percent(15)))
+            .padding(LayoutSpacing::all(Dimension::Percent(15.0)))
             .box_decoration(BoxDecoration::new().background_color(Colors::Black))
             .child(
                 Container::new()
@@ -357,7 +357,7 @@ fn test_image() {
                                     .offset_y(40.0),
                             ]),
                     )
-                    .padding(LayoutSpacing::all(Spacing::Px(10)))
+                    .padding(LayoutSpacing::all(10))
                     .child(
                         AssetImage::new(Assets::MY_IMAGE)
                             .fit(BoxFit::FitWidth)

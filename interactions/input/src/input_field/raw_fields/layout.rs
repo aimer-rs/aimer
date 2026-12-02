@@ -382,9 +382,9 @@ impl RawTextField {
             return None;
         }
         let padding_left = self.padding_left_px(box_width, scale);
-        let padding_top = self.padding.top.value(box_height, scale);
-        let padding_right = self.padding.right.value(box_width, scale);
-        let padding_bottom = self.padding.bottom.value(box_height, scale);
+        let padding_top = self.padding.top.resolve_inset(box_height, scale);
+        let padding_right = self.padding.right.resolve_inset(box_width, scale);
+        let padding_bottom = self.padding.bottom.resolve_inset(box_height, scale);
         let content_width = (box_width - padding_left - padding_right).max(0.0);
         let content_height = (box_height - padding_top - padding_bottom).max(0.0);
         if !content_width.is_finite() || !content_height.is_finite() {
@@ -581,9 +581,9 @@ impl Drawable for RawTextField {
         }
 
         let padding_left = self.padding_left_px(box_width, scale);
-        let padding_top = self.padding.top.value(box_height, scale);
-        let padding_right = self.padding.right.value(box_width, scale);
-        let padding_bottom = self.padding.bottom.value(box_height, scale);
+        let padding_top = self.padding.top.resolve_inset(box_height, scale);
+        let padding_right = self.padding.right.resolve_inset(box_width, scale);
+        let padding_bottom = self.padding.bottom.resolve_inset(box_height, scale);
         let content_width = (box_width - padding_left - padding_right).max(0.0);
         let content_height = (box_height - padding_top - padding_bottom).max(0.0);
         if [
@@ -1012,10 +1012,10 @@ impl Drawable for RawTextField {
         let decoration = self.active_decoration();
 
         // --- Padding ---
-        let pad_top = self.padding.top.value(box_height, scale);
-        let pad_bottom = self.padding.bottom.value(box_height, scale);
+        let pad_top = self.padding.top.resolve_inset(box_height, scale);
+        let pad_bottom = self.padding.bottom.resolve_inset(box_height, scale);
         let pad_left = self.padding_left_px(box_width, scale);
-        let pad_right = self.padding.right.value(box_width, scale);
+        let pad_right = self.padding.right.resolve_inset(box_width, scale);
         self.caret_origin.set((ol + pad_left, ot + pad_top));
 
         ctx.canvas.save();

@@ -1,5 +1,5 @@
 //! The complete Lucide collection, with labeled, windowed preview rows.
-use aimer::style::{BoxDecoration, LayoutSpacing, Spacing, TextAlign, TextStyle, ThemeData};
+use aimer::style::{BoxDecoration, LayoutSpacing, TextAlign, TextStyle, ThemeData};
 use aimer::{
     Align, Alignment, AnyWidget, Column, Container, Dimension, Expanded, Icons, ListItems, Row,
     ScrollAxis, ScrollController, Scrollable, SizedBox, StaticSvg, Svg, Text, Widget,
@@ -47,7 +47,7 @@ fn gallery(
                                 .padding(LayoutSpacing::new().bottom(12))
                                 .child(
                                     Row::new()
-                                        .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                                        .gaps(LayoutSpacing::all(12))
                                         .children(std::array::from_fn::<_, COLUMNS, _>(|index| {
                                             Expanded::new().box_child(match entries.get(index) {
                                                 Some(entry) => tile(*entry, app_theme),

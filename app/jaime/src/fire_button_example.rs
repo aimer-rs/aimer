@@ -18,7 +18,7 @@ use aimer::decoration::{DecorationBox, ShaderEffectDecoration};
 use aimer::effects::{ParamWriter, ShaderEffect};
 use aimer::input::gesture::gesture_detector::GestureDetector;
 use aimer::style::{
-    BoxDecoration, Color, FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle, Theme,
+    BoxDecoration, Color, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme,
     ThemeData,
 };
 use aimer::{
@@ -308,10 +308,10 @@ impl State<FireButtonExample> for FireButtonExampleState {
 
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                    .gaps(LayoutSpacing::all(16))
                     .children([
                         Text::new("Fire button")
                             .text_style(

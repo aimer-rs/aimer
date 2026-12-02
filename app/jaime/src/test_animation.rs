@@ -4,7 +4,7 @@ use aimer::Dimension::Percent;
 use aimer::animation::{AnimatedSwitcher, curves};
 use aimer::screen::MediaQuery;
 use aimer::style::{
-    FontWeight, LayoutSpacing, Spacing, TextDecoration, TextStyle, Theme, ThemeData,
+    FontWeight, LayoutSpacing, TextDecoration, TextStyle, Theme, ThemeData,
 };
 use aimer::{
     AnyWidget, AssetImage, BoxAlignment, BuildContext, Column, Container, Dimension, Row, SizedBox,
@@ -88,7 +88,7 @@ impl State<TestFadingAnimation> for SameLookingSectionState {
                         Row::new()
                             .horizontal_alignment(BoxAlignment::Center)
                             .vertical_alignment(BoxAlignment::Center)
-                            .gaps(LayoutSpacing::horizontal(Spacing::Px(8)))
+                            .gaps(LayoutSpacing::horizontal(8))
                             .children(this.build_platform_button_list(this.updater(), app_theme))
                             .boxed(),
                         SizedBox::new()
@@ -166,12 +166,12 @@ impl SameLookingSectionState {
 }
 
 pub fn app_padding(_: &BuildContext) -> LayoutSpacing {
-    let horizontal_padding = 20f64;
+    let horizontal_padding = 20f32;
     LayoutSpacing::new()
         .left(horizontal_padding)
         .right(horizontal_padding)
-        .top(Spacing::Px(20))
-        .bottom(Spacing::Px(20))
+        .top(20)
+        .bottom(20)
 }
 
 pub fn is_mobile(ctx: &BuildContext) -> bool {

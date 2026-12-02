@@ -1,5 +1,5 @@
 use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing, Spacing,
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
     TextAlign, TextStyle, ThemeData,
 };
 use aimer::{AimerApp, AnyWidget, Column, Container, JustifyContent, Row, Text, Widget};
@@ -20,11 +20,11 @@ pub fn justify_content_example() -> impl Widget {
 
     Container::new()
         // .width(700)
-        .padding(LayoutSpacing::all(Spacing::Px(28)))
+        .padding(LayoutSpacing::all(28))
         .color(app_theme.background_color)
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                .gaps(LayoutSpacing::all(12))
                 .children([
                     Text::new("JustifyContent")
                         .text_style(
@@ -59,7 +59,7 @@ pub fn start_justify_content_example() {
 
 fn demo(justify_content: JustifyContent, app_theme: ThemeData) -> AnyWidget {
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(4)))
+        .gaps(LayoutSpacing::all(4))
         .children([
             Text::new(justify_content_name(justify_content))
                 .text_style(
@@ -71,7 +71,7 @@ fn demo(justify_content: JustifyContent, app_theme: ThemeData) -> AnyWidget {
             Container::new()
                 // .width(DEMO_WIDTH)
                 // .height(DEMO_HEIGHT)
-                .padding(LayoutSpacing::all(Spacing::Px(10)))
+                .padding(LayoutSpacing::all(10))
                 .color(theme::raised_surface(&app_theme))
                 .child(
                     Row::new()

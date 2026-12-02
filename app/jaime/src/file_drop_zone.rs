@@ -65,7 +65,7 @@ impl State<FileDropShowcase> for FileDropShowcaseState {
 
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
                     .horizontal_alignment(BoxAlignment::Start)
@@ -83,7 +83,7 @@ impl State<FileDropShowcase> for FileDropShowcaseState {
                             .child(
                                 Column::new()
                                     .vertical_alignment(BoxAlignment::Start)
-                                    .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                                    .gaps(LayoutSpacing::all(16))
                                     .children([
                                         Expanded::new().child(this.image_zone(app_theme)),
                                         Expanded::new().child(this.anything_zone(app_theme)),
@@ -180,7 +180,7 @@ fn zone_body(
     Container::new()
         // .width(Dimension::Px(320.0))
         // .height(Dimension::Percent(100.0))
-        .padding(LayoutSpacing::all(Spacing::Px(14)))
+        .padding(LayoutSpacing::all(14))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)

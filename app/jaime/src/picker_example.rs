@@ -10,7 +10,7 @@ use aimer::picker::{
     TimeZonePolicy,
 };
 use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextStyle, Theme, ThemeData,
+    BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
 };
 use aimer::{
     AimerApp, AnyWidget, BuildContext, Column, Container, Dimension, ScrollAxis, Scrollable,
@@ -89,14 +89,14 @@ impl StatelessWidget for PickerExample {
             .width(Dimension::Percent(100.0))
             .height(Dimension::Percent(100.0))
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Scrollable::new()
                     .axis(ScrollAxis::Vertical)
                     .vertical_scroll_bar(None)
                     .child(
                         Column::new()
-                            .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                            .gaps(LayoutSpacing::all(16))
                             .children([
                         Text::new("Calendar, date/time, and color pickers")
                             .text_style(
@@ -237,7 +237,7 @@ fn picker_card(
     app_theme: ThemeData,
 ) -> AnyWidget {
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(16)))
+        .padding(LayoutSpacing::all(16))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)
@@ -245,7 +245,7 @@ fn picker_card(
         )
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                .gaps(LayoutSpacing::all(8))
                 .children([
                     Text::new(title)
                         .text_style(

@@ -1,4 +1,4 @@
-use aimer::style::{FontWeight, LayoutSpacing, Spacing, TextStyle, ThemeData};
+use aimer::style::{FontWeight, LayoutSpacing, TextStyle, ThemeData};
 use aimer::{AimerApp, AnyWidget, Column, Container, OverflowBehavior, Row, Text, Widget};
 
 use crate::theme;
@@ -17,11 +17,11 @@ pub fn overflow_behavior_example() -> impl Widget {
     let app_theme = theme::app_theme();
 
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(28)))
+        .padding(LayoutSpacing::all(28))
         .color(app_theme.background_color)
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                .gaps(LayoutSpacing::all(12))
                 .children([
                     Text::new("OverflowBehavior")
                         .text_style(
@@ -53,7 +53,7 @@ pub fn start_overflow_behavior_example() {
 
 fn demo(label: &'static str, overflow: OverflowBehavior, app_theme: ThemeData) -> AnyWidget {
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(4)))
+        .gaps(LayoutSpacing::all(4))
         .children([
             Text::new(label)
                 .text_style(
@@ -65,12 +65,12 @@ fn demo(label: &'static str, overflow: OverflowBehavior, app_theme: ThemeData) -
             Container::new()
                 // .width(DEMO_WIDTH)
                 // .height(DEMO_HEIGHT)
-                .padding(LayoutSpacing::all(Spacing::Px(10)))
+                .padding(LayoutSpacing::all(10))
                 .color(theme::raised_surface(&app_theme))
                 .child(
                     Row::new()
                         .overflow(overflow)
-                        .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                        .gaps(LayoutSpacing::all(8))
                         .children([
                             item("A", app_theme),
                             item("B", app_theme),

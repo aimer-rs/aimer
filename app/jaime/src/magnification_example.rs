@@ -7,7 +7,7 @@ use aimer::decoration::{
 use aimer::range::Slider;
 use aimer::selection::{Checkbox, CheckboxValue, ChoiceOption, Select};
 use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing, Spacing,
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing,
     Stroke, TextStyle,
 };
 use aimer::{
@@ -72,7 +72,7 @@ impl State<MagnificationExample> for MagnificationExampleState {
             .font_size(15)
             .color(theme::app_theme().on_background_color);
         Column::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(12)))
+            .gaps(LayoutSpacing::all(12))
             .children([
                 Text::new(
                     "Combine optical effects, then choose the axes and the lens's enlargement anchor.",
@@ -81,7 +81,7 @@ impl State<MagnificationExample> for MagnificationExampleState {
                 .wrapped()
                 .boxed(),
                 Row::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                    .gaps(LayoutSpacing::all(16))
                     .children([
                         effect_checkbox("Uniform zoom", Style::UNIFORM, this.style, this.updater()),
                         effect_checkbox("Bulge", Style::BULGE, this.style, this.updater()),
@@ -89,7 +89,7 @@ impl State<MagnificationExample> for MagnificationExampleState {
                     ])
                     .boxed(),
                 Row::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                    .gaps(LayoutSpacing::all(12))
                     .children([
                         style_select("Axes", Style::HORIZONTAL | Style::VERTICAL,
                             [("Both axes", Style::NONE), ("Horizontal", Style::HORIZONTAL), ("Vertical", Style::VERTICAL)],
@@ -256,7 +256,7 @@ fn foreground() -> impl Widget {
     Container::new()
         .width(320)
         .height(208)
-        .padding(LayoutSpacing::all(Spacing::Px(24)))
+        .padding(LayoutSpacing::all(24))
         .box_decoration(
             BoxDecoration::new()
                 .border_radius(16)

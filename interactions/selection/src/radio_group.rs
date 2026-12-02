@@ -4,7 +4,7 @@ use std::rc::Rc;
 use aimer_flex::{BoxAlignment, Column};
 use aimer_input::gesture::gesture_detector::GestureDetector;
 use aimer_input::mouse_region::MouseRegion;
-use aimer_style::{LayoutSpacing, Spacing};
+use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
     AnyElement, AnyWidget, FocusNode, State, StateView, StateUpdater, StatefulElement, Widget,
@@ -270,7 +270,7 @@ impl<T: Clone + PartialEq + 'static> Group<T> {
         let row_tokens = tokens;
         let list = Column::new()
             .horizontal_alignment(BoxAlignment::Start)
-            .gaps(LayoutSpacing::all(Spacing::Px(tokens.spacing.small as u32)))
+            .gaps(LayoutSpacing::all(tokens.spacing.small))
             .list(positions)
             .builder(move |&index| {
                 let option = &options[index];

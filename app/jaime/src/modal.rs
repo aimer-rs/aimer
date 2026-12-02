@@ -59,7 +59,7 @@ fn show_modal() {
     let dialog = Container::new()
         .width(420)
         .height(220)
-        .padding(LayoutSpacing::all(Spacing::Px(28)))
+        .padding(LayoutSpacing::all(28))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)

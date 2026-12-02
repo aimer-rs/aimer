@@ -51,7 +51,7 @@ impl State<CounterWidget> for CounterState {
         Container::new()
             .color(theme.background_color)
             .padding(LayoutSpacing {
-                top: Spacing::Px(20),
+                top: Dimension::Px(20.0),
                 ..Default::default()
             })
             .child(

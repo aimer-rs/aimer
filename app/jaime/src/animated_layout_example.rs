@@ -24,10 +24,10 @@ pub fn animated_layout_example() -> impl Widget {
         .child(
             Container::new()
                 .color(Colors::White.into())
-                .padding(LayoutSpacing::all(Spacing::Px(24)))
+                .padding(LayoutSpacing::all(24))
                 .child(
                     Column::new()
-                        .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                        .gaps(LayoutSpacing::all(12))
                         .children([
                             Text::new("Animated layout")
                                 .text_style(
@@ -44,7 +44,7 @@ pub fn animated_layout_example() -> impl Widget {
                             .text_style(TextStyle::new().font_size(16).color(Colors::Black))
                             .boxed(),
                             Row::new()
-                                .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                                .gaps(LayoutSpacing::all(8))
                                 .children([
                                     SizedBox::new()
                                         .width(88)

@@ -7,7 +7,7 @@ use aimer_canvas::Canvas;
 use aimer_container::Container;
 use aimer_decoration::Decoration;
 use aimer_space::Alignment;
-use aimer_style::{LayoutSpacing, Spacing};
+use aimer_style::LayoutSpacing;
 use aimer_widget::base::Color;
 use aimer_widget::AnyWidget;
 
@@ -101,10 +101,10 @@ impl BarChrome {
 
 /// The logical pixels of a padding side. A percentage has no parent to
 /// resolve against here and counts as nothing.
-fn pixels(spacing: Spacing) -> f32 {
+fn pixels(spacing: Dimension) -> f32 {
     match spacing {
-        Spacing::Px(px) => px as f32,
-        Spacing::Percent(_) | Spacing::None => 0.0,
+        Dimension::Px(px) => px,
+        Dimension::Percent(_) | Dimension::Auto => 0.0,
     }
 }
 

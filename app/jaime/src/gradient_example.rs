@@ -7,7 +7,7 @@ use aimer::decoration::{
 use std::rc::Rc;
 
 use aimer::range::{RangeChangeCallback, Slider};
-use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, Spacing, TextStyle};
+use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextStyle};
 use aimer::{
     AimerApp, AnyWidget, BuildContext, BuildContextRetain, Column, Container, Row, ScrollAxis,
     Scrollable, SizedBox, State, StateView, StateUpdater, StatefulWidget, Text, Widget,
@@ -98,21 +98,21 @@ impl State<GradientExample> for GradientExampleState {
         // elements and walked again. A control or card follows its own value, so
         // it is rebuilt — with its state carried across, which keeps a drag alive
         // — only when its hash changes.
-        Column::new().gaps(LayoutSpacing::all(Spacing::Px(16))).children([
+        Column::new().gaps(LayoutSpacing::all(16)).children([
             ctx.retain_hashed("gpu-note", note("Gradients are evaluated per pixel on the GPU, so they stay smooth at any size and scale.")).boxed(),
-            Row::new().gaps(LayoutSpacing::all(Spacing::Px(24))).children([
+            Row::new().gaps(LayoutSpacing::all(24)).children([
                 ctx.retain_hashed("angle-control", control(format!("Linear angle: {:.0}°", this.angle), this.angle, 0.0..360.0, 5.0,
                     Rc::clone(&callbacks.angle))).boxed(),
                 ctx.retain_hashed("radius-control", control(format!("Radial radius: {:.2}", this.radius), this.radius, 0.1..1.5, 0.05,
                     Rc::clone(&callbacks.radius))).boxed(),
             ]).boxed(),
-            Row::new().gaps(LayoutSpacing::all(Spacing::Px(24))).children([
+            Row::new().gaps(LayoutSpacing::all(24)).children([
                 ctx.retain_hashed("start-control", control(format!("Conic start: {:.0}°", this.start), this.start, 0.0..360.0, 5.0,
                     Rc::clone(&callbacks.start))).boxed(),
                 ctx.retain_hashed("corners-control", control(format!("Corner radius: {:.0} px", this.corners), this.corners, 0.0..60.0, 1.0,
                     Rc::clone(&callbacks.corners))).boxed(),
             ]).boxed(),
-            Row::new().gaps(LayoutSpacing::all(Spacing::Px(16))).children([
+            Row::new().gaps(LayoutSpacing::all(16)).children([
                 this.card(ctx, "sunset-card", Gradient::linear()
                     .angle(this.angle as f32)
                     .stop(0.0, Color::Rgb(255, 94, 98))
@@ -126,9 +126,9 @@ impl State<GradientExample> for GradientExampleState {
                         Color::Rgb(0, 140, 255), Color::RED])),
             ]).boxed(),
             ctx.retain_hashed("edge-note", note("Behind or over: the same light edge on an opaque card. Behind it, the card covers the rim; over it, the rim stays visible.")).boxed(),
-            ctx.retain_hashed("edge-cards", Container::new().padding(LayoutSpacing::all(Spacing::Px(24)))
+            ctx.retain_hashed("edge-cards", Container::new().padding(LayoutSpacing::all(24))
                 .box_decoration(BoxDecoration::new().background_color(Color::Rgb(9, 16, 30)).border_radius(16))
-                .child(Row::new().gaps(LayoutSpacing::all(Spacing::Px(24))).children([
+                .child(Row::new().gaps(LayoutSpacing::all(24)).children([
                     DecorationBox::new()
                         .decoration(vec![
                             BorderRadius::from(16).notype(),
@@ -157,7 +157,7 @@ impl State<GradientExample> for GradientExampleState {
                             Color::Rgb(0, 140, 255), Color::RED])
                         .notype(),
                 ])
-                .child(Container::new().padding(LayoutSpacing::all(Spacing::Px(24)))
+                .child(Container::new().padding(LayoutSpacing::all(24))
                     .child(MaskedDecorationBox::new()
                         .decoration(BackdropFilter::new().blur_radius(10.0).brightness(1.8))
                         .child(caption("Glass text", 56))))).boxed(),
@@ -220,7 +220,7 @@ fn control(
     on_change: RangeChangeCallback,
 ) -> impl Widget {
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(8)))
+        .gaps(LayoutSpacing::all(8))
         .children([
             Text::new(label)
                 .text_style(

@@ -8,7 +8,8 @@
 
 use std::path::PathBuf;
 
-use aimer::style::{LayoutSpacing, Spacing, TextStyle};
+use aimer::Dimension;
+use aimer::style::{LayoutSpacing, TextStyle};
 use aimer::*;
 
 const ITEMS: [(&str, u32); 8] = [
@@ -32,7 +33,7 @@ pub fn dnd_completion_example() -> impl Widget {
                 .map(|(label, id)| draggable_card(label, *id, state.is_hovered))
                 .collect::<Vec<_>>();
             Container::new()
-                .padding(LayoutSpacing::all(Spacing::Px(10)))
+                .padding(LayoutSpacing::all(10))
                 .color(if state.will_accept {
                     Color::Rgba(46, 125, 50, 30)
                 } else {
@@ -40,7 +41,7 @@ pub fn dnd_completion_example() -> impl Widget {
                 })
                 .child(
                     Column::new()
-                        .gaps(LayoutSpacing::all(Spacing::Px(6)))
+                        .gaps(LayoutSpacing::all(6))
                         .children(cards),
                 )
         });
@@ -50,7 +51,7 @@ pub fn dnd_completion_example() -> impl Widget {
         .on_drop(|_paths: Vec<PathBuf>| {})
         .child(|state: DragTargetState| {
             Container::new()
-                .padding(LayoutSpacing::all(Spacing::Px(12)))
+                .padding(LayoutSpacing::all(12))
                 .color(if state.is_hovered {
                     Color::Rgba(46, 125, 50, 30)
                 } else {
@@ -62,11 +63,11 @@ pub fn dnd_completion_example() -> impl Widget {
         });
 
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(28)))
+        .padding(LayoutSpacing::all(28))
         .color(Color::WHITE)
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                .gaps(LayoutSpacing::all(12))
                 .children([
                     Text::new("Drag and drop completion")
                         .text_style(TextStyle::new().font_size(26).color(Color::BLACK))

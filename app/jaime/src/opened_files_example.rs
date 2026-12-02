@@ -11,7 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
 use aimer::events::file_open;
-use aimer::style::{FontWeight, LayoutSpacing, Spacing, TextStyle, Theme, ThemeData};
+use aimer::style::{FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData};
 use aimer::*;
 
 /// Files kept in the log.
@@ -102,11 +102,11 @@ impl State<OpenedFilesExample> for OpenedFilesExampleState {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
                     .horizontal_alignment(BoxAlignment::Start)
-                    .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                    .gaps(LayoutSpacing::all(12))
                     .children(
                         [
                             Text::new("Opened files")

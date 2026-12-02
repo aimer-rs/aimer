@@ -4,7 +4,7 @@ use aimer::shape::{
     FillStyle, ShapeClip, ShapeColor, ShapeFit, ShapeHitTest, ShapePath, StrokeStyle,
 };
 use aimer::animation::{AnimatedBuilder, AnimationController, curves};
-use aimer::style::{LayoutSpacing, Spacing, TextStyle};
+use aimer::style::{LayoutSpacing, TextStyle};
 use aimer::{
     AimerApp, Colors, Column, Container, CustomShape, Text, Widget,
 };
@@ -72,7 +72,7 @@ pub fn custom_shape_example() -> impl Widget {
                 Container::new()
                     .width(360.0)
                     .height(250.0)
-                    .padding(LayoutSpacing::all(Spacing::Px(22)))
+                    .padding(LayoutSpacing::all(22))
                     .child(Column::new().children(vec![
                             Text::new("CustomShape")
                                 .text_style(

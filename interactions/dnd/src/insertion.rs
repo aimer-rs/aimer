@@ -44,7 +44,7 @@ use aimer_color::prelude::Color;
 use aimer_container::{Container, ZeroSizedBox};
 use aimer_events::element::ElementEvent;
 use aimer_flex::{Column, Row};
-use aimer_style::{LayoutSpacing, Spacing};
+use aimer_style::LayoutSpacing;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
@@ -467,8 +467,8 @@ impl<T> InsertionLiveState<T> {
                 .width(Dimension::Percent(100.0))
                 .padding(
                     LayoutSpacing::new()
-                        .top(Spacing::Px(before))
-                        .bottom(Spacing::Px(after)),
+                        .top(before)
+                        .bottom(after),
                 )
                 .child(marker)
                 .boxed(),
@@ -476,8 +476,8 @@ impl<T> InsertionLiveState<T> {
                 .height(Dimension::Percent(100.0))
                 .padding(
                     LayoutSpacing::new()
-                        .left(Spacing::Px(before))
-                        .right(Spacing::Px(after)),
+                        .left(before)
+                        .right(after),
                 )
                 .child(marker)
                 .boxed(),

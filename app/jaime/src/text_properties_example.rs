@@ -1,5 +1,5 @@
 use aimer::style::{
-    FontWeight, LayoutSpacing, LineHeight, Spacing, TextAlign, TextDecoration, TextDecorationLine,
+    FontWeight, LayoutSpacing, LineHeight, TextAlign, TextDecoration, TextDecorationLine,
     TextOverflow, TextShadow, TextStyle, TextTransform,
 };
 use aimer::{
@@ -36,7 +36,7 @@ pub fn text_properties_example() -> impl Widget {
         );
 
     let content = Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(16)))
+        .gaps(LayoutSpacing::all(16))
         .children([
             heading("Text properties"),
             explanation(
@@ -65,7 +65,7 @@ pub fn text_properties_example() -> impl Widget {
 
     Container::new()
         // .color(app_theme.background_color)
-        // .padding(LayoutSpacing::all(Spacing::Px(24)))
+        // .padding(LayoutSpacing::all(24))
         .child(
             Scrollable::new()
                 .axis(ScrollAxis::Vertical)
@@ -102,7 +102,7 @@ fn section(label: &'static str, description: &'static str, sample: AnyWidget) ->
     let app_theme = theme::app_theme();
 
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(6)))
+        .gaps(LayoutSpacing::all(6))
         .children([
             Text::new(label)
                 .text_style(
@@ -121,7 +121,7 @@ fn section(label: &'static str, description: &'static str, sample: AnyWidget) ->
                 .boxed(),
             Container::new()
                 .color(theme::raised_surface(&app_theme))
-                .padding(LayoutSpacing::all(Spacing::Px(12)))
+                .padding(LayoutSpacing::all(12))
                 .child(sample)
                 .boxed(),
         ])
@@ -132,7 +132,7 @@ fn labeled_sample(label: &'static str, sample: AnyWidget) -> AnyWidget {
     let app_theme = theme::app_theme();
 
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(4)))
+        .gaps(LayoutSpacing::all(4))
         .children([
             Text::new(label)
                 .text_style(
@@ -143,7 +143,7 @@ fn labeled_sample(label: &'static str, sample: AnyWidget) -> AnyWidget {
                 .boxed(),
             Container::new()
                 .color(theme::raised_surface(&app_theme))
-                .padding(LayoutSpacing::all(Spacing::Px(10)))
+                .padding(LayoutSpacing::all(10))
                 .child(sample)
                 .boxed(),
         ])
@@ -155,7 +155,7 @@ fn transform_samples(base: TextStyle) -> AnyWidget {
         "text-transform",
         "Uppercase expands Straße to STRASSE while selection remains source-based; lowercase and capitalize use the same source.",
         Column::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(10)))
+            .gaps(LayoutSpacing::all(10))
             .children([
                 labeled_sample(
                     "None",
@@ -194,7 +194,7 @@ fn line_height_samples(base: TextStyle) -> AnyWidget {
         "line-height",
         "Natural metrics, 32 logical pixels, and a 1.8 font-size factor change baseline distance without changing glyph size.",
         Column::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(10)))
+            .gaps(LayoutSpacing::all(10))
             .children([
                 labeled_sample(
                     "Normal",
@@ -227,7 +227,7 @@ fn spacing_samples(base: TextStyle) -> AnyWidget {
         "letter-spacing and word-spacing",
         "Letter spacing changes every rendered gap; word spacing changes whitespace separators, including the repeated spaces in this sample.",
         Column::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(10)))
+            .gaps(LayoutSpacing::all(10))
             .children([
                 labeled_sample(
                     "0.0 / 0.0",
@@ -260,7 +260,7 @@ fn indent_samples(base: TextStyle) -> AnyWidget {
         "text-indent",
         "Only the first line moves. The negative value is a hanging indent, and the centered case shows alignment after indentation.",
         Column::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(10)))
+            .gaps(LayoutSpacing::all(10))
             .children([
                 labeled_sample(
                     "0.0",

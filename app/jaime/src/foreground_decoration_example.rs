@@ -14,7 +14,7 @@ use aimer::decoration::{
 use aimer::input::button::Button;
 use aimer::range::Slider;
 use aimer::style::{
-    BoxDecoration, Color, FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle,
+    BoxDecoration, Color, FontWeight, LayoutSpacing, TextAlign, TextStyle,
 };
 use aimer::{
     AimerApp, AnyWidget, BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater,
@@ -77,12 +77,12 @@ impl State<ForegroundDecorationExample> for ForegroundDecorationExampleState {
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         let updater = this.updater();
-        Column::new().gaps(LayoutSpacing::all(Spacing::Px(16))).children([
+        Column::new().gaps(LayoutSpacing::all(16)).children([
             note("The card paints first. The foreground decoration paints after it, so the fade darkens the card's text and the rim stays on top of its edge."),
             toggle_button(this.shown, move || {
                 updater.set_state(|state| state.shown = !state.shown)
             }),
-            Row::new().gaps(LayoutSpacing::all(Spacing::Px(24))).children([
+            Row::new().gaps(LayoutSpacing::all(24)).children([
                 control(format!("Blur: {:.0} px", this.blur), this.blur, 0.0..24.0, 1.0,
                     move |value| updater.set_state(move |state| state.blur = value)),
                 control(format!("Magnification: {:.2}x", this.zoom), this.zoom, 1.0..2.5, 0.05,
@@ -94,7 +94,7 @@ impl State<ForegroundDecorationExample> for ForegroundDecorationExampleState {
                 "Foreground decoration: hidden"
             }),
             Container::new()
-                .padding(LayoutSpacing::all(Spacing::Px(24)))
+                .padding(LayoutSpacing::all(24))
                 .box_decoration(
                     BoxDecoration::new()
                         .background_color(Color::Rgb(9, 16, 30))
@@ -152,10 +152,10 @@ fn card() -> impl Widget {
             Container::new()
                 .width(CARD_WIDTH)
                 .height(CARD_HEIGHT)
-                .padding(LayoutSpacing::all(Spacing::Px(24)))
+                .padding(LayoutSpacing::all(24))
                 .child(
                     Column::new()
-                        .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                        .gaps(LayoutSpacing::all(12))
                         .children([
                             Text::new("Over, not behind")
                                 .text_style(
@@ -207,7 +207,7 @@ fn control(
     on_change: impl Fn(f64) + 'static,
 ) -> AnyWidget {
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(8)))
+        .gaps(LayoutSpacing::all(8))
         .children([
             Text::new(label)
                 .text_style(

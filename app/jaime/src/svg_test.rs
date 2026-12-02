@@ -1,5 +1,5 @@
 use aimer::animation::{AnimatedBuilder, AnimationController, curves};
-use aimer::style::{BoxDecoration, BoxFit, BoxShadow, LayoutSpacing, Spacing};
+use aimer::style::{BoxDecoration, BoxFit, BoxShadow, LayoutSpacing};
 use aimer::{
     AimerApp, AssetImage, Color, Colors, Container, Dimension, Svg, SvgDocument, SvgStyle,
     SvgTransform,
@@ -40,7 +40,7 @@ fn drawing_entrance(progress: f32) -> DrawingEntrance {
 fn test_image() {
     AimerApp::start(
         Container::new()
-            .padding(LayoutSpacing::all(Spacing::Percent(15)))
+            .padding(LayoutSpacing::all(Dimension::Percent(15.0)))
             .box_decoration(BoxDecoration::new().background_color(Colors::Black))
             .child(
                 Container::new()
@@ -57,7 +57,7 @@ fn test_image() {
                                     .offset_y(40.0),
                             ]),
                     )
-                    .padding(LayoutSpacing::all(Spacing::Px(10)))
+                    .padding(LayoutSpacing::all(10))
                     .child(
                         AssetImage::new("assets/my_image.png")
                             .fit(BoxFit::FitWidth)

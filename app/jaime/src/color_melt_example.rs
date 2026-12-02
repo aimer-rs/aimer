@@ -15,7 +15,7 @@ use aimer::animation::{AnimatedBuilder, AnimationController, curves};
 use aimer::effects::{self, EffectCommand, ParamWriter, ShaderEffect};
 use aimer::range::{Slider, SliderThumb, SliderTrail};
 use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextDecoration, TextStyle, Theme, ThemeData,
+    BoxDecoration, FontWeight, LayoutSpacing, TextDecoration, TextStyle, Theme, ThemeData,
 };
 use aimer::{
     AimerApp, AnyWidget, BuildContext, CanvasPainter, Column, Container, CustomPaint, Row,
@@ -385,10 +385,10 @@ impl State<ColorMeltExample> for ColorMeltExampleState {
 
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                    .gaps(LayoutSpacing::all(16))
                     .children(vec![
                         Text::new("Color melt")
                             .text_style(
@@ -414,7 +414,7 @@ impl State<ColorMeltExample> for ColorMeltExampleState {
                         .boxed(),
                         picture.boxed(),
                         Row::new()
-                            .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                            .gaps(LayoutSpacing::all(16))
                             .children(palette_buttons)
                             .boxed(),
                         slider("Speed", props.speed, SPEED, 0.05, |p, v| p.speed = v),
@@ -433,7 +433,7 @@ impl State<ColorMeltExample> for ColorMeltExampleState {
 /// A row: the label and its value above a control.
 fn labelled(label: &'static str, value: String, control: AnyWidget, app_theme: ThemeData) -> AnyWidget {
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(12)))
+        .padding(LayoutSpacing::all(12))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)
@@ -441,7 +441,7 @@ fn labelled(label: &'static str, value: String, control: AnyWidget, app_theme: T
         )
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                .gaps(LayoutSpacing::all(8))
                 .children([
                     Text::new(format!("{label}: {value}"))
                         .text_style(

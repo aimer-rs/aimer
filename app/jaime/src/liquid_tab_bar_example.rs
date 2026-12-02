@@ -12,7 +12,7 @@
 
 use aimer::animation::{Motion, motions};
 use aimer::indicator::{IndicatorStyle, TabBar, TabItem, indicator_styles};
-use aimer::style::{Color, FontWeight, LayoutSpacing, Spacing, TextStyle};
+use aimer::style::{Color, FontWeight, LayoutSpacing, TextStyle};
 use aimer::svg::{Svg, SvgColor, SvgDocument, SvgStyle};
 use aimer::{
     AimerApp, AnyWidget, BuildContext, Column, State, StateView, StateUpdater, StatefulWidget, Text, Widget,
@@ -102,7 +102,7 @@ impl State<LiquidTabBarExample> for LiquidTabBarExampleState {
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         let app_theme = theme::app_theme();
         Column::new()
-            .gaps(LayoutSpacing::all(Spacing::Px(20)))
+            .gaps(LayoutSpacing::all(20))
             .children([
                 Text::new(
                     "Tap a tab, or press one and drag. The indicator lifts into a lens while it \

@@ -82,7 +82,7 @@ fn tile(id: u32, tag: Key, on_press: impl Fn() + 'static, white: Color) -> AnyWi
                 Container::new()
                     .width(Dimension::Px(TILE))
                     .height(Dimension::Px(TILE))
-                    .padding(LayoutSpacing::all(Spacing::Px(12)))
+                    .padding(LayoutSpacing::all(12))
                     .child(label(format!("Album {id}"), 18, white)),
             )
     }).boxed()
@@ -103,7 +103,7 @@ fn feed_row(id: u32, on_press: impl Fn() + 'static, white: Color) -> AnyWidget {
                 Container::new()
                     .width(Dimension::Percent(100.0))
                     .height(Dimension::Px(ROW_HEIGHT))
-                    .padding(LayoutSpacing::all(Spacing::Px(12)))
+                    .padding(LayoutSpacing::all(12))
                     .child(label(format!("Row {id}"), 18, white)),
             )
     }).boxed()
@@ -117,7 +117,7 @@ fn grid(tile_for: impl Fn(u32) -> AnyWidget) -> impl Widget {
             .boxed()
     };
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(8)))
+        .padding(LayoutSpacing::all(8))
         .child(Column::new().gaps(LayoutSpacing::new().bottom(12)).children([row(0), row(2)]))
 }
 
@@ -126,7 +126,7 @@ fn grid(tile_for: impl Fn(u32) -> AnyWidget) -> impl Widget {
 fn album_page(id: u32, close: impl Fn() + 'static, white: Color) -> AnyWidget {
     Container::new()
         .color(album_color(id))
-        .padding(LayoutSpacing::all(Spacing::Px(24)))
+        .padding(LayoutSpacing::all(24))
         .child(
             Column::new()
                 .gaps(LayoutSpacing::new().bottom(16))
@@ -140,7 +140,7 @@ fn album_page(id: u32, close: impl Fn() + 'static, white: Color) -> AnyWidget {
                         .decoration(BoxDecoration::new().background_color(white.with_alpha(0.2)).border_radius(8))
                         .child(
                             Container::new()
-                                .padding(LayoutSpacing::all(Spacing::Px(10)))
+                                .padding(LayoutSpacing::all(10))
                                 .child(Text::new("Back").text_style(TextStyle::new().font_size(15).color(white))),
                         )
                         .boxed(),
@@ -203,7 +203,7 @@ impl StatelessWidget for ContainerTransformExample {
         let theme = ThemeData::copied(ctx);
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(28)))
+            .padding(LayoutSpacing::all(28))
             .child(
                 Column::new()
                     .gaps(LayoutSpacing::new().bottom(20))
@@ -319,7 +319,7 @@ impl StatelessWidget for RoutedFeed {
         let navigator = NavigatorController::<RowRoute>::of(ctx);
         let white = theme.on_primary_color;
         Container::new()
-            .padding(LayoutSpacing::all(Spacing::Px(8)))
+            .padding(LayoutSpacing::all(8))
             .child(
                 Column::new()
                     .gaps(LayoutSpacing::new().bottom(12))

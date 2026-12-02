@@ -80,6 +80,6 @@ pub use aimer_decoration::{
     ShadowSide, Stroke,
 };
 pub use style::box_fit::BoxFit;
-pub use style::layout_spacing::{LayoutSpacing, Spacing};
+pub use style::layout_spacing::LayoutSpacing;
 // text export
 pub use style::text_style::*;

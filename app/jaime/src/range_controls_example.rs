@@ -6,7 +6,7 @@
 //! application would use.
 
 use aimer::style::{
-    BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextStyle, Theme, ThemeData,
+    BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
 };
 use aimer::{
     AimerApp, AnyWidget, BuildContext, Column, Container, State, StateView, StateUpdater, StatefulWidget,
@@ -133,10 +133,10 @@ impl State<RangeControlsExample> for RangeControlsExampleState {
 
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
-                    .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                    .gaps(LayoutSpacing::all(16))
                     .children(vec![
                         Text::new("Range controls")
                             .text_style(
@@ -230,7 +230,7 @@ fn range_card(
     app_theme: ThemeData,
 ) -> AnyWidget {
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(16)))
+        .padding(LayoutSpacing::all(16))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)
@@ -238,7 +238,7 @@ fn range_card(
         )
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(8)))
+                .gaps(LayoutSpacing::all(8))
                 .children([
                     Text::new(title)
                         .text_style(

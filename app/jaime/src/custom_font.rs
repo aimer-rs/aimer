@@ -1,4 +1,4 @@
-use aimer::style::{LayoutSpacing, Spacing, TextStyle};
+use aimer::style::{LayoutSpacing, TextStyle};
 use aimer::{
     AimerApp, BoxAlignment, Container, Dimension, Flex, FlexDirection, FontError, FontFamily,
     FontRegistration, FontRegistry, FontStyle, FontWeight, SizedBox, Text, Widget,
@@ -30,7 +30,7 @@ pub fn custom_font_example() -> impl Widget {
 
     Container::new()
         .color(app_theme.background_color)
-        .padding(LayoutSpacing::all(Spacing::Px(32)))
+        .padding(LayoutSpacing::all(32))
         .child(
             Flex::new()
                 .direction(FlexDirection::Column)

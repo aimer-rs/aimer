@@ -6,7 +6,7 @@
 
 use aimer::input::button::Button;
 use aimer::shape::{FillStyle, ShapeColor, ShapeFit, ShapePath, ShapePathBuilder};
-use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, Spacing, TextAlign, TextStyle};
+use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle};
 use aimer::{
     AimerApp, AnyWidget, BoxAlignment, BuildContext, Colors, Column, Container, CustomShape,
     Dimension, Glass, Liquid, MaterialMotionPolicy, Positioned, Row, Stack, State, StateView, StateUpdater,
@@ -97,7 +97,7 @@ impl GlassLiquidExample {
         Container::new()
             .width(Dimension::Px(320.0))
             .height(Dimension::Px(128.0))
-            .padding(LayoutSpacing::all(Spacing::Px(20)))
+            .padding(LayoutSpacing::all(20))
             .child(
                 Column::new().children([
                     Text::new(title)
@@ -211,7 +211,7 @@ impl State<GlassLiquidExample> for GlassLiquidExampleState {
         let content = Container::new()
             .width(Dimension::Px(SURFACE_WIDTH))
             .height(Dimension::Px(SURFACE_HEIGHT))
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
                     .gaps(LayoutSpacing::all(4
@@ -227,7 +227,7 @@ impl State<GlassLiquidExample> for GlassLiquidExampleState {
                         .boxed(),
                     Row::new()
                         .vertical_alignment(BoxAlignment::Center)
-                        .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                        .gaps(LayoutSpacing::all(12))
                         .children([
                             Container::new()
                                 .width(Dimension::Px(400.0))
@@ -250,7 +250,7 @@ impl State<GlassLiquidExample> for GlassLiquidExampleState {
             );
 
         Container::new()
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .color(aimer::Color::Rgba(246, 246, 246, 255))
             .child(
                 Container::new()
@@ -292,7 +292,7 @@ impl GlassLiquidExampleState {
 
         Row::new()
             .vertical_alignment(BoxAlignment::Center)
-            .gaps(LayoutSpacing::all(Spacing::Px(6)))
+            .gaps(LayoutSpacing::all(6))
             .children([
                 Text::new(format!("Blur: {:.0}%", self.blur_intensity * 100.0))
                     .text_style(

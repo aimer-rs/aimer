@@ -28,10 +28,10 @@ impl RawTextField {
         } else {
             0.0
         };
-        let pad_top = self.padding.top.value(height_reference, scale);
-        let pad_bottom = self.padding.bottom.value(height_reference, scale);
+        let pad_top = self.padding.top.resolve_inset(height_reference, scale);
+        let pad_bottom = self.padding.bottom.resolve_inset(height_reference, scale);
         let pad_left = self.padding_left_px(width, scale);
-        let pad_right = self.padding.right.value(width, scale);
+        let pad_right = self.padding.right.resolve_inset(width, scale);
         let content_width = (width - pad_left - pad_right).max(1.0);
         let font_size = self.scaled_font_size(&self.text_style, scale);
         let geometry = self.editable_geometry(ctx, content_width);

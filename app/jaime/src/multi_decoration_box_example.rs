@@ -2,7 +2,7 @@
 
 use aimer::decoration::{Decoration, LightEdge, MultiDecorationBox};
 use aimer::selection::{Checkbox, CheckboxValue};
-use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, Spacing, TextStyle};
+use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextStyle};
 use aimer::{
     AimerApp, BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater,
     StatefulWidget, Text, Widget,
@@ -71,11 +71,11 @@ impl State<MultiDecorationBoxExample> for MultiDecorationBoxExampleState {
         if this.reverse {
             layers.reverse();
         }
-        Column::new().gaps(LayoutSpacing::all(Spacing::Px(16))).children([
+        Column::new().gaps(LayoutSpacing::all(16)).children([
             Text::new("Each card stacks decorations behind its text. Change the runtime list: reversing it lets the opaque background cover the light edge.")
                 .text_style(TextStyle::new().font_size(15).color(theme::app_theme().on_background_color))
                 .wrapped().boxed(),
-            Row::new().gaps(LayoutSpacing::all(Spacing::Px(24))).children([
+            Row::new().gaps(LayoutSpacing::all(24)).children([
                 Checkbox::new().label("Include light edge")
                     .value(if this.include_edge { CheckboxValue::Checked } else { CheckboxValue::Unchecked })
                     .on_change(move |value| updater.set_state(move |state| state.include_edge = value == CheckboxValue::Checked))
@@ -85,9 +85,9 @@ impl State<MultiDecorationBoxExample> for MultiDecorationBoxExampleState {
                     .on_change(move |value| updater.set_state(move |state| state.reverse = value == CheckboxValue::Checked))
                     .boxed(),
             ]).boxed(),
-            Container::new().padding(LayoutSpacing::all(Spacing::Px(24)))
+            Container::new().padding(LayoutSpacing::all(24))
                 .box_decoration(BoxDecoration::new().background_color(Color::Rgb(9, 16, 30)).border_radius(16))
-                .child(Row::new().gaps(LayoutSpacing::all(Spacing::Px(24))).children([
+                .child(Row::new().gaps(LayoutSpacing::all(24)).children([
                     MultiDecorationBox::new().decoration(background()).decoration(edge())
                         .box_child(this.typed_content.clone()),
                     MultiDecorationBox::new().decorations(layers).box_child(this.runtime_content.clone()),
@@ -110,10 +110,10 @@ fn panel_content(title: &'static str, description: &'static str) -> impl Widget 
     Container::new()
         .width(280)
         .height(176)
-        .padding(LayoutSpacing::all(Spacing::Px(24)))
+        .padding(LayoutSpacing::all(24))
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                .gaps(LayoutSpacing::all(12))
                 .children([
                     Text::new(title)
                         .text_style(

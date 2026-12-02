@@ -2,7 +2,7 @@
 
 use aimer::decoration::{BorderRadius, Decoration, DecorationBox, LightEdge};
 use aimer::range::Slider;
-use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, Spacing, TextStyle};
+use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextStyle};
 use aimer::{
     AimerApp, AnyWidget, BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater,
     StatefulWidget, Text, Widget,
@@ -69,17 +69,17 @@ impl State<LightEdgeExample> for LightEdgeExampleState {
 
     fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
         let updater = this.updater();
-        Column::new().gaps(LayoutSpacing::all(Spacing::Px(16))).children([
+        Column::new().gaps(LayoutSpacing::all(16)).children([
             Text::new("Turn the light to move the highlight around the surface. Compare it with the unlit card beside it.")
                 .text_style(TextStyle::new().font_size(15).color(theme::app_theme().on_background_color))
                 .wrapped().boxed(),
-            Row::new().gaps(LayoutSpacing::all(Spacing::Px(24))).children([
+            Row::new().gaps(LayoutSpacing::all(24)).children([
                 control(format!("Light direction: {:.0}°", this.angle), this.angle, 0.0..360.0, 5.0,
                     move |value| updater.set_state(move |state| state.angle = value)),
                 control(format!("Blend width: {:.1} px", this.width), this.width, 0.0..16.0, 0.5,
                     move |value| updater.set_state(move |state| state.width = value)),
             ]).boxed(),
-            Row::new().gaps(LayoutSpacing::all(Spacing::Px(24))).children([
+            Row::new().gaps(LayoutSpacing::all(24)).children([
                 control(format!("Highlight strength: {:.2}", this.strength), this.strength, 0.0..1.0, 0.05,
                     move |value| updater.set_state(move |state| state.strength = value)),
                 control(format!("Corner radius: {:.0} px", this.radius), this.radius, 0.0..80.0, 1.0,
@@ -87,9 +87,9 @@ impl State<LightEdgeExample> for LightEdgeExampleState {
             ]).boxed(),
             control(format!("Reflection strength: {:.2}", this.reflection), this.reflection, 0.0..1.0, 0.05,
                 move |value| updater.set_state(move |state| state.reflection = value)),
-            Container::new().padding(LayoutSpacing::all(Spacing::Px(24)))
+            Container::new().padding(LayoutSpacing::all(24))
                 .box_decoration(BoxDecoration::new().background_color(Color::Rgb(9, 16, 30)).border_radius(16))
-                .child(Row::new().gaps(LayoutSpacing::all(Spacing::Px(24)))
+                .child(Row::new().gaps(LayoutSpacing::all(24))
                     .children([this.panel(false), this.panel(true)]))
                 .boxed(),
         ])
@@ -141,7 +141,7 @@ fn control(
     on_change: impl Fn(f64) + 'static,
 ) -> AnyWidget {
     Column::new()
-        .gaps(LayoutSpacing::all(Spacing::Px(8)))
+        .gaps(LayoutSpacing::all(8))
         .children([
             Text::new(label)
                 .text_style(
@@ -165,10 +165,10 @@ fn panel_content(title: &'static str, description: &'static str) -> impl Widget 
     Container::new()
         .width(280)
         .height(176)
-        .padding(LayoutSpacing::all(Spacing::Px(24)))
+        .padding(LayoutSpacing::all(24))
         .child(
             Column::new()
-                .gaps(LayoutSpacing::all(Spacing::Px(12)))
+                .gaps(LayoutSpacing::all(12))
                 .children([
                     Text::new(title)
                         .text_style(

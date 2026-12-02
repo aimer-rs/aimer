@@ -36,7 +36,7 @@ impl StatelessWidget for ProfilePage {
                     .horizontal_alignment(BoxAlignment::Center)
                     .vertical_alignment(BoxAlignment::Center)
                     .gaps(LayoutSpacing {
-                        top: Spacing::Px(40),
+                        top: Dimension::Px(40.0),
                         ..Default::default()
                     })
                     .children(vec![
@@ -46,7 +46,7 @@ impl StatelessWidget for ProfilePage {
                             .boxed(),
                         Row::new()
                             .gaps(LayoutSpacing {
-                                right: Spacing::Px(10),
+                                right: Dimension::Px(10.0),
                                 ..Default::default()
                             })
                             .children(vec![

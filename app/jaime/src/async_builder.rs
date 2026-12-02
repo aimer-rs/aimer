@@ -1,4 +1,4 @@
-use aimer::style::{LayoutSpacing, Spacing, TextStyle};
+use aimer::style::{LayoutSpacing, TextStyle};
 use aimer::{AimerApp, AsyncBuilder, AsyncSnapshot, Container, Text, Widget};
 
 use crate::theme;
@@ -28,7 +28,7 @@ pub fn async_builder_example() -> impl Widget {
     let app_theme = theme::app_theme();
 
     Container::new()
-        .padding(LayoutSpacing::all(Spacing::Px(24)))
+        .padding(LayoutSpacing::all(24))
         .color(app_theme.background_color)
         .child(
             AsyncBuilder::new()

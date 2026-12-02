@@ -3338,7 +3338,7 @@ mod tests {
             Container::new()
                 .color(Color::BLUE)
                 .padding(aimer_style::LayoutSpacing {
-                    top: aimer_style::Spacing::Px(10),
+                    top: aimer_attribute::Dimension::Px(10.0),
                     ..Default::default()
                 })
                 .child(

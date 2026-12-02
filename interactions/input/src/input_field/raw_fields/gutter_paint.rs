@@ -69,7 +69,7 @@ impl RawTextField {
     /// The left padding in physical pixels: the one asked for, and the margin of line numbers.
     #[inline]
     fn padding_left_px(&self, width: f32, scale: f32) -> f32 {
-        self.padding.left.value(width, scale) + self.gutter_width(scale)
+        self.padding.left.resolve_inset(width, scale) + self.gutter_width(scale)
     }
 
     /// Fills the band behind the line the caret is on, from the left edge of the field to its right

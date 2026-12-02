@@ -1000,7 +1000,7 @@ mod tests {
         use aimer::modal::{
             Anchor, AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle,
         };
-        use aimer::style::{LayoutSpacing, Spacing};
+        use aimer::style::LayoutSpacing;
         use aimer::{
             AnyElement, BuildContext, Container, Dimension, Drawable, Element, EventElement,
             LayoutElement, Rebuildable, ResolvedSize, SizedBox, VisitorElement, Widget,
@@ -1061,7 +1061,7 @@ mod tests {
         /// pixels, so the tracked anchor rectangle is `(20, 20, 120, 40)`.
         fn anchored_page(handle: AnchorHandle) -> impl Widget {
             Container::new()
-                .padding(LayoutSpacing::all(Spacing::Px(20)))
+                .padding(LayoutSpacing::all(20))
                 .child(
                     Anchor::new().handle(handle).child(
                         Container::new()
@@ -2640,7 +2640,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use aimer::quiver::aimer_app::AimerNativePlatformEvent;
         use aimer::quiver::winit::dpi::PhysicalPosition;
         use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-        use aimer::style::{LayoutSpacing, Spacing};
+        use aimer::style::LayoutSpacing;
         use aimer::{AimerApp, Container, Widget};
         use aimer_events::text_editing::{NativeTextRange, TextEditingDelta};
 
@@ -2672,7 +2672,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         fn a_native_delta_reaches_the_session_field_after_the_pointer_moves_away() {
             let controller = TextEditingController::new();
             let page = Container::new()
-                .padding(LayoutSpacing::all(Spacing::Px(100)))
+                .padding(LayoutSpacing::all(100))
                 .child(TextField::new().controller(controller.clone()));
             let mut app = AimerApp::start_headless(page);
             app.render_frame();

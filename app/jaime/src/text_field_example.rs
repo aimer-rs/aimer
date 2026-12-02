@@ -39,7 +39,7 @@ impl Widget for TextFieldExample {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(Column::new().children(vec![
                     Text::new("TextField")
                         .text_style(
@@ -72,7 +72,7 @@ impl Widget for TextFieldExample {
                         .focus_decoration(crate::theme::input_focus_decoration(&theme))
                         .cursor_color(crate::theme::input_cursor_color(&theme))
                         .selection_color(theme.primary_color.with_alpha(0.28))
-                        .padding(LayoutSpacing::all(Spacing::Px(12)))
+                        .padding(LayoutSpacing::all(12))
                         .on_submitted(|text: String| println!("Submitted: {text}"))
                         .boxed(),
                 ]))

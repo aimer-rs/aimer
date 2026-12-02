@@ -46,7 +46,7 @@ impl Widget for CustomTextFieldCaretExample {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(Column::new().children(vec![
                     Text::new("Custom TextField caret")
                         .text_style(
@@ -72,7 +72,7 @@ impl Widget for CustomTextFieldCaretExample {
                         .cursor_color(theme::input_cursor_color(&theme))
                         .selection_color(theme.primary_color.with_alpha(0.28))
                         .caret(move |context| ThemedCaret::new(context, caret_color))
-                        .padding(LayoutSpacing::all(Spacing::Px(12)))
+                        .padding(LayoutSpacing::all(12))
                         .boxed(),
                     SizedBox::new().height(16).boxed(),
                     Text::new("Focus the field to see the rounded caret blink with the app accent.")

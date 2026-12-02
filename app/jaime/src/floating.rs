@@ -65,7 +65,7 @@ impl State<FloatingShowcase> for FloatingShowcaseState {
 
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(Column::new().children(vec![
                     Container::new()
                         .height(Dimension::Px(34.0))
@@ -99,7 +99,7 @@ impl State<FloatingShowcase> for FloatingShowcaseState {
                         .height(Dimension::Px(TRIGGER_HEIGHT))
                         .child(
                             Row::new()
-                                .gaps(LayoutSpacing::all(Spacing::Px(16)))
+                                .gaps(LayoutSpacing::all(16))
                                 .children(vec![
                                     this.menu_trigger(app_theme),
                                     this.tooltip_trigger(app_theme),
@@ -230,7 +230,7 @@ fn menu_panel(updater: StateUpdater<FloatingShowcaseState>, app_theme: ThemeData
         .height(Dimension::Px(
             MENU_ITEMS.len() as f32 * MENU_ITEM_HEIGHT + MENU_PADDING as f32 * 2.0,
         ))
-        .padding(LayoutSpacing::all(Spacing::Px(MENU_PADDING)))
+        .padding(LayoutSpacing::all(MENU_PADDING))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)
@@ -293,7 +293,7 @@ fn hint_panel(app_theme: ThemeData) -> AnyWidget {
     Container::new()
         .width(Dimension::Px(260.0))
         .height(Dimension::Px(72.0))
-        .padding(LayoutSpacing::all(Spacing::Px(12)))
+        .padding(LayoutSpacing::all(12))
         .box_decoration(
             BoxDecoration::new()
                 .background_color(app_theme.surface_color)

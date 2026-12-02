@@ -236,7 +236,7 @@ impl State<FocusNodeExample> for FocusNodeExampleState {
         };
         Container::new()
             .color(app_theme.background_color)
-            .padding(LayoutSpacing::all(Spacing::Px(32)))
+            .padding(LayoutSpacing::all(32))
             .child(
                 Column::new()
                     .horizontal_alignment(BoxAlignment::Start)

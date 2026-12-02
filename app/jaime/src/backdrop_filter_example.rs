@@ -2,7 +2,7 @@
 
 use aimer::decoration::{BackdropFilter, DecorationBox};
 use aimer::style::{
-    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing, Spacing,
+    BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing,
     Stroke, TextStyle,
 };
 use aimer::{
@@ -59,13 +59,13 @@ pub fn backdrop_filter_example() -> impl Widget {
         )
         .child(
             Container::new().width(320).height(208)
-                .padding(LayoutSpacing::all(Spacing::Px(24)))
+                .padding(LayoutSpacing::all(24))
                 .box_decoration(BoxDecoration::new()
                     .background_color(Color::Rgba(255, 255, 255, 72))
                     .border(BoxBorder::all(BorderSlice::new()
                         .style(BorderStyle::Solid).stroke(Stroke::Px(1.0))
                         .color(Color::Rgba(255, 255, 255, 190)))))
-                .child(Column::new().gaps(LayoutSpacing::all(Spacing::Px(12))).children([
+                .child(Column::new().gaps(LayoutSpacing::all(12)).children([
                     Text::new("This text stays sharp")
                         .text_style(TextStyle::new().font_size(20).font_weight(FontWeight::Bold)
                             .color(Color::Rgb(16, 39, 65))).boxed(),
@@ -78,7 +78,7 @@ pub fn backdrop_filter_example() -> impl Widget {
                 ])),
         );
 
-    Column::new().gaps(LayoutSpacing::all(Spacing::Px(16))).children([
+    Column::new().gaps(LayoutSpacing::all(16)).children([
         Text::new("Compare the sharp background words outside the box with the filtered words behind it.")
             .text_style(TextStyle::new().font_size(15).color(theme::app_theme().on_background_color))
             .wrapped().boxed(),
