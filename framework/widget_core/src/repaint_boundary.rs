@@ -266,6 +266,11 @@ impl LayoutElement for RepaintBoundaryTarget {
         self.child.layer()
     }
 
+    #[inline]
+    fn is_absent(&self) -> bool {
+        self.child.is_absent()
+    }
+
     fn flex(&self) -> Option<f32> {
         self.child.flex()
     }

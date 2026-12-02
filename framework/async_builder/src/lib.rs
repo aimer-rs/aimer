@@ -574,6 +574,11 @@ impl<F, Fut, B, T, E> LayoutElement for AsyncFrameElement<F, Fut, B, T, E> {
         self.current_child().layer()
     }
 
+    #[inline]
+    fn is_absent(&self) -> bool {
+        self.current_child().is_absent()
+    }
+
     fn flex(&self) -> Option<f32> {
         self.current_child().flex()
     }

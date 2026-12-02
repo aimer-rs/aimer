@@ -650,6 +650,11 @@ impl<T: 'static> LayoutElement for ProviderElement<T> {
     fn layer(&self) -> u32 {
         self.child.layer()
     }
+    #[inline]
+    fn is_absent(&self) -> bool {
+        self.child.is_absent()
+    }
+
     fn flex(&self) -> Option<f32> {
         self.child.flex()
     }
@@ -920,6 +925,11 @@ impl<T: 'static, A: 'static> LayoutElement for StoreElement<T, A> {
     fn layer(&self) -> u32 {
         self.child.layer()
     }
+    #[inline]
+    fn is_absent(&self) -> bool {
+        self.child.is_absent()
+    }
+
     fn flex(&self) -> Option<f32> {
         self.child.flex()
     }

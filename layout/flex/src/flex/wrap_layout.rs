@@ -14,6 +14,7 @@ use aimer_attribute::size::ResolvedSize;
 use aimer_widget::Element;
 use aimer_widget::base::BuildContext;
 
+use crate::flex::flex_layout::takes_no_slot;
 use crate::flex::raw_flex::{RawFlex, justify_distribution};
 use crate::flex::{BoxAlignment, FlexDirection, JustifyContent};
 
@@ -45,8 +46,12 @@ struct CachedWrap {
 }
 
 /// Lays children out onto as many lines as `max_width` / `max_height` allow.
+///
+/// `absent` holds the ascending indices of the children that take no slot: they
+/// add no gap, never break a line, and justification does not count them.
 fn compute_wrap_layout(
     children: &[ResolvedSize],
+    absent: &[usize],
     direction: FlexDirection,
     max_width: f32,
     max_height: f32,
@@ -61,6 +66,8 @@ fn compute_wrap_layout(
     let mut cross_offset: f32 = 0.0;
     let mut line_cross: f32 = 0.0;
     let mut max_line_main: f32 = 0.0;
+    let mut line_occupied = false;
+    let mut next_absent = 0;
 
     for child in children {
         let (child_main, child_cross, max_main, main_gap, cross_gap) = match direction {
@@ -69,23 +76,33 @@ fn compute_wrap_layout(
             }
             FlexDirection::Column => (child.height, child.width, max_height, gap_y, gap_x),
         };
-        let has_line_child = line_start < offsets.len();
-        let required_main = if has_line_child {
+        // One offset is pushed per child, so their count is this child's index.
+        if next_absent < absent.len() && absent[next_absent] == offsets.len() {
+            next_absent += 1;
+            offsets.push(match direction {
+                FlexDirection::Row | FlexDirection::Inherit => (main_offset, cross_offset),
+                FlexDirection::Column => (cross_offset, main_offset),
+            });
+            continue;
+        }
+        let required_main = if line_occupied {
             main_offset + main_gap + child_main
         } else {
             child_main
         };
-        if has_line_child && required_main > max_main {
+        if line_occupied && required_main > max_main {
             lines.push((line_start, offsets.len(), main_offset));
             max_line_main = max_line_main.max(main_offset);
             cross_offset += line_cross + cross_gap;
             main_offset = 0.0;
             line_cross = 0.0;
             line_start = offsets.len();
+            line_occupied = false;
         }
-        if line_start < offsets.len() {
+        if line_occupied {
             main_offset += main_gap;
         }
+        line_occupied = true;
         let offset = match direction {
             FlexDirection::Row | FlexDirection::Inherit => (main_offset, cross_offset),
             FlexDirection::Column => (cross_offset, main_offset),
@@ -119,13 +136,25 @@ fn compute_wrap_layout(
             FlexDirection::Row | FlexDirection::Inherit => (max_width, true),
             FlexDirection::Column => (max_height, false),
         };
+        let before_line = absent.partition_point(|&index| index < start);
+        let on_line = &absent[before_line..absent.partition_point(|&index| index < end)];
         let (leading, between) = justify_distribution(
             justify_content,
             (max_main - line_main).max(0.0),
-            end - start,
+            end - start - on_line.len(),
         );
+        let mut present = 0usize;
         for (local_index, offset) in offsets[start..end].iter_mut().enumerate() {
-            let extra = leading + between * local_index as f32;
+            // An absent child stays with the present one before it.
+            let ordinal = if on_line.is_empty() {
+                local_index
+            } else if on_line.binary_search(&(start + local_index)).is_ok() {
+                present.saturating_sub(1)
+            } else {
+                present += 1;
+                present - 1
+            };
+            let extra = leading + between * ordinal as f32;
             if is_row {
                 offset.0 += extra;
             } else {
@@ -156,14 +185,22 @@ impl RawFlex {
                 child_ctx.box_constraint.max_height = f32::MAX;
             }
         }
+        let mut absent = Vec::new();
         let sizes = (0..self.children.len())
             .map(|index| match self.children.get(index) {
-                Some(child) => child.computed_size(&child_ctx),
+                Some(child) => {
+                    let size = child.computed_size(&child_ctx);
+                    if takes_no_slot(child, size) {
+                        absent.push(index);
+                    }
+                    size
+                }
                 None => ResolvedSize::default(),
             })
             .collect::<Vec<_>>();
         let layout = compute_wrap_layout(
             &sizes,
+            &absent,
             self.direction,
             ctx.box_constraint.max_width,
             ctx.box_constraint.max_height,
@@ -362,6 +399,7 @@ mod wrap_tests {
 
         let layout = compute_wrap_layout(
             &children,
+            &[],
             FlexDirection::Row,
             100.0,
             100.0,
@@ -399,6 +437,7 @@ mod wrap_tests {
 
         let layout = compute_wrap_layout(
             &children,
+            &[],
             FlexDirection::Row,
             50.0,
             100.0,
@@ -425,6 +464,7 @@ mod wrap_tests {
 
         let layout = compute_wrap_layout(
             &children,
+            &[],
             FlexDirection::Row,
             100.0,
             100.0,
@@ -456,6 +496,7 @@ mod wrap_tests {
 
         let layout = compute_wrap_layout(
             &children,
+            &[],
             FlexDirection::Column,
             100.0,
             100.0,
@@ -581,6 +622,7 @@ mod wrap_tests {
                 for _ in 0..WARMUP {
                     let layout = black_box(compute_wrap_layout(
                         black_box(children.as_slice()),
+                        &[],
                         direction,
                         max_width,
                         max_height,
@@ -600,6 +642,7 @@ mod wrap_tests {
                 for _ in 0..MEASURED {
                     let layout = black_box(compute_wrap_layout(
                         black_box(children.as_slice()),
+                        &[],
                         direction,
                         max_width,
                         max_height,

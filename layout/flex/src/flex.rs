@@ -977,6 +977,8 @@ mod lazy_tests {
 pub mod raw_flex;
 pub mod row_column;
 #[cfg(test)]
+mod absent_slot_tests;
+#[cfg(test)]
 mod layout_cache_tests;
 #[cfg(test)]
 mod saturation_tests;

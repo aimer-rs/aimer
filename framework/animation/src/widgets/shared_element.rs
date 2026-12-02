@@ -439,6 +439,11 @@ impl LayoutElement for RawSharedElement {
     }
 
     #[inline]
+    fn is_absent(&self) -> bool {
+        self.child.is_absent()
+    }
+
+    #[inline]
     fn is_layout_stable(&self) -> bool {
         self.child.is_layout_stable()
     }

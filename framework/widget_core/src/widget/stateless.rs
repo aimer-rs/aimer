@@ -424,6 +424,11 @@ impl LayoutElement for StatelessElement {
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
         unsafe { &*self.child.0.get() }.content_size(ctx)
     }
+    #[inline]
+    fn is_absent(&self) -> bool {
+        unsafe { &*self.child.0.get() }.is_absent()
+    }
+
     fn flex(&self) -> Option<f32> {
         unsafe { &*self.child.0.get() }.flex()
     }
