@@ -1,3 +1,5 @@
+use super::*;
+
 // Laying out a window of a long text: the field's side of it.
 //
 // A field with a long text does not lay all of it out. It keeps an index of the text's
@@ -22,7 +24,7 @@ thread_local! {
 
 /// How many windows of rich text this thread has laid out.
 #[cfg(test)]
-fn rich_window_layouts() -> usize {
+pub(super) fn rich_window_layouts() -> usize {
     RICH_WINDOW_LAYOUTS.with(std::cell::Cell::get)
 }
 
@@ -31,7 +33,7 @@ impl RawTextField {
     ///
     /// A field does when its text is long, wraps and shows what was typed, and no input
     /// method's composition is in progress, in which case it is the text without it.
-    fn windowed_display(&self) -> Option<TextSnapshot> {
+    pub(super) fn windowed_display(&self) -> Option<TextSnapshot> {
         if !self.scrolls_vertically() || self.input_type.is_obscured() {
             return None;
         }
@@ -60,7 +62,7 @@ impl RawTextField {
     /// windowed field has no layout of its whole text for an area to select in, so the area is
     /// left out of what the pointer does: a press that began an area selection would take the
     /// drag away from the field, and nothing would be selected.
-    fn area_participant(&self) -> Option<SelectionParticipant> {
+    pub(super) fn area_participant(&self) -> Option<SelectionParticipant> {
         if self.windowed_display().is_some() {
             return None;
         }
@@ -69,7 +71,7 @@ impl RawTextField {
 
     /// What the retained paint of a windowed text depends on beyond the text: which lines were laid
     /// out, and the heights that placed them.
-    fn window_signature(&self) -> Option<((usize, usize), u64)> {
+    pub(super) fn window_signature(&self) -> Option<((usize, usize), u64)> {
         let lines = self.window_lines.get()?;
         let index = self.line_index.borrow();
         Some((lines, index.as_ref()?.version()))
@@ -304,7 +306,7 @@ impl RawTextField {
     }
 
     /// The geometry of the lines of the text that are near what is on screen.
-    fn windowed_geometry(
+    pub(super) fn windowed_geometry(
         &self,
         ctx: &BuildContext,
         content_width: f32,

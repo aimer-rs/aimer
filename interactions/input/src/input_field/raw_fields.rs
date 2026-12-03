@@ -13,6 +13,9 @@ use unicode_segmentation::UnicodeSegmentation;
 use aimer_animation::AnimInstant;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
+use aimer_canvas::{Canvas, FrameCanvas, Mat3};
+use aimer_cupid::draw_cmd::Rect;
+use aimer_cupid::utilities::Color as V2Color;
 use aimer_ctxmenu::{ContextMenuShape, ModalHandle};
 use aimer_events::element::{ElementEvent, KeyAction, Modifiers, NamedKey};
 use aimer_events::pointer::{PointerButton, PointerSource};
@@ -37,6 +40,7 @@ use crate::input_field::caret::{
     CaretBlink, CaretBuilder, CaretContext, CaretGeometry, DefaultCaret,
 };
 use crate::input_field::caret_glide::{CaretGlide, CaretRect};
+use crate::input_field::caret_marks::CaretMarks;
 use crate::input_field::hover::TextHover;
 use crate::input_field::chrome::{Chrome, VisualFlags};
 use crate::input_field::gutter::{GutterMarkers, LineBar, LineBars, LineNumberAlign, LineNumbers, digits_of};
@@ -66,31 +70,45 @@ macro_rules! ime_trace {
     ($($arg:tt)*) => {{}};
 }
 
-include!("raw_fields/callback.rs");
-include!("raw_fields/field.rs");
-include!("raw_fields/caret_host.rs");
-include!("raw_fields/embed_host.rs");
-include!("raw_fields/inlay_host.rs");
-include!("raw_fields/underline_paint.rs");
-include!("raw_fields/composition.rs");
-include!("raw_fields/edit_helpers.rs");
-include!("raw_fields/dimensions.rs");
-include!("raw_fields/windowing.rs");
-include!("raw_fields/navigation.rs");
-include!("raw_fields/gutter_paint.rs");
-include!("raw_fields/label_paint.rs");
-include!("raw_fields/selection_paint.rs");
-include!("raw_fields/caret_marks_paint.rs");
-include!("raw_fields/hover_resolve.rs");
-include!("raw_fields/platform.rs");
+mod callback;
+pub use callback::*;
+mod field;
+pub use field::*;
+mod caret_host;
+pub(crate) use caret_host::*;
+mod embed_host;
+use embed_host::*;
+mod inlay_host;
+use inlay_host::*;
+mod underline_paint;
+mod composition;
+mod edit_helpers;
+use edit_helpers::*;
+mod dimensions;
+mod windowing;
+#[cfg(test)]
+use windowing::rich_window_layouts;
+mod navigation;
+use navigation::*;
+mod gutter_paint;
+use gutter_paint::*;
+mod label_paint;
+use label_paint::*;
+mod selection_paint;
+mod caret_marks_paint;
+use caret_marks_paint::*;
+mod hover_resolve;
+mod platform;
+use platform::*;
 
 mod link;
 mod locate;
 mod menu;
 mod semantics;
 
-include!("raw_fields/event.rs");
-include!("raw_fields/layout.rs");
+mod event;
+mod layout;
+use layout::*;
 
 #[cfg(test)]
 mod caret_marks_tests;

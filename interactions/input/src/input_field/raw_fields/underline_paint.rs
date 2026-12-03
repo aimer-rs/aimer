@@ -1,3 +1,5 @@
+use super::*;
+
 // The lines under ranges of the text: where each is, and the bar that is drawn for it on each line it is on.
 //
 // A bar is as wide as the range is on its line, a little above the bottom of the line, with rounded ends. It is drawn over the text
@@ -5,13 +7,13 @@
 
 impl RawTextField {
     /// The underlines, if the field draws any: not a field that hides its text, which has nothing to point at.
-    fn effective_underlines(&self) -> Option<&Underlines> {
+    pub(super) fn effective_underlines(&self) -> Option<&Underlines> {
         self.underlines.as_ref().filter(|underlines| !underlines.is_empty() && !self.input_type.is_obscured())
     }
 
     /// The bytes of the rows of the layout that are in view, from the first to the end of the last: what a window holds is much more
     /// than is shown, and only what is shown is asked about. `None` where no row is in view.
-    fn visible_bytes(&self, layout: &LocalFieldLayout) -> Option<(usize, usize)> {
+    pub(super) fn visible_bytes(&self, layout: &LocalFieldLayout) -> Option<(usize, usize)> {
         let interaction = layout.geometry.interaction.as_ref()?;
         let window_top = layout.geometry.window.as_ref().map_or(0.0, |window| window.y_base);
         let content_top = layout.outline_top + layout.padding_top;
@@ -30,7 +32,7 @@ impl RawTextField {
     }
 
     /// Draws the lines under the ranges of the underlines that are in view.
-    fn paint_underlines(&self, canvas: &Canvas, layout: &LocalFieldLayout) {
+    pub(super) fn paint_underlines(&self, canvas: &Canvas, layout: &LocalFieldLayout) {
         let Some(underlines) = self.effective_underlines() else {
             return;
         };

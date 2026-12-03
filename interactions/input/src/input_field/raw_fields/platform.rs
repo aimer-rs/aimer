@@ -1,3 +1,5 @@
+use super::*;
+
 /// How long the soft keyboard is held back when a page raises it on its own.
 ///
 /// A page that autofocuses its field raises the keyboard on the frame that
@@ -16,12 +18,12 @@ const KEYBOARD_SETTLE_DELAY: std::time::Duration = std::time::Duration::from_mil
 /// [`aimer_widget::focus_is_settling_between_events`], has nobody waiting on
 /// the keyboard and can afford to let a transition finish first.
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
-fn keyboard_delay(settled_between_events: bool) -> Option<std::time::Duration> {
+pub(super) fn keyboard_delay(settled_between_events: bool) -> Option<std::time::Duration> {
     settled_between_events.then_some(KEYBOARD_SETTLE_DELAY)
 }
 
 #[cfg(target_os = "ios")]
-mod ios_keyboard {
+pub(super) mod ios_keyboard {
     use std::ffi::{CStr, c_char, c_void};
     use std::sync::OnceLock;
 
@@ -149,7 +151,7 @@ mod ios_keyboard {
 }
 
 #[cfg(target_os = "android")]
-mod android_keyboard {
+pub(super) mod android_keyboard {
     use aimer_events::android_app;
 
     pub fn show_keyboard() {
@@ -200,7 +202,7 @@ aimer_tls::thread_local! {
 
 /// Makes the next captured edit look as if it were typed on `tag`'s keyboard.
 #[cfg(all(not(target_os = "ios"), test))]
-fn simulate_keyboard_language(tag: Option<&str>) {
+pub(super) fn simulate_keyboard_language(tag: Option<&str>) {
     SIMULATED_KEYBOARD_LANGUAGE.with(|simulated| {
         *simulated.borrow_mut() = tag.map(str::to_owned);
     });
@@ -226,7 +228,7 @@ impl RawTextField {
     /// time the next keystroke asks for it.
     ///
     /// Every platform other than iOS reports nothing, and this compiles away.
-    fn capture_input_language(&self) {
+    pub(super) fn capture_input_language(&self) {
         #[cfg(target_os = "ios")]
         {
             let mut buffer = [0u8; ios_keyboard::LANGUAGE_TAG_CAPACITY];
@@ -247,7 +249,7 @@ impl RawTextField {
     /// ([`Self::native_base_revision`]), and its buffer mirrors this value
     /// ([`Self::native_mirror_revision`]) until the controller changes for
     /// any reason other than those deltas.
-    fn sync_platform_text_state(&self) {
+    pub(super) fn sync_platform_text_state(&self) {
         if self.native_session.get() == 0 {
             return;
         }
@@ -309,7 +311,7 @@ impl RawTextField {
 
 /// Identifier of the hidden `<input>` element the browser composes into.
 #[cfg(target_arch = "wasm32")]
-const HIDDEN_INPUT_ID: &str = "__aimer_hidden_input";
+pub(super) const HIDDEN_INPUT_ID: &str = "__aimer_hidden_input";
 
 /// Identifier of the `<canvas>` element the application is rendered into.
 #[cfg(target_arch = "wasm32")]
@@ -329,7 +331,7 @@ const CANVAS_ID: &str = "aimer_app";
 /// position to anchor to, and an empty field legitimately reports a caret of no
 /// width.
 #[cfg(any(target_arch = "wasm32", test))]
-fn ime_overlay_rect(caret: ImeCaretArea, canvas_origin: (f32, f32)) -> ImeCaretArea {
+pub(super) fn ime_overlay_rect(caret: ImeCaretArea, canvas_origin: (f32, f32)) -> ImeCaretArea {
     ImeCaretArea {
         x: canvas_origin.0 + caret.x,
         y: canvas_origin.1 + caret.y,
@@ -344,7 +346,7 @@ fn ime_overlay_rect(caret: ImeCaretArea, canvas_origin: (f32, f32)) -> ImeCaretA
 /// A missing canvas resolves to the viewport origin so that a caret is still
 /// reported at a sane place instead of not at all.
 #[cfg(target_arch = "wasm32")]
-fn wasm_canvas_origin() -> (f32, f32) {
+pub(super) fn wasm_canvas_origin() -> (f32, f32) {
     let Some(canvas) = web_sys::window()
         .and_then(|window| window.document())
         .and_then(|document| document.get_element_by_id(CANVAS_ID))
@@ -361,7 +363,7 @@ fn wasm_canvas_origin() -> (f32, f32) {
 /// browser to draw the composition popup at the insertion point instead of at
 /// the corner the element would otherwise be parked in.
 #[cfg(target_arch = "wasm32")]
-fn wasm_place_ime_input(caret: ImeCaretArea) {
+pub(super) fn wasm_place_ime_input(caret: ImeCaretArea) {
     use wasm_bindgen::JsCast;
 
     let Some(element) = web_sys::window()
@@ -388,7 +390,7 @@ fn wasm_place_ime_input(caret: ImeCaretArea) {
 /// to the winit canvas (`#aimer_app`) so that the framework's normal keyboard
 /// pipeline (`WindowEvent::KeyboardInput`) still fires.
 #[cfg(target_arch = "wasm32")]
-fn wasm_request_keyboard(show: bool, input_type: InputType) {
+pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     let Some(window) = web_sys::window() else {

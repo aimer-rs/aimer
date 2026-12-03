@@ -1,3 +1,5 @@
+use super::*;
+
 impl VisitorElement for RawTextField {}
 
 impl Element for RawTextField {

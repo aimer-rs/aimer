@@ -1,6 +1,4 @@
-use aimer_canvas::{Canvas, FrameCanvas, Mat3};
-use aimer_cupid::draw_cmd::Rect;
-use aimer_cupid::utilities::Color as V2Color;
+use super::*;
 
 struct LocalFieldDecoration {
     background: Color,
@@ -13,21 +11,21 @@ struct LocalFieldDecoration {
     content_clip_radii: [f32; 4],
 }
 
-struct LocalFieldLayout {
-    scale: f32,
-    box_width: f32,
+pub(super) struct LocalFieldLayout {
+    pub(super) scale: f32,
+    pub(super) box_width: f32,
     box_height: f32,
-    outline_left: f32,
-    outline_top: f32,
-    padding_left: f32,
-    padding_top: f32,
-    content_width: f32,
-    content_height: f32,
-    line_height: f32,
-    base_y: f32,
-    scroll_x: f32,
-    scroll_y: f32,
-    geometry: Rc<EditableGeometry>,
+    pub(super) outline_left: f32,
+    pub(super) outline_top: f32,
+    pub(super) padding_left: f32,
+    pub(super) padding_top: f32,
+    pub(super) content_width: f32,
+    pub(super) content_height: f32,
+    pub(super) line_height: f32,
+    pub(super) base_y: f32,
+    pub(super) scroll_x: f32,
+    pub(super) scroll_y: f32,
+    pub(super) geometry: Rc<EditableGeometry>,
     decoration: LocalFieldDecoration,
 }
 
@@ -320,7 +318,7 @@ fn transformed_bounds(
 /// as far as this goes: past it a window would jump by more than one.
 const MAX_FIELD_HEIGHT: f32 = 16_000_000.0;
 
-fn field_text_context<'a>(
+pub(super) fn field_text_context<'a>(
     ctx: &BuildContext<'a>,
     width: f32,
     height: f32,
@@ -340,7 +338,7 @@ impl RawTextField {
     /// Vertical clip `(top, height)` in physical pixels from the field's outer origin,
     /// matching [`text_clip_rows`].
     #[inline]
-    fn clip_rows(&self, layout: &LocalFieldLayout) -> (f32, f32) {
+    pub(super) fn clip_rows(&self, layout: &LocalFieldLayout) -> (f32, f32) {
         text_clip_rows(
             layout.outline_top,
             layout.padding_top,
@@ -350,7 +348,7 @@ impl RawTextField {
         )
     }
 
-    fn local_v2_layout(&self, ctx: &BuildContext) -> Option<LocalFieldLayout> {
+    pub(super) fn local_v2_layout(&self, ctx: &BuildContext) -> Option<LocalFieldLayout> {
         let measurement_canvas = ctx.canvas.fork_for_recording();
         measurement_canvas.set_text_language(self.controller.input_language());
         let mut measurement_ctx = ctx.clone();
@@ -1766,7 +1764,7 @@ fn vertical_block_offset(align: TextAlign, content_height: f32, block_height: f3
 /// handed a box several lines tall, and a caret sized from that box spans
 /// text it does not stand in.
 #[inline]
-fn caret_band(line_y: f32, line_height: f32) -> (f32, f32) {
+pub(super) fn caret_band(line_y: f32, line_height: f32) -> (f32, f32) {
     let height = line_height * CARET_LINE_FRACTION;
     (line_y + (line_height - height) / 2.0, height)
 }
@@ -1797,7 +1795,7 @@ fn caret_band_for(
 /// caret takes the height its own line was laid out with, and the paragraph's
 /// tallest line only when the layout reports none.
 #[inline]
-fn line_box_height(line: f32, tallest: f32) -> f32 {
+pub(super) fn line_box_height(line: f32, tallest: f32) -> f32 {
     if line.is_finite() && line > 0.0 { line } else { tallest }
 }
 

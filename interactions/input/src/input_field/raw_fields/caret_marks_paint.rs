@@ -1,7 +1,9 @@
+use super::*;
+
 // The boxes round what the caret is next to: asked of the app when the text or the caret is new, drawn behind the text for as
 // long as the caret is there, and marked, closing on the range as they fade, when they are not what was drawn before.
 
-use crate::input_field::caret_marks::{CaretMark, CaretMarks};
+use crate::input_field::caret_marks::CaretMark;
 
 /// What the marks were asked for and what they said, kept so that a frame which is not a new text or a new caret asks nothing:
 /// a blink and each frame of a mark are frames.
@@ -28,7 +30,7 @@ const SETTLED_OPACITY: f32 = 0.3;
 
 /// Contrasting ink color for the scaled glyph drawn inside a solid mark pill (dark ink on bright
 /// highlight colors, crisp white on dark colors), with `alpha` applied.
-fn contrast_ink(red: u8, green: u8, blue: u8, alpha: u8) -> aimer_cupid::utilities::Color {
+pub(super) fn contrast_ink(red: u8, green: u8, blue: u8, alpha: u8) -> aimer_cupid::utilities::Color {
     let luma = 0.299 * (red as f32) + 0.587 * (green as f32) + 0.114 * (blue as f32);
     if luma >= 140.0 {
         aimer_cupid::utilities::Color::rgba8(18, 18, 22, alpha)
@@ -39,7 +41,7 @@ fn contrast_ink(red: u8, green: u8, blue: u8, alpha: u8) -> aimer_cupid::utiliti
 
 /// `rect` cut to `content`, the part of the field that shows text: a box that reaches past the text's edge, as one round a character at
 /// the start of a line does, is pulled in and not cut off by the clip, which would take its side away.
-fn within(rect: Rect, content: &Rect) -> Rect {
+pub(super) fn within(rect: Rect, content: &Rect) -> Rect {
     let left = rect.x.max(content.x);
     let top = rect.y.max(content.y);
     let right = (rect.x + rect.width).min(content.x + content.width);
@@ -50,7 +52,7 @@ fn within(rect: Rect, content: &Rect) -> Rect {
 impl RawTextField {
     /// What is to be boxed for the caret now: nothing for a field that does not have the focus. Begins the mark when what is
     /// boxed is not what was the last time.
-    fn current_marks(&self) -> Vec<CaretMark> {
+    pub(super) fn current_marks(&self) -> Vec<CaretMark> {
         let Some(marks) = &self.caret_marks else {
             return Vec::new();
         };
@@ -112,7 +114,7 @@ impl RawTextField {
 
     /// Draws a rounded box round each of `marks`, in its color at settled opacity, behind the text.
     /// Only drawn when the mark pulse is not active (e.g. after animation ends, or while typing).
-    fn paint_mark_boxes(&self, canvas: &Canvas, geometry: &EditableGeometry, scale: f32, origin: Vec2d, content: &Rect, marks: &[CaretMark]) {
+    pub(super) fn paint_mark_boxes(&self, canvas: &Canvas, geometry: &EditableGeometry, scale: f32, origin: Vec2d, content: &Rect, marks: &[CaretMark]) {
         if self.marks_phase().is_some() {
             return;
         }
@@ -144,7 +146,7 @@ impl RawTextField {
     /// marked glyph scaled to match the pulsing box, transitioning to settled opacity starting at
     /// 60% progress.
     #[allow(clippy::too_many_arguments)]
-    fn paint_mark_pulses(
+    pub(super) fn paint_mark_pulses(
         &self,
         canvas: &Canvas,
         ctx: &BuildContext,

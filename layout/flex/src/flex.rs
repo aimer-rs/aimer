@@ -26,16 +26,15 @@ mod lazy_tests {
 
     use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d};
     use aimer_widget::{
-        AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable,
-        VisitorElement,
+        AnyElement, Drawable, Element, EventElement, EventTreeRole, LayoutElement, Rebuildable, VisitorElement,
     };
 
     use aimer_widget::{EventDispatcher, EventResult, Widget};
 
     use crate::flex::raw_flex::RawFlex;
     use crate::flex::test_support::{
-        CountingChild, CountingSource, KeptChild, ResizingChild, VolatileChild,
-        dummy_build_context, replace_a_generated_subtree,
+        CountingChild, CountingSource, KeptChild, ResizingChild, VolatileChild, dummy_build_context,
+        replace_a_generated_subtree,
     };
     use crate::flex::{Column, FlexDirection, OverflowBehavior};
 
@@ -106,8 +105,7 @@ mod lazy_tests {
         }
 
         fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
-            self.pos_start_end_calls
-                .set(self.pos_start_end_calls.get() + 1);
+            self.pos_start_end_calls.set(self.pos_start_end_calls.get() + 1);
             Some(self.bounds)
         }
     }
@@ -236,10 +234,7 @@ mod lazy_tests {
     fn raw_flex_declares_an_indexed_hit_test_boundary() {
         let column = RawFlex::new(FlexDirection::Column, Vec::new(), "Column");
 
-        assert_eq!(
-            column.event_tree_role(),
-            EventTreeRole::IndexedHitTestBoundary
-        );
+        assert_eq!(column.event_tree_role(), EventTreeRole::IndexedHitTestBoundary);
     }
 
     struct DispatchProbe {
@@ -323,7 +318,6 @@ mod lazy_tests {
             visitor(self.child.as_ref());
         }
 
-
         fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
             visitor(self.child.as_ref());
         }
@@ -381,11 +375,7 @@ mod lazy_tests {
     ) {
         let started = Instant::now();
         let events = Rc::new(RefCell::new(Vec::new()));
-        let ctx = dummy_build_context(
-            100.0,
-            viewport_height,
-            Some((0.0, 0.0, 100.0, viewport_height)),
-        );
+        let ctx = dummy_build_context(100.0, viewport_height, Some((0.0, 0.0, 100.0, viewport_height)));
         let children: Vec<DispatchProbeWidget> = (0..child_count)
             .map(|id| {
                 let role = if boundary_child == Some(id) {
@@ -434,10 +424,7 @@ mod lazy_tests {
         let general = dispatch_through_test_column(true);
 
         assert_eq!(indexed, general);
-        assert!(
-            !indexed.0.contains(&4),
-            "an unpainted child received a pointer event"
-        );
+        assert!(!indexed.0.contains(&4), "an unpainted child received a pointer event");
         assert_eq!(indexed.1, [4, 3, 2, 1, 0]);
     }
 
@@ -452,12 +439,7 @@ mod lazy_tests {
         // Warm the headless canvas and allocator before measuring either path.
         let _ = build_dispatch_fixture(8, 1, Some(7), VIEWPORT_HEIGHT);
         let (boundary_root, mut boundary_dispatcher, boundary_events, pos, event, boundary_setup) =
-            build_dispatch_fixture(
-                CHILD_COUNT,
-                WRAPPER_DEPTH,
-                Some(CHILD_COUNT - 1),
-                VIEWPORT_HEIGHT,
-            );
+            build_dispatch_fixture(CHILD_COUNT, WRAPPER_DEPTH, Some(CHILD_COUNT - 1), VIEWPORT_HEIGHT);
         let (direct_root, mut direct_dispatcher, direct_events, _, _, indexed_setup) =
             build_dispatch_fixture(CHILD_COUNT, WRAPPER_DEPTH, None, VIEWPORT_HEIGHT);
 
@@ -601,13 +583,8 @@ mod lazy_tests {
         let drawn = Rc::new(Cell::new(0));
         let volatile_measured = Rc::new(Cell::new(0));
         let volatile_height = Rc::new(Cell::new(30.0));
-        let mut children = vec![VolatileChild::boxed_new(
-            &volatile_height,
-            &volatile_measured,
-        )];
-        children.extend(
-            (0..256).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)),
-        );
+        let mut children = vec![VolatileChild::boxed_new(&volatile_height, &volatile_measured)];
+        children.extend((0..256).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)));
         let column = RawFlex::new(FlexDirection::Column, children, "Column");
         let ctx = dummy_build_context(200.0, VIEWPORT, Some((0.0, 0.0, 200.0, VIEWPORT)));
         let total = 30.0 + 256.0 * CHILD_HEIGHT;
@@ -619,11 +596,7 @@ mod lazy_tests {
 
         assert_eq!(column.computed_size(&ctx).height, total);
         assert_eq!(measured.get(), 0, "stable children were measured again");
-        assert_eq!(
-            volatile_measured.get(),
-            1,
-            "the unstable child must be asked once"
-        );
+        assert_eq!(volatile_measured.get(), 1, "the unstable child must be asked once");
     }
 
     /// The shortcut must not outlive the size it was checked against: when the
@@ -634,27 +607,16 @@ mod lazy_tests {
         let drawn = Rc::new(Cell::new(0));
         let volatile_measured = Rc::new(Cell::new(0));
         let volatile_height = Rc::new(Cell::new(30.0));
-        let mut children = vec![VolatileChild::boxed_new(
-            &volatile_height,
-            &volatile_measured,
-        )];
-        children.extend(
-            (0..16).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)),
-        );
+        let mut children = vec![VolatileChild::boxed_new(&volatile_height, &volatile_measured)];
+        children.extend((0..16).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)));
         let column = RawFlex::new(FlexDirection::Column, children, "Column");
         let ctx = dummy_build_context(200.0, VIEWPORT, Some((0.0, 0.0, 200.0, VIEWPORT)));
-        assert_eq!(
-            column.computed_size(&ctx).height,
-            30.0 + 16.0 * CHILD_HEIGHT
-        );
+        assert_eq!(column.computed_size(&ctx).height, 30.0 + 16.0 * CHILD_HEIGHT);
 
         volatile_height.set(80.0);
         replace_a_generated_subtree(&ctx);
 
-        assert_eq!(
-            column.computed_size(&ctx).height,
-            80.0 + 16.0 * CHILD_HEIGHT
-        );
+        assert_eq!(column.computed_size(&ctx).height, 80.0 + 16.0 * CHILD_HEIGHT);
     }
 
     /// Once the index of dirty paths is ready, the rebuild pass reaches the
@@ -667,9 +629,7 @@ mod lazy_tests {
         let first_rebuilt = Rc::new(Cell::new(0));
         let second_rebuilt = Rc::new(Cell::new(0));
         let mut children = vec![KeptChild::boxed_new(&first_rebuilt)];
-        children.extend(
-            (0..256).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)),
-        );
+        children.extend((0..256).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)));
         children.push(KeptChild::boxed_new(&second_rebuilt));
         let root = RawFlex::new(FlexDirection::Column, children, "Column").boxed();
         let ctx = dummy_build_context(200.0, VIEWPORT, None);
@@ -703,13 +663,8 @@ mod lazy_tests {
         let volatile_measured = Rc::new(Cell::new(0));
         let volatile_height = Rc::new(Cell::new(30.0));
         let asked = Rc::new(Cell::new(0));
-        let mut children = vec![VolatileChild::boxed_new(
-            &volatile_height,
-            &volatile_measured,
-        )];
-        children.extend(
-            (0..256).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)),
-        );
+        let mut children = vec![VolatileChild::boxed_new(&volatile_height, &volatile_measured)];
+        children.extend((0..256).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)));
         let mut column = RawFlex::new(FlexDirection::Column, Vec::new(), "Column");
         column.children = Box::new(CountingSource::new(children, &asked));
         let ctx = dummy_build_context(200.0, VIEWPORT, Some((0.0, 0.0, 200.0, VIEWPORT)));
@@ -720,11 +675,7 @@ mod lazy_tests {
         asked.set(0);
         assert_eq!(column.computed_size(&ctx).height, total);
 
-        assert!(
-            asked.get() <= 4,
-            "{} of 257 children were looked at",
-            asked.get()
-        );
+        assert!(asked.get() <= 4, "{} of 257 children were looked at", asked.get());
         assert_eq!(
             measured.get(),
             256,
@@ -741,13 +692,8 @@ mod lazy_tests {
         let volatile_measured = Rc::new(Cell::new(0));
         let volatile_height = Rc::new(Cell::new(30.0));
         let asked = Rc::new(Cell::new(0));
-        let mut children = vec![VolatileChild::boxed_new(
-            &volatile_height,
-            &volatile_measured,
-        )];
-        children.extend(
-            (0..64).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)),
-        );
+        let mut children = vec![VolatileChild::boxed_new(&volatile_height, &volatile_measured)];
+        children.extend((0..64).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)));
         let mut column = RawFlex::new(FlexDirection::Column, Vec::new(), "Column");
         column.children = Box::new(CountingSource::new(children, &asked));
         let ctx = dummy_build_context(200.0, VIEWPORT, Some((0.0, 0.0, 200.0, VIEWPORT)));
@@ -759,11 +705,7 @@ mod lazy_tests {
         replaced.set_subtree_generation(aimer_widget::element_tree_generation());
         column.computed_size(&ctx);
 
-        assert_eq!(
-            measured.get(),
-            1,
-            "only the child with a new generation is asked again"
-        );
+        assert_eq!(measured.get(), 1, "only the child with a new generation is asked again");
     }
 
     /// The log of changes is bounded. A container that fell behind it cannot
@@ -775,13 +717,8 @@ mod lazy_tests {
         let volatile_measured = Rc::new(Cell::new(0));
         let volatile_height = Rc::new(Cell::new(30.0));
         let asked = Rc::new(Cell::new(0));
-        let mut children = vec![VolatileChild::boxed_new(
-            &volatile_height,
-            &volatile_measured,
-        )];
-        children.extend(
-            (0..64).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)),
-        );
+        let mut children = vec![VolatileChild::boxed_new(&volatile_height, &volatile_measured)];
+        children.extend((0..64).map(|_| CountingChild::boxed_new(200.0, CHILD_HEIGHT, &measured, &drawn)));
         let mut column = RawFlex::new(FlexDirection::Column, Vec::new(), "Column");
         column.children = Box::new(CountingSource::new(children, &asked));
         let ctx = dummy_build_context(200.0, VIEWPORT, Some((0.0, 0.0, 200.0, VIEWPORT)));
@@ -798,11 +735,7 @@ mod lazy_tests {
         }
         column.computed_size(&ctx);
 
-        assert_eq!(
-            measured.get(),
-            2,
-            "both changed children must be found without the log"
-        );
+        assert_eq!(measured.get(), 2, "both changed children must be found without the log");
     }
 
     /// Visible overflow is an explicit request to keep children outside the
@@ -973,13 +906,13 @@ mod lazy_tests {
         assert_eq!(size.height, CHILD_COUNT as f32 * CHILD_HEIGHT);
     }
 }
-#[doc(hidden)]
-pub mod raw_flex;
-pub mod row_column;
 #[cfg(test)]
 mod absent_slot_tests;
 #[cfg(test)]
 mod layout_cache_tests;
+#[doc(hidden)]
+pub mod raw_flex;
+pub mod row_column;
 #[cfg(test)]
 mod saturation_tests;
 #[cfg(test)]
@@ -1002,10 +935,7 @@ pub use row_column::{Column, Row};
 
 /// Feeds a container's children to `hasher`: how many there are, then each one's
 /// hash in order. One child without a hash leaves the container without one.
-pub(crate) fn hash_children<W: aimer_widget::Widget>(
-    hasher: &mut aimer_widget::ContentHasher,
-    children: &[W],
-) {
+pub(crate) fn hash_children<W: aimer_widget::Widget>(hasher: &mut aimer_widget::ContentHasher, children: &[W]) {
     use std::hash::Hash;
     // The count first, so where one run of children ends is unambiguous.
     children.len().hash(hasher);
@@ -1066,13 +996,3 @@ pub enum OverflowBehavior {
     Wrap,
     Visible,
 }
-
-
-
-
-
-
-
-
-
-

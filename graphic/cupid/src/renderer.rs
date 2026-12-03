@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 mod generic_renderer;
 pub use generic_renderer::{Renderer, RendererImpl, RendererMemoryStats};
+mod memory_report;
+pub use memory_report::{renderer_memory_stats_since, request_renderer_memory_stats};
 
 #[cfg(all(
     test,

@@ -809,6 +809,37 @@ mod deferred_frame_uploads {
     }
 
     #[test]
+    fn the_offscreen_targets_a_frame_needs_are_counted() {
+        let Some((device, queue)) = gpu() else {
+            eprintln!("skipping: no GPU adapter available");
+            return;
+        };
+        let mut renderer = Renderer::new(&device, FORMAT);
+        let mut plain = DrawList::new();
+        plain.fill_rect(Rect::new(0.0, 0.0, 16.0, 16.0), Color::red(), [0.0; 4], [0.0; 4], Color::transparent());
+        render_and_read(&device, &queue, &mut renderer, &plain);
+        assert_eq!(renderer.memory_stats().render_target_count, 0, "a plain frame needs none");
+
+        // A material is drawn into a target of the renderer's own, the size of the frame.
+        render_and_read(&device, &queue, &mut renderer, &material_frame(Color::red()));
+        let stats = renderer.memory_stats();
+        assert!(stats.render_target_count >= 1, "{stats:?}");
+        assert!(stats.render_target_bytes >= u64::from(SIZE * SIZE * 4), "{stats:?}");
+    }
+
+    #[test]
+    fn a_frame_that_is_drawn_answers_a_request_for_the_memory_statistics() {
+        let Some((device, queue)) = gpu() else {
+            eprintln!("skipping: no GPU adapter available");
+            return;
+        };
+        let mut renderer = Renderer::new(&device, FORMAT);
+        let request = crate::renderer::request_renderer_memory_stats();
+        render_and_read(&device, &queue, &mut renderer, &material_frame(Color::red()));
+        assert!(crate::renderer::renderer_memory_stats_since(request).is_some());
+    }
+
+    #[test]
     fn retained_layer_is_rasterized_and_then_composited_at_a_new_offset() {
         let Some((device, queue)) = gpu() else {
             eprintln!("skipping: no GPU adapter available");

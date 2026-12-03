@@ -1,3 +1,5 @@
+use super::*;
+
 /// Input-method composition (preedit) state and presentation.
 ///
 /// A composition reaches the field on two paths that must end in the same
@@ -13,7 +15,7 @@ impl RawTextField {
     ///
     /// The value is moved out of its cell for the duration of `f` and put back
     /// afterwards, so reading it every frame costs no allocation.
-    fn with_preedit<R>(&self, f: impl FnOnce(&str) -> R) -> R {
+    pub(super) fn with_preedit<R>(&self, f: impl FnOnce(&str) -> R) -> R {
         let preedit = self.preedit_text.take();
         let value = f(&preedit);
         self.preedit_text.set(preedit);
@@ -21,7 +23,7 @@ impl RawTextField {
     }
 
     /// Returns whether an input-method composition is currently in progress.
-    fn is_composing(&self) -> bool {
+    pub(super) fn is_composing(&self) -> bool {
         self.with_preedit(|preedit| !preedit.is_empty())
     }
 
@@ -29,7 +31,7 @@ impl RawTextField {
     ///
     /// Input methods resend an identical preedit while candidates are browsed;
     /// reporting no change lets the caller skip a repaint.
-    fn set_preedit(&self, text: &str, cursor: Option<(usize, usize)>) -> bool {
+    pub(super) fn set_preedit(&self, text: &str, cursor: Option<(usize, usize)>) -> bool {
         let cursor_changed = self.preedit_cursor.replace(cursor) != cursor;
         let text_changed = self.with_preedit(|preedit| preedit != text);
         if text_changed {
@@ -62,7 +64,7 @@ impl RawTextField {
     /// The platform text editor may still hold the abandoned marked text, so
     /// the restored value is pushed back to it; the push also invalidates any
     /// composition delta still in flight.
-    fn clear_preedit(&self) {
+    pub(super) fn clear_preedit(&self) {
         self.preedit_cursor.set(None);
         if self.is_composing() {
             self.controller.cancel_composing();
@@ -72,7 +74,7 @@ impl RawTextField {
         }
     }
 
-    fn clear_preedit_presentation(&self) {
+    pub(super) fn clear_preedit_presentation(&self) {
         self.preedit_cursor.set(None);
         self.preedit_text.set(String::new());
     }
@@ -86,7 +88,7 @@ impl RawTextField {
     /// parked before it — are derived from that value here. Without this the
     /// composing segment is stripped from the display and painted nowhere,
     /// leaving mobile CJK input invisible and the caret on the wrong glyph.
-    fn sync_preedit_from_controller(&self) {
+    pub(super) fn sync_preedit_from_controller(&self) {
         let value = self.controller.value();
         let Some(composing) = value.composing() else {
             ime_trace!("preedit sync: cleared, caret back to the text");
@@ -133,7 +135,7 @@ impl RawTextField {
     /// two texts in the same place, which is what a CJK user sees as their
     /// prediction tangled with the hint.
     #[inline]
-    fn placeholder_visible(&self) -> bool {
+    pub(super) fn placeholder_visible(&self) -> bool {
         !self.is_composing()
     }
 
@@ -145,7 +147,7 @@ impl RawTextField {
     /// reports inside `preedit`: an empty range is the composition caret, while
     /// a non-empty one marks the clause being edited and is underlined twice as
     /// thick so long Japanese or Korean compositions show which part is active.
-    fn preedit_layout(
+    pub(super) fn preedit_layout(
         &self,
         content_ctx: &BuildContext,
         preedit: &str,
@@ -157,7 +159,7 @@ impl RawTextField {
     }
 
     /// Measures the provisional text with the exact shaper used to paint it.
-    fn preedit_width(&self, content_ctx: &BuildContext, preedit: &str) -> f32 {
+    pub(super) fn preedit_width(&self, content_ctx: &BuildContext, preedit: &str) -> f32 {
         let (preedit, _) = presentation_preedit(self.input_type, preedit, None);
         self.preedit_layout(content_ctx, preedit.as_ref())
             .metrics

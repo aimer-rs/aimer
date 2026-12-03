@@ -1,3 +1,5 @@
+use super::*;
+
 // The inlays of a field: the room left in its lines for them, and where each is drawn.
 //
 // A label is as wide as it is measured to be, in the font it is drawn in. The room is asked of the layout as the letter spacing of
@@ -26,7 +28,7 @@ struct InlayKey {
 
 impl RawTextField {
     /// The inlays, if the field draws any: not a field that hides its text, which has no text to put them in.
-    fn effective_inlays(&self) -> Option<&Inlays> {
+    pub(super) fn effective_inlays(&self) -> Option<&Inlays> {
         // What is laid out while an input method composes is the text without the composition, which the offsets of the inlays are not
         // of, so there are none until it is done.
         self.inlays
@@ -35,7 +37,7 @@ impl RawTextField {
     }
 
     /// What tells one set of inlays from another in what the layout is keyed by: zero for none.
-    fn inlay_signature(&self) -> u64 {
+    pub(super) fn inlay_signature(&self) -> u64 {
         self.effective_inlays().map_or(0, |inlays| inlays.id().rotate_left(17))
     }
 
@@ -75,7 +77,7 @@ impl RawTextField {
 
     /// Where the inlays go in `text`, which is the bytes `base..` of what the field holds, and the room each needs. Left out are the
     /// inlays that cannot be placed, and those that would be in one of `boxes`, which an embedded widget stands in the place of.
-    fn placed_inlays(&self, ctx: &BuildContext, text: &str, base: usize, boxes: &[EmbedBox]) -> Rc<[Placed]> {
+    pub(super) fn placed_inlays(&self, ctx: &BuildContext, text: &str, base: usize, boxes: &[EmbedBox]) -> Rc<[Placed]> {
         let Some(inlays) = self.effective_inlays() else {
             return Rc::from(Vec::new());
         };
@@ -115,7 +117,7 @@ impl RawTextField {
 impl RawTextField {
     /// Draws the inlays of the lines in view, each in the room that was left for it: in its pill, if it has one, and on the baseline
     /// of the line, inside the clip of the text, so that they scroll with it.
-    fn paint_inlays(&self, canvas: &Canvas, ctx: &BuildContext, layout: &LocalFieldLayout) {
+    pub(super) fn paint_inlays(&self, canvas: &Canvas, ctx: &BuildContext, layout: &LocalFieldLayout) {
         let Some(inlays) = self.effective_inlays() else {
             return;
         };

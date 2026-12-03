@@ -1,20 +1,22 @@
+use super::*;
+
 /// Write text to the system clipboard.
 ///
 /// Copy is best-effort: a clipboard the platform will not give us is not worth
 /// failing an edit over.
-fn clipboard_write(text: &str) {
+pub(super) fn clipboard_write(text: &str) {
     let _ = aimer_clipboard::clipboard::set_text(text);
 }
 
 /// Write the text that is `pieces` one after the other to the system clipboard, without joining them
 /// into a string first where the platform allows it.
-fn clipboard_write_pieces(pieces: &[&str]) {
+pub(super) fn clipboard_write_pieces(pieces: &[&str]) {
     let _ = aimer_clipboard::clipboard::set_text_chunks(pieces);
 }
 
 /// Read text from the system clipboard, where the platform put it: a paste of megabytes is the
 /// bytes the pasteboard delivered, not a copy of them.
-fn clipboard_read_shared() -> Option<aimer_clipboard::clipboard::ClipboardText> {
+pub(super) fn clipboard_read_shared() -> Option<aimer_clipboard::clipboard::ClipboardText> {
     if let Ok(text) = aimer_clipboard::clipboard::get_shared_text() {
         return Some(text);
     }
@@ -26,7 +28,7 @@ fn clipboard_read_shared() -> Option<aimer_clipboard::clipboard::ClipboardText> 
 /// On the web the platform clipboard is asynchronous and cannot be awaited from
 /// a key handler, so the hidden `<input>` the IME already writes through is used
 /// as the fallback — the browser fills it on a native paste.
-fn clipboard_read() -> Option<String> {
+pub(super) fn clipboard_read() -> Option<String> {
     if let Ok(text) = aimer_clipboard::clipboard::get_text() {
         return Some(text);
     }

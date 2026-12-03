@@ -1,3 +1,5 @@
+use super::*;
+
 // The selection: a rectangle for each line, or, where the field was asked to round it, one shape around all of it.
 
 use crate::input_field::selection_shape;
@@ -12,7 +14,7 @@ impl RawTextField {
     /// Paints the selection from `start` to `end` (grapheme offsets) behind the text, with the text's top left at `origin` in
     /// logical pixels. A field that was not asked to round it, or whose selection does not have a rectangle to a line, gets a
     /// square one for each line, as it always did.
-    fn paint_selection(&self, canvas: &aimer_canvas::Canvas, layout: &LocalFieldLayout, origin: Vec2d, scale: f32, start: usize, end: usize) {
+    pub(super) fn paint_selection(&self, canvas: &aimer_canvas::Canvas, layout: &LocalFieldLayout, origin: Vec2d, scale: f32, start: usize, end: usize) {
         let color = self.selection_color.to_rgba();
         let rects = layout.geometry.selection_rects(start, end);
         if self.selection_radius > 0.0 && self.paint_rounded_selection(canvas, layout, origin, scale, end, &rects, color) {

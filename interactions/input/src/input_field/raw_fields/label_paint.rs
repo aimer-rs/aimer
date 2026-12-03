@@ -1,3 +1,5 @@
+use super::*;
+
 // The labels after the end of lines: where each is drawn, and where its buttons are, for a press to find.
 //
 // A label stands on the baseline of the last row of its line, a gap after the text of that row, in the text's own font a
@@ -16,7 +18,7 @@ pub(crate) struct LabelHit {
 
 impl RawTextField {
     /// Which button of a label, in the order they were drawn, the pointer is on: none when it is on no button, or off the field.
-    fn hovered_label(&self) -> Option<usize> {
+    pub(super) fn hovered_label(&self) -> Option<usize> {
         let (pos, origin) = (self.pointer_pos.get()?, self.cached_bounds.get_bounds()?);
         let (x, y) = (pos.x - origin.x, pos.y - origin.y);
         self.label_hits
@@ -38,7 +40,7 @@ impl RawTextField {
     }
 
     /// Draws the labels of the lines in view, and notes where their buttons are.
-    fn paint_line_labels(&self, canvas: &Canvas, ctx: &BuildContext, layout: &LocalFieldLayout) {
+    pub(super) fn paint_line_labels(&self, canvas: &Canvas, ctx: &BuildContext, layout: &LocalFieldLayout) {
         // Where the pointer is is judged by where the buttons were the last time, which is where they are unless the text moved.
         let hovered = self.hovered_label();
         self.label_hits.borrow_mut().clear();

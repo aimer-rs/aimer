@@ -1,3 +1,5 @@
+use super::*;
+
 // The name the pointer rests on: found by the layout when the pointer has moved, and again each frame while it waits its delay,
 // told once it has waited it, and taken back when something ends it.
 
@@ -7,7 +9,7 @@ impl RawTextField {
     /// Said of every event before the field acts on it: what moves the pointer asks for the name to be found again, what takes
     /// the pointer away or does something else takes back the name that was told, and what is not a move keeps it from being told
     /// again until the pointer moves.
-    fn note_hover_event(&self, event: &ElementEvent) {
+    pub(super) fn note_hover_event(&self, event: &ElementEvent) {
         if self.hover.is_none() {
             return;
         }

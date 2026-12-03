@@ -1,3 +1,5 @@
+use super::*;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum InputType {
     #[default]
@@ -147,7 +149,7 @@ impl Cursor {
     }
 
     /// Restart the blink timeline so the caret is solid again.
-    fn reset_blink(&self) {
+    pub(super) fn reset_blink(&self) {
         self.blink.reset();
     }
 
@@ -428,7 +430,7 @@ impl Widget for RawTextFieldWidget {
 
 /// What the layout depends on from the embeds: who asked, and each box's key,
 /// place and size.
-fn embed_signature(embedder: Option<&TextEmbedder>, boxes: &[EmbedBox]) -> u64 {
+pub(super) fn embed_signature(embedder: Option<&TextEmbedder>, boxes: &[EmbedBox]) -> u64 {
     use std::hash::{Hash, Hasher};
 
     if embedder.is_none() && boxes.is_empty() {
@@ -457,7 +459,7 @@ type Whole<'a> = &'a dyn Fn() -> std::borrow::Cow<'a, str>;
 /// an embed is cut at it, and what lies outside keeps its style: the embed draws the text inside. A
 /// range that is cut in two is two ranges, one on each side, so a comment that runs through a rendered
 /// block is still a comment before it and after it.
-fn with_embed_boxes(
+pub(super) fn with_embed_boxes(
     ranges: Option<Rc<[aimer_text::StyledRange]>>,
     boxes: &[EmbedBox],
     scale: f32,
@@ -519,7 +521,7 @@ type DisplayKey = (u64, bool);
 /// A hold has no cursor to pin to and covers whatever it touches, so its pill
 /// floats clear of the whole field.
 #[derive(Clone, Copy)]
-enum MenuOrigin {
+pub(super) enum MenuOrigin {
     /// A hold: the pill floats above the field.
     Hold,
     /// A secondary click: the list opens at the click.
@@ -528,29 +530,29 @@ enum MenuOrigin {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct RetainedFieldPaintState {
-    controller_revision: u64,
-    cursor_offset: usize,
-    selection_anchor: Option<usize>,
-    preedit_cursor: Option<(usize, usize)>,
-    scroll_x_bits: u32,
-    scroll_y_bits: u32,
-    input_language: Option<aimer_cupid::font::TextLanguage>,
-    hovered: bool,
-    focused: bool,
-    composing: bool,
-    highlighter: u64,
-    link: Option<(usize, usize, u64)>,
+    pub(super) controller_revision: u64,
+    pub(super) cursor_offset: usize,
+    pub(super) selection_anchor: Option<usize>,
+    pub(super) preedit_cursor: Option<(usize, usize)>,
+    pub(super) scroll_x_bits: u32,
+    pub(super) scroll_y_bits: u32,
+    pub(super) input_language: Option<aimer_cupid::font::TextLanguage>,
+    pub(super) hovered: bool,
+    pub(super) focused: bool,
+    pub(super) composing: bool,
+    pub(super) highlighter: u64,
+    pub(super) link: Option<(usize, usize, u64)>,
     /// How far along the mark of a located range is, in thousandths: it changes with every frame while there is one.
-    pulse: Option<u32>,
+    pub(super) pulse: Option<u32>,
     /// The same for the mark of the boxes round what the caret is next to. What they are round follows the controller's revision
     /// and the focus, which are here already.
-    marks_pulse: Option<u32>,
+    pub(super) marks_pulse: Option<u32>,
     /// The window a windowed text was laid out for, and the version of the heights it was placed by.
-    window: Option<((usize, usize), u64)>,
+    pub(super) window: Option<((usize, usize), u64)>,
     /// Which button of a label after a line the pointer is on, if one: it is drawn in another color.
-    label_hover: Option<usize>,
+    pub(super) label_hover: Option<usize>,
     /// Which set of lines under the text there is: zero for none.
-    underlines: u64,
+    pub(super) underlines: u64,
 }
 
 #[allow(dead_code)]
@@ -588,7 +590,7 @@ pub(crate) struct RawTextField {
     /// The last embeds the embedder answered with, and what they were asked for.
     embed_memo: RefCell<Option<(HighlightKey, Rc<[TextEmbed]>)>>,
     /// The embeds of the bytes a windowed embedder was last asked about, with what they were for.
-    window_embed_memo: RefCell<Option<(HighlightKey, Range<usize>, bool, Rc<[TextEmbed]>)>>,
+    pub(super) window_embed_memo: RefCell<Option<(HighlightKey, Range<usize>, bool, Rc<[TextEmbed]>)>>,
     pub display_widget: RetainedDisplay,
     pub prompt: Arc<str>,
     pub hint: Arc<str>,
@@ -803,24 +805,24 @@ pub(crate) struct RawTextField {
     /// copying the text and recounting graphemes.
     synced_area_endpoints: Cell<Option<(u64, usize, usize)>>,
     #[cfg(test)]
-    area_sync_scans: Cell<usize>,
+    pub(super) area_sync_scans: Cell<usize>,
     /// A menu asked for by an event and raised by the next frame, once the
     /// deferred click has been resolved into a caret offset.
-    pending_menu: Cell<Option<MenuOrigin>>,
+    pub(super) pending_menu: Cell<Option<MenuOrigin>>,
     /// What the open menu is anchored to, so a verb that reshapes the
     /// selection can re-offer it in the same place.
-    menu_origin: Cell<Option<MenuOrigin>>,
+    pub(super) menu_origin: Cell<Option<MenuOrigin>>,
     /// What the open menu and this field share; a field made again takes it from the one before.
-    menu_shared: RefCell<Rc<menu::MenuShared>>,
+    pub(super) menu_shared: RefCell<Rc<menu::MenuShared>>,
     /// Where a right-click was, waiting for the layout to say which byte is under it.
-    menu_hit_at: Cell<Option<Vec2d>>,
+    pub(super) menu_hit_at: Cell<Option<Vec2d>>,
     /// The byte that was under the pointer when the menu was asked for, once the layout has said.
-    menu_hit: Cell<Option<usize>>,
+    pub(super) menu_hit: Cell<Option<usize>>,
     /// A fixed instant for tests, so a hold's five hundred milliseconds are
     /// exercised by handing in a time rather than by sleeping — the same way
     /// `gesture::recognize::tap` keeps its thresholds testable.
     #[cfg(test)]
-    test_clock: Cell<Option<AnimInstant>>,
+    pub(super) test_clock: Cell<Option<AnimInstant>>,
 }
 
 impl Rebuildable for RawTextField {
@@ -942,7 +944,7 @@ impl RawTextField {
 
     /// Logical width of the caret rectangle reported to the platform input
     /// method.
-    const IME_CARET_WIDTH: f32 = 1.0;
+    pub(super) const IME_CARET_WIDTH: f32 = 1.0;
 
     /// Builds the element for `config`, painting its caret from `caret`.
     ///
@@ -1221,7 +1223,7 @@ impl RawTextField {
     /// pixels from the field's outer origin, the way the caret's rectangle is.
     /// An embed is part of the text, so it goes with it when the field scrolls
     /// sideways, `scroll_x` physical pixels, and is clipped to the box of the text.
-    fn publish_embeds(
+    pub(super) fn publish_embeds(
         &self,
         geometry: &EditableGeometry,
         multiline: bool,
@@ -1341,7 +1343,7 @@ impl RawTextField {
 
     /// The instant gestures are reckoned against.
     #[inline]
-    fn now(&self) -> AnimInstant {
+    pub(super) fn now(&self) -> AnimInstant {
         #[cfg(test)]
         if let Some(now) = self.test_clock.get() {
             return now;
@@ -1349,7 +1351,7 @@ impl RawTextField {
         AnimInstant::now()
     }
 
-    fn scaled_font_size(&self, style: &TextStyle, scale: f32) -> f32 {
+    pub(super) fn scaled_font_size(&self, style: &TextStyle, scale: f32) -> f32 {
         let fs = if style.font_size == 0 {
             14.0
         } else {
@@ -1358,7 +1360,7 @@ impl RawTextField {
         fs * scale
     }
 
-    fn is_focused(&self) -> bool {
+    pub(super) fn is_focused(&self) -> bool {
         self.focused.get()
     }
 
@@ -1369,7 +1371,7 @@ impl RawTextField {
     /// compose immediately. Losing focus abandons any composition.
     ///
     /// [`auto_focus`]: crate::input_field::text_field::TextField::auto_focus
-    fn set_focused(&self, focused: bool) {
+    pub(super) fn set_focused(&self, focused: bool) {
         let was_focused = self.focused.replace(focused);
         self.sync_visual();
         if focused {
@@ -1392,7 +1394,7 @@ impl RawTextField {
     /// Idempotent: the platform is only told on the transition into the enabled
     /// state, because raising the keyboard and allowing IME are window-server
     /// round trips.
-    fn enable_platform_ime(&self) {
+    pub(super) fn enable_platform_ime(&self) {
         if self.ime_enabled.replace(true) {
             return;
         }
@@ -1460,7 +1462,7 @@ impl RawTextField {
     /// [`Self::IME_AREA_EPSILON`] logical pixels: the field draws every blink
     /// frame, and telling the window server about an unchanged area on each of
     /// them is pure overhead.
-    fn update_ime_cursor_area(&self, caret: ImeCaretArea) {
+    pub(super) fn update_ime_cursor_area(&self, caret: ImeCaretArea) {
         // In the browser the caret is reported by moving the hidden input the
         // composition happens in, and that element is positioned against the
         // viewport rather than against the canvas. Converting before the
@@ -1486,7 +1488,7 @@ impl RawTextField {
     }
 
     /// Returns whether `caret` differs from the last reported caret area.
-    fn ime_cursor_area_moved(&self, caret: ImeCaretArea) -> bool {
+    pub(super) fn ime_cursor_area_moved(&self, caret: ImeCaretArea) -> bool {
         match self.ime_cursor_area.get() {
             Some(previous) => {
                 (previous.x - caret.x).abs() > Self::IME_AREA_EPSILON
@@ -1500,7 +1502,7 @@ impl RawTextField {
 
     /// Converts a caret drawn at content-local canvas coordinates into the
     /// logical window rectangle the platform expects and reports it.
-    fn publish_ime_caret(
+    pub(super) fn publish_ime_caret(
         &self,
         local_x: f32,
         local_y: f32,
@@ -1526,7 +1528,7 @@ impl RawTextField {
     /// state to the platform text editor: a change the editor itself reported
     /// must not be echoed back, or the echo races the user's next keystroke
     /// and resets the editor's buffer underneath it.
-    fn sync_cursor_presentation(&self) {
+    pub(super) fn sync_cursor_presentation(&self) {
         let (anchor, focus) = self.controller.selection_graphemes();
         self.cursor.set_offset(focus);
         self.cursor
@@ -1537,7 +1539,7 @@ impl RawTextField {
         self.sync_visual();
     }
 
-    fn sync_cursor_from_controller(&self) {
+    pub(super) fn sync_cursor_from_controller(&self) {
         self.sync_cursor_presentation();
         self.sync_platform_text_state();
     }
@@ -1550,13 +1552,13 @@ impl RawTextField {
     /// the controller did not adopt. Bumping the revision makes the refreshed
     /// snapshot outrank whatever revision the editor advanced speculatively,
     /// so the push is guaranteed to land and both sides converge again.
-    fn rebase_native_editor(&self) {
+    pub(super) fn rebase_native_editor(&self) {
         self.controller.bump_revision();
         self.observed_revision.set(self.controller.revision());
         self.sync_platform_text_state();
     }
 
-    fn cursor_selection(&self) -> (usize, usize) {
+    pub(super) fn cursor_selection(&self) -> (usize, usize) {
         let focus = self.cursor.offset();
         (self.cursor.selection_anchor().unwrap_or(focus), focus)
     }
@@ -1591,7 +1593,7 @@ impl RawTextField {
     }
 
     /// Mirrors a shared selection handle or cross-widget drag into the field.
-    fn sync_cursor_from_area(&self) {
+    pub(super) fn sync_cursor_from_area(&self) {
         if self.windowed_display().is_some() {
             return;
         }
@@ -1646,7 +1648,7 @@ impl RawTextField {
     /// the painted geometry, so they update [`Cursor`] directly. The controller
     /// remains the source of truth for native editor deltas and survives field
     /// rebuilds; leaving it stale makes the next native edit use the old range.
-    fn sync_selection_to_controller(&self) {
+    pub(super) fn sync_selection_to_controller(&self) {
         let (anchor, focus) = self.cursor_selection();
         if self.controller.set_selection_graphemes(anchor, focus) {
             self.observed_revision.set(self.controller.revision());
@@ -1655,7 +1657,7 @@ impl RawTextField {
         self.sync_selection_to_area();
     }
 
-    fn replace_cursor_selection(&self, text: &str, max_length: Option<usize>) -> bool {
+    pub(super) fn replace_cursor_selection(&self, text: &str, max_length: Option<usize>) -> bool {
         let (anchor, focus) = self.cursor_selection();
         if !self
             .controller
@@ -1671,7 +1673,7 @@ impl RawTextField {
     }
 
 
-    fn delete_backward(&self) -> bool {
+    pub(super) fn delete_backward(&self) -> bool {
         let (anchor, focus) = self.cursor_selection();
         if !self.controller.delete_backward_graphemes(anchor, focus) {
             return false;
@@ -1681,7 +1683,7 @@ impl RawTextField {
         true
     }
 
-    fn delete_forward(&self) -> bool {
+    pub(super) fn delete_forward(&self) -> bool {
         let (anchor, focus) = self.cursor_selection();
         if !self.controller.delete_forward_graphemes(anchor, focus) {
             return false;
@@ -1691,7 +1693,7 @@ impl RawTextField {
         true
     }
 
-    fn move_left(&self, extend: bool) {
+    pub(super) fn move_left(&self, extend: bool) {
         let (anchor, focus) = self.cursor_selection();
         if self
             .controller
@@ -1701,7 +1703,7 @@ impl RawTextField {
         }
     }
 
-    fn move_right(&self, extend: bool) {
+    pub(super) fn move_right(&self, extend: bool) {
         let (anchor, focus) = self.cursor_selection();
         if self
             .controller
@@ -1723,7 +1725,7 @@ impl RawTextField {
     /// Returns whether the text changed.
     /// Puts the graphemes `start..end` on the clipboard, from the chunks they are in: a selection of
     /// megabytes is not made into a `String` on the way.
-    fn copy_range(&self, start: usize, end: usize) {
+    pub(super) fn copy_range(&self, start: usize, end: usize) {
         let value = self.controller.value();
         let from = value.byte_of_grapheme(start);
         let to = value.byte_of_grapheme(start.max(end));
@@ -1734,7 +1736,7 @@ impl RawTextField {
     /// the field as the bytes the clipboard delivered, shared with the text and not copied; the
     /// rest, and every field that must change what is put in (a limit on its length, one line), take
     /// the text as a `str`.
-    fn insert_shared(&self, text: &aimer_clipboard::clipboard::ClipboardText) -> bool {
+    pub(super) fn insert_shared(&self, text: &aimer_clipboard::clipboard::ClipboardText) -> bool {
         let whole: &str = (**text).as_ref();
         if whole.len() < SHARED_PASTE_MIN
             || self.max_length.is_some()
@@ -1759,7 +1761,7 @@ impl RawTextField {
     /// Offers typed `text` to the text filter, if there is one. Whether it dealt with the text, which it did by editing
     /// through the controller: the caret of the field follows. What is being composed is not offered, as it is not
     /// text yet.
-    fn filter_text(&self, text: &str) -> bool {
+    pub(super) fn filter_text(&self, text: &str) -> bool {
         let Some(filter) = &self.text_filter else {
             return false;
         };
@@ -1773,7 +1775,7 @@ impl RawTextField {
         true
     }
 
-    fn insert_text(&self, text: &str) -> bool {
+    pub(super) fn insert_text(&self, text: &str) -> bool {
         if text.is_empty() {
             return false;
         }
@@ -1795,11 +1797,11 @@ impl RawTextField {
         self.replace_cursor_selection(&text, self.max_length)
     }
 
-    fn is_hovered(&self) -> bool {
+    pub(super) fn is_hovered(&self) -> bool {
         self.hovered.get()
     }
 
-    fn set_hovered(&self, hovered: bool) {
+    pub(super) fn set_hovered(&self, hovered: bool) {
         self.hovered.set(hovered);
         self.sync_visual();
     }
@@ -1818,7 +1820,7 @@ impl RawTextField {
         }
     }
 
-    fn active_decoration(&self) -> &BoxDecoration {
+    pub(super) fn active_decoration(&self) -> &BoxDecoration {
         if let Some(ref s) = self.disabled_decoration
             && !self.enable
         {
@@ -1841,7 +1843,7 @@ impl RawTextField {
     }
 
 
-    fn outline_strokes(&self, box_width: f32, box_height: f32, scale: f32) -> (f32, f32, f32, f32) {
+    pub(super) fn outline_strokes(&self, box_width: f32, box_height: f32, scale: f32) -> (f32, f32, f32, f32) {
         self.active_decoration()
             .outline
             .strokes(box_width, box_height, scale)
@@ -1851,7 +1853,7 @@ impl RawTextField {
     /// The highlighter that applies to what the field displays: none for a
     /// secure field, whose bullets are not the text a highlighter was written for.
     #[inline]
-    fn effective_highlighter(&self) -> Option<&TextHighlighter> {
+    pub(super) fn effective_highlighter(&self) -> Option<&TextHighlighter> {
         self.highlighter
             .as_ref()
             .filter(|_| !self.input_type.is_obscured())
@@ -1863,7 +1865,7 @@ impl RawTextField {
     /// Highlighted text is laid out as a paragraph, which is expensive to
     /// prepare, so its widget is retained and shared by every caller of the
     /// frame. Plain text gets a fresh widget, as it always did.
-    fn build_display_widget(
+    pub(super) fn build_display_widget(
         &self,
         geometry: &Rc<EditableGeometry>,
         style: &TextStyle,
@@ -1884,7 +1886,7 @@ impl RawTextField {
         self.display_widget.resolve(geometry, style, align, build)
     }
 
-    fn build_text_widget(
+    pub(super) fn build_text_widget(
         &'_ self,
         text: &str,
         style: &TextStyle,
@@ -1908,7 +1910,7 @@ impl RawTextField {
     /// boundaries, splitting dotted/colon-separated expressions (e.g.
     /// `space.toggle_problems`, `foo:bar`) on `.` and `:` while keeping
     /// `snake_case` identifiers intact.
-    fn select_word_at(&self, grapheme_offset: usize) {
+    pub(super) fn select_word_at(&self, grapheme_offset: usize) {
         let value = self.controller.value();
         if value.is_empty() {
             return;
@@ -1969,7 +1971,7 @@ impl RawTextField {
 
     /// Select the line (between newline characters) containing the given
     /// grapheme offset.
-    fn select_line_at(&self, grapheme_offset: usize) {
+    pub(super) fn select_line_at(&self, grapheme_offset: usize) {
         let value = self.controller.value();
         if value.is_empty() {
             return;
@@ -1994,7 +1996,7 @@ impl RawTextField {
     /// While an input method is composing, the end of the composition is the
     /// point the user is looking at, so the composition width is included;
     /// otherwise a long phrase would grow out of the clipped viewport.
-    fn ensure_cursor_visible(
+    pub(super) fn ensure_cursor_visible(
         &self,
         content_width: f32,
         geometry: &EditableGeometry,
@@ -2094,7 +2096,7 @@ impl RawTextField {
 
     /// The text as it is drawn.
     #[inline]
-    fn display_text(&self) -> String {
+    pub(super) fn display_text(&self) -> String {
         self.display_text_with_sources().display.as_ref().to_owned()
     }
 
@@ -2103,26 +2105,26 @@ impl RawTextField {
     /// a single-line field keeps one unwrapped line and clips it through the
     /// field viewport.
     #[inline]
-    fn wraps_text(&self) -> bool {
+    pub(super) fn wraps_text(&self) -> bool {
         self.max_lines != Some(1) && self.wrap
     }
 
     /// Whether the text scrolls up and down: it is a field of more than one line.
     #[inline]
-    fn scrolls_vertically(&self) -> bool {
+    pub(super) fn scrolls_vertically(&self) -> bool {
         self.max_lines != Some(1)
     }
 
     /// Whether the text scrolls sideways: its lines do not wrap, so a line can be wider than the
     /// field. A single-line field always does; a multi-line one when it was asked not to wrap.
     #[inline]
-    fn scrolls_horizontally(&self) -> bool {
+    pub(super) fn scrolls_horizontally(&self) -> bool {
         !self.wraps_text()
     }
 
     /// How far the text is scrolled sideways, in physical pixels: none for a field that wraps.
     #[inline]
-    fn scroll_x_offset(&self) -> f32 {
+    pub(super) fn scroll_x_offset(&self) -> f32 {
         if self.scrolls_horizontally() { self.scroll_x.get() } else { 0.0 }
     }
 
@@ -2130,7 +2132,7 @@ impl RawTextField {
     /// supplied separately as a horizontal-only value so vertical placement
     /// remains under the field's scroll/reveal logic.
     #[inline]
-    fn field_text_style(&self) -> TextStyle {
+    pub(super) fn field_text_style(&self) -> TextStyle {
         let mut style = self.text_style;
         style.text_overflow = if self.wraps_text() {
             TextOverflow::Wrap
@@ -2142,7 +2144,7 @@ impl RawTextField {
 
     /// Returns the horizontal part of the configured field alignment.
     #[inline]
-    fn horizontal_text_align(&self) -> TextAlign {
+    pub(super) fn horizontal_text_align(&self) -> TextAlign {
         match self.text_align {
             TextAlign::TopLeft | TextAlign::MidLeft | TextAlign::BotLeft => TextAlign::TopLeft,
             TextAlign::TopCenter | TextAlign::MidCenter | TextAlign::BotCenter => {
@@ -2158,7 +2160,7 @@ impl RawTextField {
     /// still waiting for a frame, it is set aside first, since this position
     /// replaces it in the queue and the drag must stay anchored at the press.
     #[inline]
-    fn queue_drag_position(&self, position: Vec2d) {
+    pub(super) fn queue_drag_position(&self, position: Vec2d) {
         if self.drag_origin.get().is_none() && self.pending_press.borrow().is_none() {
             if let Some(press) = self.pending_click.get() {
                 *self.pending_press.borrow_mut() =
@@ -2173,7 +2175,7 @@ impl RawTextField {
     /// measurements, the same ones a queued click is resolved with.
     /// Tells what the text was force-clicked at, if it was since the last layout: the byte under the pointer, found with the
     /// same measurements a queued click is resolved with.
-    fn resolve_force_click(
+    pub(super) fn resolve_force_click(
         &self,
         geometry: &Rc<EditableGeometry>,
         scale: f32,
@@ -2236,7 +2238,7 @@ impl RawTextField {
     /// Finds the byte of the text under the place a right click was, once the layout can say, for the app that is asked what to add to the menu.
     /// Only what is under the pointer is found: the caret and the selection are not moved by it.
     #[allow(clippy::too_many_arguments)]
-    fn resolve_menu_hit(
+    pub(super) fn resolve_menu_hit(
         &self,
         geometry: &Rc<EditableGeometry>,
         scale: f32,
@@ -2261,7 +2263,7 @@ impl RawTextField {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn resolve_pending_press(
+    pub(super) fn resolve_pending_press(
         &self,
         geometry: &Rc<EditableGeometry>,
         scale: f32,
@@ -2286,7 +2288,7 @@ impl RawTextField {
     /// Queues a pointer position to become a cursor offset when the next frame
     /// can measure, remembering the layout it was aimed at.
     #[inline]
-    fn queue_click(&self, position: Vec2d) {
+    pub(super) fn queue_click(&self, position: Vec2d) {
         self.pending_click.set(Some(position));
         *self.pending_click_geometry.borrow_mut() = self.geometry_cache.latest();
     }
@@ -2295,7 +2297,7 @@ impl RawTextField {
     ///
     /// A field without focus has no cursor, so nothing is active and every line
     /// shows its rendered form.
-    fn highlight_context(&self, display: Whole<'_>, index: Option<&LineIndex>) -> HighlightContext {
+    pub(super) fn highlight_context(&self, display: Whole<'_>, index: Option<&LineIndex>) -> HighlightContext {
         if !self.is_focused() {
             return HighlightContext::default();
         }
@@ -2319,7 +2321,7 @@ impl RawTextField {
     /// What a drag in progress contributes to a memo key: `None` with no button
     /// held, otherwise where the press landed (`usize::MAX` until it has resolved).
     #[inline]
-    fn drag_key(&self) -> Option<usize> {
+    pub(super) fn drag_key(&self) -> Option<usize> {
         self.mouse_held
             .get()
             .map(|_| self.drag_origin.get().unwrap_or(usize::MAX))
@@ -2357,7 +2359,7 @@ impl RawTextField {
         HighlightContext::new(&display, byte(from)..byte(to))
     }
 
-    fn editable_geometry(
+    pub(super) fn editable_geometry(
         &self,
         ctx: &BuildContext,
         content_width: f32,
@@ -2460,13 +2462,13 @@ impl RawTextField {
     /// The embedder that applies to what the field displays: none for a secure
     /// field, whose bullets are not the text an embedder was written for.
     #[inline]
-    fn effective_embedder(&self) -> Option<&TextEmbedder> {
+    pub(super) fn effective_embedder(&self) -> Option<&TextEmbedder> {
         self.embedder.as_ref().filter(|_| !self.input_type.is_obscured())
     }
 
     /// The embeds for `display` with the cursor where it is, asked of the embedder
     /// once per text and cursor like the highlight context is.
-    fn current_embeds(&self, display: Whole<'_>, context: &HighlightContext) -> Rc<[TextEmbed]> {
+    pub(super) fn current_embeds(&self, display: Whole<'_>, context: &HighlightContext) -> Rc<[TextEmbed]> {
         let Some(embedder) = self.effective_embedder() else {
             return Rc::from(Vec::new());
         };
