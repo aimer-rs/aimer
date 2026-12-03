@@ -88,6 +88,11 @@ pub struct RendererMemoryStats {
     pub svg_geometry_gpu_bytes: u64,
     pub svg_instance_buffer_bytes: u64,
     pub multisample_target_bytes: u64,
+    /// The offscreen targets the renderer holds besides the multisampled one: for materials, for
+    /// opacity and morph groups, for the retained scene and for clearing damage. Each is the size of
+    /// the frame or of a group of it, and is kept once made.
+    pub render_target_count: usize,
+    pub render_target_bytes: u64,
     /// Estimated bytes held by cached text shaping results.
     pub text_shaping_cache_bytes: usize,
     /// Estimated bytes held by cached positioned text layouts.
@@ -468,6 +473,8 @@ impl<B: GpuBackend> Renderer<B> {
         let text = self.text_pipeline.as_ref();
         let svg = self.svg_pipeline.as_ref();
         RendererMemoryStats {
+            render_target_count: 0,
+            render_target_bytes: 0,
             image_texture_count: image.map_or(0, ImagePipeline::texture_count),
             image_texture_bytes: image.map_or(0, ImagePipeline::texture_bytes),
             retained_layer_count: self.retained_layers.len(),

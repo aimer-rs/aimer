@@ -1,10 +1,12 @@
+use super::*;
+
 /// Above this many logical pixels a height is a placeholder for "as much as
 /// you like" rather than an offer, which is what a flex measuring pass hands a
 /// child along its main axis.
 const UNBOUNDED_HEIGHT: f32 = 1_000_000.0;
 
 impl RawTextField {
-    fn compute_dimensions(&self, ctx: &BuildContext) -> (f32, f32) {
+    pub(super) fn compute_dimensions(&self, ctx: &BuildContext) -> (f32, f32) {
         let constraint = ctx.box_constraint;
         // A field that fills its parent can only do so when the parent offers
         // a height it actually has. Answering an unbounded measuring pass with

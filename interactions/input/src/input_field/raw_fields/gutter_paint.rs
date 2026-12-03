@@ -1,3 +1,5 @@
+use super::*;
+
 // The margin of line numbers and the band behind the caret's line: how wide the margin is, and
 // how both are painted.
 //
@@ -27,7 +29,7 @@ impl RawTextField {
     }
 
     /// The width of the margin of line numbers, in physical pixels: none without line numbers.
-    fn gutter_width(&self, scale: f32) -> f32 {
+    pub(super) fn gutter_width(&self, scale: f32) -> f32 {
         let Some(numbers) = self.line_numbers else {
             return 0.0;
         };
@@ -68,13 +70,13 @@ impl RawTextField {
 
     /// The left padding in physical pixels: the one asked for, and the margin of line numbers.
     #[inline]
-    fn padding_left_px(&self, width: f32, scale: f32) -> f32 {
+    pub(super) fn padding_left_px(&self, width: f32, scale: f32) -> f32 {
         self.padding.left.resolve_inset(width, scale) + self.gutter_width(scale)
     }
 
     /// Fills the band behind the line the caret is on, from the left edge of the field to its right
     /// edge. Drawn before the margin and the text, so both are on top of it.
-    fn paint_current_line(&self, canvas: &Canvas, layout: &LocalFieldLayout) {
+    pub(super) fn paint_current_line(&self, canvas: &Canvas, layout: &LocalFieldLayout) {
         let Some(color) = self.current_line else {
             return;
         };
@@ -111,7 +113,7 @@ impl RawTextField {
     /// Draws the line numbers in the margin: each on the first row of its line, standing on that
     /// row's baseline. A row's height is its own (a rendered heading is taller than the code around
     /// it), so each number is placed by the row it belongs to and not by counting rows of one height.
-    fn paint_gutter(&self, canvas: &Canvas, ctx: &BuildContext, layout: &LocalFieldLayout) {
+    pub(super) fn paint_gutter(&self, canvas: &Canvas, ctx: &BuildContext, layout: &LocalFieldLayout) {
         let Some(numbers) = self.line_numbers else {
             return;
         };
@@ -245,7 +247,7 @@ impl RawTextField {
     /// Draws the bars beside the lines that have one: a bar for each row of the line, as tall as the
     /// row, so the bars of a line's rows and of the lines after it are one rule. They are under the
     /// text, and scroll sideways with it.
-    fn paint_line_bars(&self, canvas: &Canvas, layout: &LocalFieldLayout) {
+    pub(super) fn paint_line_bars(&self, canvas: &Canvas, layout: &LocalFieldLayout) {
         let Some(bars) = self.line_bars.as_ref() else {
             return;
         };

@@ -1,10 +1,12 @@
+use super::*;
+
 /// Returns the longest prefix of `text` holding at most `max_graphemes`
 /// grapheme clusters.
 ///
 /// Cutting on a cluster boundary is what keeps a length limit from splitting a
 /// family emoji into stray code points or stranding a combining accent without
 /// its base letter.
-fn truncate_graphemes(text: &str, max_graphemes: usize) -> &str {
+pub(super) fn truncate_graphemes(text: &str, max_graphemes: usize) -> &str {
     use unicode_segmentation::UnicodeSegmentation;
     match text.grapheme_indices(true).nth(max_graphemes) {
         Some((byte, _)) => &text[..byte],
@@ -17,7 +19,7 @@ fn grapheme_slices(text: &str) -> Vec<&str> {
     unicode_segmentation::UnicodeSegmentation::graphemes(text, true).collect()
 }
 
-fn normalize_single_line(text: &str) -> Cow<'_, str> {
+pub(super) fn normalize_single_line(text: &str) -> Cow<'_, str> {
     if !text
         .chars()
         .any(|ch| matches!(ch, '\r' | '\n' | '\u{0085}' | '\u{2028}' | '\u{2029}'))
@@ -42,7 +44,7 @@ fn normalize_single_line(text: &str) -> Cow<'_, str> {
     Cow::Owned(normalized)
 }
 
-fn presentation_preedit<'a>(
+pub(super) fn presentation_preedit<'a>(
     input_type: InputType,
     preedit: &'a str,
     cursor: Option<(usize, usize)>,
@@ -65,7 +67,7 @@ fn presentation_preedit<'a>(
 }
 
 #[inline]
-fn vertical_scroll_extent(content_height: f32, viewport_height: f32) -> f32 {
+pub(super) fn vertical_scroll_extent(content_height: f32, viewport_height: f32) -> f32 {
     (content_height - viewport_height).max(0.0)
 }
 
@@ -75,7 +77,7 @@ fn vertical_scroll_target(current: f32, delta_y: f32, extent: f32) -> f32 {
 }
 
 #[inline]
-fn scroll_to_reveal_line(
+pub(super) fn scroll_to_reveal_line(
     current: f32,
     (line_top, line_bottom): (f32, f32),
     viewport_height: f32,
@@ -101,14 +103,14 @@ impl RawTextField {
     /// itself (a multi-line paste, a composition) is an edit, not a
     /// keypress, and a Return that confirms a composition arrives as the
     /// committed text instead of a newline.
-    fn native_return_submits(&self, before: &TextEditingValue, delta: &TextEditingDelta) -> bool {
+    pub(super) fn native_return_submits(&self, before: &TextEditingValue, delta: &TextEditingDelta) -> bool {
         self.max_lines == Some(1)
             && before.composing().is_none()
             && delta.composing.is_none()
             && matches!(delta.replacement_text.as_str(), "\n" | "\r\n" | "\r")
     }
 
-    fn constrain_native_value(&self, value: TextEditingValue) -> TextEditingValue {
+    pub(super) fn constrain_native_value(&self, value: TextEditingValue) -> TextEditingValue {
         if value.composing().is_some() {
             return value;
         }
@@ -124,7 +126,7 @@ impl RawTextField {
     }
     /// What a new line made at the caret starts with: what the field's line-break hook says of the line
     /// before the caret (a selection is replaced, so the line is the one before its start), or nothing.
-    fn line_break_continuation(&self) -> String {
+    pub(super) fn line_break_continuation(&self) -> String {
         let Some(hook) = &self.line_break_prefix else {
             return String::new();
         };
@@ -136,7 +138,7 @@ impl RawTextField {
         hook(&text.slice(line.start..start.max(line.start))).unwrap_or_default()
     }
 
-    fn scroll_vertical(&self, delta_y: f32) -> bool {
+    pub(super) fn scroll_vertical(&self, delta_y: f32) -> bool {
         if self.max_lines == Some(1) {
             return false;
         }
@@ -153,7 +155,7 @@ impl RawTextField {
     /// Scrolls a field that does not wrap sideways by a wheel or trackpad `delta_x`. A field that
     /// wraps, or has one line, has nowhere to scroll to and answers `false`, so the event goes on
     /// to whatever holds it.
-    fn scroll_horizontal(&self, delta_x: f32) -> bool {
+    pub(super) fn scroll_horizontal(&self, delta_x: f32) -> bool {
         if self.max_lines == Some(1) || !self.scrolls_horizontally() {
             return false;
         }
@@ -170,7 +172,7 @@ impl RawTextField {
         true
     }
 
-    fn move_vertical(&self, direction: isize, extend: bool) {
+    pub(super) fn move_vertical(&self, direction: isize, extend: bool) {
         let offset = self.cursor.offset();
         let target = if let Some(geometry) = self.geometry_cache.latest() {
             vertical_target(&geometry.visual_lines, offset, direction)
@@ -193,13 +195,13 @@ impl RawTextField {
 }
 
 /// Counts the grapheme clusters in `text` without allocating.
-fn grapheme_count(text: &str) -> usize {
+pub(super) fn grapheme_count(text: &str) -> usize {
     unicode_segmentation::UnicodeSegmentation::graphemes(text, true).count()
 }
 
 /// Converts the field's grapheme offset into the byte offset used by the
 /// shared selection session.
-fn grapheme_byte_offset(text: &str, offset: usize) -> usize {
+pub(super) fn grapheme_byte_offset(text: &str, offset: usize) -> usize {
     unicode_segmentation::UnicodeSegmentation::grapheme_indices(text, true)
         .nth(offset)
         .map_or(text.len(), |(byte, _)| byte)
@@ -209,7 +211,7 @@ fn grapheme_byte_offset(text: &str, offset: usize) -> usize {
 ///
 /// Input methods report composition ranges in bytes; a range that lands inside
 /// a multi-byte character must not be used to slice the string.
-fn floor_char_boundary(text: &str, byte: usize) -> usize {
+pub(super) fn floor_char_boundary(text: &str, byte: usize) -> usize {
     let mut byte = byte.min(text.len());
     while byte > 0 && !text.is_char_boundary(byte) {
         byte -= 1;
@@ -217,7 +219,7 @@ fn floor_char_boundary(text: &str, byte: usize) -> usize {
     byte
 }
 
-fn event_pointer_key(event: &ElementEvent) -> Option<PointerKey> {
+pub(super) fn event_pointer_key(event: &ElementEvent) -> Option<PointerKey> {
     match event {
         ElementEvent::PointerDown(info)
         | ElementEvent::PointerUp(info)
@@ -227,7 +229,7 @@ fn event_pointer_key(event: &ElementEvent) -> Option<PointerKey> {
     }
 }
 
-fn owns_selection_pointer(active: Option<PointerKey>, event: &ElementEvent) -> bool {
+pub(super) fn owns_selection_pointer(active: Option<PointerKey>, event: &ElementEvent) -> bool {
     active.is_some() && active == event_pointer_key(event)
 }
 

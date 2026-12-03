@@ -587,6 +587,21 @@ impl<'a> SfntFace<'a> {
             .is_some_and(bitmap::BitmapTables::has_private_color_data)
     }
 
+    /// Whether this one glyph's `sbix` image is in Apple's private format, which the portable
+    /// rasterizer cannot draw. A face is judged by a few of its records, so each glyph answers for
+    /// itself as well.
+    pub(crate) fn has_private_glyph_image(&self, glyph_id: u16) -> bool {
+        let Some(table) = self.table(*b"sbix") else {
+            return false;
+        };
+        self.bitmap_cache
+            .get_or_init(|| bitmap::parse(self))
+            .as_ref()
+            .ok()
+            .and_then(Option::as_ref)
+            .is_some_and(|tables| tables.is_private_glyph(table, glyph_id))
+    }
+
     /// Reports whether the portable rasterizer must decline this face.
     pub(crate) fn requires_platform_rasterization(&self) -> bool {
         if self.apple_private.is_empty() {

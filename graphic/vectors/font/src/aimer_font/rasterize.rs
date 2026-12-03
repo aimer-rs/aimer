@@ -426,7 +426,7 @@ fn rasterize_face_glyph_with_advance_at_coordinates(
     // private-only faces leave the owned path before bitmap, color, or outline
     // parsing. A face carrying a public outline may still use that outline;
     // this makes mixed faces deterministic without guessing glyph precedence.
-    if face.requires_platform_rasterization() {
+    if face.requires_platform_rasterization() || face.has_private_glyph_image(glyph_id) {
         return None;
     }
     if face.has_color_tables() {

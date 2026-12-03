@@ -1,3 +1,5 @@
+use super::*;
+
 // Moving the caret and deleting the way a text editor does: by word, by line, by page, to the
 // ends of the text, with shift extending the selection.
 //
@@ -8,11 +10,11 @@
 // the field does with the answer is `RawTextField::navigate`.
 
 /// Whether this build follows the macOS habits for movement keys.
-const PLATFORM_IS_MAC: bool = cfg!(any(target_os = "macos", target_os = "ios"));
+pub(super) const PLATFORM_IS_MAC: bool = cfg!(any(target_os = "macos", target_os = "ios"));
 
 /// How far a key moves the caret, or how far back a delete key reaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reach {
+pub(super) enum Reach {
     Left,
     Right,
     WordLeft,
@@ -31,7 +33,7 @@ enum Reach {
 
 /// What a key does to the caret.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Navigation {
+pub(super) enum Navigation {
     /// Moves the caret, or the end of the selection when shift is held.
     Move(Reach),
     /// Deletes from the caret as far as `Reach` goes. A selection is deleted instead, as it is by
@@ -42,7 +44,7 @@ enum Navigation {
 /// What `key` does with `modifiers` held, on a platform that follows the macOS habits when `mac`
 /// is set; `None` for a key this does not give a meaning to (a plain Backspace is an ordinary
 /// edit, and a letter is typed). Shift is not looked at: it extends whatever the key moves.
-fn navigation_for(key: &NamedKey, modifiers: &Modifiers, mac: bool) -> Option<Navigation> {
+pub(super) fn navigation_for(key: &NamedKey, modifiers: &Modifiers, mac: bool) -> Option<Navigation> {
     use Navigation::{Delete, Move};
     // Option on macOS, Control elsewhere: the key that makes a movement a word at a time.
     let by_word = if mac { modifiers.alt && !modifiers.meta } else { modifiers.ctrl && !modifiers.alt };
@@ -87,7 +89,7 @@ fn is_wordlike(segment: &str) -> bool {
 /// Words are those of Unicode's word segmentation, so `don't` and `foo_bar` are one word each, and
 /// each ideograph is a word of its own. Spaces, punctuation and line breaks are not words: they are
 /// passed over, which is what a caret does between two words.
-fn word_edge(text: &str, at: usize, forward: bool) -> Option<usize> {
+pub(super) fn word_edge(text: &str, at: usize, forward: bool) -> Option<usize> {
     use unicode_segmentation::UnicodeSegmentation;
     if forward {
         text.split_word_bound_indices()
@@ -107,7 +109,7 @@ fn word_edge(text: &str, at: usize, forward: bool) -> Option<usize> {
 /// so it is on that one. The end of a line that wraps stops before the spaces it wraps after, where
 /// the last word ends: `trailing_spaces` says how many a line has. `None` when no line holds the
 /// caret.
-fn line_edge(
+pub(super) fn line_edge(
     lines: &[VisualLine],
     current: usize,
     end: bool,
@@ -132,7 +134,7 @@ impl RawTextField {
     /// Does what `navigation` says, extending the selection when `extend` is set. Returns whether
     /// the key was taken: a delete in a read-only field is not, and a page key in a field that
     /// has no page of its own (the one its parent scrolls) is left for the parent.
-    fn navigate(&self, navigation: Navigation, extend: bool) -> bool {
+    pub(super) fn navigate(&self, navigation: Navigation, extend: bool) -> bool {
         match navigation {
             Navigation::Move(reach) => self.move_caret(reach, extend),
             Navigation::Delete(reach) => self.delete_by(reach),

@@ -225,16 +225,16 @@ Run commands from the workspace root unless a nested guide says otherwise. Prefe
 
 ```bash
 # Focused test
-CARGO_TARGET_DIR="agents/target" cargo nextest run -p aimer_animation test_curve_linear
+cargo nextest run -p aimer_animation test_curve_linear
 
 # Crate tests
-CARGO_TARGET_DIR="agents/target" cargo nextest run -p aimer_animation
+cargo nextest run -p aimer_animation
 
 # Entire workspace (use when the change scope warrants it)
-CARGO_TARGET_DIR="agents/target" cargo nextest run --workspace
+cargo nextest run --workspace
 
 # When the agents/target is blocked
-CARGO_TARGET_DIR="agents/target_xxx" cargo check
+cargo check
 ```
 
 Before handing off:

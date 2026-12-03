@@ -50,12 +50,21 @@ pub(crate) struct BitmapTables {
 
 impl BitmapTables {
     /// Reports whether a validated `sbix` index contains Apple's private
-    /// `emjc` graphic type. The payload remains opaque and is never passed to
-    /// the public image decoder.
+    /// `emjc` graphic type, judged by a few records of each strike (see
+    /// [`SbixStrike::looks_private`]). The payload remains opaque and is never
+    /// passed to the public image decoder; [`Self::is_private_glyph`] answers
+    /// for one glyph.
     pub(crate) fn has_private_color_data(&self) -> bool {
         self.sbix
             .as_ref()
             .is_some_and(|table| table.has_private_graphics)
+    }
+
+    /// Whether the image of `glyph_id` is in Apple's private format.
+    pub(crate) fn is_private_glyph(&self, table: &[u8], glyph_id: u16) -> bool {
+        self.sbix.as_ref().is_some_and(|sbix| {
+            sbix.strikes.iter().any(|strike| strike.refers_to_private(table, glyph_id, 0))
+        })
     }
 
     pub(crate) fn rasterize(
@@ -163,7 +172,6 @@ fn parse_sbix(
     let offset_count = checked_add(glyph_count, 1)?;
     let offsets_size = checked_mul(offset_count, 4)?;
     let mut strikes: Vec<SbixStrike> = Vec::with_capacity(strike_count);
-    let mut has_private_graphics = false;
     let mut total_offsets = 0usize;
     for index in 0..strike_count {
         let strike_offset = offsets[index];
@@ -209,16 +217,6 @@ fn parse_sbix(
             {
                 return Err(malformed(SBIX_TAG));
             }
-            if start != end {
-                let record_start = checked_add(strike_offset, start)?;
-                let record_end = checked_add(strike_offset, end)?;
-                if table
-                    .get(record_start..record_end)
-                    .is_some_and(|record| record.get(4..8) == Some(b"emjc"))
-                {
-                    has_private_graphics = true;
-                }
-            }
         }
 
         strikes.push(SbixStrike {
@@ -228,6 +226,7 @@ fn parse_sbix(
         });
     }
 
+    let has_private_graphics = strikes.iter().any(|strike| strike.looks_private(table));
     Ok(Some(SbixTable {
         strikes: strikes.into_boxed_slice(),
         has_private_graphics,
@@ -291,6 +290,62 @@ enum EmbeddedImageKind {
 }
 
 impl SbixStrike {
+    /// How many places of a strike are looked at to tell which format its images are in.
+    const FORMAT_SAMPLES: usize = 4;
+
+    /// The record of the glyph at `index`, if the strike has one.
+    fn record<'a>(&self, table: &'a [u8], index: usize) -> Option<&'a [u8]> {
+        let start = usize::try_from(*self.glyph_offsets.get(index)?).ok()?;
+        let end = usize::try_from(*self.glyph_offsets.get(index.checked_add(1)?)?).ok()?;
+        if start == end {
+            return None;
+        }
+        let record = table.get(self.offset.checked_add(start)?..self.offset.checked_add(end)?)?;
+        (record.len() >= 8).then_some(record)
+    }
+
+    /// The graphic type of the glyph at `index`, if it holds an image of its own: a `dupe` or a
+    /// `flip` names another glyph and says nothing of the format.
+    fn image_kind(&self, table: &[u8], index: usize) -> Option<[u8; 4]> {
+        let record = self.record(table, index)?;
+        let kind = [record[4], record[5], record[6], record[7]];
+        (kind != *b"dupe" && kind != *b"flip").then_some(kind)
+    }
+
+    /// Whether the strike's images are `emjc`, judged by the first image at or after each of a few
+    /// places spread over it, the last of them looked for from the end.
+    ///
+    /// A record lies wherever its image does in a table that is nearly all of a large file, which is
+    /// mapped: reading the type of every record reads a page for nearly each of them, and Apple's
+    /// emoji font then takes some 160 MB of memory. A glyph of another format than the samples say is
+    /// still found out when it is drawn.
+    fn looks_private(&self, table: &[u8]) -> bool {
+        let glyphs = self.glyph_offsets.len().saturating_sub(1);
+        let spread = Self::FORMAT_SAMPLES - 1;
+        (0..spread)
+            .filter_map(|sample| (glyphs * sample / spread..glyphs).find_map(|index| self.image_kind(table, index)))
+            .chain((0..glyphs).rev().find_map(|index| self.image_kind(table, index)))
+            .any(|kind| kind == *b"emjc")
+    }
+
+    /// Whether the glyph is an `emjc` image, or names one that is.
+    fn refers_to_private(&self, table: &[u8], glyph_id: u16, depth: usize) -> bool {
+        if depth > MAX_DUPE_DEPTH {
+            return false;
+        }
+        let Some(record) = self.record(table, usize::from(glyph_id)) else {
+            return false;
+        };
+        match &record[4..8] {
+            b"emjc" => true,
+            b"dupe" | b"flip" => match record.get(8..10) {
+                Some(target) => self.refers_to_private(table, u16::from_be_bytes([target[0], target[1]]), depth + 1),
+                None => false,
+            },
+            _ => false,
+        }
+    }
+
     fn image<'a>(&self, table: &'a [u8], glyph_id: u16, depth: usize) -> Option<SbixImage<'a>> {
         if depth > MAX_DUPE_DEPTH {
             return None;
@@ -1200,6 +1255,94 @@ mod tests {
             .expect("one strike");
         assert!(parsed.has_private_graphics);
         assert!(parsed.rasterize(&table, 0, 16.0, 7.0).is_none());
+    }
+
+    /// An `sbix` table of one strike with a glyph for each of `records`: `None` has no record, and
+    /// `Some` has one of that graphic type, whose payload names `target` if it is a reference.
+    fn sbix_of(records: &[Option<&[u8; 4]>], target: u16) -> Vec<u8> {
+        let header = 4 + 4 * (records.len() + 1);
+        let mut offsets = Vec::new();
+        let mut data = Vec::new();
+        for record in records {
+            offsets.push((header + data.len()) as u32);
+            if let Some(kind) = record {
+                data.extend_from_slice(&[0, 0, 0, 0]);
+                data.extend_from_slice(*kind);
+                data.extend_from_slice(&target.to_be_bytes());
+            }
+        }
+        offsets.push((header + data.len()) as u32);
+        let mut table = Vec::new();
+        table.extend_from_slice(&1_u16.to_be_bytes());
+        table.extend_from_slice(&0_u16.to_be_bytes());
+        table.extend_from_slice(&1_u32.to_be_bytes());
+        table.extend_from_slice(&12_u32.to_be_bytes());
+        table.extend_from_slice(&16_u16.to_be_bytes());
+        table.extend_from_slice(&72_i16.to_be_bytes());
+        for offset in offsets {
+            table.extend_from_slice(&offset.to_be_bytes());
+        }
+        table.extend_from_slice(&data);
+        table
+    }
+
+    fn tables_of(table: &[u8], glyphs: usize) -> BitmapTables {
+        let sbix = parse_sbix(table, glyphs as u16, 2048, false).expect("a readable sbix");
+        BitmapTables { sbix, cbdt: None }
+    }
+
+    const PNG: Option<&[u8; 4]> = Some(b"png ");
+    const EMJC: Option<&[u8; 4]> = Some(b"emjc");
+
+    #[test]
+    fn the_private_format_is_judged_by_a_few_records_of_a_strike_and_not_by_all_of_them() {
+        // A record is read from wherever in a large file it is, so reading them all pulls the whole
+        // file into memory. The places looked at are the start, a third, two thirds and the end.
+        let mut records = vec![PNG; 100];
+        records[10] = EMJC;
+        let table = sbix_of(&records, 0);
+        assert!(!tables_of(&table, 100).has_private_color_data(), "a record between the samples is not read");
+
+        for sampled in [0, 33, 66, 99] {
+            let mut records = vec![PNG; 100];
+            records[sampled] = EMJC;
+            let table = sbix_of(&records, 0);
+            assert!(tables_of(&table, 100).has_private_color_data(), "glyph {sampled} is a sample");
+        }
+    }
+
+    #[test]
+    fn gaps_and_references_do_not_hide_the_private_format() {
+        let records = [None, Some(b"flip"), Some(b"dupe"), EMJC, PNG, None];
+        let table = sbix_of(&records, 4);
+        assert!(tables_of(&table, 6).has_private_color_data());
+
+        // No image at all: nothing is private, and nothing is read past the end.
+        for records in [vec![None; 8], vec![Some(b"flip"); 8], vec![]] {
+            let table = sbix_of(&records, 0);
+            assert!(!tables_of(&table, records.len()).has_private_color_data());
+        }
+    }
+
+    #[test]
+    fn each_private_glyph_is_known_when_it_is_asked_for_though_the_face_was_not_judged_private() {
+        let mut records = vec![PNG; 100];
+        records[10] = EMJC;
+        records[11] = Some(b"dupe");
+        records[12] = Some(b"flip");
+        records[13] = None;
+        let table = sbix_of(&records, 10);
+        let tables = tables_of(&table, 100);
+        for glyph in [10, 11, 12] {
+            assert!(tables.is_private_glyph(&table, glyph), "glyph {glyph} is, or refers to, a private image");
+        }
+        for glyph in [0, 13, 99, 100, u16::MAX] {
+            assert!(!tables.is_private_glyph(&table, glyph), "glyph {glyph}");
+        }
+
+        // A reference to itself ends.
+        let looped = sbix_of(&[Some(b"dupe")], 0);
+        assert!(!tables_of(&looped, 1).is_private_glyph(&looped, 0));
     }
 
     #[test]
