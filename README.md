@@ -7,16 +7,14 @@
 [![Rust Edition: 2024](https://img.shields.io/badge/Rust-2024%20Edition-orange.svg)](https://www.rust-lang.org)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20iOS%20%7C%20Android%20%7C%20Web%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#platform-support)
 
-**A high-performance, asynchronous, declarative GUI framework for Rust.** 
- 
- **A**imer **I**s **M**ade **E**ntirely in **R**ust
+**A Simple to use UI framework**
 
 </div>
 
 ## What is Aimer?
 
 
-Aimer is the powerful, flexible,framework for building applications. It's provided the tools that can build the powerful and lightweight application.
+Aimer is the powerful, flexible,framework for building applications. I may make you love to building app.
 
 Learn moew at [Aimer Website](https://aimer.rs)
 
@@ -24,19 +22,19 @@ Learn moew at [Aimer Website](https://aimer.rs)
 
 - You need a simple to use UI framework.
 - You need a framework that well-tested and design by human brain.
-- You need to deploy on all platform.
 - You need a consistance looking on all platforms.
 - You feel disgusted by the low quality AI slop project.
+- You want to try a new taste.
 
 ## Benchmark and Comparison
 
-Benchmark ? who need that ? We prefer build the real thing instead of making comparison with other tools like some **Project** does.
+Aimer is faster than xxxx...... wait Benchmark ? who need that ? We prefer build the real thing instead of making comparison with other tools like some **Project** does. 
 
 > Practice is the Sole Criterion for Testing Truth
 
 #### Why we mention this ?
  
-Because we saw some projects is making comparison with no any clue and regardless of user experiences. We need to improve the framework by using the tools that built by the framework itself so we know where is the weakness. Which api is need some shorthand or helper function. Our's develop experience is reflect to the user's develop experience too.
+Because we saw some projects is making comparison with no any clue and regardless of user experiences. We need to improve the framework by using the tools that built by the framework itself so we know where is the weakness. Which api is need some shorthand or helper function. Our's develop experience is reflect to the user's develop experience too. You'll only know once you've used it yourself. Comparing with other frameworks is not our style.
 
 
 ## Hello World
@@ -71,7 +69,7 @@ fn main() {
 ## AI usage
 
 
-AI tools assist with Aimer's development not brain replacement like some **project** does. Maintainers direct product design and architecture, review changes, and remain responsible for everything that ships.
+AI tools assist with Aimer's development not brain replacement like some **project** does. 
 
 Contributors are welcome to use AI tools as assist tool. You must understand, review, andvalidate what you submit, explain your decisions, and address feedback. Thesame quality standards apply regardless of how a contribution was produced.
 

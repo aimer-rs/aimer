@@ -519,6 +519,7 @@ impl RawTextField {
             marks_pulse: self.marks_phase().map(|phase| (phase * 1000.0) as u32),
             window: self.window_signature(),
             label_hover: self.hovered_label(),
+            marker_hover_line: self.has_hover_markers.get().then(|| self.hovered_gutter_line()).flatten(),
             underlines: self.effective_underlines().map_or(0, Underlines::id),
         }
     }

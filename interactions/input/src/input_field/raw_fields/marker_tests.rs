@@ -1389,3 +1389,74 @@ mod offscreen {
         assert_eq!(*markers.borrow(), vec![0], "an empty text still has its first line");
     }
 }
+
+#[test]
+fn a_hover_marker_is_hidden_until_the_pointer_hovers_one_of_its_lines_and_clickable_while_shown() {
+    let pressed = Rc::new(Cell::new(0));
+    let counted = Rc::clone(&pressed);
+    let mut config = field_config(TextEditingController::with_text(TEXT));
+    config.line_numbers = Some(LineNumbers::new());
+    config.max_lines = Some(8);
+    config.wrap = true;
+    config.gutter_markers = Some(GutterMarkers::new(16, move |line| {
+        if line == 0 {
+            Some(GutterMarker::new(scene(), || {}))
+        } else if line == 1 {
+            let counted = Rc::clone(&counted);
+            Some(
+                GutterMarker::new(scene(), move || counted.set(counted.get() + 1))
+                    .show_on_hover(1..=3),
+            )
+        } else {
+            None
+        }
+    }));
+    let field = RawTextField::new(config, CaretBlink::new(), FocusNode::new());
+    let _ = field.on_event(&ElementEvent::FocusGained);
+    let ctx = dummy_build_context(400.0, 300.0);
+    field.update(&ctx);
+
+    // Before any pointer move, only the always-visible marker on line 0 is drawn.
+    assert_eq!(svgs(&commands(&field, &ctx)).len(), 1);
+
+    let layout = field.local_v2_layout(&ctx).expect("laid out");
+    let move_to = |pos: Vec2d| {
+        let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
+            pos,
+            PointerButton::Primary,
+        )));
+    };
+    // Hovering line 0 keeps the hover marker hidden.
+    move_to(Vec2d {
+        x: layout.padding_left + 10.0,
+        y: layout.padding_top + layout.line_height * 0.5,
+    });
+    assert_eq!(svgs(&commands(&field, &ctx)).len(), 1);
+
+    // Hovering line 2 (in the text area, within 1..=3) reveals line 1's marker.
+    move_to(Vec2d {
+        x: layout.padding_left + 10.0,
+        y: layout.padding_top + layout.line_height * 2.5,
+    });
+    assert!(field.paint_needs_recording(&ctx));
+    assert_eq!(svgs(&commands(&field, &ctx)).len(), 2);
+
+    // Moving onto the revealed marker on line 1 (in the gutter) keeps it visible and clickable.
+    let hit = field.marker_hits.borrow()[1].clone();
+    let on_icon = Vec2d {
+        x: hit.x + hit.size / 2.0,
+        y: hit.y + hit.size / 2.0,
+    };
+    move_to(on_icon);
+    assert_eq!(svgs(&commands(&field, &ctx)).len(), 2);
+    field
+        .gutter_marker_at(on_icon)
+        .expect("hover marker is hittable while hovered")();
+    assert_eq!(pressed.get(), 1);
+
+    // Leaving the field hides the hover marker again and removes its hit target.
+    let _ = field.on_event(&ElementEvent::PointerExited(PointerSource::Mouse, 0));
+    assert!(field.paint_needs_recording(&ctx));
+    assert_eq!(svgs(&commands(&field, &ctx)).len(), 1);
+    assert!(field.gutter_marker_at(on_icon).is_none());
+}

@@ -38,6 +38,19 @@ impl RawTextField {
         (numbers.gap_before + numbers.gap_after) * scale + digits as f32 * digit + self.marker_column_width(scale)
     }
 
+    /// Which line (counted from zero) the pointer is vertically over, using the row bands recorded
+    /// the last time the margin was painted. `None` when the pointer is outside the field or no
+    /// row band covers its vertical position.
+    pub(super) fn hovered_gutter_line(&self) -> Option<usize> {
+        let (pos, origin) = (self.pointer_pos.get()?, self.cached_bounds.get_bounds()?);
+        let y = pos.y - origin.y;
+        self.gutter_line_bands
+            .borrow()
+            .iter()
+            .find(|&&(_, top, bottom)| y >= top && y < bottom)
+            .map(|&(line, _, _)| line)
+    }
+
     /// What pressing the point `pos` (window coordinates) does, if it is on an icon of the margin.
     pub(crate) fn gutter_marker_at(&self, pos: Vec2d) -> Option<Rc<dyn Fn()>> {
         let origin = self.cached_bounds.get_bounds()?;
@@ -132,6 +145,8 @@ impl RawTextField {
         // gap and the icons' own column), as far from the left edge of the margin as from the numbers.
         let icons_left = if numbers.align == LineNumberAlign::Center { markers_left - numbers.gap_before * scale * 0.5 } else { markers_left };
         self.marker_hits.borrow_mut().clear();
+        self.gutter_line_bands.borrow_mut().clear();
+        self.has_hover_markers.set(false);
         let mut style = self.field_text_style();
         style.text_overflow = TextOverflow::Clip;
         let align = match numbers.align {
@@ -175,6 +190,7 @@ impl RawTextField {
         let tall_top = |row_top: f32| text_top + row_top + (plain_line - number_height) * 0.5;
         let in_view = |top: f32| top + number_height > clip_top && top < clip_top + clip_height;
         // `row` is a visual row of the laid-out lines: a number on the first row of a line.
+        let mut bands = self.gutter_line_bands.borrow_mut();
         let rows: Vec<(usize, f32, f32, f32, bool)> = match layout.geometry.interaction.as_ref() {
             Some(interaction) if !layout.geometry.visual_lines.is_empty() => layout
                 .geometry
@@ -186,13 +202,19 @@ impl RawTextField {
                     let row_height = (line.ascent - line.descent + line.line_gap).max(1.0);
                     // Where the row's box starts, above its baseline.
                     let row_top = line.baseline - line.ascent - line.line_gap * 0.5;
+                    let band_top = text_top + row_top;
+                    let band_bottom = band_top + row_height;
+                    let band_visible = band_bottom > clip_top && band_top < clip_top + clip_height;
                     let may_be_tall = row_height > plain_line * 1.3;
                     // A window holds many more rows than are in view. What is out of view is left before
                     // anything is asked of the text, which is a walk of its tree for each row.
-                    if !in_view(plain_top(line.baseline)) && !(may_be_tall && in_view(tall_top(row_top))) {
+                    if !band_visible && !in_view(plain_top(line.baseline)) && !(may_be_tall && in_view(tall_top(row_top))) {
                         return None;
                     }
                     let number = text.byte_to_line(row.byte_start.min(text.len()));
+                    if band_visible {
+                        bands.push((number, band_top / scale, band_bottom / scale));
+                    }
                     (text.line_range(number).start == row.byte_start).then_some((
                         number,
                         line.baseline,
@@ -205,8 +227,13 @@ impl RawTextField {
                 })
                 .collect(),
             // An empty text still has its first line, and its number.
-            _ => vec![(0, layout.line_height, layout.line_height, 0.0, false)],
+            _ => {
+                bands.push((0, text_top / scale, (text_top + layout.line_height) / scale));
+                vec![(0, layout.line_height, layout.line_height, 0.0, false)]
+            }
         };
+        drop(bands);
+        let hovered_line = self.hovered_gutter_line();
         for (number, baseline, row_height, row_top, embedded) in rows {
             // A row an embedded widget stands in for is taller than a line and has its number on
             // its first line, at the top, and not on the baseline at the bottom.
@@ -223,7 +250,7 @@ impl RawTextField {
             let origin = Vec2d { x: left / scale, y: top / scale };
             let recorded = widget.record_local_v2_into(canvas, &text_context, origin, false, |_| {});
             debug_assert!(recorded, "the line numbers are plain text");
-            self.paint_marker(canvas, number, top + number_height * 0.5, icons_left, scale);
+            self.paint_marker(canvas, number, top + number_height * 0.5, icons_left, scale, hovered_line);
         }
         canvas.pop_clip();
     }
@@ -231,13 +258,27 @@ impl RawTextField {
     /// Draws the icon of line `number`, if it has one, centred on `center_y` (physical pixels, from the
     /// field's outer origin), and notes where it is for a press to find. `center_y` is the middle of the
     /// number's own box, so the icon is level with its number on any row, plain or tall.
-    fn paint_marker(&self, canvas: &Canvas, number: usize, center_y: f32, left: f32, scale: f32) {
+    fn paint_marker(
+        &self,
+        canvas: &Canvas,
+        number: usize,
+        center_y: f32,
+        left: f32,
+        scale: f32,
+        hovered_line: Option<usize>,
+    ) {
         let Some(markers) = self.gutter_markers.as_ref() else {
             return;
         };
         let Some(marker) = (markers.of_line)(number) else {
             return;
         };
+        if let Some(lines) = &marker.hover_lines {
+            self.has_hover_markers.set(true);
+            if !hovered_line.is_some_and(|line| lines.contains(&line)) {
+                return;
+            }
+        }
         let size = markers.size;
         let rect = Rect::new(left / scale, center_y / scale - size * 0.5, size, size);
         canvas.draw_svg(Arc::clone(&marker.scene), rect, Arc::from(Vec::new()));
