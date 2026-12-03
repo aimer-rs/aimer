@@ -14,7 +14,7 @@
 ## What is Aimer?
 
 
-Aimer is the powerful, flexible,framework for building applications. I may make you love to building app.
+Aimer is the powerful, flexible,framework for building applications. It may make you love to building app.
 
 Learn moew at [Aimer Website](https://aimer.rs)
 
