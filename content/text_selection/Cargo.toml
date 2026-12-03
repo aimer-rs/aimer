@@ -13,6 +13,7 @@ default = []
 test-support = []
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_accessibility.workspace = true
 aimer_attribute.workspace = true
 aimer_canvas.workspace = true

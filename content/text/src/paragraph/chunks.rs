@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
+use aimer_alloc::{CollectTracked, track};
 use aimer_attribute::ResolvedSize;
 use aimer_cupid::text_layout::{
     ParagraphMetrics, TextCluster, TextInteractionLayout, TextLine, TextWritingMode,
@@ -176,6 +177,28 @@ pub fn with_chunking_min_bytes<R>(min_bytes: usize, lay_out: impl FnOnce() -> R)
     let result = lay_out();
     MIN_BYTES.with(|slot| slot.set(previous));
     result
+}
+
+/// Frees the text layouts that are cached for the calling thread, all of them: a layout is made
+/// again, and cached again, when text next needs it.
+///
+/// The cache keeps the layouts of text that is no longer shown, up to its budget, so that it is not
+/// laid out twice. An app that has let a lot of text go, by closing a document for one, can call
+/// this to have the memory back. Which layouts are still of use cannot be told, as what is on screen
+/// holds a copy and not the cached one, so the next layout of that text costs what its first one did.
+/// Call it at such moments, and not for each frame or each edit.
+///
+/// Layouts are cached per thread, so call this on the thread that draws. What is on screen is not
+/// touched.
+///
+/// # Examples
+///
+/// ```
+/// // The documents were closed: the layouts of their text are of no more use.
+/// aimer_text::trigger_gc();
+/// ```
+pub fn trigger_gc() {
+    CACHE.with(|cache| *cache.borrow_mut() = ChunkCache::default());
 }
 
 #[cfg(test)]
@@ -544,7 +567,7 @@ impl Paragraph {
                         .rendered_source_ranges
                         .iter()
                         .map(|range| shift(range, base))
-                        .collect(),
+                        .collect_tracked(),
                     line: line_shift(fragment.line),
                     x: fragment.x,
                     baseline: fragment.baseline + y_shift,
@@ -632,18 +655,18 @@ impl Paragraph {
         let decorations = prepare_decorations(&fragments, &self.spans, ctx.scale);
         let backgrounds = prepare_background_runs(&fragments, &self.spans);
         Some(PreparedLayout {
-            fragments,
-            decorations,
-            graphemes,
-            paint_runs,
-            backgrounds,
-            line_breaks,
-            line_heights,
+            fragments: track(fragments),
+            decorations: track(decorations),
+            graphemes: track(graphemes),
+            paint_runs: track(paint_runs),
+            backgrounds: track(backgrounds),
+            line_breaks: track(line_breaks),
+            line_heights: track(line_heights),
             size: ResolvedSize { width, height },
             aimer_interaction: Some(Rc::new(TextInteractionLayout {
                 text,
-                lines,
-                clusters,
+                lines: track(lines),
+                clusters: track(clusters),
                 metrics: ParagraphMetrics {
                     width,
                     height,
@@ -665,6 +688,7 @@ impl Paragraph {
 mod tests {
     use std::rc::Rc;
 
+    use aimer_alloc::track;
     use aimer_attribute::{ResolvedSize, Vec2d};
     use aimer_canvas::{FrameCanvas, InnerCanvas};
     use aimer_style::{
@@ -1085,13 +1109,13 @@ mod tests {
 
     fn empty_layout() -> Rc<PreparedLayout> {
         Rc::new(PreparedLayout {
-            fragments: Vec::new(),
-            decorations: Vec::new(),
-            graphemes: Vec::new(),
-            paint_runs: Vec::new(),
-            backgrounds: Vec::new(),
-            line_breaks: Vec::new(),
-            line_heights: Vec::new(),
+            fragments: track(Vec::new()),
+            decorations: track(Vec::new()),
+            graphemes: track(Vec::new()),
+            paint_runs: track(Vec::new()),
+            backgrounds: track(Vec::new()),
+            line_breaks: track(Vec::new()),
+            line_heights: track(Vec::new()),
             size: ResolvedSize { width: 0.0, height: 0.0 },
             aimer_interaction: None,
         })
@@ -1117,8 +1141,8 @@ mod tests {
             };
             layout.aimer_interaction = Some(Rc::new(aimer_cupid::text_layout::TextInteractionLayout {
                 text: String::new(),
-                lines: Vec::new(),
-                clusters: vec![cluster; characters],
+                lines: track(Vec::new()),
+                clusters: track(vec![cluster; characters]),
                 metrics: aimer_cupid::text_layout::ParagraphMetrics {
                     width: 0.0,
                     height: 0.0,
@@ -1185,6 +1209,38 @@ mod tests {
             let _ = paragraph().prepare(ctx);
             assert_eq!(super::chunks_laid_out(), after);
         });
+    }
+
+    #[test]
+    fn trigger_gc_frees_every_cached_chunk_and_the_next_layout_is_made_again_the_same() {
+        with_context(300.0, 1.0, |ctx| {
+            let text = note(40);
+            let before = chunked(ctx, &text);
+            super::CACHE.with(|cache| assert!(!cache.borrow().entries.is_empty()));
+
+            super::trigger_gc();
+            super::CACHE.with(|cache| {
+                let cache = cache.borrow();
+                assert_eq!(cache.entries.len(), 0);
+                assert_eq!(cache.entries.capacity(), 0, "the table is given back too");
+                assert_eq!(cache.bytes, 0);
+                assert!(cache.styles.is_empty());
+                assert_eq!(cache.budget, super::MAX_BYTES, "the cache is as new");
+            });
+
+            // The layout made before is the caller's own, and the same is made again.
+            let laid_out = super::chunks_laid_out();
+            let after = chunked(ctx, &text);
+            assert!(super::chunks_laid_out() > laid_out, "the chunks are laid out again");
+            assert_same(&after, &before, "after the cleanup");
+        });
+    }
+
+    #[test]
+    fn trigger_gc_of_an_empty_cache_does_nothing() {
+        super::trigger_gc();
+        super::trigger_gc();
+        super::CACHE.with(|cache| assert!(cache.borrow().entries.is_empty()));
     }
 
     #[test]

@@ -46,6 +46,7 @@ aimer_utils.workspace = true
 aimer_router.workspace = true
 aimer_assets.workspace = true
 aimer_style.workspace = true
+aimer_alloc.workspace = true
 aimer_text.workspace = true
 aimer_macro.workspace = true
 aimer_provider = { workspace = true, optional = true }
@@ -240,6 +241,7 @@ resolver = "3"
 members = [
     ".",
     # cores
+    "cores/alloc",
     "cores/rubick",
     "cores/venus",
     "cores/color",
@@ -393,6 +395,7 @@ aimer_directx = { path = "graphic/backends/directx" }
 aimer_webgl = { path = "graphic/backends/webgl" }
 aimer_webgpu = { path = "graphic/backends/webgpu" }
 aimer_rubick = { path = "cores/rubick" }
+aimer_alloc = { path = "cores/alloc" }
 aimer_venus = { path = "cores/venus" }
 aimer_quiver = { path = "framework/quiver", default-features = false }
 aimer_daemon = { path = "host/daemon" }

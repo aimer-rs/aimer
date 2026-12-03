@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use crate::grapheme_clusters::for_each_grapheme;
+use aimer_alloc::{CollectTracked, LayoutVec, ShapingVec, track};
 use unicode_bidi::BidiInfo;
 use unicode_linebreak::{BreakOpportunity, linebreaks};
 use unicode_segmentation::UnicodeSegmentation;
@@ -319,13 +320,13 @@ pub struct ParagraphLayout {
     /// The original paragraph text used by source ranges.
     pub text: String,
     /// Glyphs in visual line order.
-    pub glyphs: Vec<PositionedShapedGlyph>,
+    pub glyphs: LayoutVec<PositionedShapedGlyph>,
     /// Lines and their source/glyph ranges.
-    pub lines: Vec<TextLine>,
+    pub lines: LayoutVec<TextLine>,
     /// Bidi/font runs in visual paint order.
-    pub runs: Vec<TextRun>,
+    pub runs: LayoutVec<TextRun>,
     /// Source clusters in visual order with logical caret edges.
-    pub clusters: Vec<TextCluster>,
+    pub clusters: LayoutVec<TextCluster>,
     /// Aggregate paragraph metrics.
     pub metrics: ParagraphMetrics,
     /// Horizontal origin used while laying out the paragraph.
@@ -688,7 +689,7 @@ pub struct ShapedCluster {
     /// The resolved bidi level at the start of this logical cluster.
     pub level: unicode_bidi::Level,
     pub base_codepoint: char,
-    pub glyphs: Vec<ShapedGlyph>,
+    pub glyphs: ShapingVec<ShapedGlyph>,
     pub width: f32,
     /// Whether a line may start at this cluster, per UAX #14.
     ///
@@ -724,7 +725,7 @@ pub struct ShapedText {
     pub max_line_width: f32,
     /// Writing mode for which glyph advances and substitutions were shaped.
     pub writing_mode: TextWritingMode,
-    pub clusters: Vec<ShapedCluster>,
+    pub clusters: ShapingVec<ShapedCluster>,
 }
 
 impl ShapedText {
@@ -760,9 +761,9 @@ pub struct TextInteractionLayout {
     /// The logical source text used by all byte ranges.
     pub text: String,
     /// Lines in visual paint order.
-    pub lines: Vec<TextLine>,
+    pub lines: LayoutVec<TextLine>,
     /// Source clusters in logical order for the current production layout.
-    pub clusters: Vec<TextCluster>,
+    pub clusters: LayoutVec<TextCluster>,
     /// Aggregate metrics in the same coordinate space as the glyphs.
     pub metrics: ParagraphMetrics,
     /// Horizontal origin used for the layout.
@@ -1108,7 +1109,7 @@ impl TextInteractionLayout {
 /// callers that have no shaped source attached.
 #[derive(Clone)]
 pub struct PositionedTextLayout {
-    pub glyphs: Vec<PositionedGlyph>,
+    pub glyphs: LayoutVec<PositionedGlyph>,
     pub interaction: Option<TextInteractionLayout>,
 }
 
@@ -1133,7 +1134,7 @@ impl PositionedTextLayout {
 impl From<Vec<PositionedGlyph>> for PositionedTextLayout {
     fn from(glyphs: Vec<PositionedGlyph>) -> Self {
         Self {
-            glyphs,
+            glyphs: track(glyphs),
             interaction: None,
         }
     }
@@ -1805,10 +1806,10 @@ where
     let height = line_count as f32 * metrics.line_height - metrics.line_gap;
     ParagraphLayout {
         text: text.to_string(),
-        glyphs,
-        lines,
-        runs,
-        clusters,
+        glyphs: track(glyphs),
+        lines: track(lines),
+        runs: track(runs),
+        clusters: track(clusters),
         metrics: ParagraphMetrics {
             width,
             height,
@@ -2004,10 +2005,10 @@ where
     let line_count = lines.len();
     ParagraphLayout {
         text: text.to_string(),
-        glyphs,
-        lines,
-        runs,
-        clusters,
+        glyphs: track(glyphs),
+        lines: track(lines),
+        runs: track(runs),
+        clusters: track(clusters),
         metrics: ParagraphMetrics {
             width,
             height,
@@ -2394,7 +2395,7 @@ fn append_simple_ltr_line<I>(
             base_codepoint: codepoint,
             // Almost every cluster is one glyph, and the result is cached:
             // `Vec::new()` then `push` would reserve four slots.
-            glyphs: Vec::with_capacity(1),
+            glyphs: track(Vec::with_capacity(1)),
             width: 0.0,
             can_break_before: simple_ltr_break_before(breaks, cluster_start),
         });
@@ -2508,7 +2509,7 @@ pub(crate) fn shape_simple_ltr_text(
             text_range: line_end..line_end + 1,
             level: unicode_bidi::Level::ltr(),
             base_codepoint: '\n',
-            glyphs: Vec::new(),
+            glyphs: track(Vec::new()),
             width: 0.0,
             can_break_before: false,
         });
@@ -2535,7 +2536,7 @@ pub(crate) fn shape_simple_ltr_text(
         line_height: ascent - descent + line_gap,
         max_line_width,
         writing_mode: TextWritingMode::HorizontalTb,
-        clusters,
+        clusters: track(clusters),
     }
 }
 
@@ -2701,7 +2702,7 @@ pub fn shape_text_styled_with_writing_mode(
                     text_range: cluster_start..cluster_end,
                     level: level_at(cluster_start),
                     base_codepoint: '\n',
-                    glyphs: Vec::new(),
+                    glyphs: track(Vec::new()),
                     width: 0.0,
                     can_break_before: false,
                 });
@@ -2784,7 +2785,7 @@ pub fn shape_text_styled_with_writing_mode(
                     level: level_at(plan.start),
                     base_codepoint: cluster.chars().next().unwrap_or('\0'),
                     // One glyph is the common case; see the ASCII path above.
-                    glyphs: Vec::with_capacity(1),
+                    glyphs: track(Vec::with_capacity(1)),
                     width: 0.0,
                     can_break_before: scratch.can_break_before[plan.start],
                 }
@@ -2917,7 +2918,7 @@ pub fn shape_text_styled_with_writing_mode(
         line_height,
         max_line_width,
         writing_mode: writing_mode,
-        clusters,
+        clusters: track(clusters),
     }
 }
 
@@ -3220,7 +3221,7 @@ pub fn layout_shaped_text_result_with_bounds(
             max_width,
             max_height,
         )),
-        glyphs,
+        glyphs: track(glyphs),
     }
 }
 
@@ -3404,8 +3405,8 @@ fn build_shaped_text_interaction(
     let line_count = lines.len();
     TextInteractionLayout {
         text: shaped_text.text.clone(),
-        lines,
-        clusters,
+        lines: track(lines),
+        clusters: track(clusters),
         metrics: ParagraphMetrics {
             width,
             height: line_count as f32 * line_height - line_gap,
@@ -3538,8 +3539,8 @@ fn build_vertical_shaped_text_interaction(
     let line_count = lines.len();
     TextInteractionLayout {
         text: shaped_text.text.clone(),
-        lines,
-        clusters,
+        lines: track(lines),
+        clusters: track(clusters),
         metrics: ParagraphMetrics {
             width,
             height,
@@ -4349,11 +4350,11 @@ mod tests {
                     text_range: index..index + 1,
                     level: unicode_bidi::Level::ltr(),
                     base_codepoint: char::from(b'a' + index as u8),
-                    glyphs: vec![glyph(index as u16 + 1)],
+                    glyphs: track(vec![glyph(index as u16 + 1)]),
                     width: 10.0,
                     can_break_before: index > 0,
                 })
-                .collect(),
+                .collect_tracked(),
         };
 
         let positioned = layout_shaped_text_with_bounds(&shaped, 0.0, 0.0, 32.0, 25.0);
@@ -4424,7 +4425,7 @@ mod tests {
                     text_range: index..index + 1,
                     level: unicode_bidi::Level::ltr(),
                     base_codepoint: char::from(b'a' + index as u8),
-                    glyphs: vec![ShapedGlyph {
+                    glyphs: track(vec![ShapedGlyph {
                         key: GlyphKey::new(0, index as u16 + 1, 16.0),
                         advance: 0.0,
                         y_advance: -10.0,
@@ -4434,11 +4435,11 @@ mod tests {
                         height: 8,
                         offset_x: 0.0,
                         offset_y: 0.0,
-                    }],
+                    }]),
                     width: 10.0,
                     can_break_before: index > 0,
                 })
-                .collect(),
+                .collect_tracked(),
         };
 
         let layout = layout_shaped_text_with_interaction_with_bounds(&shaped, 0.0, 0.0, 32.0, 25.0);

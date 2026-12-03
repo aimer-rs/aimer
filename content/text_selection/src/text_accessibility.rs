@@ -567,7 +567,7 @@ mod tests {
     fn layout() -> TextInteractionLayout {
         TextInteractionLayout {
             text: "aאב".to_owned(),
-            lines: vec![TextLine {
+            lines: aimer_alloc::track(vec![TextLine {
                 text_range: 0..5,
                 glyph_range: 0..0,
                 baseline: 16.0,
@@ -576,8 +576,8 @@ mod tests {
                 descent: -4.0,
                 line_gap: 0.0,
                 hard_break: false,
-            }],
-            clusters: vec![
+            }]),
+            clusters: aimer_alloc::track(vec![
                 TextCluster {
                     text_range: 0..1,
                     line_index: 0,
@@ -600,7 +600,7 @@ mod tests {
                     y: 4.0,
                     height: 20.0,
                 },
-            ],
+            ]),
             metrics: ParagraphMetrics {
                 width: 30.0,
                 height: 20.0,
@@ -619,7 +619,7 @@ mod tests {
     fn vertical_layout() -> TextInteractionLayout {
         TextInteractionLayout {
             text: "ab".to_owned(),
-            lines: vec![TextLine {
+            lines: aimer_alloc::track(vec![TextLine {
                 text_range: 0..2,
                 glyph_range: 0..0,
                 baseline: 20.0,
@@ -628,8 +628,8 @@ mod tests {
                 descent: -2.0,
                 line_gap: 0.0,
                 hard_break: false,
-            }],
-            clusters: vec![
+            }]),
+            clusters: aimer_alloc::track(vec![
                 TextCluster {
                     text_range: 0..1,
                     line_index: 0,
@@ -652,7 +652,7 @@ mod tests {
                     y: 10.0,
                     height: 10.0,
                 },
-            ],
+            ]),
             metrics: ParagraphMetrics {
                 width: 10.0,
                 height: 20.0,
@@ -698,7 +698,7 @@ mod tests {
         }
         TextInteractionLayout {
             text: text.to_owned(),
-            lines: vec![TextLine {
+            lines: aimer_alloc::track(vec![TextLine {
                 text_range: 0..text.len(),
                 glyph_range: 0..0,
                 baseline: 20.0,
@@ -707,8 +707,8 @@ mod tests {
                 descent: -4.0,
                 line_gap: 0.0,
                 hard_break: false,
-            }],
-            clusters,
+            }]),
+            clusters: aimer_alloc::track(clusters),
             metrics: ParagraphMetrics {
                 width,
                 height: 20.0,
