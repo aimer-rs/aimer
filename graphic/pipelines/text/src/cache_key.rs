@@ -428,7 +428,7 @@ mod tests {
             line_height: 16.0,
             max_line_width: 8.0,
             writing_mode: TextWritingMode::VerticalRl,
-            clusters: Vec::new(),
+            clusters: aimer_alloc::track(Vec::new()),
         });
         let mut shaping_cache = ShapingCache::new(usize::MAX, usize::MAX);
         shaping_cache.insert(shaping_key, shaped);
@@ -462,7 +462,7 @@ mod tests {
             line_height: 16.0,
             max_line_width: 42.0,
             writing_mode: TextWritingMode::HorizontalTb,
-            clusters: Vec::new(),
+            clusters: aimer_alloc::track(Vec::new()),
         });
         let input = OwnedLayoutInput {
             shaped: shaped.clone(),

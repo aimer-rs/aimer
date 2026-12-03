@@ -24,4 +24,5 @@ aimer_wgpu = { workspace = true, optional = true }
 wgpu = { workspace = true, optional = true }
 
 [dev-dependencies]
+aimer_alloc.workspace = true
 aimer_cupid_font = { workspace = true, features = ["test-counters"] }

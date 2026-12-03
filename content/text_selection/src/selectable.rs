@@ -539,7 +539,7 @@ mod tests {
     fn interaction_layout() -> TextInteractionLayout {
         TextInteractionLayout {
             text: "a".to_owned(),
-            lines: vec![TextLine {
+            lines: aimer_alloc::track(vec![TextLine {
                 text_range: 0..1,
                 glyph_range: 0..0,
                 baseline: 16.0,
@@ -548,8 +548,8 @@ mod tests {
                 descent: -4.0,
                 line_gap: 0.0,
                 hard_break: false,
-            }],
-            clusters: vec![TextCluster {
+            }]),
+            clusters: aimer_alloc::track(vec![TextCluster {
                 text_range: 0..1,
                 line_index: 0,
                 level: unicode_bidi::Level::ltr(),
@@ -559,7 +559,7 @@ mod tests {
                 end_y: 16.0,
                 y: 4.0,
                 height: 20.0,
-            }],
+            }]),
             metrics: ParagraphMetrics {
                 width: 10.0,
                 height: 20.0,

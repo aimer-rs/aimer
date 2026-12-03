@@ -1,11 +1,12 @@
 pub(crate) mod geometry;
 mod chunks;
-pub use chunks::with_chunking_min_bytes;
+pub use chunks::{trigger_gc, with_chunking_min_bytes};
 
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
+use aimer_alloc::{CollectTracked, LayoutVec, track};
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::Canvas;
 use aimer_style::TextTransform;
@@ -29,7 +30,7 @@ pub(crate) struct PreparedFragment {
     pub span_index: usize,
     pub text: String,
     pub source_range: Option<Range<usize>>,
-    pub rendered_source_ranges: Vec<Range<usize>>,
+    pub rendered_source_ranges: LayoutVec<Range<usize>>,
     pub line: usize,
     pub x: f32,
     pub baseline: f32,
@@ -91,13 +92,13 @@ pub(crate) struct PreparedLineBreak {
 /// A complete, immutable paragraph layout for one width and one device pixel
 /// ratio.
 pub(crate) struct PreparedLayout {
-    pub fragments: Vec<PreparedFragment>,
-    pub decorations: Vec<PreparedDecoration>,
-    pub graphemes: Vec<GraphemeBox>,
-    pub paint_runs: Vec<Vec<PreparedTextRun>>,
-    pub backgrounds: Vec<PreparedBackground>,
-    pub line_breaks: Vec<PreparedLineBreak>,
-    pub line_heights: Vec<f32>,
+    pub fragments: LayoutVec<PreparedFragment>,
+    pub decorations: LayoutVec<PreparedDecoration>,
+    pub graphemes: LayoutVec<GraphemeBox>,
+    pub paint_runs: LayoutVec<LayoutVec<PreparedTextRun>>,
+    pub backgrounds: LayoutVec<PreparedBackground>,
+    pub line_breaks: LayoutVec<PreparedLineBreak>,
+    pub line_heights: LayoutVec<f32>,
     pub size: ResolvedSize,
     pub aimer_interaction: Option<Rc<aimer_cupid::text_layout::TextInteractionLayout>>,
 }
@@ -1016,8 +1017,8 @@ impl Paragraph {
         let line_height = line_heights.iter().copied().fold(0.0, f32::max);
         TextInteractionLayout {
             text,
-            lines,
-            clusters,
+            lines: track(lines),
+            clusters: track(clusters),
             metrics: ParagraphMetrics {
                 width,
                 height,
@@ -1187,7 +1188,7 @@ impl Paragraph {
                     span_index: fragment.span_index,
                     text: fragment.text,
                     source_range: fragment.source_range,
-                    rendered_source_ranges: fragment.rendered_source_ranges,
+                    rendered_source_ranges: track(fragment.rendered_source_ranges),
                     line: fragment.line,
                     x: fragment.x + line_offset,
                     baseline: centered_line_baseline(
@@ -1257,13 +1258,13 @@ impl Paragraph {
         });
 
         PreparedLayout {
-            fragments,
-            decorations,
-            graphemes,
-            paint_runs,
-            backgrounds,
-            line_breaks,
-            line_heights,
+            fragments: track(fragments),
+            decorations: track(decorations),
+            graphemes: track(graphemes),
+            paint_runs: paint_runs.into_iter().map(track).collect_tracked(),
+            backgrounds: track(backgrounds),
+            line_breaks: track(line_breaks),
+            line_heights: track(line_heights),
             size: ResolvedSize { width, height },
             aimer_interaction,
         }

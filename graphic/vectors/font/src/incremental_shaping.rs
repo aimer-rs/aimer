@@ -6,6 +6,7 @@
 //! keep the clusters they had, and only the lines around the edit need the shaper,
 //! which is where nearly all of the time of shaping a note goes.
 
+use aimer_alloc::{release, track};
 use crate::font::{FontFamily, FontStyle, FontWeight, TextLanguage};
 use crate::glyph_rasterizer::GlyphRasterizer;
 use crate::text_layout::{
@@ -86,7 +87,8 @@ pub fn shape_text_styled_after_edit(
     }
 
     let middle_len = middle.len();
-    let mut clusters = previous.clusters;
+    // `splice` is only there for a plain vector, so the buffer is taken out of the count for it.
+    let mut clusters = release(previous.clusters);
     clusters.splice(start..old_end, middle);
     for cluster in &mut clusters[start + middle_len..] {
         cluster.text_range = shifted(cluster.text_range.start, delta)..shifted(cluster.text_range.end, delta);
@@ -114,7 +116,7 @@ pub fn shape_text_styled_after_edit(
         line_height: ascent - descent + line_gap,
         max_line_width,
         writing_mode: TextWritingMode::HorizontalTb,
-        clusters,
+        clusters: track(clusters),
     })
 }
 

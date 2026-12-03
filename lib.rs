@@ -190,7 +190,9 @@ pub use aimer_svg::{
     SvgNodePaint, SvgPaint, SvgPath, SvgPreserveAspectRatio, SvgSelector, SvgSource,
     SvgSpreadMethod, SvgStyle, SvgTransform, SvgViewBox,
 };
-pub use aimer_text::{RichText, SelectionArea, SpanStyle, Text, TextButton, TextSpan};
+pub use aimer_text::{RichText, SelectionArea, SpanStyle, Text, TextButton, TextSpan, trigger_gc};
+/// The framework's allocators, and what they count: `memory::report()` says what text holds now.
+pub use aimer_alloc as memory;
 pub use aimer_text::{
     TextAccessibilityCaret, TextAccessibilityCluster, TextAccessibilityLine,
     TextAccessibilitySelectionRect, TextAccessibilitySnapshot,

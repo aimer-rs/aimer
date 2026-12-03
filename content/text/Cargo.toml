@@ -13,6 +13,7 @@ apple-core-text = [
     "aimer_canvas/apple-core-text",
 ]
 [dependencies]
+aimer_alloc.workspace = true
 aimer_time.workspace = true
 aimer_accessibility.workspace = true
 aimer_canvas.workspace = true

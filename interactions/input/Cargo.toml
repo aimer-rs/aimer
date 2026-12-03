@@ -12,6 +12,7 @@ ime_trace = []
 
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_time.workspace = true
 aimer_tls.workspace = true
 aimer_widget.workspace = true

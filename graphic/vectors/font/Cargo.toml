@@ -25,6 +25,7 @@ bundled-fonts = []
 test-counters = []
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_time.workspace = true
 aimer_tls.workspace = true
 aimer_cupid_svg.workspace = true
