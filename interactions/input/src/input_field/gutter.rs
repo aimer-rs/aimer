@@ -1,5 +1,6 @@
 //! The line numbers beside a text area, and the band behind the line the caret is on.
 
+use std::ops::RangeInclusive;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -124,12 +125,22 @@ impl Default for LineNumbers {
 pub struct GutterMarker {
     pub(crate) scene: Arc<SvgScene>,
     pub(crate) on_press: Rc<dyn Fn()>,
+    pub(crate) hover_lines: Option<RangeInclusive<usize>>,
 }
 
 impl GutterMarker {
     /// A marker drawn as `scene`, which calls `on_press` when pressed.
     pub fn new(scene: Arc<SvgScene>, on_press: impl Fn() + 'static) -> Self {
-        Self { scene, on_press: Rc::new(on_press) }
+        Self { scene, on_press: Rc::new(on_press), hover_lines: None }
+    }
+
+    /// Shows the marker only while the pointer is hovering over any line in `lines` (inclusive,
+    /// counted from zero), whether over the margin or the text.
+    #[inline]
+    #[must_use]
+    pub fn show_on_hover(mut self, lines: RangeInclusive<usize>) -> Self {
+        self.hover_lines = Some(lines);
+        self
     }
 }
 

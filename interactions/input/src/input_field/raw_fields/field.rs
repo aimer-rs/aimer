@@ -551,6 +551,8 @@ pub(super) struct RetainedFieldPaintState {
     pub(super) window: Option<((usize, usize), u64)>,
     /// Which button of a label after a line the pointer is on, if one: it is drawn in another color.
     pub(super) label_hover: Option<usize>,
+    /// Which line the pointer is vertically over when hover-only gutter markers are present.
+    pub(super) marker_hover_line: Option<usize>,
     /// Which set of lines under the text there is: zero for none.
     pub(super) underlines: u64,
 }
@@ -712,6 +714,11 @@ pub(crate) struct RawTextField {
     /// Where each icon was drawn the last time, in logical pixels from the field's outer origin, and
     /// what pressing it does: what a press is judged by.
     pub marker_hits: RefCell<Vec<MarkerHit>>,
+    /// Vertical bands `(line, top, bottom)` in logical pixels from the field's outer origin for the
+    /// rows painted in the margin, used to resolve which line the pointer is hovering.
+    pub gutter_line_bands: RefCell<Vec<(usize, f32, f32)>>,
+    /// Whether any visible gutter marker opted into hover-only visibility during the last paint.
+    pub has_hover_markers: Cell<bool>,
     /// Whether the press that has not been let go yet was on an icon, which keeps the release from the
     /// field.
     pub marker_pressed: Cell<bool>,
@@ -1078,6 +1085,8 @@ impl RawTextField {
             inlay_memo: RefCell::new(None),
             label_hits: RefCell::new(Vec::new()),
             marker_hits: RefCell::new(Vec::new()),
+            gutter_line_bands: RefCell::new(Vec::new()),
+            has_hover_markers: Cell::new(false),
             marker_pressed: Cell::new(false),
             popup_pressed: Cell::new(false),
             current_line: config.current_line,

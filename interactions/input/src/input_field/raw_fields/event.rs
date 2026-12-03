@@ -529,9 +529,12 @@ impl EventElement for RawTextField {
                     // A button of a label after a line is pointed at: it is a link and not an icon.
                     let over_a_label = over_a_button && self.label_at(*pos);
                     let label_before = self.hovered_label();
+                    let gutter_line_before = self.has_hover_markers.get().then(|| self.hovered_gutter_line());
                     self.pointer_pos.set(is_inside.then_some(*pos));
-                    if self.hovered_label() != label_before {
-                        // The button that the pointer is on is drawn in another color: it is drawn again.
+                    if self.hovered_label() != label_before
+                        || gutter_line_before.is_some_and(|before| self.hovered_gutter_line() != before)
+                    {
+                        // A label button or hover-only gutter marker changed visibility/highlight: redraw.
                         aimer_events::window::request_animation_frame();
                     }
                     if over_a_button {
@@ -628,8 +631,9 @@ impl EventElement for RawTextField {
                 ElementEvent::PointerExited(_, _) => {
                     self.hover_pos.set(None);
                     let was_on_label = self.hovered_label().is_some();
+                    let was_on_gutter_line = self.has_hover_markers.get() && self.hovered_gutter_line().is_some();
                     self.pointer_pos.set(None);
-                    if was_on_label {
+                    if was_on_label || was_on_gutter_line {
                         aimer_events::window::request_animation_frame();
                     }
                     if self.command_click_wanted() {
