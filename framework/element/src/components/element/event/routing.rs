@@ -1165,6 +1165,11 @@ fn broadcast_indexed_target(
 /// one consumes it; elements without focus ignore it. Unlike
 /// [`broadcast_event`], delivery stops at the first consumer, so a focused field
 /// nested inside another field never sees the same text twice.
+///
+/// [`ElementEvent::FocusGained`] does not go into a focus target that was not
+/// given focus, nor anything inside one: it is told to whoever was, and a field
+/// embedded in another would otherwise take the news, and the text typed after
+/// it, in place of the field around it.
 pub fn dispatch_focused_event(root: &dyn Element, event: &ElementEvent) -> EventResult {
     let mut dispatcher = EventDispatcher::new();
     dispatcher.synchronize_paths(root);
@@ -1195,6 +1200,14 @@ fn dispatch_focused_indexed_target(
     let Some(entry) = tree.get(target) else {
         return EventResult::ignored();
     };
+    // The owner's node reads as focused by the time it is told, and so does an element that shares it.
+    if matches!(event, ElementEvent::FocusGained)
+        && resolve_element_path(root, entry.element_id(), path_indices, path_links)
+            .and_then(|element| element.focus_node())
+            .is_some_and(|node| !node.has_focus())
+    {
+        return EventResult::ignored();
+    }
     for child in entry.children().iter().rev().copied() {
         let result = dispatch_focused_indexed_target(
             root,

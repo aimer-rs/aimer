@@ -5,10 +5,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use aimer_attribute::{ResolvedSize, Vec2d};
+use aimer_events::element::ElementEvent;
 use aimer_widget::base::BuildContext;
-use aimer_widget::{AnyElement, Drawable, Element, EventElement, FocusNode, LayoutElement, Rebuildable, VisitorElement, Widget};
+use aimer_widget::{AnyElement, Drawable, Element, EventDispatcher, EventElement, FocusNode, LayoutElement, RawFocusable, Rebuildable, VisitorElement, Widget};
 
-use super::test_support::{dummy_build_context, field_config};
+use super::test_support::{commit, dummy_build_context, field_config};
 use super::{RawTextField, RawTextFieldHost};
 use crate::input_field::caret::CaretBlink;
 use crate::input_field::embed::{TextEmbed, TextEmbedder};
@@ -572,8 +573,19 @@ fn a_press_the_embedded_widget_does_not_consume_still_does_not_reach_the_text() 
 /// Presses and releases at `y` over the embedded widget placed at key 7, as a
 /// click does, and returns the cursor offset afterwards.
 fn click_embed(host: RawTextFieldHost, context: &BuildContext<'static>, y_fraction: f32, release_x_shift: f32) -> (usize, usize) {
+    click_embed_with(host, context, y_fraction, release_x_shift, aimer_events::pointer::PointerButton::Primary)
+}
+
+/// [`click_embed`] with the button `button`.
+fn click_embed_with(
+    host: RawTextFieldHost,
+    context: &BuildContext<'static>,
+    y_fraction: f32,
+    release_x_shift: f32,
+    button: aimer_events::pointer::PointerButton,
+) -> (usize, usize) {
     use aimer_events::element::ElementEvent;
-    use aimer_events::pointer::{PointerButton, PointerInfo};
+    use aimer_events::pointer::PointerInfo;
 
     let embeds = Rc::clone(&host.field.embeds);
     let controller = host.field.controller.clone();
@@ -584,8 +596,8 @@ fn click_embed(host: RawTextFieldHost, context: &BuildContext<'static>, y_fracti
     let down = Vec2d { x: offset.x + size.width / 2.0, y: offset.y + size.height * y_fraction };
     let up = Vec2d { x: down.x + release_x_shift, y: down.y };
 
-    let _ = aimer_widget::dispatch_event(root.as_ref(), down, &ElementEvent::PointerDown(PointerInfo::mouse(down, PointerButton::Primary)));
-    let _ = aimer_widget::dispatch_event(root.as_ref(), up, &ElementEvent::PointerUp(PointerInfo::mouse(up, PointerButton::Primary)));
+    let _ = aimer_widget::dispatch_event(root.as_ref(), down, &ElementEvent::PointerDown(PointerInfo::mouse(down, button)));
+    let _ = aimer_widget::dispatch_event(root.as_ref(), up, &ElementEvent::PointerUp(PointerInfo::mouse(up, button)));
     root.sync_paint_state(context);
     (controller.selection_graphemes().1, embeds.len())
 }
@@ -718,6 +730,65 @@ fn a_tap_the_embedded_widget_handles_does_not_enter_its_source() {
 
     assert_eq!(cursor, TEXT.chars().count(), "the cursor stayed where it was");
     assert_eq!(embeds, 1, "and the widget is still there");
+}
+
+/// A secondary click asks for a menu and a middle click for something of its own: neither asks to edit what the widget
+/// shows, and moving the cursor there would scroll the text to the start of the block.
+#[test]
+fn only_a_primary_click_enters_the_source_of_an_embed() {
+    use aimer_events::pointer::PointerButton;
+
+    for button in [PointerButton::Secondary, PointerButton::Middle] {
+        let (host, context) = host(Some(clickable_embedder(false)), TextEditingController::with_text(TEXT));
+        let context = unbounded(context);
+
+        let (cursor, embeds) = click_embed_with(host, &context, 0.5, 0.0, button);
+
+        assert_eq!(cursor, TEXT.chars().count(), "{button:?}: the cursor stayed where it was");
+        assert_eq!(embeds, 1, "{button:?}: and the widget is still there");
+    }
+}
+
+/// Presses `pressed` on the embed `down` of the way down it, then releases the primary button `up` of the way down it,
+/// `drift` to the side, and returns where the cursor is.
+fn release_after(pressed: aimer_events::pointer::PointerButton, down: f32, up: f32, drift: f32) -> usize {
+    use aimer_events::element::ElementEvent;
+    use aimer_events::pointer::{PointerButton, PointerInfo};
+
+    let (host, context) = host(Some(clickable_embedder(false)), TextEditingController::with_text(TEXT));
+    let context = unbounded(context);
+    let embeds = Rc::clone(&host.field.embeds);
+    let controller = host.field.controller.clone();
+    let root = host.boxed();
+    root.sync_paint_state(&context);
+    root.update(&context);
+    let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
+    let at = |fraction: f32, shift: f32| Vec2d { x: offset.x + size.width / 2.0 + shift, y: offset.y + size.height * fraction };
+    let (down, up) = (at(down, 0.0), at(up, drift));
+
+    let _ = aimer_widget::dispatch_event(root.as_ref(), down, &ElementEvent::PointerDown(PointerInfo::mouse(down, pressed)));
+    let _ = aimer_widget::dispatch_event(root.as_ref(), up, &ElementEvent::PointerUp(PointerInfo::mouse(up, PointerButton::Primary)));
+    controller.selection_graphemes().1
+}
+
+/// A menu that a right press opens takes the release of it, and the press of the click that closes it: the field is
+/// left with the first press and the last release, which are not a click on anything.
+#[test]
+fn a_release_whose_own_press_went_to_a_menu_does_not_enter_an_embed() {
+    use aimer_events::pointer::PointerButton;
+
+    let untouched = TEXT.chars().count();
+    assert_eq!(release_after(PointerButton::Secondary, 0.5, 0.5, 0.0), untouched, "after a right press, in the same place");
+    assert_eq!(release_after(PointerButton::Secondary, 0.2, 0.8, 0.0), untouched, "after a right press, elsewhere");
+    // A finger that rests opens the menu too, and the tap that closes it is somewhere else.
+    assert_eq!(release_after(PointerButton::Primary, 0.2, 0.8, 0.0), untouched, "after a press that was held for a menu");
+}
+
+#[test]
+fn a_click_that_drifts_a_little_still_enters_an_embed() {
+    use aimer_events::pointer::PointerButton;
+
+    assert_ne!(release_after(PointerButton::Primary, 0.5, 0.5, 3.0), TEXT.chars().count());
 }
 
 #[test]
@@ -1082,4 +1153,256 @@ fn embed_height_timing() {
     }
     let per_ask = started.elapsed() / (FRAMES * ASKS * EMBEDS) as u32;
     println!("EmbedStore::height: {per_ask:?} per ask ({EMBEDS} embeds, {} asks per frame) [{total}]", ASKS * EMBEDS);
+}
+
+/// A text field embedded in a field, wrapped in a focusable region as a mounted one is.
+#[derive(Clone)]
+struct NestedField {
+    node: FocusNode,
+    controller: TextEditingController,
+}
+
+impl Widget for NestedField {
+    fn to_element(self, _ctx: &BuildContext) -> AnyElement {
+        let mut config = field_config(self.controller);
+        config.auto_focus = false;
+        let field = RawTextField::new(config, CaretBlink::new(), self.node.clone());
+        RawFocusable::new(self.node, RawTextFieldHost::new(field, caret_stub()).boxed()).boxed()
+    }
+}
+
+/// A field with another embedded in it, pressed through one dispatcher as an application presses them.
+struct Nesting {
+    root: AnyElement,
+    context: BuildContext<'static>,
+    dispatcher: EventDispatcher,
+    outer: FocusNode,
+    inner: FocusNode,
+    outer_text: TextEditingController,
+    inner_text: TextEditingController,
+    /// A point on the text of the outer field, and one on the embedded field.
+    on_outer: Vec2d,
+    on_inner: Vec2d,
+}
+
+impl Nesting {
+    fn new() -> Self {
+        let (outer, inner) = (FocusNode::new(), FocusNode::new());
+        let (outer_text, inner_text) = (TextEditingController::with_text(TEXT), TextEditingController::with_text("inside"));
+        let nested = NestedField { node: inner.clone(), controller: inner_text.clone() };
+        let mut config = field_config(outer_text.clone());
+        config.auto_focus = false;
+        config.embedder = Some(TextEmbedder::new(move |_, _| {
+            let nested = nested.clone();
+            vec![TextEmbed::new(BLOCK, 7, move || nested.clone())]
+        }));
+        let field = RawTextField::new(config, CaretBlink::new(), outer.clone());
+        let embeds = Rc::clone(&field.embeds);
+        let root = RawFocusable::new(outer.clone(), RawTextFieldHost::new(field, caret_stub()).boxed()).boxed();
+        let context = unbounded(dummy_build_context(400.0, 600.0));
+        root.sync_paint_state(&context);
+        root.update(&context);
+        let (offset, size) = embeds.placement_of(7).expect("the embed is placed");
+        Self {
+            root,
+            context,
+            dispatcher: EventDispatcher::new(),
+            outer,
+            inner,
+            outer_text,
+            inner_text,
+            on_outer: Vec2d { x: 4.0, y: 4.0 },
+            on_inner: Vec2d { x: offset.x + 4.0, y: offset.y + size.height / 2.0 },
+        }
+    }
+
+    fn click(&mut self, at: Vec2d) {
+        use aimer_events::pointer::{PointerButton, PointerInfo};
+
+        for event in [
+            ElementEvent::PointerDown(PointerInfo::mouse(at, PointerButton::Primary)),
+            ElementEvent::PointerUp(PointerInfo::mouse(at, PointerButton::Primary)),
+        ] {
+            let _ = self.dispatcher.dispatch(self.root.as_ref(), at, &event);
+            self.root.sync_paint_state(&self.context);
+            self.root.update(&self.context);
+        }
+    }
+
+    /// Which of the two has the keyboard.
+    fn focused(&self) -> (bool, bool) {
+        (self.outer.has_focus(), self.inner.has_focus())
+    }
+
+    /// Types, and says which of the two took what was typed.
+    fn typed(&mut self) -> (bool, bool) {
+        let before = (self.outer_text.text(), self.inner_text.text());
+        let _ = self.dispatcher.dispatch(self.root.as_ref(), Vec2d::default(), &commit("z"));
+        self.root.sync_paint_state(&self.context);
+        self.root.update(&self.context);
+        (self.outer_text.text() != before.0, self.inner_text.text() != before.1)
+    }
+}
+
+#[test]
+fn a_press_on_the_text_gives_the_field_the_keyboard_and_not_the_field_embedded_in_it() {
+    let mut nesting = Nesting::new();
+
+    nesting.click(nesting.on_outer);
+
+    assert_eq!(nesting.focused(), (true, false));
+    assert_eq!(nesting.typed(), (true, false));
+}
+
+#[test]
+fn the_keyboard_moves_to_an_embedded_field_that_is_pressed_and_back() {
+    let mut nesting = Nesting::new();
+    nesting.click(nesting.on_outer);
+
+    nesting.click(nesting.on_inner);
+    assert_eq!(nesting.focused(), (false, true), "the embedded field is pressed");
+    assert_eq!(nesting.typed(), (false, true));
+
+    // Whatever has the dispatcher look at who may be focused again, such as a rebuild or a request elsewhere.
+    FocusNode::new().request_focus();
+    let _ = nesting.dispatcher.dispatch(nesting.root.as_ref(), Vec2d::default(), &ElementEvent::Cancel);
+    assert_eq!(nesting.focused(), (false, true), "it keeps the keyboard");
+    assert_eq!(nesting.typed(), (false, true));
+
+    nesting.click(nesting.on_outer);
+    assert_eq!(nesting.focused(), (true, false), "the text is pressed again");
+    assert_eq!(nesting.typed(), (true, false), "and is what is typed into");
+}
+
+/// What a widget was last told it can be seen of, in its own space, as `(x, y, width, height)`.
+type Seen = Rc<Cell<Option<(f32, f32, f32, f32)>>>;
+
+/// An embedded widget far taller than any field, which notes what it is told is seen of it. A text field in an embed
+/// lays out only the lines that are seen, so one that is told nothing never draws those past the first screens.
+#[derive(Clone)]
+struct Tall(Seen);
+
+struct TallElement(Seen);
+
+impl Widget for Tall {
+    fn to_element(self, _ctx: &BuildContext) -> AnyElement {
+        TallElement(self.0).boxed()
+    }
+}
+
+impl Drawable for TallElement {
+    fn update(&self, ctx: &BuildContext) {
+        self.0.set(ctx.visible_rect());
+    }
+}
+
+impl VisitorElement for TallElement {}
+
+impl Element for TallElement {
+    fn name(&self) -> &'static str {
+        "TallEmbed"
+    }
+}
+
+impl EventElement for TallElement {}
+
+impl Rebuildable for TallElement {}
+
+impl LayoutElement for TallElement {
+    fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
+        self.computed_size(ctx)
+    }
+
+    fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
+        ResolvedSize { width: ctx.box_constraint.max_width, height: 2000.0 * ctx.scale }
+    }
+}
+
+/// A field with a [`Tall`] widget in place of its fenced block, and the cursor at its start.
+fn tall_host(expand: crate::input_field::raw_fields::ExpandDirection) -> (RawTextFieldHost, Seen) {
+    let seen: Seen = Rc::default();
+    let tall = Tall(Rc::clone(&seen));
+    let controller = TextEditingController::with_text(TEXT);
+    controller.select(0, 0);
+    let mut config = field_config(controller);
+    config.embedder = Some(TextEmbedder::new(move |_, _| {
+        let tall = tall.clone();
+        vec![TextEmbed::new(BLOCK, 7, move || tall.clone())]
+    }));
+    config.expand = expand;
+    let field = RawTextField::new(config, CaretBlink::new(), FocusNode::new());
+    (RawTextFieldHost::new(field, caret_stub()), seen)
+}
+
+/// What the widget should be told when the box `(x, y, width, height)` of the field is seen.
+fn in_the_widget(host: &RawTextFieldHost, (x, y, width, height): (f32, f32, f32, f32)) -> (f32, f32, f32, f32) {
+    let (offset, _) = host.field.embeds.placement_of(7).expect("the embedded widget exists");
+    (x - offset.x, y - offset.y, width, height)
+}
+
+#[test]
+fn an_embed_in_a_field_that_scrolls_itself_is_told_what_part_of_it_is_seen() {
+    let (host, seen) = tall_host(crate::input_field::raw_fields::ExpandDirection::Vertical);
+    let context = dummy_build_context(400.0, 600.0);
+
+    for scroll in [0.0, 500.0] {
+        host.field.scroll_y.set(scroll);
+        assert!(host.sync_paint_state(&context));
+        host.update(&context);
+
+        let text_box = host.field.embeds.clip_of(7).expect("the embedded widget exists");
+        let told = seen.get().expect("the field is all that says what is seen of its widgets");
+        assert_eq!(told, in_the_widget(&host, text_box), "scrolled by {scroll}");
+        assert!(told.3 <= 600.0, "no more than the field shows: {told:?}");
+    }
+    assert!(seen.get().is_some_and(|told| told.1 > 400.0), "the part scrolled past is not seen: {:?}", seen.get());
+}
+
+#[test]
+fn an_embed_is_told_the_part_that_both_the_field_and_what_scrolls_it_show() {
+    let (host, seen) = tall_host(Default::default());
+    let mut context = unbounded(dummy_build_context(400.0, 600.0));
+    context.set_visible_rect(Some((0.0, 300.0, 400.0, 200.0)));
+
+    assert!(host.sync_paint_state(&context));
+    host.update(&context);
+
+    let (x, _, width, _) = host.field.embeds.clip_of(7).expect("the embedded widget exists");
+    assert_eq!(seen.get(), Some(in_the_widget(&host, (x, 300.0, width, 200.0))));
+}
+
+/// A caret on the lines a widget is shown in place of is on text that is not drawn. Drawn there it would stand beside
+/// the widget, as tall as it.
+#[test]
+fn no_caret_is_drawn_on_the_lines_an_embed_is_shown_in_place_of() {
+    // With and without the line break that ends the last of the lines: the place after it is the start of the line below.
+    for block in [BLOCK, BLOCK.start..BLOCK.end + 1] {
+        // Short enough that the line below it is on the field too, and shown wherever the cursor is.
+        let mut config = field_config(TextEditingController::with_text(TEXT));
+        let covered = block.clone();
+        config.embedder = Some(TextEmbedder::new(move |_, _| {
+            let probe = Probe::new(60.0, Rc::default());
+            vec![TextEmbed::new(covered.clone(), 7, move || probe.clone())]
+        }));
+        let field = RawTextField::new(config, CaretBlink::new(), FocusNode::new());
+        let _ = field.on_event(&aimer_events::element::ElementEvent::FocusGained);
+        let host = RawTextFieldHost::new(field, caret_stub());
+        let context = unbounded(dummy_build_context(400.0, 600.0));
+        let drawn_at = |offset: usize| {
+            host.field.cursor.set_offset(offset);
+            host.update(&context);
+            let _ = host.sync_paint_state(&context);
+            host.field.caret_context().is_available()
+        };
+
+        assert!(drawn_at(2), "on the line above {block:?}");
+        for (offset, what) in [(BLOCK.start, "at the start"), (BLOCK.start + 5, "inside")] {
+            assert!(!drawn_at(offset), "{what} of the embedded lines {block:?}");
+        }
+        // Where the widget stands in for the line break too, a place just before it is taken for the one after it.
+        if block == BLOCK {
+            assert!(!drawn_at(BLOCK.end), "at the end of the last line of the embedded lines");
+        }
+        assert!(drawn_at(BLOCK.end + 1), "on the line below {block:?}");
+    }
 }

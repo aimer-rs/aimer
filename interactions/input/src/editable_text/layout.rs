@@ -305,6 +305,20 @@ impl EditableGeometry {
         })
     }
 
+    /// Whether the byte `offset` of the text is on the lines an embedded widget is shown in place of, which are not
+    /// drawn: from the start of its range to the end of its last line, and not the start of the line after.
+    pub(crate) fn is_hidden_by_embed(&self, offset: usize) -> bool {
+        let byte_base = self.window.as_ref().map_or(0, |window| window.byte_base);
+        let Some(local) = offset.checked_sub(byte_base) else {
+            return false;
+        };
+        self.embeds.iter().any(|embed| {
+            let range = &embed.range;
+            range.start <= local
+                && (local < range.end || (local == range.end && !self.display[..range.end].ends_with('\n')))
+        })
+    }
+
     /// Records the room that was left for inlays.
     #[inline]
     pub(crate) fn with_inlays(mut self, inlays: Rc<[Placed]>, scale: f32) -> Self {

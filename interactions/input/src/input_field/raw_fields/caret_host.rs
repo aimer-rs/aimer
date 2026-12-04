@@ -402,6 +402,9 @@ impl VisitorElement for RawTextFieldHost {
 
     fn focus_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(&self.field);
+        // What can be pressed into focus has to be offered as well: an owner that is not among the
+        // candidates is dropped the next time focus is looked at, and its keys go nowhere.
+        self.field.embeds.visit(visitor);
     }
 
     fn hit_test_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
@@ -471,7 +474,7 @@ impl EventElement for RawTextFieldHost {
                 return EventResult::consumed();
             }
             ElementEvent::PointerDown(info) if self.field.embed_at(info.pos) => {
-                self.field.embeds.set_pressed(true);
+                self.field.embeds.set_pressed(Some(EmbedPress::of(info)));
                 return EventResult::consumed();
             }
             // A press anywhere else is a new gesture. A widget that handles its own tap, a button, consumes
@@ -479,15 +482,15 @@ impl EventElement for RawTextFieldHost {
             // note would take the release of this press, and the field, which never saw it, would believe
             // the button still down and extend a selection wherever the pointer went next.
             ElementEvent::PointerDown(_) => {
-                self.field.embeds.set_pressed(false);
+                self.field.embeds.set_pressed(None);
             }
             // Only a release that ends a press made on an embedded widget is the
             // host's. Any other release, even one that happens to land over an
             // embed, ends a press the text field took, and must reach it: a field
             // that never sees its release believes the button is still down and
             // extends a selection wherever the pointer goes next.
-            ElementEvent::PointerUp(info) if self.field.embeds.take_pressed() => {
-                if self.field.embed_at(info.pos) {
+            ElementEvent::PointerUp(info) if let Some(press) = self.field.embeds.take_pressed() => {
+                if press.is_edit_click(info) && self.field.embed_at(info.pos) {
                     self.field.edit_embed_at(info.pos);
                 }
                 return EventResult::consumed();

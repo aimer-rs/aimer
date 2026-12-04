@@ -1782,6 +1782,11 @@ fn caret_band_for(
     line_y: f32,
     line_height: f32,
 ) -> (f32, f32) {
+    // A caret on text that a widget is shown in place of has no band, so it is not drawn: it would stand beside the
+    // widget, which is no place in what can be seen.
+    if geometry.is_hidden_by_embed(caret_offset) {
+        return (line_y, 0.0);
+    }
     let box_height = line_box_height(caret_height, line_height);
     if geometry.caret_is_on_inline_box(caret_offset) && box_height > line_height {
         caret_band(line_y + box_height - line_height, line_height)

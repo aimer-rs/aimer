@@ -42,6 +42,22 @@ pub(super) fn chosen_for(index: usize, before: usize, verbs: &[FieldAction]) -> 
         .unwrap_or(FieldAction::Dismiss)
 }
 
+impl MenuShared {
+    /// Notes that the row `index` of the open menu was chosen. A verb of the field's own is run by its next frame. A
+    /// row of the app's closes the menu here: what it does may take the field away, and with it that frame.
+    fn choose(&self, index: usize) {
+        let verb = chosen_for(index, self.extra_counts.get().0, &self.actions.borrow());
+        self.chosen.set(Some(verb));
+        if verb == FieldAction::Dismiss {
+            // Not borrowed while the menu is dismissed.
+            let handle = self.handle.borrow_mut().take();
+            if let Some(handle) = handle {
+                handle.dismiss();
+            }
+        }
+    }
+}
+
 impl RawTextField {
     /// Asks for a context menu, to be raised by the next frame.
     ///
@@ -134,8 +150,7 @@ impl RawTextField {
             // The verb decides: everything but `Select All` finishes the job.
             .dismiss_on_select(false)
             .on_select(move |index| {
-                let verb = chosen_for(index, on_chosen.extra_counts.get().0, &on_chosen.actions.borrow());
-                on_chosen.chosen.set(Some(verb));
+                on_chosen.choose(index);
                 // The verb is applied by the field's next frame, which the menu's own row does not ask for.
                 aimer_events::window::request_animation_frame();
             })
@@ -417,6 +432,19 @@ mod tests {
         assert_eq!(super::chosen_for(2, 1, &verbs), FieldAction::SelectAll);
         assert_eq!(super::chosen_for(3, 1, &verbs), FieldAction::Dismiss, "the row after the verbs");
         assert_eq!(super::chosen_for(9, 1, &verbs), FieldAction::Dismiss, "a row that is not there is nothing to run");
+    }
+
+    #[test]
+    fn a_row_of_the_apps_closes_the_menu_without_waiting_for_a_frame_the_field_may_never_have() {
+        let (field, _) = field_with_extras("hello world", &[], &["Collapse"]);
+        field.request_menu(MenuOrigin::Hold);
+        field.raise_pending_menu();
+
+        field.menu_shared().choose(0);
+        assert!(field.menu_is_open(), "a verb of the field's is run by its next frame, which closes the menu if it should");
+        field.menu_shared().choose(verbs(&field).len());
+
+        assert!(!field.menu_is_open(), "what the row does may take the field away: nothing else would close the menu");
     }
 
     /// A field made again with the same controller, as a pane that is built again does, and given what the one before had.
