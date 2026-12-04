@@ -1,3 +1,5 @@
+use aimer_events::pointer::{PointerButton, PointerInfo};
+
 use super::*;
 
 /// Where an embedded widget is drawn, in physical pixels relative to the field's
@@ -10,6 +12,24 @@ struct EmbedPlacement {
     /// which is not the whole field (the margin of line numbers is beside it) and which a widget
     /// scrolled sideways or half out of the top would otherwise spill over.
     clip: (f32, f32, f32, f32),
+}
+
+impl EmbedPlacement {
+    /// The part of the field the widget can be seen in, in the field's space: what is within both the box of the text,
+    /// which is all the field draws the widget in, and `visible`, what is seen of the field itself.
+    fn seen(&self, visible: Option<(f32, f32, f32, f32)>) -> Option<(f32, f32, f32, f32)> {
+        let (clip_x, clip_y, clip_width, clip_height) = self.clip;
+        if clip_width <= 0.0 || clip_height <= 0.0 {
+            return visible;
+        }
+        let Some((x, y, width, height)) = visible else {
+            return Some(self.clip);
+        };
+        let (left, top) = (x.max(clip_x), y.max(clip_y));
+        let right = (x + width).min(clip_x + clip_width);
+        let bottom = (y + height).min(clip_y + clip_height);
+        Some((left, top, (right - left).max(0.0), (bottom - top).max(0.0)))
+    }
 }
 
 /// A rectangle the field published for an embed, in logical pixels relative to
@@ -102,8 +122,11 @@ impl LayoutElement for RawEmbedPlacement {
     }
 }
 
-impl Drawable for RawEmbedPlacement {
-    fn update(&self, ctx: &BuildContext) {
+impl RawEmbedPlacement {
+    /// What the widget is given to build and draw with: the size of its box, and the part of it that is seen. A widget
+    /// that draws only what is seen, such as a long text, is told nothing of that by what is above the field where the
+    /// field scrolls itself, and would draw its first screens and no more.
+    fn context_of_child<'a>(&self, ctx: &BuildContext<'a>) -> BuildContext<'a> {
         let placement = self.placement.get();
         let mut child_ctx = ctx.clone();
         child_ctx.parent_size = placement.size;
@@ -113,11 +136,18 @@ impl Drawable for RawEmbedPlacement {
             max_width: placement.size.width,
             max_height: placement.size.height,
         };
-        child_ctx.set_visible_rect(ctx.visible_rect().map(|(x, y, width, height)| {
+        child_ctx.set_visible_rect(placement.seen(ctx.visible_rect()).map(|(x, y, width, height)| {
             (x - placement.offset.x, y - placement.offset.y, width, height)
         }));
+        child_ctx
+    }
+}
+
+impl Drawable for RawEmbedPlacement {
+    fn update(&self, ctx: &BuildContext) {
+        let child_ctx = self.context_of_child(ctx);
         ctx.canvas.save();
-        ctx.canvas.translate(placement.offset);
+        ctx.canvas.translate(self.placement.get().offset);
         self.child.update(&child_ctx);
         ctx.canvas.restore();
     }
@@ -129,7 +159,9 @@ impl Drawable for RawEmbedPlacement {
     fn paint(&self, _ctx: &BuildContext) {}
 
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
-        self.child.sync_paint_geometry(ctx);
+        // The same context as it is drawn with: a widget that lays out what is seen would else lay out two things in
+        // a frame.
+        self.child.sync_paint_geometry(&self.context_of_child(ctx));
     }
 }
 
@@ -139,6 +171,32 @@ struct EmbedChild {
     child: Rc<AnyElement>,
     wrapper: Box<AnyElement>,
     placement: Rc<Cell<EmbedPlacement>>,
+}
+
+/// A press on an embedded widget. The release that comes next need not be its own: a menu that the press opens takes
+/// the release of it, and the press of the click that closes the menu, so the field sees one half of each.
+#[derive(Clone, Copy)]
+pub(crate) struct EmbedPress {
+    button: PointerButton,
+    at: Vec2d,
+}
+
+impl EmbedPress {
+    #[inline]
+    pub(crate) fn of(press: &PointerInfo) -> Self {
+        Self { button: press.button, at: press.pos }
+    }
+
+    /// Whether `release` ends this press as a click that asks to edit what the widget shows: both of the primary
+    /// button, in the same place. A secondary click is for a menu, and moving the cursor for it would scroll the text
+    /// to the start of the block.
+    pub(crate) fn is_edit_click(self, release: &PointerInfo) -> bool {
+        let tolerance = aimer_gesture::tap_tolerance(release.source);
+        self.button == PointerButton::Primary
+            && release.button == PointerButton::Primary
+            && (release.pos.x - self.at.x).abs() <= tolerance
+            && (release.pos.y - self.at.y).abs() <= tolerance
+    }
 }
 
 /// The embedded widgets of one text field, kept for as long as the field's state
@@ -159,8 +217,8 @@ pub(crate) struct EmbedStore {
     /// Heights found by measuring, by embed key and measured width (see [`Self::measured_key`]). Asked
     /// many times a frame, so its hasher is the one for keys that are digests, not the general one.
     measured: RefCell<std::collections::HashMap<u128, f32, aimer_cupid::utilities::IdBuildHasher>>,
-    /// Set while a press that landed on an embedded widget has not been released.
-    pressed: Cell<bool>,
+    /// The press that landed on an embedded widget and whose release the field has not seen.
+    pressed: Cell<Option<EmbedPress>>,
 }
 
 impl Default for EmbedStore {
@@ -169,7 +227,7 @@ impl Default for EmbedStore {
             children: std::cell::UnsafeCell::new(Vec::new()),
             published: RefCell::new(Vec::new()),
             measured: RefCell::new(std::collections::HashMap::default()),
-            pressed: Cell::new(false),
+            pressed: Cell::new(None),
         }
     }
 }
@@ -336,16 +394,16 @@ impl EmbedStore {
         Some((bounds, clip))
     }
 
-    /// Notes that a press landed on an embedded widget, or that it was let go.
+    /// Notes the press that landed on an embedded widget, or that there is none to wait for.
     #[inline]
-    pub(crate) fn set_pressed(&self, pressed: bool) {
+    pub(crate) fn set_pressed(&self, pressed: Option<EmbedPress>) {
         self.pressed.set(pressed);
     }
 
-    /// Takes the note of a press on an embedded widget: whether there was one.
+    /// Takes the note of a press on an embedded widget, if there is one.
     #[inline]
-    pub(crate) fn take_pressed(&self) -> bool {
-        self.pressed.replace(false)
+    pub(crate) fn take_pressed(&self) -> Option<EmbedPress> {
+        self.pressed.take()
     }
 
     /// Whether the point `(x, y)`, in logical pixels from the field's outer
