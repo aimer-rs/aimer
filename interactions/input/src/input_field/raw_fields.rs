@@ -43,7 +43,7 @@ use crate::input_field::caret_glide::{CaretGlide, CaretRect};
 use crate::input_field::caret_marks::CaretMarks;
 use crate::input_field::hover::TextHover;
 use crate::input_field::chrome::{Chrome, VisualFlags};
-use crate::input_field::gutter::{GutterMarkers, LineBar, LineBars, LineNumberAlign, LineNumbers, digits_of};
+use crate::input_field::gutter::{GutterMarkers, GutterRule, LineBar, LineBars, LineNumberAlign, LineNumbers, digits_of};
 use crate::input_field::embed::{EmbedHeight, TextEmbed, TextEmbedder, embedder_id};
 use crate::input_field::inlay::{self, Inlay, Inlays, Placed};
 use crate::input_field::underline::{self, Underlines};

@@ -252,6 +252,7 @@ impl RawTextField {
             debug_assert!(recorded, "the line numbers are plain text");
             self.paint_marker(canvas, number, top + number_height * 0.5, icons_left, scale, hovered_line);
         }
+        self.paint_gutter_rules(canvas, icons_left / scale);
         canvas.pop_clip();
     }
 
@@ -283,6 +284,51 @@ impl RawTextField {
         let rect = Rect::new(left / scale, center_y / scale - size * 0.5, size, size);
         canvas.draw_svg(Arc::clone(&marker.scene), rect, Arc::from(Vec::new()));
         self.marker_hits.borrow_mut().push(MarkerHit { x: rect.x, y: rect.y, size, on_press: marker.on_press });
+    }
+
+    /// Draws the rules of the column of icons, which is at `left` (logical pixels from the field's outer origin), beside each
+    /// row in view of a line that has one. It is called after the icons are drawn, and goes round those of them there are.
+    fn paint_gutter_rules(&self, canvas: &Canvas, left: f32) {
+        let Some((markers, rule_of_line)) = self.gutter_markers.as_ref().and_then(|markers| Some((markers, markers.rule_of_line.as_ref()?))) else {
+            return;
+        };
+        let x = left + (markers.size - GutterRule::WIDTH) * 0.5;
+        let hits = self.marker_hits.borrow();
+        // The line asked about last and what it said, so a line that wraps is asked once.
+        let mut asked: Option<(usize, Option<GutterRule>)> = None;
+        for &(line, top, bottom) in self.gutter_line_bands.borrow().iter() {
+            let rule = match asked {
+                Some((last, rule)) if last == line => rule,
+                _ => rule_of_line(line),
+            };
+            asked = Some((line, rule));
+            let Some(rule) = rule else {
+                continue;
+            };
+            let (red, green, blue, alpha) = rule.color.to_rgba();
+            let mut fill = |from: f32, to: f32| {
+                if to > from {
+                    canvas.fill_rect(Rect::new(x, from, GutterRule::WIDTH, to - from), [red, green, blue, alpha]);
+                }
+            };
+            // The icon that is in this row, if one is: the rows a wrapped line goes on to have none.
+            let icon = hits.iter().find(|hit| {
+                let middle = hit.y + hit.size * 0.5;
+                middle >= top && middle < bottom
+            });
+            match icon {
+                Some(icon) => {
+                    if rule.above {
+                        fill(top, icon.y);
+                    }
+                    if rule.below {
+                        fill(icon.y + icon.size, bottom);
+                    }
+                }
+                None if rule.below => fill(top, bottom),
+                None => {}
+            }
+        }
     }
 
     /// Draws the bars beside the lines that have one: a bar for each row of the line, as tall as the

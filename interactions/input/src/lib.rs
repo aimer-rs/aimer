@@ -26,7 +26,7 @@ pub mod input {
     pub use crate::input_field::caret_marks::{CaretMark, CaretMarks};
     pub use crate::input_field::hover::{HoverSpot, TextHover};
     pub use crate::input_field::context_menu::{ContextMenuExtras, ContextMenuRequest};
-    pub use crate::input_field::gutter::{GutterMarker, GutterMarkers, LineBar, LineBars, LineNumberAlign, LineNumbers};
+    pub use crate::input_field::gutter::{GutterMarker, GutterMarkers, GutterRule, LineBar, LineBars, LineNumberAlign, LineNumbers};
     pub use crate::input_field::inlay::{Inlay, Inlays};
     pub use crate::input_field::underline::{Underline, Underlines};
     pub use crate::input_field::line_labels::{FieldSpot, LineLabel, LineLabels};
