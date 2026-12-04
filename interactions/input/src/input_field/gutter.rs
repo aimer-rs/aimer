@@ -144,6 +144,56 @@ impl GutterMarker {
     }
 }
 
+/// A line down the middle of the column of [`GutterMarker`]s, beside one line of text: what joins the markers of lines that
+/// belong together, such as the steps of one story. It stops at a marker and does not cross it.
+///
+/// The line the markers start on has [`starting`](Self::starting), the line they end on has [`ending`](Self::ending), and the
+/// lines from one to the other, with a marker or without, have [`through`](Self::through). The two ends are to be given to
+/// lines that have a marker, which is what they run from and to.
+///
+/// # Examples
+///
+/// ```
+/// use aimer_input::input::{GutterMarkers, GutterRule};
+/// use aimer_widget::base::Color;
+///
+/// let red = Color::Rgba(235, 64, 64, 255);
+/// // Joins what would be the markers of the third line and of the sixth.
+/// let markers = GutterMarkers::new(10, |_line| None).rules(move |line| match line {
+///     2 => Some(GutterRule::starting(red)),
+///     3 | 4 => Some(GutterRule::through(red)),
+///     5 => Some(GutterRule::ending(red)),
+///     _ => None,
+/// });
+/// # let _ = markers;
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GutterRule {
+    pub(crate) color: Color,
+    pub(crate) above: bool,
+    pub(crate) below: bool,
+}
+
+impl GutterRule {
+    /// How wide the rule is, in logical pixels.
+    pub const WIDTH: f32 = 2.0;
+
+    /// A rule that comes from the line above and goes on to the line below.
+    pub fn through(color: impl Into<Color>) -> Self {
+        Self { color: color.into(), above: true, below: true }
+    }
+
+    /// A rule that starts under the marker of its line.
+    pub fn starting(color: impl Into<Color>) -> Self {
+        Self { color: color.into(), above: false, below: true }
+    }
+
+    /// A rule that ends over the marker of its line.
+    pub fn ending(color: impl Into<Color>) -> Self {
+        Self { color: color.into(), above: true, below: false }
+    }
+}
+
 /// The column of [`GutterMarker`]s in the margin of a text area, before the line numbers: which line
 /// has one, and how big the column is.
 ///
@@ -164,6 +214,7 @@ impl GutterMarker {
 #[derive(Clone)]
 pub struct GutterMarkers {
     pub(crate) of_line: Rc<dyn Fn(usize) -> Option<GutterMarker>>,
+    pub(crate) rule_of_line: Option<Rc<dyn Fn(usize) -> Option<GutterRule>>>,
     pub(crate) size: f32,
 }
 
@@ -171,7 +222,15 @@ impl GutterMarkers {
     /// A column of markers `size` logical pixels wide, in which `of_line` says what each line, counted
     /// from zero, has, if anything.
     pub fn new(size: u32, of_line: impl Fn(usize) -> Option<GutterMarker> + 'static) -> Self {
-        Self { of_line: Rc::new(of_line), size: size as f32 }
+        Self { of_line: Rc::new(of_line), rule_of_line: None, size: size as f32 }
+    }
+
+    /// The same column, with the [`GutterRule`] `of_line` gives each line, counted from zero. As the markers are, it is asked
+    /// only about the lines in view, each time the area is drawn.
+    #[must_use]
+    pub fn rules(mut self, of_line: impl Fn(usize) -> Option<GutterRule> + 'static) -> Self {
+        self.rule_of_line = Some(Rc::new(of_line));
+        self
     }
 }
 

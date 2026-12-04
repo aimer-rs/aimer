@@ -1460,3 +1460,116 @@ fn a_hover_marker_is_hidden_until_the_pointer_hovers_one_of_its_lines_and_clicka
     assert_eq!(svgs(&commands(&field, &ctx)).len(), 1);
     assert!(field.gutter_marker_at(on_icon).is_none());
 }
+
+mod rules {
+    use super::*;
+    use crate::input_field::gutter::GutterRule;
+    use aimer_cupid::draw_cmd::Color as DrawColor;
+    use aimer_widget::base::Color;
+
+    const RULE: Color = Color::Rgba(10, 200, 30, 255);
+
+    /// A field of `text` with a marker on each of the lines `marked`, and the rule `rule` gives each line: the rects of the rule
+    /// from the top down, and the markers' boxes as (x, y, size) from the top down.
+    fn drawn(
+        text: &str,
+        wrap: bool,
+        marked: &'static [usize],
+        rule: impl Fn(usize) -> Option<GutterRule> + 'static,
+    ) -> (Vec<Rect>, Vec<(f32, f32, f32)>) {
+        let mut config = field_config(TextEditingController::with_text(text));
+        config.line_numbers = Some(LineNumbers::new());
+        config.max_lines = Some(20);
+        config.wrap = wrap;
+        config.gutter_markers = Some(
+            GutterMarkers::new(16, move |line| marked.contains(&line).then(|| GutterMarker::new(scene(), || {}))).rules(rule),
+        );
+        let field = RawTextField::new(config, CaretBlink::new(), FocusNode::new());
+        let ctx = dummy_build_context(400.0, 600.0);
+        field.update(&ctx);
+
+        let (r, g, b, a) = RULE.to_rgba();
+        let mut rects: Vec<Rect> = commands(&field, &ctx)
+            .iter()
+            .filter_map(|command| match command {
+                DrawCommand::FillRect { rect, color, .. } if *color == DrawColor::rgba8(r, g, b, a) => Some(*rect),
+                _ => None,
+            })
+            .collect();
+        rects.sort_by(|a, b| a.y.total_cmp(&b.y));
+        let mut markers: Vec<(f32, f32, f32)> = field.marker_hits.borrow().iter().map(|hit| (hit.x, hit.y, hit.size)).collect();
+        markers.sort_by(|a, b| a.1.total_cmp(&b.1));
+        (rects, markers)
+    }
+
+    fn close(left: f32, right: f32) -> bool {
+        (left - right).abs() < 0.6
+    }
+
+    /// Whether the rects run from `top` to `bottom` with no break and nothing outside.
+    fn joins(rects: &[Rect], top: f32, bottom: f32) -> bool {
+        let Some((first, last)) = rects.first().zip(rects.last()) else {
+            return false;
+        };
+        close(first.y, top)
+            && close(last.y + last.height, bottom)
+            && rects.windows(2).all(|pair| close(pair[0].y + pair[0].height, pair[1].y))
+    }
+
+    fn from_one_to_three(line: usize) -> Option<GutterRule> {
+        match line {
+            1 => Some(GutterRule::starting(RULE)),
+            2 => Some(GutterRule::through(RULE)),
+            3 => Some(GutterRule::ending(RULE)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_rule_joins_one_marker_to_the_next_down_the_middle_of_their_column() {
+        let (rects, markers) = drawn("a\nb\nc\nd\ne", false, &[1, 3], from_one_to_three);
+        let [from, to] = markers[..] else { panic!("two markers: {markers:?}") };
+        assert!(joins(&rects, from.1 + from.2, to.1), "from under the first to over the last: {rects:?} {markers:?}");
+        for rect in &rects {
+            assert!(close(rect.width, GutterRule::WIDTH), "{rect:?}");
+            assert!(close(rect.x + rect.width * 0.5, from.0 + from.2 * 0.5), "centred on the markers: {rect:?} {markers:?}");
+        }
+    }
+
+    #[test]
+    fn a_rule_that_goes_through_a_marker_stops_at_it_and_goes_on_under_it() {
+        // A line between the markers: on rows next to each other markers as tall as these touch, and there is no room.
+        let (rects, markers) = drawn("a\nb\nc\nd\ne\nf\ng", false, &[1, 3, 5], |line| match line {
+            1 => Some(GutterRule::starting(RULE)),
+            2..=4 => Some(GutterRule::through(RULE)),
+            5 => Some(GutterRule::ending(RULE)),
+            _ => None,
+        });
+        let [from, middle, to] = markers[..] else { panic!("three markers: {markers:?}") };
+        let (above, below): (Vec<Rect>, Vec<Rect>) = rects.iter().partition(|rect| rect.y < middle.1);
+        assert!(joins(&above, from.1 + from.2, middle.1), "{above:?} {markers:?}");
+        assert!(joins(&below, middle.1 + middle.2, to.1), "{below:?} {markers:?}");
+    }
+
+    #[test]
+    fn the_rows_a_wrapped_line_goes_on_to_have_the_rule_only_where_it_goes_on_below() {
+        let long = "word ".repeat(40);
+        let text = format!("{long}\nx\n{long}\nafter");
+        let (rects, markers) = drawn(&text, true, &[0, 2], |line| match line {
+            0 => Some(GutterRule::starting(RULE)),
+            1 => Some(GutterRule::through(RULE)),
+            2 => Some(GutterRule::ending(RULE)),
+            _ => None,
+        });
+        let [from, to] = markers[..] else { panic!("two markers: {markers:?}") };
+        assert!(to.1 - from.1 > from.2 * 3.0, "the first line wraps: {markers:?}");
+        assert!(joins(&rects, from.1 + from.2, to.1), "nothing under the last marker: {rects:?} {markers:?}");
+    }
+
+    #[test]
+    fn markers_with_no_rules_have_no_rule() {
+        let (rects, markers) = drawn("a\nb\nc", false, &[0, 2], |_| None);
+        assert_eq!(markers.len(), 2);
+        assert!(rects.is_empty(), "{rects:?}");
+    }
+}
