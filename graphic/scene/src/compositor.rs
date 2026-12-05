@@ -821,11 +821,11 @@ impl CompositorScene {
         };
 
         let mut changes = Vec::new();
-        let mut previous_by_id = std::collections::HashMap::with_capacity(previous.nodes.len());
+        let mut previous_by_id = aimer_alloc::HashMap::with_capacity(previous.nodes.len());
         for node in &previous.nodes {
             previous_by_id.insert(node.id, node);
         }
-        let mut current_ids = std::collections::HashSet::with_capacity(self.nodes.len());
+        let mut current_ids = aimer_alloc::HashSet::with_capacity(self.nodes.len());
 
         for node in &self.nodes {
             current_ids.insert(node.id);
@@ -1199,7 +1199,7 @@ impl SceneRecorder {
             owners[command_index] = open.last().copied();
         }
 
-        let mut surface_by_command = std::collections::HashMap::new();
+        let mut surface_by_command = aimer_alloc::HashMap::new();
         for item in &items {
             if let SceneItem::Surface(surface) = item {
                 // The retained-layer id is unique within a normal frame. The
@@ -1421,7 +1421,7 @@ fn contiguous_ranges(indices: &mut [usize]) -> Vec<(usize, usize)> {
 fn direct_paint_ops(
     draw_list: &DrawList,
     range: (usize, usize),
-    surfaces: &std::collections::HashMap<SurfaceId, SurfaceNode>,
+    surfaces: &aimer_alloc::HashMap<SurfaceId, SurfaceNode>,
 ) -> Vec<(usize, ScenePaintOp)> {
     let mut operations = Vec::new();
     let mut command_start = range.0;

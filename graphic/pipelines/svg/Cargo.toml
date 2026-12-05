@@ -12,6 +12,7 @@ workspace = true
 wgpu = ["dep:wgpu"]
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_cupid_gpu.workspace = true
 aimer_cupid_svg.workspace = true
 aimer_pipeline_core.workspace = true

@@ -81,9 +81,9 @@ pub const FADE_MASK_PIPELINE_NAME: &str = "aimer.fade_mask";
 pub use morph::{MORPH_PIPELINE_NAME, MorphGroup, MorphParams, MorphStyle};
 
 use std::cell::RefCell;
-// `hashbrown`'s default hasher: the keys are process-local node identifiers, and
+// The default hasher of these is a fast one: the keys are process-local node identifiers, and
 // SipHash dominated tree synchronization in profiles.
-use hashbrown::{HashMap, HashSet};
+use aimer_alloc::{HashMap, HashSet};
 use std::mem;
 use std::sync::Arc;
 

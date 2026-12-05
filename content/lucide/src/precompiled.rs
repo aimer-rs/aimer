@@ -1,6 +1,6 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 
+use aimer_alloc::HashMap;
 use aimer_cupid::svg::*;
 use aimer_svg::SvgDocument;
 

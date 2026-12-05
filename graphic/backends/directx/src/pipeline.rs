@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::mem::ManuallyDrop;
 use std::sync::{Arc, Mutex};
 use aimer_time::{Duration, Instant};

@@ -4,7 +4,7 @@ use material_detection::{
     draw_list_uses_material, groups_sampling_backdrop, render_plan_uses_material,
 };
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::sync::Arc;
 
 #[cfg(all(target_os = "windows", feature = "native", not(feature = "wgpu")))]

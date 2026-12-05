@@ -12,6 +12,7 @@ workspace = true
 wgpu = ["dep:wgpu", "dep:aimer_wgpu"]
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_cupid_font.workspace = true
 aimer_cupid_gpu.workspace = true
 aimer_pipeline_core.workspace = true
@@ -19,10 +20,8 @@ aimer_primitives.workspace = true
 aimer_time.workspace = true
 aimer_utils.workspace = true
 bytemuck.workspace = true
-hashbrown.workspace = true
 aimer_wgpu = { workspace = true, optional = true }
 wgpu = { workspace = true, optional = true }
 
 [dev-dependencies]
-aimer_alloc.workspace = true
 aimer_cupid_font = { workspace = true, features = ["test-counters"] }

@@ -20,7 +20,7 @@ pub use pipeline::{
 };
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::rc::Rc;
 
 use wasm_bindgen::{JsCast, JsValue};

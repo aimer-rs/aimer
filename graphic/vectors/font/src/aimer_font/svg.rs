@@ -7,7 +7,7 @@
 //! compatibility path until their rendering contract is implemented here.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::sync::{Arc, Mutex};
 
 use crate::svg::{SvgElementKind, SvgFillRule, SvgPathCommand, SvgTransform, parse_svg};

@@ -13,10 +13,9 @@
 //! amortized cost per insertion stays constant — and unlike an intrusive
 //! linked-list LRU it needs no extra allocation per entry and no `unsafe`.
 
-use std::hash::{BuildHasher, Hash, Hasher};
+use std::hash::Hash;
 
-use hashbrown::HashMap;
-use hashbrown::hash_map::RawEntryMut;
+use aimer_alloc::HashMap;
 
 /// Fraction of the map dropped by one eviction, as a divisor.
 ///
@@ -91,23 +90,12 @@ impl<K: Eq + Hash, V> LruMap<K, V> {
         Q: Hash + ?Sized,
         F: FnMut(&K, &Q) -> bool,
     {
-        let mut hasher = self.entries.hasher().build_hasher();
-        key.hash(&mut hasher);
-        let hash = hasher.finish();
+        let hash = self.entries.hash_of(key);
         self.clock += 1;
         let clock = self.clock;
-        match self
-            .entries
-            .raw_entry_mut()
-            .from_hash(hash, |stored| is_match(stored, key))
-        {
-            RawEntryMut::Occupied(entry) => {
-                let entry = entry.into_mut();
-                entry.used = clock;
-                Some(&entry.value)
-            }
-            RawEntryMut::Vacant(_) => None,
-        }
+        let (_, entry) = self.entries.find_by_mut(hash, |stored| is_match(stored, key))?;
+        entry.used = clock;
+        Some(&entry.value)
     }
 
     /// Stores `value` under `key`, evicting the coldest entries when full.

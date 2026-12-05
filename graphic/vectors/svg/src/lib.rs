@@ -490,7 +490,7 @@ mod tests {
     fn scale_buckets_are_finite_and_cache_eviction_is_bounded() {
         let unique_buckets = (1..=10_000)
             .map(|scale| SvgToleranceBucket::from_scale(scale as f32 / 100.0))
-            .collect::<std::collections::HashSet<_>>();
+            .collect::<aimer_alloc::HashSet<_>>();
         assert!(unique_buckets.len() <= SvgToleranceBucket::COUNT);
 
         let mut cache = SvgGeometryCache::new(1024 * 1024, 2);

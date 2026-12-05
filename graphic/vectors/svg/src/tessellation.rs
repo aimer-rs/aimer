@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
+use std::hash::RandomState;
 use std::sync::Arc;
 
 use crate::eviction::{Candidate, Limits, oldest_to_drop};
@@ -132,7 +133,8 @@ struct CacheEntry {
 }
 
 pub struct SvgGeometryCache {
-    entries: HashMap<GeometryKey, CacheEntry>,
+    /// Keyed by the path of a document, which can come from anywhere: hence the hasher.
+    entries: HashMap<GeometryKey, CacheEntry, RandomState>,
     max_memory_bytes: usize,
     max_entries: usize,
     memory_bytes: usize,
@@ -142,7 +144,7 @@ pub struct SvgGeometryCache {
 impl SvgGeometryCache {
     pub fn new(max_memory_bytes: usize, max_entries: usize) -> Self {
         Self {
-            entries: HashMap::new(),
+            entries: HashMap::default(),
             max_memory_bytes,
             max_entries,
             memory_bytes: 0,
@@ -548,7 +550,7 @@ fn add_fill_fringe(
     let mut vertices = mesh.vertices.to_vec();
     let mut coverages = mesh.coverages.to_vec();
     let mut indices = mesh.indices.to_vec();
-    let mut corners: HashMap<PointKey, ([f32; 2], Vec<[f32; 2]>)> = HashMap::new();
+    let mut corners: HashMap<PointKey, ([f32; 2], Vec<[f32; 2]>), RandomState> = HashMap::default();
     let fill_query = FillQueryIndex::new(contours);
 
     for contour in contours {
@@ -744,7 +746,7 @@ fn append_fringe_corner_fans(
     vertices: &mut Vec<[f32; 2]>,
     coverages: &mut Vec<f32>,
     indices: &mut Vec<u32>,
-    corners: HashMap<PointKey, ([f32; 2], Vec<[f32; 2]>)>,
+    corners: HashMap<PointKey, ([f32; 2], Vec<[f32; 2]>), RandomState>,
 ) {
     for (_, (point, mut outer_points)) in corners {
         outer_points.sort_by(|a, b| {

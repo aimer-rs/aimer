@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn element_path(
     tag: &str,
-    attrs: &std::collections::HashMap<String, String>,
+    attrs: &super::DocumentMap<String>,
 ) -> Result<Vec<SvgPathCommand>, SvgParseError> {
     let number = |name: &str, default: f32| {
         attrs

@@ -96,7 +96,7 @@ mod tests {
     fn two_glyphs_that_share_a_slot_never_answer_for_each_other() {
         let mut memo = MetricsMemo::default();
         // Find two keys with one slot among many.
-        let mut seen = std::collections::HashMap::new();
+        let mut seen = aimer_alloc::HashMap::new();
         let (first, second) = (0..10_000u16)
             .map(|glyph| GlyphKey::new(1, glyph, 16.0))
             .find_map(|key| seen.insert(slot_of(&key), key).map(|earlier| (earlier, key)))

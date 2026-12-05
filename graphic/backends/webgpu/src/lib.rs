@@ -79,7 +79,7 @@ impl std::error::Error for WebGpuError {}
 pub struct WebGpuBackend {
     pub(crate) shared: Rc<WebGpuShared>,
     /// The texture each video element is copied into, by registration id.
-    videos: std::cell::RefCell<std::collections::HashMap<u32, VideoTexture>>,
+    videos: std::cell::RefCell<aimer_alloc::HashMap<u32, VideoTexture>>,
 }
 
 /// A video element's texture and the picture last copied into it.

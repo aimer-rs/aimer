@@ -621,7 +621,7 @@ mod tests {
     fn font_paths_for_codepoint_deduplicates_and_stays_bounded() {
         let paths = font_paths_for_codepoint('！', REGULAR_WEIGHT);
         assert!(paths.len() <= MAX_CANDIDATE_FACES);
-        let unique: std::collections::HashSet<_> = paths.iter().collect();
+        let unique: aimer_alloc::HashSet<_> = paths.iter().collect();
         assert_eq!(unique.len(), paths.len(), "duplicate candidates: {paths:?}");
     }
 

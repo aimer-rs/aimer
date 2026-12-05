@@ -20,7 +20,7 @@
 
 use std::sync::{LazyLock, RwLock};
 
-use hashbrown::HashMap;
+use aimer_alloc::HashMap;
 
 use super::glyph_rasterizer::{GlyphKey, RasterizedGlyph};
 use super::text_layout::FontId;

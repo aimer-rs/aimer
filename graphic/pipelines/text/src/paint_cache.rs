@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use hashbrown::HashMap;
+use aimer_alloc::HashMap;
 
 use super::cache_key::{LayoutCacheKey, SpanLayoutKeys};
 use super::glyph_atlas::AtlasRegion;

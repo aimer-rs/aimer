@@ -1,7 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 #[cfg(not(any(target_os = "ios", target_os = "macos")))]
-use std::collections::HashSet;
+use aimer_alloc::HashSet;
 #[cfg(target_os = "linux")]
 use std::fmt::Write as FmtWrite;
 use std::path::{Path, PathBuf};

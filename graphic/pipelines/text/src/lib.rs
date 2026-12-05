@@ -30,7 +30,7 @@ use std::ops::Range;
 use std::sync::Arc;
 use aimer_time::{Duration, Instant};
 
-use hashbrown::{HashMap, HashSet};
+use aimer_alloc::{HashMap, HashSet};
 
 use aimer_utils::AnimInstant;
 use bytemuck::{Pod, Zeroable};

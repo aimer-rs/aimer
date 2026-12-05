@@ -21,7 +21,7 @@ pub use pipeline::{
 pub use surface::{OpenGlSurface, OpenGlSurfaceFrame};
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::ffi::CStr;
 use std::rc::Rc;
 use std::sync::Arc;

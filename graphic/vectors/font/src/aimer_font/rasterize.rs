@@ -1,5 +1,5 @@
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use super::cff::{CffGlyphOutline, CffPathCommand};

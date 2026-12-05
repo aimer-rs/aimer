@@ -11,7 +11,7 @@
 //! offscreen path, which handles every case: a different kind of content, a ramp
 //! that is not linear, text that could be a color glyph, a fade inside another.
 
-use std::collections::{HashMap, HashSet};
+use aimer_alloc::{HashMap, HashSet};
 
 use aimer_text_pipeline::AlphaRamp;
 

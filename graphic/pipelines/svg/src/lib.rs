@@ -7,7 +7,7 @@ pub(crate) use aimer_pipeline_core::AntiAlias;
 pub(crate) use aimer_primitives as utilities;
 
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 

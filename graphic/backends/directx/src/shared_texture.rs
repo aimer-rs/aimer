@@ -10,7 +10,7 @@
 //! once. When a video's pool is gone (see `aimer_cupid_gpu::external_pool`) its
 //! textures are dropped.
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::ffi::c_void;
 use std::sync::{Arc, Mutex};
 

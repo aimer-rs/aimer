@@ -12,4 +12,4 @@ aimer_color.workspace = true
 bytemuck.workspace = true
 
 [dev-dependencies]
-hashbrown.workspace = true
+aimer_alloc.workspace = true

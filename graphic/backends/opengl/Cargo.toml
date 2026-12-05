@@ -8,6 +8,7 @@ description = "The direct OpenGL backend for the Cupid rendering engine"
 workspace = true
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_cupid_gpu.workspace = true
 
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
