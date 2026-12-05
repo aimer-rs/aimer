@@ -19,6 +19,7 @@ aimer_input.workspace = true
 aimer_macro.workspace = true
 aimer_haptics.workspace = true
 aimer_utils.workspace = true
+aimer_venus.workspace = true
 aimer_widget.workspace = true
 hashbrown.workspace = true
 

@@ -171,6 +171,20 @@ impl<W: Widget + 'static> Page<W> {
         panic!("the bar never finished showing");
     }
 
+    /// Delivers the frames that are asked for, as a window does, until the bar
+    /// has gone and nothing asks for another, or for longer than that takes.
+    ///
+    /// No frame is asked for while the bar waits out its idle delay; a timer
+    /// asks for the one that starts the fade, so a quiet frame is not the end.
+    fn deliver_frames_until_hidden(&mut self) {
+        for _ in 0..400 {
+            std::thread::sleep(Duration::from_millis(16));
+            if self.app.pump_frames(1) == 0 && self.controller.scroll_bar_opacity() == 0.0 {
+                return;
+            }
+        }
+    }
+
     fn offset(&self) -> f32 {
         self.controller.offset().y
     }
@@ -269,15 +283,30 @@ fn the_bar_fades_out_by_itself_once_the_scroll_is_over() {
 
     // Frames are delivered only when something asks for one, exactly as in a
     // window: the bar has to ask for the frames that fade it, with no input.
-    for _ in 0..400 {
-        std::thread::sleep(Duration::from_millis(16));
-        if page.app.pump_frames(1) == 0 {
-            break;
-        }
-    }
+    page.deliver_frames_until_hidden();
 
     assert_eq!(page.controller.scroll_bar_opacity(), 0.0, "hidden with no further input");
     assert!(!page.app.take_redraw_request(), "and the frames stop once it is");
+}
+
+#[test]
+fn a_bar_waiting_to_fade_asks_for_no_frame() {
+    let mut page = page();
+    page.wheel(-10.0);
+    page.wait_until_shown();
+    page.move_cursor(100.0, 300.0);
+    page.settle();
+
+    // Well inside the idle delay, which begins when the pointer has left.
+    let started = aimer_time::Instant::now();
+    let mut drawn = 0;
+    while started.elapsed() < Duration::from_millis(400) {
+        std::thread::sleep(Duration::from_millis(16));
+        drawn += page.app.pump_frames(2);
+    }
+
+    assert_eq!(drawn, 0);
+    assert_eq!(page.controller.scroll_bar_opacity(), 1.0);
 }
 
 #[test]
@@ -356,12 +385,7 @@ fn the_bar_stays_for_a_moment_after_the_scroll_and_then_goes_by_itself() {
     }
     assert_eq!(page.controller.scroll_bar_opacity(), 1.0, "still there half a second on");
 
-    for _ in 0..400 {
-        std::thread::sleep(Duration::from_millis(16));
-        if page.app.pump_frames(1) == 0 {
-            break;
-        }
-    }
+    page.deliver_frames_until_hidden();
     assert_eq!(page.controller.scroll_bar_opacity(), 0.0, "gone with no further input");
 }
 
@@ -487,7 +511,7 @@ fn a_mouse_moving_over_the_content_does_not_hold_the_bar() {
     for _ in 0..400 {
         std::thread::sleep(Duration::from_millis(16));
         page.move_cursor(160.0, 210.0);
-        if page.app.pump_frames(1) == 0 {
+        if page.app.pump_frames(1) == 0 && page.controller.scroll_bar_opacity() == 0.0 {
             break;
         }
     }

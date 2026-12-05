@@ -76,3 +76,25 @@ fn focus_loss_is_reported_even_without_an_active_root() {
 
     assert_eq!(recorder.events().len(), 1);
 }
+
+#[test]
+fn a_timer_that_ends_asks_an_idle_application_for_a_frame() {
+    let mut app = AimerApp::start_headless(SizedBox::new());
+    app.pump_frames(8);
+    let ran = std::rc::Rc::new(std::cell::Cell::new(false));
+    let done = ran.clone();
+    aimer_venus::spawn_delayed(std::time::Duration::from_millis(20), move || done.set(true))
+        .expect("a headless application has a timer");
+    // The frame that polls the task for the first time, which starts the wait.
+    app.render_frame();
+    app.pump_frames(8);
+    assert!(!ran.get(), "the wait is not over");
+
+    let started = std::time::Instant::now();
+    while !ran.get() && started.elapsed() < std::time::Duration::from_secs(5) {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        app.pump_frames(8);
+    }
+
+    assert!(ran.get(), "nothing asked for the frame that runs what follows the wait");
+}
