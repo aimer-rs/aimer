@@ -10,6 +10,7 @@ mod live_segments;
 mod markdown_theme;
 mod renderer;
 mod syntax;
+mod weight;
 
 // Arborium's debug Tree-sitter runtime references C's `stderr`, which is not
 // provided by the `wasm32-unknown-unknown` target. Its optional diagnostics
@@ -19,7 +20,6 @@ mod syntax;
 #[unsafe(no_mangle)]
 static mut stderr: usize = 0;
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use aimer_container::Container;
@@ -28,7 +28,8 @@ use aimer_scroll::{ScrollAxis, Scrollable};
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, AnyWidget, Key, Widget};
-use cache::LruCache;
+use cache::{ParsedDocument, with_cache};
+pub use cache::{set_cache_budget, trim_cache};
 pub use custom::{
     BlockRule, BlockSyntax, CustomBlock, CustomBlockBuilder, CustomBlockData, CustomBlockInput,
     CustomInline, CustomInlineBuilder, CustomInlineData, InlineRule, InlineSyntax,
@@ -41,35 +42,8 @@ pub use syntax::{CaptureSpan, highlight};
 #[cfg(feature = "syntect")]
 pub use syntax::{add_syntax_from_dir, add_syntax_from_file, add_syntax_from_str};
 
-/// Documents kept parsed. A chat transcript rebuilds every message in the same
-/// order, so a cache smaller than the transcript evicts each entry just before
-/// it is needed again and every rebuild re-parses everything.
-const DOCUMENT_CACHE_CAPACITY: usize = 256;
-
-aimer_tls::thread_local! {
-    static DOCUMENT_CACHE: RefCell<DocumentCache> = RefCell::new(DocumentCache::new(DOCUMENT_CACHE_CAPACITY));
-}
-
-struct DocumentCache {
-    entries: LruCache<ShareRef<str>, Shared<Result<Document, MarkdownError>>>,
-}
-
-impl DocumentCache {
-    fn new(capacity: usize) -> Self {
-        Self {
-            entries: LruCache::new(capacity),
-        }
-    }
-
-    fn parse(&mut self, source: ShareRef<str>) -> Shared<Result<Document, MarkdownError>> {
-        self.entries.get_or_insert_with(source, |source| {
-            Shared::new(Document::parse_shared(source.clone()))
-        })
-    }
-}
-
-fn parse_document(source: ShareRef<str>) -> Shared<Result<Document, MarkdownError>> {
-    DOCUMENT_CACHE.with(|cache| cache.borrow_mut().parse(source))
+fn parse_document(source: ShareRef<str>) -> ParsedDocument {
+    with_cache(|cache| cache.document(source))
 }
 
 fn open_web_link_with<E>(
@@ -375,68 +349,58 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
+    /// `cargo nextest run -p aimer_markdown --lib --run-ignored only --no-capture cache_timing`
     #[test]
-    fn document_cache_reuses_unchanged_markdown() {
-        let mut cache = DocumentCache::new(2);
-        let source: Shared<str> = Shared::from("# Cached");
+    #[ignore = "timing harness"]
+    fn cache_timing() {
+        use std::time::Instant;
 
-        let first = cache.parse(source.as_share_ref());
-        let second = cache.parse(Shared::<str>::from("# Cached").as_share_ref());
-
-        assert!(Shared::ptr_eq(&first, &second));
-    }
-
-    #[test]
-    fn document_cache_parses_updated_markdown() {
-        let mut cache = DocumentCache::new(2);
-
-        let first = cache.parse(Shared::<str>::from("# Before").as_share_ref());
-        let second = cache.parse(Shared::<str>::from("# After").as_share_ref());
-
-        assert!(!Shared::ptr_eq(&first, &second));
-        assert_ne!(first.as_ref(), second.as_ref());
-    }
-
-    #[test]
-    fn document_cache_reuses_parse_errors() {
-        let mut cache = DocumentCache::new(2);
-
-        // A document that still cannot be shown: `<div>` can be, now that raw HTML is converted.
-        let first = cache.parse(Shared::<str>::from("<script>unsupported</script>").as_share_ref());
-        let second = cache.parse(Shared::<str>::from("<script>unsupported</script>").as_share_ref());
-
-        assert!(first.is_err());
-        assert!(Shared::ptr_eq(&first, &second));
-    }
-
-    #[test]
-    fn document_cache_holds_a_long_transcript() {
-        // A chat transcript is walked in the same order on every rebuild, which
-        // evicts every entry before it is reused once it outgrows the cache.
-        let sources: Vec<Shared<str>> = (0..64)
-            .map(|index| Shared::from(format!("# Reply {index}")))
-            .collect();
-        let mut cache = DocumentCache::new(DOCUMENT_CACHE_CAPACITY);
-        let first: Vec<_> = sources
-            .iter()
-            .map(|source| cache.parse(source.as_share_ref()))
-            .collect();
-
-        for (source, parsed) in sources.iter().zip(&first) {
-            assert!(Shared::ptr_eq(parsed, &cache.parse(source.as_share_ref())));
+        fn reply(index: usize) -> String {
+            format!("## Reply {index}\n\n{}\n\n- one\n- two\n", "Some *styled* text with a `code` span. ".repeat(40))
         }
-    }
+        fn block(index: usize) -> String {
+            format!("fn block_{index}() {{}}\n{}", "let value = compute(input, 42); // note\n".repeat(15))
+        }
+        /// Nanoseconds for each lookup of a rebuild that walks every key in order.
+        fn walk<T>(keys: &[T], mut look_up: impl FnMut(&T)) -> f64 {
+            keys.iter().for_each(&mut look_up);
+            let mut best = f64::MAX;
+            for _ in 0..5 {
+                let start = Instant::now();
+                for _ in 0..4 {
+                    keys.iter().for_each(&mut look_up);
+                }
+                best = best.min(start.elapsed().as_nanos() as f64 / (4 * keys.len()) as f64);
+            }
+            best
+        }
 
-    #[test]
-    fn document_cache_evicts_the_least_recently_used_source() {
-        let mut cache = DocumentCache::new(2);
-        let first = cache.parse(Shared::<str>::from("First").as_share_ref());
-        cache.parse(Shared::<str>::from("Second").as_share_ref());
-        cache.parse(Shared::<str>::from("Third").as_share_ref());
+        for count in [16, 64, 200, 256, 300, 600] {
+            let sources: Vec<Shared<str>> = (0..count).map(|index| Shared::from(reply(count * 1000 + index))).collect();
+            let ns = walk(&sources, |source| {
+                std::hint::black_box(super::parse_document(source.as_share_ref()));
+            });
+            println!("document  x{count:<4} {ns:>10.0} ns/lookup");
+        }
+        for count in [16, 64, 200, 512, 600] {
+            let blocks: Vec<String> = (0..count).map(|index| block(count * 1000 + index)).collect();
+            let ns = walk(&blocks, |code| {
+                std::hint::black_box(crate::syntax::highlight_cached(code, Some("rust")));
+            });
+            println!("highlight x{count:<4} {ns:>10.0} ns/lookup");
+        }
 
-        let reparsed = cache.parse(Shared::<str>::from("First").as_share_ref());
-
-        assert!(!Shared::ptr_eq(&first, &reparsed));
+        // A reply that grows by one line per update: how many earlier versions stay alive.
+        let mut text = String::new();
+        let mut versions = Vec::new();
+        for line in 0..400 {
+            text.push_str(&format!("Line {line} of a streamed reply, long enough to matter.\n\n"));
+            let source: Shared<str> = Shared::from(text.as_str());
+            let parsed = super::parse_document(source.as_share_ref());
+            versions.push((Shared::downgrade(&parsed), source.len()));
+        }
+        let alive: Vec<usize> = versions.iter().filter(|(parsed, _)| parsed.upgrade().is_some()).map(|(_, len)| *len).collect();
+        println!("stream x400: {} versions alive, {} KiB of source", alive.len(), alive.iter().sum::<usize>() / 1024);
     }
 
     #[test]

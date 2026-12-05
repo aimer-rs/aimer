@@ -19,11 +19,13 @@
 //!   block can use from anywhere. Such a note is read whole, as it always was.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 
+use aimer_alloc::HashMap;
 use aimer_text::StyledRange;
 use markdown::mdast::Node;
+
+use crate::cache::MarkdownCache;
 
 /// The least text, in bytes, worth reading in pieces: below this the whole parse is quick.
 pub(crate) const MIN_TEXT_BYTES: usize = 4096;
@@ -221,55 +223,55 @@ fn html_terminator(line: &str) -> Option<&'static str> {
     }
 }
 
+/// A painting of a piece: for which look, for which part under the cursor (`None` for none), and
+/// what came of it.
+type Painting = (u64, Option<(usize, usize)>, Rc<Vec<StyledRange>>);
+
+/// How many paintings a piece keeps.
+const PAINTINGS: usize = 4;
+
 /// What was read of one piece of a note.
 pub(crate) struct Piece {
+    /// The text of the piece, which is also what it is found by.
+    pub text: Rc<str>,
     /// The tree the parser made of the piece, in the piece's own offsets.
     pub root: Rc<Node>,
-    /// The ranges painted from it, by which part of it the cursor is on (`None` for none): the
-    /// same tree is painted again only when the cursor comes to it or leaves it.
-    painted: RefCell<Vec<(Option<(usize, usize)>, Rc<Vec<StyledRange>>)>>,
+    /// The ranges painted from it. The same tree is painted again only when the cursor comes to it
+    /// or leaves it, or for a preview that looks different.
+    painted: RefCell<Vec<Painting>>,
 }
 
 impl Piece {
-    /// The styled ranges of the piece for the active part `active` of it (a pair of offsets in the
-    /// piece), painted once for each.
+    pub(crate) fn new(text: &str, root: Node) -> Rc<Self> {
+        Rc::new(Self { text: text.into(), root: Rc::new(root), painted: RefCell::new(Vec::new()) })
+    }
+
+    /// The styled ranges of the piece in the look `look`, for the active part `active` of it (a pair
+    /// of offsets in the piece), painted once for each.
+    ///
+    /// Of one look, the painting without the cursor and the last one with it are kept.
     pub(crate) fn ranges(
         &self,
+        look: u64,
         active: Option<(usize, usize)>,
         paint: impl FnOnce(&Node) -> Vec<StyledRange>,
     ) -> Rc<Vec<StyledRange>> {
-        if let Some((_, ranges)) = self.painted.borrow().iter().find(|(known, _)| *known == active) {
+        let known = |painting: &&Painting| painting.0 == look && painting.1 == active;
+        if let Some((_, _, ranges)) = self.painted.borrow().iter().find(known) {
             return Rc::clone(ranges);
         }
-        let ranges = Rc::new(paint(&self.root));
+        let mut ranges = paint(&self.root);
+        ranges.shrink_to_fit();
+        let ranges = Rc::new(ranges);
         let mut painted = self.painted.borrow_mut();
-        // The cursor is in one piece at a time, so there are two or three of these at most.
-        if painted.len() >= 4 {
+        painted.retain(|painting| painting.0 != look || painting.1.is_some() != active.is_some());
+        if painted.len() >= PAINTINGS {
             painted.remove(0);
         }
-        painted.push((active, Rc::clone(&ranges)));
+        painted.push((look, active, Rc::clone(&ranges)));
         ranges
     }
 }
-
-struct Entry {
-    text: Box<str>,
-    piece: Rc<Piece>,
-    used: u64,
-}
-
-/// The pieces of the notes a preview read lately, by what is in them.
-///
-/// A piece is found by its text, so the piece after an edit is the one before it wherever it moved
-/// to: an edit above it, or a line inserted, does not make it new.
-pub(crate) struct SegmentCache {
-    entries: HashMap<u64, Entry>,
-    bytes: usize,
-    clock: u64,
-}
-
-/// How much text the cache keeps the readings of: the trees are many times this.
-const BUDGET_BYTES: usize = 4 * 1024 * 1024;
 
 #[cfg(test)]
 thread_local! {
@@ -282,54 +284,45 @@ pub(crate) fn pieces_parsed() -> usize {
     PARSED.with(std::cell::Cell::get)
 }
 
-#[inline]
-fn hash_text(text: &str) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    let mut words = text.as_bytes().chunks_exact(8);
-    for word in &mut words {
-        let word = u64::from_le_bytes(word.try_into().expect("a chunk of eight bytes"));
-        hash = (hash.rotate_left(5) ^ word).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
-    let mut tail = 0u64;
-    for (index, byte) in words.remainder().iter().enumerate() {
-        tail |= u64::from(*byte) << (8 * index);
-    }
-    hash = (hash.rotate_left(5) ^ tail).wrapping_mul(0x517c_c1b7_2722_0a95);
-    (hash.rotate_left(5) ^ text.len() as u64).wrapping_mul(0x517c_c1b7_2722_0a95)
+/// The pieces a preview is showing, found in the [cache](crate::cache).
+///
+/// A piece is found by its text, so the piece after an edit is the one before it wherever it moved
+/// to: an edit above it, or a line inserted, does not make it new. The cache is shared and has a
+/// budget, which a long note, or a small budget, can be more than; so a preview holds on to the
+/// pieces of its last two calls, and what it shows is never parsed again for want of room.
+#[derive(Default)]
+pub(crate) struct ShownPieces {
+    now: HashMap<u64, Rc<Piece>>,
+    before: HashMap<u64, Rc<Piece>>,
 }
 
-impl SegmentCache {
-    pub(crate) fn new() -> Self {
-        Self { entries: HashMap::new(), bytes: 0, clock: 0 }
+impl ShownPieces {
+    /// Begins a call: what the one before the last showed is let go.
+    pub(crate) fn next_call(&mut self) {
+        std::mem::swap(&mut self.now, &mut self.before);
+        self.now.clear();
     }
 
-    /// The piece for `text`, parsed with `parse` when it has not been read lately.
-    pub(crate) fn piece(&mut self, text: &str, parse: impl FnOnce(&str) -> Option<Node>) -> Option<Rc<Piece>> {
-        self.clock += 1;
-        let key = hash_text(text);
-        if let Some(entry) = self.entries.get_mut(&key)
-            && *entry.text == *text
-        {
-            entry.used = self.clock;
-            return Some(Rc::clone(&entry.piece));
-        }
-        #[cfg(test)]
-        PARSED.with(|count| count.set(count.get() + 1));
-        let piece = Rc::new(Piece { root: Rc::new(parse(text)?), painted: RefCell::new(Vec::new()) });
-        if self.bytes + text.len() > BUDGET_BYTES {
-            // The least recently used quarter goes; a note larger than the budget keeps what it
-            // reads last, which is what the next edit reads again.
-            let mut stamps = self.entries.values().map(|entry| entry.used).collect::<Vec<_>>();
-            stamps.sort_unstable();
-            if let Some(&oldest) = stamps.get(stamps.len() / 4) {
-                self.entries.retain(|_, entry| entry.used > oldest);
-                self.bytes = self.entries.values().map(|entry| entry.text.len()).sum();
-            }
-        }
-        if let Some(replaced) = self.entries.insert(key, Entry { text: text.into(), piece: Rc::clone(&piece), used: self.clock }) {
-            self.bytes -= replaced.text.len();
-        }
-        self.bytes += text.len();
+    /// The piece for `text`, parsed with `parse` when neither this preview nor the cache has it.
+    /// `round` names the version of the note it is read from.
+    pub(crate) fn piece(
+        &mut self,
+        cache: &mut MarkdownCache,
+        round: u64,
+        text: &str,
+        parse: impl FnOnce(&str) -> Option<Node>,
+    ) -> Option<Rc<Piece>> {
+        let hash = cache.text_hash(text);
+        let held = self.now.get(&hash).or_else(|| self.before.get(&hash)).filter(|piece| *piece.text == *text);
+        let held = held.map(Rc::clone);
+        let piece = cache.piece(round, hash, text, |text| {
+            held.or_else(|| {
+                #[cfg(test)]
+                PARSED.with(|count| count.set(count.get() + 1));
+                Some(Piece::new(text, parse(text)?))
+            })
+        })?;
+        self.now.insert(hash, Rc::clone(&piece));
         Some(piece)
     }
 }

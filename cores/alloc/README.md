@@ -29,6 +29,7 @@ All of them take an allocator, so they can be counted with `Tracked` or placed i
 | `SlotMap<T>`                  | Values found by a `SlotKey` that goes stale on removal.                                                       |
 | `SentinelList<T>`             | A linked list in one buffer, linked by number through a sentinel node.                                        |
 | `LruVec<T>`                   | At most N values, evicting the least recently used.                                                           |
+| `CachePool<K, V>`             | A cache bounded by a budget of bytes, which entries used once cannot flush.                                   |
 | `RingBuffer<T>`               | A fixed size queue that lets the oldest value go.                                                             |
 | `BitSet`                      | Small numbers kept as bits.                                                                                   |
 

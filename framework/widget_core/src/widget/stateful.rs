@@ -1365,8 +1365,7 @@ impl StatefulElement {
 
         if KeyedStateScope::is_active()
             && let Some(key_ref) = key.as_ref()
-            && let Some(live) = lookup_keyed_state(key_ref, debug_name)
-        {
+            && let Some(live) = lookup_keyed_state(key_ref, debug_name){
             let fresh_state = Rc::new(SyncState(UnsafeCell::new(Some(state))));
             let fresh_state_any: Rc<dyn Any> = fresh_state;
             if let Err(diagnostic) = recover_operation(debug_name, BuildPhase::AdoptConfig, || {

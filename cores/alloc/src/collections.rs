@@ -2,6 +2,7 @@
 //! unoptimized build.
 
 mod bit_set;
+mod cache_pool;
 mod hash_map;
 mod hash_set;
 mod hash_table;
@@ -13,6 +14,7 @@ mod slot_map;
 mod vector;
 
 pub use bit_set::{BitSet, Ones};
+pub use cache_pool::CachePool;
 pub use hash_map::{
     Drain as HashMapDrain, Entry, HashMap, IntoIter as HashMapIntoIter, Iter, IterMut, Keys, OccupiedEntry, VacantEntry,
     Values, ValuesMut,

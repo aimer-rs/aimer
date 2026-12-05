@@ -213,39 +213,7 @@ impl<T> Shared<T> {
     }
 
     fn new_with_allocator(value: T, allocator: Option<UiAllocator>) -> Self {
-        let header_layout = Layout::new::<SharedAllocation<T>>();
-        let (layout, value_offset) = header_layout
-            .extend(Layout::new::<T>())
-            .unwrap_or_else(|_| handle_alloc_error(Layout::new::<T>()));
-        let layout = layout.pad_to_align();
-        let (allocation, origin) = allocate_shared_block(layout, allocator);
-        // SAFETY: the allocation includes the extended layout, and `value_offset`
-        // aligns the trailing value for `T`.
-        let value_ptr = unsafe {
-            allocation
-                .cast::<u8>()
-                .as_ptr()
-                .add(value_offset)
-                .cast::<T>()
-        };
-
-        // SAFETY: `value_ptr` points to aligned, uninitialized storage for one
-        // `T` inside the allocation.
-        unsafe {
-            value_ptr.write(value);
-            allocation.as_ptr().write(SharedAllocation {
-                strong: Cell::new(1),
-                weak: Cell::new(1),
-                origin,
-                layout,
-                value: SharedValueStorage::Inline(NonNull::new_unchecked(value_ptr)),
-            });
-        }
-
-        Self {
-            allocation,
-            not_thread_safe: PhantomData,
-        }
+        Shared::inline_in(value, allocator, |value| value).0
     }
 
     /// Returns mutable access, cloning into a new allocation when another
@@ -306,7 +274,57 @@ impl<T> Shared<T> {
     }
 }
 
+/// A value that is only kept alive: what a [`ShareRef`] holds when it needs nothing of its owner
+/// but that it stays.
+pub(crate) trait KeepAlive {}
+
+impl<T: ?Sized> KeepAlive for T {}
+
 impl<T: ?Sized> Shared<T> {
+    /// Moves `value` into one allocation with the counts, and gives the handle and the address of
+    /// the value there. `erase` turns that address into the type the handle sees the value as.
+    pub(crate) fn inline_in<U>(
+        value: U,
+        allocator: Option<UiAllocator>,
+        erase: impl FnOnce(*mut U) -> *mut T,
+    ) -> (Self, NonNull<U>) {
+        let header_layout = Layout::new::<SharedAllocation<T>>();
+        let (layout, value_offset) = header_layout
+            .extend(Layout::new::<U>())
+            .unwrap_or_else(|_| handle_alloc_error(Layout::new::<U>()));
+        let layout = layout.pad_to_align();
+        let (allocation, origin) = allocate_shared_block(layout, allocator);
+        // SAFETY: the allocation includes the extended layout, and `value_offset`
+        // aligns the trailing value for `U`.
+        let value_ptr = unsafe {
+            allocation
+                .cast::<u8>()
+                .as_ptr()
+                .add(value_offset)
+                .cast::<U>()
+        };
+
+        // SAFETY: `value_ptr` points to aligned, uninitialized storage for one
+        // `U` inside the allocation, and `erase` only changes how it is seen.
+        unsafe {
+            value_ptr.write(value);
+            allocation.as_ptr().write(SharedAllocation {
+                strong: Cell::new(1),
+                weak: Cell::new(1),
+                origin,
+                layout,
+                value: SharedValueStorage::Inline(NonNull::new_unchecked(erase(value_ptr))),
+            });
+        }
+
+        let shared = Self {
+            allocation,
+            not_thread_safe: PhantomData,
+        };
+        // SAFETY: an address inside an allocation is not null.
+        (shared, unsafe { NonNull::new_unchecked(value_ptr) })
+    }
+
     /// Retains a statically lived value without copying or dropping it.
     ///
     /// A shared control block is still allocated so strong and weak handles
@@ -502,7 +520,7 @@ impl<T: ?Sized> Shared<T> {
     where
         T: 'static,
     {
-        ShareRef::from_projection(self.clone(), |value: &T| value)
+        ShareRef::holding_shared(self.clone())
     }
 
     /// Converts this owner into a read-only handle to the complete value.
@@ -515,7 +533,7 @@ impl<T: ?Sized> Shared<T> {
     where
         T: 'static,
     {
-        ShareRef::from_projection(self, |value: &T| value)
+        ShareRef::holding_shared(self)
     }
 
     #[inline(always)]
