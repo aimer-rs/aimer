@@ -535,8 +535,16 @@ where
         if let Some(element) = self.take_recycled(index) {
             return element;
         }
+        // A row that may adopt a state waits to be mounted until it has been
+        // offered one. Without inherited rows there is nothing to adopt, and the
+        // row is built on the spot.
+        let deferred = (!unsafe { self.inherited_mut() }.is_empty())
+            .then(aimer_widget::widget::stateful::DeferredBuilds::enter);
         let element = Box::new((self.builder)(&self.items.get()[index]).to_element(ctx));
         self.revive(index, &element, ctx);
+        if let Some(deferred) = deferred {
+            deferred.finish(element.as_ref().as_ref(), ctx);
+        }
         element
     }
 

@@ -418,6 +418,8 @@ where
         if self.rendered_revision.get() == self.runtime.revision() {
             return;
         }
+        // States converted here are mounted only if they have nothing to adopt.
+        let deferred = aimer_widget_core::widget::stateful::DeferredBuilds::enter();
         let new_child = {
             let inner = self.runtime.inner.borrow();
             (self.snapshot_builder)(&inner.snapshot).to_element(ctx)
@@ -429,6 +431,7 @@ where
         );
         self.replace_child(new_child);
         self.rendered_revision.set(self.runtime.revision());
+        deferred.finish(self.current_child(), ctx);
     }
 }
 
@@ -1027,5 +1030,51 @@ mod tests {
         assert_eq!(drops.get(), 1);
         assert_eq!(venus.task_count(), 0);
     }
-}
 
+    struct Mounting(std::rc::Rc<std::cell::Cell<usize>>);
+    struct MountingState(std::rc::Rc<std::cell::Cell<usize>>);
+    struct MountingLeaf;
+
+    impl aimer_widget_core::Widget for Mounting {
+        fn to_element(self, ctx: &aimer_widget_core::base::BuildContext) -> aimer_widget_core::AnyElement {
+            aimer_widget_core::StatefulElement::new_with_name::<Self, MountingState>(self, ctx, "Mounting", None).0.boxed()
+        }
+    }
+
+    impl aimer_widget_core::State<Mounting> for MountingState {
+        fn create(widget: Mounting) -> Self {
+            MountingState(widget.0)
+        }
+
+        fn on_mount(&mut self, _updater: aimer_widget_core::StateUpdater<Self>) {
+            self.0.set(self.0.get() + 1);
+        }
+
+        fn build(_this: aimer_widget_core::StateView<Self>, _ctx: &aimer_widget_core::base::BuildContext) -> impl aimer_widget_core::Widget {
+            MountingLeaf
+        }
+    }
+
+    impl Widget for MountingLeaf {
+        fn to_element(self, ctx: &BuildContext) -> AnyElement {
+            marker(&AsyncSnapshot::<usize, &'static str>::Waiting).to_element(ctx)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_new_snapshot_mounts_no_state_it_discards() {
+        let (venus, ctx) = context();
+        let mounts = Rc::new(Cell::new(0));
+        let probe = mounts.clone();
+        let element = AsyncBuilder::new()
+            .future(|| async { Ok::<_, &'static str>(1_usize) })
+            .child(move |_: &AsyncSnapshot<usize, &'static str>| Mounting(probe.clone()).boxed())
+            .to_element(&ctx);
+
+        element.rebuild_if_dirty(&ctx);
+        venus.run_microtasks();
+        element.rebuild_if_dirty(&ctx);
+
+        assert_eq!(mounts.get(), 1);
+    }
+}

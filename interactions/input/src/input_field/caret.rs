@@ -912,6 +912,59 @@ mod tests {
         ));
     }
 
+    struct CaretHost(CaretContext);
+    struct CaretHostState(CaretContext);
+
+    impl Widget for CaretHost {
+        fn to_element(self, ctx: &BuildContext) -> AnyElement {
+            StatefulElement::new_with_name::<Self, CaretHostState>(self, ctx, "CaretHost", None).0.boxed()
+        }
+    }
+
+    impl State<CaretHost> for CaretHostState {
+        fn create(widget: CaretHost) -> Self {
+            CaretHostState(widget.0)
+        }
+
+        fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+            DefaultCaret::new(this.0.clone(), aimer_widget::base::Colors::default())
+        }
+    }
+
+    /// The repaint callback lives in the context the field and its caret share. A rebuild above the
+    /// caret creates a state it throws away, which must not take the callback over: its updater
+    /// reaches nothing, and the caret would never be painted again.
+    #[test]
+    fn a_rebuild_above_the_builtin_caret_leaves_its_repaint_reaching_it() {
+        use aimer_widget::{Rebuildable as _, VisitorElement as _};
+
+        let ctx = crate::input_field::raw_fields::test_support::dummy_build_context(200.0, 100.0);
+        let context = CaretContext::new(CaretBlink::new());
+        let (host, updater) = StatefulElement::new_with_name::<CaretHost, CaretHostState>(
+            CaretHost(context.clone()),
+            &ctx,
+            "CaretHost",
+            None,
+        );
+        let caret_is_dirty = || {
+            let mut dirty = None;
+            host.structural_children(&mut |child| {
+                dirty = child
+                    .option_any()
+                    .and_then(|any| any.downcast_ref::<StatefulElement>())
+                    .map(StatefulElement::is_dirty);
+            });
+            dirty.expect("the caret is the host's child")
+        };
+
+        updater.set_state(|_| {});
+        host.rebuild_if_dirty(&ctx);
+        assert!(!caret_is_dirty());
+        context.request_repaint();
+
+        assert!(caret_is_dirty());
+    }
+
     /// Every frame the field first publishes "no caret yet" and then the real
     /// geometry. That pair must not look like a visibility change, or an idle
     /// focused field repaints, and so requests another frame, forever.

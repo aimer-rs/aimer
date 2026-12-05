@@ -244,6 +244,8 @@ impl<T: Animatable + Clone + PartialEq + 'static> ImplicitAnimatedElement<T> {
         let changed = self.current.with(|current| *current != value);
         if changed {
             self.current.with_mut(|current| *current = value.clone());
+            // States converted here are mounted only if they have nothing to adopt.
+            let deferred = aimer_widget::widget::stateful::DeferredBuilds::enter();
             let new_child = (self.builder)(&value, ctx);
             aimer_widget::preserving_dirty_paths(|| {
                 carry_element_state(
@@ -253,6 +255,7 @@ impl<T: Animatable + Clone + PartialEq + 'static> ImplicitAnimatedElement<T> {
                 )
             });
             unsafe { *self.child.get() = new_child };
+            deferred.finish(unsafe { &*self.child.get() }.as_ref(), ctx);
         }
 
         if self.controller.is_animating() {
@@ -605,5 +608,34 @@ mod tests {
 
         assert!(state.tween.with(Option::is_none));
         assert!(!state.controller.is_animating());
+    }
+
+    #[test]
+    fn a_rebuilt_frame_mounts_no_state_it_discards() {
+        use crate::widgets::mount_probe::{Mounting, context};
+
+        let ctx = context();
+        let mounts = Rc::new(Cell::new(0));
+        let probe = mounts.clone();
+        let builder: Rc<ImplicitElementBuilder<f32>> =
+            Rc::new(move |_: &f32, ctx: &BuildContext| Mounting(probe.clone()).to_element(ctx));
+        let controller = AnimationController::with_millis(100, curves::LINEAR);
+        controller.forward_from_first_tick();
+        let element = ImplicitAnimatedElement {
+            child: UnsafeCell::new((builder)(&0.0, &ctx)),
+            current: Rc::new(LocalCell::new(0.0)),
+            target: 1.0,
+            builder,
+            controller,
+            tween: Rc::new(LocalCell::new(Some(Tween::new(0.0, 1.0)))),
+            reachable: aimer_widget::KeepReachable::new(),
+        };
+
+        for _ in 0..3 {
+            element.rebuild_if_dirty(&ctx);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        assert_eq!(mounts.get(), 1);
     }
 }

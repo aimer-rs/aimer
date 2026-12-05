@@ -155,6 +155,13 @@ pub(crate) fn handle_user_event<W: Widget + 'static>(
             app.note_frame_request(kind);
             on_frame_ready(app, kind);
         }
+        // Only a platform with a window host asks, and the host answers it; this
+        // path is for an application with no loop to end.
+        AimerNativePlatformEvent::QuitRequested => {
+            if aimer_platform::quit_request::dispatch() {
+                app.request_full_redraw();
+            }
+        }
         // The windowed handler exits its loop before reaching this shared path;
         // a headless application has no loop to exit.
         AimerNativePlatformEvent::ShutdownRequested => {}

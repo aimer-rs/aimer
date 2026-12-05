@@ -669,7 +669,8 @@ opt-level = 3
 
 # Its kernels are generic over a backend and call small trait methods per vector; unoptimized
 # those calls are not inlined, and a scan runs at a fraction of the speed of the byte loop it
-# replaces (see `bench_scanning` in `kernels/bytes.rs`).
+# replaces (see `bench_scanning` in `kernels/bytes.rs`). Cargo reads this from the workspace root
+# only, so applications need the same lines (see `cores/simd/README.md`).
 [profile.dev.package.aimer_simd]
 opt-level = 3
 

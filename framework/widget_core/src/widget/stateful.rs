@@ -1034,8 +1034,14 @@ pub trait State<W: Widget>: Sized + 'static {
     /// props into the state rather than cloning them.
     fn create(widget: W) -> Self;
 
-    /// Called once, right after [`create`](State::create) and before the first
-    /// build. Mutate `self` directly; there is nothing to queue yet.
+    /// Called once, before the first build, on the state that is mounted. Mutate
+    /// `self` directly; there is nothing to queue yet.
+    ///
+    /// A rebuild above creates a state for this widget only to hand its
+    /// configuration to the one already mounted (see
+    /// [`adopt_config_from`](State::adopt_config_from)). That state is never
+    /// mounted, so neither this hook nor [`on_mount`](State::on_mount) runs for
+    /// it.
     fn init_state(&mut self) {}
 
     /// Called once, right after [`init_state`](State::init_state) and before the
@@ -1066,6 +1072,11 @@ pub trait State<W: Widget>: Sized + 'static {
     /// configuration fields out of the freshly-built `new` state into `self` so
     /// the widget renders with the current configuration while retaining its
     /// runtime state.
+    ///
+    /// `new` has been through [`create`](State::create) and nothing else:
+    /// [`init_state`](State::init_state) and [`on_mount`](State::on_mount) did
+    /// not run for it, so what they set up is only ever in `self`. Do not move
+    /// such a field out of `new`; it holds what `create` left there.
     fn adopt_config_from(&mut self, _new: Self) {}
 
     /// Describes the UI for the current state.
@@ -1163,8 +1174,8 @@ aimer_tls::thread_local! {
     static DEFERRED_BUILD_PENDING: Cell<usize> = const { Cell::new(0) };
 }
 
-/// While one is alive, a stateful element created from a widget creates and
-/// initializes its state but does not build its child yet.
+/// While one is alive, a stateful element created from a widget creates its state
+/// but neither mounts it nor builds its child yet.
 ///
 /// A rebuild converts the child widget it describes into elements, and a stateful
 /// element used to build its own child on the spot, from the fresh state it was
@@ -1178,10 +1189,16 @@ aimer_tls::thread_local! {
 /// [`finish`](DeferredBuilds::finish) then builds whatever is still waiting
 /// (elements with nothing to adopt) before the rebuild returns, so no element
 /// outside of a rebuild is ever left without a child.
-pub(crate) struct DeferredBuilds;
+///
+/// Mounting (`init_state`, then `on_mount`) waits with the first build, so it
+/// happens only for a state that stays. Every place that converts a widget in
+/// order to carry live state into the result must do so inside a scope.
+#[doc(hidden)]
+#[must_use = "the scope lasts as long as this value"]
+pub struct DeferredBuilds;
 
 impl DeferredBuilds {
-    pub(crate) fn enter() -> Self {
+    pub fn enter() -> Self {
         DEFERRED_BUILD_DEPTH.with(|depth| depth.set(depth.get() + 1));
         Self
     }
@@ -1192,7 +1209,7 @@ impl DeferredBuilds {
 
     /// Leaves the scope, and if it was the outermost one, builds every element
     /// under `root` that is still waiting for its first build.
-    pub(crate) fn finish(self, root: &dyn Element, ctx: &BuildContext) {
+    pub fn finish(self, root: &dyn Element, ctx: &BuildContext) {
         // Walk while the scope is still entered: what the walk builds converts
         // more widgets into elements, and those wait too, until the walk reaches
         // them. Leaving first would reset the count of what is waiting.
@@ -1434,7 +1451,10 @@ impl StatefulElement {
             ctx.window().key(),
         );
 
-        {
+        // Inside a rebuild the first build waits for the carry, and mounting waits
+        // with it; see `DeferredBuilds`.
+        let defer_first_build = DeferredBuilds::active();
+        if !defer_first_build {
             // Safety: single-threaded, we are the only accessor during construction.
             let s = unsafe {
                 (&mut *state_cell.0.get())
@@ -1454,9 +1474,34 @@ impl StatefulElement {
         let failure_for_rebuild = failure.clone();
         let failed_for_rebuild = failed.clone();
         let dirty_source_for_rebuild = dirty_source.clone();
+        // Owned by the closure, which follows the state wherever it is adopted.
+        let unmounted = Cell::new(defer_first_build);
         let rebuild_fn: Rc<RebuildCallBack> = Rc::new(move |ctx| {
             if let Some(error) = failure_for_rebuild.error_element() {
                 return error;
+            }
+            if unmounted.replace(false) {
+                let mounted = ctx.with_current(|| {
+                    recover_operation(debug_name, BuildPhase::InitState, || {
+                        // Safety: single-threaded, and the state is not borrowed
+                        // before its first build.
+                        let s = unsafe {
+                            (&mut *state_for_build.0.get())
+                                .as_mut()
+                                .expect("State was consumed before initialization")
+                        };
+                        s.init_state();
+                        s.on_mount(init_updater);
+                    })
+                });
+                if let Err(diagnostic) = mounted {
+                    return recover_failure(
+                        &failure_for_rebuild,
+                        &failed_for_rebuild,
+                        &dirty_source_for_rebuild,
+                        diagnostic,
+                    );
+                }
             }
             // Drain all pending mutations before rebuilding.
             let mutation_result =
@@ -1507,8 +1552,6 @@ impl StatefulElement {
             })
         });
 
-        // Inside a rebuild the first build waits for the carry; see `DeferredBuilds`.
-        let defer_first_build = DeferredBuilds::active();
         let child = if defer_first_build {
             PendingChild.boxed()
         } else {
@@ -2485,6 +2528,274 @@ mod tests {
     impl LayoutElement for TestLeaf {}
     impl EventElement for TestLeaf {}
     impl Rebuildable for TestLeaf {}
+
+    // ─── Mount hooks run for the state that stays, and no other ────────────
+
+    #[derive(Default)]
+    struct HookJournal {
+        lines: Vec<String>,
+        states: u32,
+        updaters: Vec<StateUpdater<HookedState>>,
+    }
+
+    impl HookJournal {
+        fn take(journal: &Rc<RefCell<Self>>) -> Vec<String> {
+            std::mem::take(&mut journal.borrow_mut().lines)
+        }
+    }
+
+    #[derive(Clone, Copy, Default)]
+    struct HookPlan {
+        panics_on_init: bool,
+        bumps_on_mount: bool,
+    }
+
+    struct Hooked {
+        journal: Rc<RefCell<HookJournal>>,
+        label: u32,
+        plan: HookPlan,
+    }
+
+    struct HookedState {
+        journal: Rc<RefCell<HookJournal>>,
+        label: u32,
+        count: u32,
+        plan: HookPlan,
+        number: u32,
+    }
+
+    impl HookedState {
+        fn log(&self, what: &str) {
+            self.journal.borrow_mut().lines.push(format!("{what} {}", self.number));
+        }
+    }
+
+    impl Widget for Hooked {
+        fn to_element(self, ctx: &BuildContext) -> AnyElement {
+            StatefulElement::from_widget::<Self, HookedState>(self, ctx, "Hooked", None)
+        }
+    }
+
+    impl State<Hooked> for HookedState {
+        fn create(widget: Hooked) -> Self {
+            let number = {
+                let mut journal = widget.journal.borrow_mut();
+                journal.states += 1;
+                journal.states
+            };
+            let state = HookedState {
+                journal: widget.journal,
+                label: widget.label,
+                count: 0,
+                plan: widget.plan,
+                number,
+            };
+            state.log("create");
+            state
+        }
+
+        fn init_state(&mut self) {
+            assert!(BuildContext::try_current().is_ok(), "init_state needs the current context");
+            if self.plan.panics_on_init {
+                panic!("state initialization failed");
+            }
+            self.log("init");
+        }
+
+        fn on_mount(&mut self, updater: StateUpdater<Self>) {
+            assert!(updater.mounted());
+            self.log("mount");
+            self.journal.borrow_mut().updaters.push(updater);
+            if self.plan.bumps_on_mount {
+                updater.set_state(|state| state.count += 100);
+            }
+        }
+
+        fn adopt_config_from(&mut self, new: Self) {
+            self.journal
+                .borrow_mut()
+                .lines
+                .push(format!("adopt {} from {}", self.number, new.number));
+            self.label = new.label;
+        }
+
+        fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+            this.journal.borrow_mut().lines.push(format!(
+                "build {} count={} label={}",
+                this.number, this.count, this.label
+            ));
+            TestLeafWidget
+        }
+    }
+
+    struct TestLeafWidget;
+    impl Widget for TestLeafWidget {
+        fn to_element(self, _ctx: &BuildContext) -> AnyElement {
+            TestLeaf.boxed()
+        }
+    }
+
+    struct HookParent {
+        journal: Rc<RefCell<HookJournal>>,
+        shows_child: bool,
+        plan: HookPlan,
+    }
+
+    struct HookParentState {
+        journal: Rc<RefCell<HookJournal>>,
+        shows_child: bool,
+        label: u32,
+        plan: HookPlan,
+    }
+
+    impl Widget for HookParent {
+        fn to_element(self, ctx: &BuildContext) -> AnyElement {
+            StatefulElement::from_widget::<Self, HookParentState>(self, ctx, "HookParent", None)
+        }
+    }
+
+    impl State<HookParent> for HookParentState {
+        fn create(widget: HookParent) -> Self {
+            HookParentState {
+                journal: widget.journal,
+                shows_child: widget.shows_child,
+                label: 1,
+                plan: widget.plan,
+            }
+        }
+
+        fn build(this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+            if this.shows_child {
+                Hooked { journal: this.journal.clone(), label: this.label, plan: this.plan }.boxed()
+            } else {
+                TestLeafWidget.boxed()
+            }
+        }
+    }
+
+    fn mount_hook_parent(
+        ctx: &BuildContext,
+        shows_child: bool,
+        plan: HookPlan,
+    ) -> (Rc<RefCell<HookJournal>>, StatefulElement, StateUpdater<HookParentState>) {
+        let journal = Rc::new(RefCell::new(HookJournal::default()));
+        let (element, updater) = StatefulElement::new_with_name::<HookParent, HookParentState>(
+            HookParent { journal: journal.clone(), shows_child, plan },
+            ctx,
+            "HookParent",
+            None,
+        );
+        (journal, element, updater)
+    }
+
+    #[test]
+    fn a_parent_rebuild_runs_no_mount_hook_for_the_state_it_discards() {
+        let ctx = dummy_build_context();
+        let (journal, parent, updater) = mount_hook_parent(&ctx, true, HookPlan::default());
+        assert_eq!(
+            HookJournal::take(&journal),
+            ["create 1", "init 1", "mount 1", "build 1 count=0 label=1"]
+        );
+        let child = journal.borrow().updaters[0];
+        child.set_state(|state| state.count = 5);
+        parent.rebuild_if_dirty(&ctx);
+        HookJournal::take(&journal);
+
+        for label in 2..4 {
+            updater.set_state(move |state| state.label = label);
+            parent.rebuild_if_dirty(&ctx);
+        }
+
+        assert_eq!(
+            HookJournal::take(&journal),
+            [
+                "create 2", "adopt 1 from 2", "build 1 count=5 label=2",
+                "create 3", "adopt 1 from 3", "build 1 count=5 label=3",
+            ]
+        );
+        assert_eq!(journal.borrow().updaters.len(), 1);
+        assert!(child.try_set_state(|_| {}).is_some());
+    }
+
+    #[test]
+    fn a_stateless_parent_rebuild_runs_no_mount_hook_for_the_state_it_discards() {
+        let ctx = dummy_build_context();
+        let journal = Rc::new(RefCell::new(HookJournal::default()));
+        let hooked = {
+            let journal = journal.clone();
+            move |ctx: &BuildContext| {
+                Hooked { journal: journal.clone(), label: 1, plan: HookPlan::default() }.to_element(ctx)
+            }
+        };
+        // The first mount is inside a build, as it is in an application.
+        let first = ctx.with_current(|| hooked(&ctx));
+        let parent = StatelessElement::new(first, hooked, None, "HookStateless");
+        HookJournal::take(&journal);
+
+        parent.mark_needs_rebuild();
+        parent.rebuild_if_dirty(&ctx);
+
+        let lines = HookJournal::take(&journal);
+        assert!(
+            !lines.iter().any(|line| line.starts_with("init") || line.starts_with("mount")),
+            "{lines:?}"
+        );
+        assert!(lines.iter().any(|line| line.starts_with("adopt 1 from")), "{lines:?}");
+        assert_eq!(journal.borrow().updaters.len(), 1);
+    }
+
+    #[test]
+    fn a_state_that_first_appears_in_a_rebuild_is_mounted_once_before_it_builds() {
+        let ctx = dummy_build_context();
+        let (journal, parent, updater) = mount_hook_parent(&ctx, false, HookPlan::default());
+        assert!(HookJournal::take(&journal).is_empty());
+
+        updater.set_state(|state| state.shows_child = true);
+        parent.rebuild_if_dirty(&ctx);
+
+        assert_eq!(
+            HookJournal::take(&journal),
+            ["create 1", "init 1", "mount 1", "build 1 count=0 label=1"]
+        );
+        let child = journal.borrow().updaters[0];
+        child.set_state(|state| state.count = 7);
+        parent.rebuild_if_dirty(&ctx);
+        assert_eq!(HookJournal::take(&journal), ["build 1 count=7 label=1"]);
+    }
+
+    #[test]
+    fn a_mutation_queued_while_mounting_in_a_rebuild_is_in_the_first_build() {
+        let ctx = dummy_build_context();
+        let plan = HookPlan { bumps_on_mount: true, ..HookPlan::default() };
+        let (journal, parent, updater) = mount_hook_parent(&ctx, false, plan);
+
+        updater.set_state(|state| state.shows_child = true);
+        parent.rebuild_if_dirty(&ctx);
+
+        assert_eq!(
+            HookJournal::take(&journal),
+            ["create 1", "init 1", "mount 1", "build 1 count=100 label=1"]
+        );
+    }
+
+    #[test]
+    fn a_panic_while_mounting_in_a_rebuild_is_contained() {
+        let ctx = dummy_build_context();
+        let plan = HookPlan { panics_on_init: true, ..HookPlan::default() };
+        let (journal, parent, updater) = mount_hook_parent(&ctx, false, plan);
+
+        updater.set_state(|state| state.shows_child = true);
+        parent.rebuild_if_dirty(&ctx);
+
+        fn has_error(element: &dyn Element) -> bool {
+            element.name() == "ErrorWidget"
+                || crate::components::element::structural_children(element)
+                    .into_iter()
+                    .any(has_error)
+        }
+        assert!(has_error(&parent));
+        assert_eq!(HookJournal::take(&journal), ["create 1"]);
+    }
 
     #[allow(dead_code)]
     struct PaintCountWidget {
