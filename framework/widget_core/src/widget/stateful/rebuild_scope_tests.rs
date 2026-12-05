@@ -337,12 +337,11 @@ impl State<NestingParent> for NestingParentState {
     }
 }
 
-/// Pins today's behaviour for a stateful widget inside another stateful
-/// widget's build output: the user-visible state is kept. The widget still has
-/// to become an element to be matched with the old one, so a throwaway state is
-/// created and initialised for it, but that state never builds: the element's
-/// first build waits for the carry, which replaces the state, and only the
-/// carried state builds.
+/// A stateful widget inside another stateful widget's build output keeps its
+/// user-visible state. The widget still has to become an element to be matched
+/// with the old one, so a throwaway state is created for it, but that state is
+/// neither mounted nor built: both wait for the carry, which replaces the state,
+/// and only the carried state builds.
 #[test]
 fn a_nested_stateful_child_keeps_its_state_and_builds_once_when_the_parent_updates() {
     let context = dummy_build_context();
@@ -374,11 +373,10 @@ fn a_nested_stateful_child_keeps_its_state_and_builds_once_when_the_parent_updat
 
     // The state the user can see survives the parent's update...
     assert_eq!(nested.last_built_value.get(), 7, "state must be carried over");
-    // ...a throwaway state was created and initialised for the new element, but
-    // the nested `build` ran once, on the carried state; it used to run a second
-    // time, on the throwaway one, in the new element's constructor.
+    // ...a throwaway state was created for the new element and nothing more: it
+    // is not mounted, and the nested `build` ran once, on the carried state.
     assert_eq!(nested.create_states.get(), 2);
-    assert_eq!(nested.init_states.get(), 2);
+    assert_eq!(nested.init_states.get(), 1);
     assert_eq!(nested.builds.get(), 3);
 }
 

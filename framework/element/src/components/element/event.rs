@@ -1847,12 +1847,15 @@ impl EventDispatcher {
             self.event_tree_work.0 += 1;
             self.event_tree_stale = false;
         } else if !self.event_tree.elements().is_empty() {
+            // Taken out while the elements are resolved through `self`.
+            let mut event_tree = std::mem::take(&mut self.event_tree);
             for (element_id, target) in &self.event_target_by_element {
                 let bounds = self
                     .resolve_indexed_element(root, *element_id)
                     .and_then(bounds_from_element);
-                self.event_tree.update_bounds(*target, bounds);
+                event_tree.update_bounds(*target, bounds);
             }
+            self.event_tree = event_tree;
         }
         self.indexed_layout_generation = layout_generation;
     }

@@ -1,5 +1,6 @@
 use core::arch::aarch64::{
-    float32x4_t, uint32x4_t, vbslq_f32, vcgtq_f32, vdivq_f32, vdupq_n_f32, vmulq_f32, vsubq_f32,
+    float32x4_t, uint32x4_t, vaddvq_u32, vandq_u32, vbslq_f32, vcgeq_f32, vcgtq_f32, vcleq_f32, vdivq_f32,
+    vdupq_n_f32, vld1q_f32, vld1q_u32, vmulq_f32, vsubq_f32,
 };
 use core::arch::asm;
 
@@ -15,6 +16,35 @@ use crate::simd_traits::{Simd, SimdAdd, SimdCompare, SimdDiv, SimdMul, SimdSelec
 pub struct Neon;
 
 impl Neon {
+    /// Which of four rectangles contain `(x, y)`: bit `i` is set when rectangle `i` does.
+    ///
+    /// Edges are inside, and a NaN edge or coordinate contains nothing.
+    #[inline(always)]
+    pub(crate) fn rects_containing(
+        min_x: &[f32; 4],
+        min_y: &[f32; 4],
+        max_x: &[f32; 4],
+        max_y: &[f32; 4],
+        x: f32,
+        y: f32,
+    ) -> u32 {
+        const LANE_BITS: [u32; 4] = [1, 2, 4, 8];
+        // SAFETY: NEON is part of the AArch64 baseline, and every load reads the four
+        // values of an array reference, whose alignment is enough for the element.
+        unsafe {
+            let (x, y) = (vdupq_n_f32(x), vdupq_n_f32(y));
+            let in_x = vandq_u32(
+                vcleq_f32(vld1q_f32(min_x.as_ptr()), x),
+                vcgeq_f32(vld1q_f32(max_x.as_ptr()), x),
+            );
+            let in_y = vandq_u32(
+                vcleq_f32(vld1q_f32(min_y.as_ptr()), y),
+                vcgeq_f32(vld1q_f32(max_y.as_ptr()), y),
+            );
+            vaddvq_u32(vandq_u32(vandq_u32(in_x, in_y), vld1q_u32(LANE_BITS.as_ptr())))
+        }
+    }
+
     /// Adds sixteen f32 values with paired NEON loads and stores.
     ///
     /// # Safety

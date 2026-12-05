@@ -631,6 +631,17 @@ impl<'a> BuildContext<'a> {
             .is_some_and(|context| context.set_clip_escape(enabled))
     }
 
+    /// Runs `run` with this context as the one [`BuildContext::current`] returns.
+    ///
+    /// Unlike a build, nothing read meanwhile is tracked for the element: it is
+    /// for work that happens beside one, such as mounting a state.
+    #[doc(hidden)]
+    #[inline]
+    pub fn with_current<R>(&self, run: impl FnOnce() -> R) -> R {
+        let _scope = current::BuildScope::enter(self);
+        run()
+    }
+
     #[doc(hidden)]
     pub fn with_build_consumer<R>(
         &self,

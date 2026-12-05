@@ -1,7 +1,7 @@
-use std::cell::Cell;
 use std::ops::Range;
 
 use aimer_attribute::Bounds;
+use aimer_simd::kernels::rfind_rect_containing;
 use hashbrown::HashMap;
 
 use crate::components::element::ElementId;
@@ -28,7 +28,6 @@ impl EventTargetId {
 /// A sparse event-tree entry for one event-handling element.
 pub(super) struct EventElement {
     element: ElementId,
-    bound: Cell<Option<Bounds>>,
     parent: Option<EventTargetId>,
     parent_branch: Option<ElementId>,
     subtree_end: usize,
@@ -71,134 +70,68 @@ impl EventElement {
     }
 }
 
-/// A sparse, bounds-pruned hit-test view over the general element tree.
+/// A sparse hit-test view over the general element tree.
 ///
-/// Register only elements that handle events. A balanced hierarchy groups
-/// consecutive registrations and stores the union of their bounds at each
-/// branch. Hit testing prunes branches outside the pointer position. Since
-/// registrations follow paint order, [`hit_test`](Self::hit_test) yields
-/// overlapping targets topmost first. The event tree stores IDs instead of
-/// references, leaving element ownership in the general tree and avoiding
-/// self-referential data.
+/// Register only elements that handle events. Their bounds are kept apart from
+/// them, as columns in registration order, and a hit test compares several
+/// targets at a time. Since registrations follow paint order,
+/// [`hit_test`](Self::hit_test) searches from the end and yields overlapping
+/// targets topmost first. The event tree stores IDs instead of references,
+/// leaving element ownership in the general tree and avoiding self-referential
+/// data.
 #[derive(Default)]
 pub(super) struct EventTree {
     elements: Vec<EventElement>,
     roots: Vec<EventTargetId>,
     boundary_branches: HashMap<(EventTargetId, ElementId), Range<usize>>,
-    index: EventSpatialIndex,
+    bounds: TargetBounds,
 }
 
+/// Where every target is: one column for each edge, indexed by target.
+///
+/// A target without bounds is held as the whole plane, so a hit test needs no
+/// case for it.
 #[derive(Default)]
-struct EventSpatialIndex {
-    capacity: usize,
-    nodes: Vec<EventSpatialNode>,
+struct TargetBounds {
+    min_x: Vec<f32>,
+    min_y: Vec<f32>,
+    max_x: Vec<f32>,
+    max_y: Vec<f32>,
 }
 
-enum EventSpatialNode {
-    Empty,
-    Branch(Cell<SpatialBounds>),
-    Leaf(usize),
-}
-
-#[derive(Clone, Copy, Default)]
-struct SpatialBounds {
-    bounds: Option<Bounds>,
-    has_unbounded_target: bool,
-}
-
-impl SpatialBounds {
+impl TargetBounds {
     #[inline]
-    fn contains(self, x: f32, y: f32) -> bool {
-        self.has_unbounded_target || self.bounds.is_some_and(|bounds| bounds.is_inside(x, y))
-    }
-}
-
-impl Default for EventSpatialNode {
-    fn default() -> Self {
-        Self::Empty
-    }
-}
-
-impl EventSpatialIndex {
-    fn register(&mut self, target: usize, elements: &[EventElement]) {
-        if target >= self.capacity {
-            let capacity = target
-                .saturating_add(1)
-                .checked_next_power_of_two()
-                .expect("event tree capacity overflow");
-            self.rebuild(capacity, elements);
-            return;
-        }
-
-        self.nodes[self.capacity + target] = EventSpatialNode::Leaf(target);
-        self.refit_target(target, elements);
+    fn len(&self) -> usize {
+        self.min_x.len()
     }
 
-    fn rebuild(&mut self, capacity: usize, elements: &[EventElement]) {
-        let mut nodes = Vec::with_capacity(capacity * 2);
-        nodes.resize_with(capacity * 2, EventSpatialNode::default);
-        for target in 0..elements.len() {
-            nodes[capacity + target] = EventSpatialNode::Leaf(target);
-        }
-        for node in 1..capacity {
-            nodes[node] = EventSpatialNode::Branch(Cell::new(SpatialBounds::default()));
-        }
-
-        self.capacity = capacity;
-        self.nodes = nodes;
-        for node in (1..capacity).rev() {
-            self.refit_node(node, elements);
-        }
+    #[inline]
+    fn push_unbounded(&mut self) {
+        self.min_x.push(f32::NEG_INFINITY);
+        self.min_y.push(f32::NEG_INFINITY);
+        self.max_x.push(f32::INFINITY);
+        self.max_y.push(f32::INFINITY);
     }
 
-    fn refit_target(&self, target: usize, elements: &[EventElement]) {
-        let mut node = (self.capacity + target) / 2;
-        while node > 0 {
-            self.refit_node(node, elements);
-            node /= 2;
-        }
+    /// Moves `target`, which must have been pushed.
+    #[inline]
+    fn set(&mut self, target: usize, bounds: Option<Bounds>) {
+        let (min_x, min_y, max_x, max_y) = match bounds {
+            // The far edges as `Bounds::is_inside` works them out.
+            Some(bounds) => (bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height),
+            None => (f32::NEG_INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::INFINITY),
+        };
+        self.min_x[target] = min_x;
+        self.min_y[target] = min_y;
+        self.max_x[target] = max_x;
+        self.max_y[target] = max_y;
     }
 
-    fn refit_node(&self, node: usize, elements: &[EventElement]) {
-        let bounds = union_spatial_bounds(
-            self.node_bounds(node * 2, elements),
-            self.node_bounds(node * 2 + 1, elements),
-        );
-        if let EventSpatialNode::Branch(cache) = &self.nodes[node] {
-            cache.set(bounds);
-        }
-    }
-
-    fn node_bounds(&self, node: usize, elements: &[EventElement]) -> SpatialBounds {
-        match &self.nodes[node] {
-            EventSpatialNode::Empty => SpatialBounds::default(),
-            EventSpatialNode::Branch(bounds) => bounds.get(),
-            EventSpatialNode::Leaf(target) => {
-                let bounds = elements.get(*target).and_then(|element| element.bound.get());
-                SpatialBounds {
-                    bounds,
-                    has_unbounded_target: bounds.is_none(),
-                }
-            }
-        }
-    }
-}
-
-fn union_spatial_bounds(left: SpatialBounds, right: SpatialBounds) -> SpatialBounds {
-    let bounds = match (left.bounds, right.bounds) {
-        (None, None) => None,
-        (Some(bounds), None) | (None, Some(bounds)) => Some(bounds),
-        (Some(left), Some(right)) => {
-            let x = left.x.min(right.x);
-            let y = left.y.min(right.y);
-            let max_x = (left.x + left.width).max(right.x + right.width);
-            let max_y = (left.y + left.height).max(right.y + right.height);
-            Some(Bounds::new(x, y, max_x - x, max_y - y))
-        }
-    };
-    SpatialBounds {
-        bounds,
-        has_unbounded_target: left.has_unbounded_target || right.has_unbounded_target,
+    /// The last target in `range` that contains `(x, y)`. The range must lie
+    /// within the targets pushed.
+    #[inline]
+    fn rfind(&self, range: Range<usize>, x: f32, y: f32) -> Option<usize> {
+        rfind_rect_containing(&self.min_x, &self.min_y, &self.max_x, &self.max_y, range, x, y)
     }
 }
 
@@ -227,13 +160,12 @@ impl EventTree {
         }
         self.elements.push(EventElement {
             element,
-            bound: Cell::new(None),
             parent,
             parent_branch,
             subtree_end: target.index() + 1,
             children: Vec::new(),
         });
-        self.index.register(target.0, &self.elements);
+        self.bounds.push_unbounded();
         target
     }
 
@@ -266,9 +198,8 @@ impl EventTree {
 
     #[inline]
     pub(super) fn target_contains(&self, target: EventTargetId, x: f32, y: f32) -> bool {
-        self.elements
-            .get(target.index())
-            .is_some_and(|element| element.bound.get().is_none_or(|bounds| bounds.is_inside(x, y)))
+        let index = target.index();
+        index < self.bounds.len() && self.bounds.rfind(index..index + 1, x, y).is_some()
     }
 
     /// Returns the registered target at `target`, if it still exists.
@@ -283,16 +214,11 @@ impl EventTree {
         &self.roots
     }
 
-    pub(super) fn update_bounds(
-        &self,
-        target: EventTargetId,
-        bounds: Option<Bounds>,
-    ) -> bool {
-        let Some(element) = self.elements.get(target.0) else {
+    pub(super) fn update_bounds(&mut self, target: EventTargetId, bounds: Option<Bounds>) -> bool {
+        if target.index() >= self.bounds.len() {
             return false;
-        };
-        element.bound.set(bounds);
-        self.index.refit_target(target.0, &self.elements);
+        }
+        self.bounds.set(target.index(), bounds);
         true
     }
 
@@ -300,18 +226,17 @@ impl EventTree {
     ///
     /// The returned IDs can be resolved through [`get`](Self::get), then
     /// [`EventElement::element_id`] can be used to find the handler in the
-    /// general element tree. Branch bounds are the union of descendant target
-    /// bounds. Bounds should be written in the same coordinate space as the
-    /// hit-test point; layout should account for ancestor offsets and clipping
-    /// when it updates them.
+    /// general element tree. Bounds should be written in the same coordinate
+    /// space as the hit-test point; layout should account for ancestor offsets
+    /// and clipping when it updates them.
     #[inline]
     pub(super) fn hit_test(&self, x: f32, y: f32) -> impl Iterator<Item = EventTargetId> + '_ {
-        self.hit_test_iter(x, y, true)
+        self.hit_test_range(0..self.elements.len(), x, y)
     }
 
     /// Returns targets within `range` that contain `(x, y)`, in topmost-first
-    /// order. Boundary child ranges let position-aware containers prune
-    /// unbounded offscreen targets before visiting their spatial leaves.
+    /// order. Nothing outside the range is looked at, so a boundary's child
+    /// range leaves out the targets of its other children.
     #[inline]
     pub(super) fn hit_test_range(
         &self,
@@ -319,11 +244,14 @@ impl EventTree {
         x: f32,
         y: f32,
     ) -> impl Iterator<Item = EventTargetId> + '_ {
-        EventTreeHitTest::new_range(self, x, y, true, range)
-    }
-
-    fn hit_test_iter(&self, x: f32, y: f32, reverse_paint_order: bool) -> EventTreeHitTest<'_> {
-        EventTreeHitTest::new(self, x, y, reverse_paint_order)
+        let start = range.start.min(self.bounds.len());
+        EventTreeHitTest {
+            bounds: &self.bounds,
+            start,
+            end: range.end.clamp(start, self.bounds.len()),
+            x,
+            y,
+        }
     }
 
     /// Returns the registered event targets in paint order.
@@ -333,133 +261,24 @@ impl EventTree {
     }
 }
 
+/// The targets of `start..end` that contain a point, from the end.
 struct EventTreeHitTest<'a> {
-    tree: &'a EventTree,
-    stack: [usize; usize::BITS as usize],
-    stack_len: usize,
+    bounds: &'a TargetBounds,
+    start: usize,
+    /// Everything from here up has been searched.
+    end: usize,
     x: f32,
     y: f32,
-    reverse_paint_order: bool,
-    target_range: Option<(usize, usize)>,
-    #[cfg(test)]
-    index_bounds_checked: usize,
-    #[cfg(test)]
-    target_bounds_checked: usize,
-}
-
-impl<'a> EventTreeHitTest<'a> {
-    fn new(tree: &'a EventTree, x: f32, y: f32, reverse_paint_order: bool) -> Self {
-        Self::new_with_range(tree, x, y, reverse_paint_order, None)
-    }
-
-    fn new_range(
-        tree: &'a EventTree,
-        x: f32,
-        y: f32,
-        reverse_paint_order: bool,
-        range: Range<usize>,
-    ) -> Self {
-        let start = range.start.min(tree.elements.len());
-        let end = range.end.min(tree.elements.len());
-        Self::new_with_range(
-            tree,
-            x,
-            y,
-            reverse_paint_order,
-            Some((start, end)),
-        )
-    }
-
-    fn new_with_range(
-        tree: &'a EventTree,
-        x: f32,
-        y: f32,
-        reverse_paint_order: bool,
-        target_range: Option<(usize, usize)>,
-    ) -> Self {
-        let mut stack = [0; usize::BITS as usize];
-        let stack_len = if tree.index.capacity > 0
-            && target_range.is_none_or(|(start, end)| start < end)
-        {
-            stack[0] = 1;
-            1
-        } else {
-            0
-        };
-        Self {
-            tree,
-            stack,
-            stack_len,
-            x,
-            y,
-            reverse_paint_order,
-            target_range,
-            #[cfg(test)]
-            index_bounds_checked: 0,
-            #[cfg(test)]
-            target_bounds_checked: 0,
-        }
-    }
-
-    #[inline]
-    fn push(&mut self, node: usize) {
-        assert!(self.stack_len < self.stack.len(), "event index depth overflow");
-        self.stack[self.stack_len] = node;
-        self.stack_len += 1;
-    }
 }
 
 impl Iterator for EventTreeHitTest<'_> {
     type Item = EventTargetId;
 
+    #[inline]
     fn next(&mut self) -> Option<Self::Item> {
-        while self.stack_len > 0 {
-            self.stack_len -= 1;
-            let node = self.stack[self.stack_len];
-            if let Some((start, end)) = self.target_range {
-                let (node_start, node_end) =
-                    event_spatial_node_target_range(node, self.tree.index.capacity);
-                if node_end <= start || node_start >= end {
-                    continue;
-                }
-            }
-            match &self.tree.index.nodes[node] {
-                EventSpatialNode::Empty => {}
-                EventSpatialNode::Branch(bounds) => {
-                    #[cfg(test)]
-                    {
-                        self.index_bounds_checked += 1;
-                    }
-                    if bounds.get().contains(self.x, self.y) {
-                        // The right child contains later paint-order entries.
-                        // LIFO order can yield them first for dispatch, or
-                        // preserve insertion order for a parent's child view.
-                        if self.reverse_paint_order {
-                            self.push(node * 2);
-                            self.push(node * 2 + 1);
-                        } else {
-                            self.push(node * 2 + 1);
-                            self.push(node * 2);
-                        }
-                    }
-                }
-                EventSpatialNode::Leaf(target) => {
-                    #[cfg(test)]
-                    {
-                        self.target_bounds_checked += 1;
-                    }
-                    let element = &self.tree.elements[*target];
-                    if element
-                        .bound
-                        .get()
-                        .is_none_or(|bounds| bounds.is_inside(self.x, self.y))
-                    {
-                        return Some(EventTargetId(*target));
-                    }
-                }
-            }
-        }
-        None
+        let found = self.bounds.rfind(self.start..self.end, self.x, self.y);
+        self.end = found.unwrap_or(self.start);
+        found.map(EventTargetId)
     }
 }
 
@@ -495,20 +314,147 @@ mod tests {
             tree.register_under(element.id(), None, None);
         }
 
-        let mut query = EventTreeHitTest::new_range(&tree, 5.0, 5.0, true, 500..505);
-        let hits: Vec<_> = query.by_ref().collect();
+        let hits: Vec<_> = tree.hit_test_range(500..505, 5.0, 5.0).collect();
 
         assert_eq!(hits, (500..505).rev().map(EventTargetId).collect::<Vec<_>>());
-        assert_eq!(query.target_bounds_checked, 5);
-        assert!(query.index_bounds_checked < 32);
     }
-}
 
-#[inline]
-fn event_spatial_node_target_range(node: usize, capacity: usize) -> (usize, usize) {
-    let level = usize::BITS as usize - 1 - node.leading_zeros() as usize;
-    let first = 1usize << level;
-    let span = capacity >> level;
-    let start = (node - first) * span;
-    (start, start + span)
+    /// A tree of `bounds`, all under no parent, in paint order.
+    fn tree_of(bounds: &[Option<Bounds>]) -> EventTree {
+        let mut tree = EventTree::new();
+        for &bounds in bounds {
+            let target = tree.register_under(Probe.boxed().id(), None, None);
+            assert!(tree.update_bounds(target, bounds));
+        }
+        tree
+    }
+
+    fn hits(tree: &EventTree, x: f32, y: f32) -> Vec<usize> {
+        tree.hit_test(x, y).map(EventTargetId::index).collect()
+    }
+
+    fn square(x: f32, y: f32) -> Option<Bounds> {
+        Some(Bounds::new(x, y, 10.0, 10.0))
+    }
+
+    #[test]
+    fn overlapping_targets_are_yielded_topmost_first() {
+        let tree = tree_of(&[square(0.0, 0.0), square(50.0, 50.0), square(5.0, 5.0), None]);
+
+        assert_eq!(hits(&tree, 7.0, 7.0), [3, 2, 0]);
+        assert_eq!(hits(&tree, 55.0, 55.0), [3, 1]);
+        assert_eq!(hits(&tree, 30.0, 30.0), [3]);
+    }
+
+    #[test]
+    fn a_target_includes_its_edges() {
+        let tree = tree_of(&[square(10.0, 20.0)]);
+
+        for (x, y) in [(10.0, 20.0), (20.0, 20.0), (10.0, 30.0), (20.0, 30.0)] {
+            assert_eq!(hits(&tree, x, y), [0], "({x}, {y})");
+        }
+        for (x, y) in [(9.9, 25.0), (20.1, 25.0), (15.0, 19.9), (15.0, 30.1)] {
+            assert_eq!(hits(&tree, x, y), [0usize; 0], "({x}, {y})");
+        }
+    }
+
+    #[test]
+    fn a_target_without_bounds_is_hit_even_far_outside() {
+        let tree = tree_of(&[None, square(0.0, 0.0)]);
+
+        assert_eq!(hits(&tree, f32::MIN, f32::MIN), [0]);
+        assert_eq!(hits(&tree, f32::MAX, f32::MAX), [0]);
+    }
+
+    #[test]
+    fn a_new_target_has_no_bounds_until_it_is_given_some() {
+        let mut tree = EventTree::new();
+        let target = tree.register_under(Probe.boxed().id(), None, None);
+
+        assert!(tree.target_contains(target, 1e9, -1e9));
+        assert_eq!(hits(&tree, 1e9, -1e9), [0]);
+    }
+
+    #[test]
+    fn bounds_that_change_are_the_ones_tested() {
+        let mut tree = tree_of(&[square(0.0, 0.0), square(100.0, 0.0)]);
+        let first = EventTargetId::from_index(0);
+
+        tree.update_bounds(first, square(200.0, 0.0));
+        assert_eq!(hits(&tree, 5.0, 5.0), [0usize; 0]);
+        assert_eq!(hits(&tree, 205.0, 5.0), [0]);
+        assert!(tree.target_contains(first, 205.0, 5.0));
+        assert!(!tree.target_contains(first, 5.0, 5.0));
+
+        tree.update_bounds(first, None);
+        assert_eq!(hits(&tree, 5.0, 5.0), [0]);
+    }
+
+    #[test]
+    fn bounds_of_negative_or_unknown_size_contain_nothing() {
+        let tree = tree_of(&[
+            Some(Bounds::new(0.0, 0.0, -10.0, 10.0)),
+            Some(Bounds::new(0.0, 0.0, f32::NAN, 10.0)),
+            Some(Bounds::new(f32::NAN, 0.0, 10.0, 10.0)),
+        ]);
+
+        for x in [-5.0, 0.0, 5.0] {
+            assert_eq!(hits(&tree, x, 5.0), [0usize; 0], "{x}");
+        }
+    }
+
+    #[test]
+    fn a_target_that_was_never_registered_has_no_bounds_to_change_or_hit() {
+        let mut tree = tree_of(&[None]);
+        let missing = EventTargetId::from_index(7);
+
+        assert!(!tree.update_bounds(missing, square(0.0, 0.0)));
+        assert!(!tree.target_contains(missing, 0.0, 0.0));
+    }
+
+    #[test]
+    fn empty_and_overlong_ranges_stay_within_the_tree() {
+        let tree = tree_of(&[None, None, None]);
+        let in_range = |start: usize, end: usize| {
+            tree.hit_test_range(start..end, 0.0, 0.0).map(EventTargetId::index).collect::<Vec<_>>()
+        };
+
+        assert_eq!(in_range(1, 100), [2, 1]);
+        assert_eq!(in_range(2, 2), [0usize; 0]);
+        assert_eq!(in_range(50, 100), [0usize; 0]);
+        #[allow(clippy::reversed_empty_ranges)]
+        let reversed = in_range(2, 1);
+        assert_eq!(reversed, [0usize; 0]);
+        assert_eq!(hits(&EventTree::new(), 0.0, 0.0), [0usize; 0]);
+    }
+
+    #[test]
+    fn a_query_finds_what_testing_every_target_finds() {
+        // Enough targets to cross several vector widths and growth steps, some without bounds.
+        let mut state = 0x9E37_79B9_u32;
+        let mut random = |limit: u32| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            (state % limit) as f32
+        };
+        let bounds: Vec<Option<Bounds>> = (0..137)
+            .map(|index| {
+                (index % 11 != 5).then(|| Bounds::new(random(80), random(80), random(30), random(30)))
+            })
+            .collect();
+        let tree = tree_of(&bounds);
+
+        for round in 0..400 {
+            let (x, y) = (random(120) - 5.0, random(120) - 5.0);
+            let start = round % bounds.len();
+            let end = (start + round % 23).min(bounds.len());
+            let expected: Vec<usize> = (start..end)
+                .rev()
+                .filter(|&index| bounds[index].is_none_or(|bounds| bounds.is_inside(x, y)))
+                .collect();
+            let found: Vec<usize> = tree.hit_test_range(start..end, x, y).map(EventTargetId::index).collect();
+            assert_eq!(found, expected, "({x}, {y}) in {start}..{end}");
+        }
+    }
 }

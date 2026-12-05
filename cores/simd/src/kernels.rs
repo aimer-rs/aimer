@@ -19,6 +19,8 @@ mod downscale;
 pub use downscale::downscale_rgba8;
 mod shares;
 pub use shares::{distribute_shares_f32, positive_sum_f32};
+mod rects;
+pub use rects::rfind_rect_containing;
 
 #[cfg(any(
     feature = "force-scalar",

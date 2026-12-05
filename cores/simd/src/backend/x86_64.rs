@@ -1,7 +1,7 @@
 use core::arch::asm;
 use core::arch::x86_64::{
-    __m128, _mm_add_ps, _mm_and_ps, _mm_andnot_ps, _mm_cmpgt_ps, _mm_div_ps, _mm_loadu_ps,
-    _mm_mul_ps, _mm_or_ps, _mm_set1_ps, _mm_storeu_ps, _mm_sub_ps,
+    __m128, _mm_add_ps, _mm_and_ps, _mm_andnot_ps, _mm_cmpge_ps, _mm_cmpgt_ps, _mm_cmple_ps, _mm_div_ps,
+    _mm_loadu_ps, _mm_movemask_ps, _mm_mul_ps, _mm_or_ps, _mm_set1_ps, _mm_storeu_ps, _mm_sub_ps,
 };
 
 use crate::simd_traits::{Simd, SimdAdd, SimdCompare, SimdDiv, SimdMul, SimdSelect, SimdSub};
@@ -16,6 +16,34 @@ use crate::simd_traits::{Simd, SimdAdd, SimdCompare, SimdDiv, SimdMul, SimdSelec
 pub struct Sse2;
 
 impl Sse2 {
+    /// Which of four rectangles contain `(x, y)`: bit `i` is set when rectangle `i` does.
+    ///
+    /// Edges are inside, and a NaN edge or coordinate contains nothing.
+    #[inline(always)]
+    pub(crate) fn rects_containing(
+        min_x: &[f32; 4],
+        min_y: &[f32; 4],
+        max_x: &[f32; 4],
+        max_y: &[f32; 4],
+        x: f32,
+        y: f32,
+    ) -> u32 {
+        // SAFETY: x86_64 guarantees SSE support, and every unaligned load reads the
+        // four values of an array reference.
+        unsafe {
+            let (x, y) = (_mm_set1_ps(x), _mm_set1_ps(y));
+            let in_x = _mm_and_ps(
+                _mm_cmple_ps(_mm_loadu_ps(min_x.as_ptr()), x),
+                _mm_cmpge_ps(_mm_loadu_ps(max_x.as_ptr()), x),
+            );
+            let in_y = _mm_and_ps(
+                _mm_cmple_ps(_mm_loadu_ps(min_y.as_ptr()), y),
+                _mm_cmpge_ps(_mm_loadu_ps(max_y.as_ptr()), y),
+            );
+            _mm_movemask_ps(_mm_and_ps(in_x, in_y)) as u32
+        }
+    }
+
     /// Adds sixteen f32 values with four unaligned SSE loads and stores.
     ///
     /// # Safety

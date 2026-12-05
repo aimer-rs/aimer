@@ -370,6 +370,8 @@ impl Rebuildable for AnimatedBuilderElement {
             // The value moved, and nothing else: whatever the builder hands over as
             // a retained child is the same child as last frame, so placing it again
             // must not mark it for rebuild.
+            // States converted here are mounted only if they have nothing to adopt.
+            let deferred = aimer_widget::widget::stateful::DeferredBuilds::enter();
             let child = aimer_widget::without_placement_marks(|| (self.builder)(curved_value, ctx));
             // Preserve state through the replacement, then publish the new
             // child before the retained render tree synchronizes its nodes.
@@ -379,6 +381,7 @@ impl Rebuildable for AnimatedBuilderElement {
             unsafe { *self.child.get() = child };
             self.last_value.set(curved_value);
             self.output_changed.set(true);
+            deferred.finish(unsafe { &*self.child.get() }.as_ref(), ctx);
             aimer_widget::rebuild_replaced_subtree(unsafe { &*self.child.get() }.as_ref(), ctx);
         } else {
             unsafe { &*self.child.get() }.rebuild_if_dirty(ctx);
@@ -439,4 +442,30 @@ mod tests {
         "aimer.property:aimer_animation::AnimatedBuilder:repeat";
     const PROPERTY_AUTO_REVERSE_CANONICAL_NAME: &str =
         "aimer.property:aimer_animation::AnimatedBuilder:auto_reverse";
+
+    #[test]
+    fn a_rebuilt_frame_mounts_no_state_it_discards() {
+        use crate::widgets::mount_probe::{Mounting, context};
+        use crate::primitives::curve::curves;
+
+        let ctx = context();
+        let mounts = std::rc::Rc::new(std::cell::Cell::new(0));
+        let built = std::rc::Rc::new(std::cell::Cell::new(0));
+        let controller = AnimationController::with_millis(100, curves::LINEAR);
+        controller.forward_from_first_tick();
+        let (probe, frames) = (mounts.clone(), built.clone());
+        let element = AnimatedBuilder::new(controller, move |_| {
+            frames.set(frames.get() + 1);
+            Mounting(probe.clone())
+        })
+        .to_element(&ctx);
+
+        for _ in 0..4 {
+            element.rebuild_if_dirty(&ctx);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        assert!(built.get() > 2, "the animation rebuilt its child");
+        assert_eq!(mounts.get(), 1);
+    }
 }

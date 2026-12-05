@@ -570,6 +570,8 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
         // The native application exists by now. It is taught to report a click
         // on its Dock icon, which winit does not.
         aimer_platform::reopen::install();
+        // And to ask before quitting, which would otherwise end it at once.
+        aimer_platform::quit_request::install();
         run_startup_hooks(&mut self.startup_hooks, &mut self.startup_resources);
         if let Some(main) = self.main.take() {
             self.open(event_loop, main, AppWindowId::MAIN, None, true);
@@ -609,6 +611,15 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
             AimerNativePlatformEvent::ShutdownRequested => {
                 // `exiting` follows, which tells the app's services to finish.
                 event_loop.exit();
+            }
+            AimerNativePlatformEvent::QuitRequested => {
+                // Each window with something to lose asks its user. With nobody
+                // left to ask, the request is carried out.
+                if aimer_platform::quit_request::dispatch() {
+                    self.process_requests(event_loop);
+                } else {
+                    event_loop.exit();
+                }
             }
             AimerNativePlatformEvent::WindowRequests => self.process_requests(event_loop),
             AimerNativePlatformEvent::Reopen { has_visible_windows } => {

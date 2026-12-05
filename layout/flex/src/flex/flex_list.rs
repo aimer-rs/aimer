@@ -1796,4 +1796,55 @@ mod tests {
         new.update(&ctx);
         assert_eq!(observed.counter_of(1), Some(9), "the handed-over row is no longer live");
     }
+
+    struct Mounting(std::rc::Rc<std::cell::Cell<usize>>);
+    struct MountingState(std::rc::Rc<std::cell::Cell<usize>>);
+    struct MountingLeaf;
+
+    impl aimer_widget::Widget for Mounting {
+        fn to_element(self, ctx: &aimer_widget::base::BuildContext) -> aimer_widget::AnyElement {
+            aimer_widget::StatefulElement::new_with_name::<Self, MountingState>(self, ctx, "Mounting", None).0.boxed()
+        }
+    }
+
+    impl aimer_widget::State<Mounting> for MountingState {
+        fn create(widget: Mounting) -> Self {
+            MountingState(widget.0)
+        }
+
+        fn on_mount(&mut self, _updater: aimer_widget::StateUpdater<Self>) {
+            self.0.set(self.0.get() + 1);
+        }
+
+        fn build(_this: aimer_widget::StateView<Self>, _ctx: &aimer_widget::base::BuildContext) -> impl aimer_widget::Widget {
+            MountingLeaf
+        }
+    }
+
+    impl Widget for MountingLeaf {
+        fn to_element(self, ctx: &BuildContext) -> AnyElement {
+            Counting::new(&Counters::default()).to_element(ctx)
+        }
+    }
+
+    #[test]
+    fn a_rebuilt_list_mounts_no_row_state_it_discards() {
+        let ctx = scrolled_context(0.0);
+        let mounts = Rc::new(Cell::new(0));
+        let column = || {
+            let mounts = mounts.clone();
+            Column::new()
+                .list(0..100u32)
+                .item_extent(Dimension::Px(ROW_EXTENT))
+                .builder(move |_| Mounting(mounts.clone()))
+        };
+        let old = column().to_element(&ctx);
+        old.update(&ctx);
+        let rows = mounts.get();
+        assert!(rows > 1, "the list materialized rows");
+
+        let _new = rebuilt(&old, column(), &ctx);
+
+        assert_eq!(mounts.get(), rows);
+    }
 }
