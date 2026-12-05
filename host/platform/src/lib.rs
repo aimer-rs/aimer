@@ -47,6 +47,8 @@ pub mod window_backdrop;
 pub mod notification;
 /// The user asking a running application to show itself again.
 pub mod reopen;
+/// The user asking the whole application to quit.
+pub mod quit_request;
 /// The system tray icon, with its events delivered on the event loop.
 pub mod tray;
 /// Where the platform's light / dark appearance comes from.

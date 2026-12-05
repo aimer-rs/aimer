@@ -74,6 +74,10 @@ pub enum AimerNativePlatformEvent {
     /// on its Dock icon on macOS. `has_visible_windows` is what the platform
     /// sees on screen. See [`crate::reopen`].
     Reopen { has_visible_windows: bool },
+    /// The platform asked the application to quit (`Cmd+Q` on macOS) while
+    /// someone had asked to answer first. The loop runs the handlers, and ends
+    /// if none is left. See [`crate::quit_request`].
+    QuitRequested,
     /// A step of the system's back, reported by a platform bridge that is not a
     /// key: Android's predictive back arrives from Kotlin as a start, progress
     /// and an end. See [`crate::system_back`].
