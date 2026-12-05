@@ -6,9 +6,7 @@ use aimer_events::element::ElementEvent;
 use aimer_events::pointer::{PointerButton, PointerInfo};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{Drawable, Element, LayoutElement};
-use aimer_widget::{
-    request_mouse_region_hover_reconciliation, with_deferred_mouse_region_hover_reconciliation,
-};
+use aimer_widget::{request_mouse_region_hover_reconciliation, with_deferred_mouse_region_hover_reconciliation};
 
 use crate::ScrollAxis;
 use crate::raw_scroll::{DragMode, RawScrollableContainer};
@@ -60,9 +58,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
     }
 
     #[inline]
-    fn interaction_disagreement(
-        &self,
-    ) -> Option<aimer_widget::InteractionDisagreement> {
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
         self.bounds.disagreement("Scrollable")
     }
 
@@ -84,11 +80,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         Some(self.layout_size(ctx))
     }
 
-    fn child_context<'a>(
-        &self,
-        ctx: &BuildContext<'a>,
-        child: &dyn Element,
-    ) -> Option<BuildContext<'a>> {
+    fn child_context<'a>(&self, ctx: &BuildContext<'a>, child: &dyn Element) -> Option<BuildContext<'a>> {
         let (viewport_w, viewport_h) = self.viewport_size(ctx);
         let viewport_w = viewport_w.min(1e7_f32);
         let viewport_h = viewport_h.min(1e7_f32);
@@ -96,8 +88,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         if child.id() == self.child.id() {
             let mut child_ctx = ctx.clone();
             child_ctx.box_constraint.min_width = child_ctx.box_constraint.min_width.min(viewport_w);
-            child_ctx.box_constraint.min_height =
-                child_ctx.box_constraint.min_height.min(viewport_h);
+            child_ctx.box_constraint.min_height = child_ctx.box_constraint.min_height.min(viewport_h);
             child_ctx.box_constraint.max_width = viewport_w;
             child_ctx.box_constraint.max_height = viewport_h;
             child_ctx.parent_size = ResolvedSize {
@@ -161,11 +152,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         None
     }
 
-    fn child_geometry(
-        &self,
-        ctx: &BuildContext,
-        child: &dyn Element,
-    ) -> Option<(Rect, Option<Rect>)> {
+    fn child_geometry(&self, ctx: &BuildContext, child: &dyn Element) -> Option<(Rect, Option<Rect>)> {
         let scale = ctx.scale;
         if !scale.is_finite() || scale <= 0.0 {
             return None;
@@ -184,18 +171,8 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
             let offset = snap_scroll_offset(self.ctrl.visual_offset(self.ctrl.scroll_offset.get()));
             let x = position.x + offset.x;
             let y = position.y + offset.y;
-            let bounds = Rect::new(
-                x / scale,
-                y / scale,
-                size.width / scale,
-                size.height / scale,
-            );
-            let viewport_clip = Rect::new(
-                -x / scale,
-                -y / scale,
-                viewport_w / scale,
-                viewport_h / scale,
-            );
+            let bounds = Rect::new(x / scale, y / scale, size.width / scale, size.height / scale);
+            let viewport_clip = Rect::new(-x / scale, -y / scale, viewport_w / scale, viewport_h / scale);
             let clip = child
                 .retained_clip(&child_ctx)
                 .map(|child_clip| intersect_rect(viewport_clip, child_clip))
@@ -284,8 +261,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         // against its estimate and before any commands enter retained paint.
         let mut prepare_ctx = ctx.clone();
         prepare_ctx.box_constraint.min_width = prepare_ctx.box_constraint.min_width.min(viewport_w);
-        prepare_ctx.box_constraint.min_height =
-            prepare_ctx.box_constraint.min_height.min(viewport_h);
+        prepare_ctx.box_constraint.min_height = prepare_ctx.box_constraint.min_height.min(viewport_h);
         prepare_ctx.box_constraint.max_width = viewport_w;
         prepare_ctx.box_constraint.max_height = viewport_h;
         prepare_ctx.parent_size = ResolvedSize {
@@ -327,19 +303,10 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
             if refined == content_size {
                 break;
             }
-            self.refresh_content_size_after_draw(
-                ctx,
-                viewport_w,
-                viewport_h,
-                content_size,
-                true,
-                preserve_content_end,
-            );
+            self.refresh_content_size_after_draw(ctx, viewport_w, viewport_h, content_size, true, preserve_content_end);
             content_size = refined;
         }
-        if content_size != initial_content_size
-            && self.ctrl.drag_mode.get() == DragMode::None
-            && !scrolling_before_draw
+        if content_size != initial_content_size && self.ctrl.drag_mode.get() == DragMode::None && !scrolling_before_draw
         {
             // A layout shrink is not a user overscroll gesture. Settle an idle
             // viewport immediately instead of painting a spring-back frame.
@@ -472,18 +439,13 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         // restore it (see `scroll_storage`). Stored in logical (unscaled) pixels
         // to survive a scale change. Only when the user opted in via `storage_key`.
         if self.ctrl.remember_scroll_offset {
-            crate::scrollable::scroll_storage::save_offset(
-                &self.ctrl.storage_key,
-                self.ctrl.persisted_offset(offset),
-            );
+            crate::scrollable::scroll_storage::save_offset(&self.ctrl.storage_key, self.ctrl.persisted_offset(offset));
         }
 
         let offset = self.ctrl.visual_offset(offset);
         let snapped_offset = snap_scroll_offset(offset);
         let travel = visible_travel(self.ctrl.last_drawn_offset.get(), snapped_offset);
-        if travel != Vec2d::ZERO
-            && ctx.is_rect_visible(0.0, 0.0, layout_size.width, layout_size.height)
-        {
+        if travel != Vec2d::ZERO && ctx.is_rect_visible(0.0, 0.0, layout_size.width, layout_size.height) {
             // Moving retained content changes the pixels in the fixed
             // viewport even though no widget state or layout bounds changed.
             // Report that viewport before child hover reconciliation can add
@@ -585,8 +547,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 } else {
                     Rect::new(0.0, 0.0, 0.0, 0.0)
                 };
-                let _ =
-                    aimer_widget::update_v2_render_node_geometry(vertical_bar.id(), bounds, None);
+                let _ = aimer_widget::update_v2_render_node_geometry(vertical_bar.id(), bounds, None);
             }
             if let Some(horizontal_bar) = &self.horizontal_scroll_bar {
                 let active = matches!(self.ctrl.axis, ScrollAxis::Horizontal);
@@ -603,8 +564,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 } else {
                     Rect::new(0.0, 0.0, 0.0, 0.0)
                 };
-                let _ =
-                    aimer_widget::update_v2_render_node_geometry(horizontal_bar.id(), bounds, None);
+                let _ = aimer_widget::update_v2_render_node_geometry(horizontal_bar.id(), bounds, None);
             }
         }
 
@@ -638,11 +598,10 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 && self.ctrl.drag_mode.get() == DragMode::None
                 && self.event_dispatcher.borrow().capture_count() == 0
             {
-                let (_, needs_reconciliation) =
-                    with_deferred_mouse_region_hover_reconciliation(|| {
-                        request_mouse_region_hover_reconciliation();
-                        draw_content();
-                    });
+                let (_, needs_reconciliation) = with_deferred_mouse_region_hover_reconciliation(|| {
+                    request_mouse_region_hover_reconciliation();
+                    draw_content();
+                });
                 needs_reconciliation
             } else {
                 draw_content();
@@ -658,15 +617,11 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 // failing to resolve the previous hover chain and dropping
                 // its exits.
                 aimer_widget::begin_event_frame();
-                let event = ElementEvent::PointerMove(PointerInfo::mouse(
-                    ctx.cursor_pos(),
-                    PointerButton::Primary,
-                ));
-                let _ = self.event_dispatcher.borrow_mut().dispatch(
-                    &self.child,
-                    ctx.cursor_pos(),
-                    &event,
-                );
+                let event = ElementEvent::PointerMove(PointerInfo::mouse(ctx.cursor_pos(), PointerButton::Primary));
+                let _ = self
+                    .event_dispatcher
+                    .borrow_mut()
+                    .dispatch(&self.child, ctx.cursor_pos(), &event);
             }
         }
 
@@ -734,20 +689,14 @@ mod tests {
     fn scrolling_toward_the_content_end_moves_the_visible_rect_forward() {
         // Scrolling down translates the content up, i.e. to a more negative
         // offset, while the visible rectangle moves down the content.
-        let travel = visible_travel(
-            Some(Vec2d { x: 0.0, y: -100.0 }),
-            Vec2d { x: 0.0, y: -140.0 },
-        );
+        let travel = visible_travel(Some(Vec2d { x: 0.0, y: -100.0 }), Vec2d { x: 0.0, y: -140.0 });
 
         assert_eq!(travel.y, 40.0);
     }
 
     #[test]
     fn scroll_translation_snaps_scaled_offsets_to_physical_pixels() {
-        let offset = Vec2d {
-            x: -10.49,
-            y: -20.51,
-        };
+        let offset = Vec2d { x: -10.49, y: -20.51 };
 
         let snapped = snap_scroll_offset(offset);
 

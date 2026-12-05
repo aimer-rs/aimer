@@ -2,7 +2,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::*;
-use crate::syntax::HighlightCache;
+use crate::cache::{CACHE_BUDGET, MarkdownCache};
+use crate::syntax::Highlighter;
 
 fn highlight(code: &str, language: Option<&str>) -> Vec<CaptureSpan> {
     SyntectBackend::new().highlight(code, language)
@@ -175,13 +176,14 @@ fn a_backend_built_earlier_notices_syntaxes_added_later() {
 
 #[test]
 fn the_highlight_cache_drops_entries_computed_before_a_syntax_was_added() {
-    let mut cache = HighlightCache::new(4);
-    assert!(cache.highlight("HELLO", Some("shoutcache")).is_empty());
+    let mut highlighter = Highlighter::new();
+    let mut cache = MarkdownCache::new(CACHE_BUDGET);
+    assert!(highlighter.highlight(&mut cache, "HELLO", Some("shoutcache")).is_empty());
 
     add_syntax_from_str(&shout_syntax("Shout Cache", "shoutcache", "keyword.control")).unwrap();
 
     assert_eq!(
-        &*cache.highlight("HELLO", Some("shoutcache")),
+        &*highlighter.highlight(&mut cache, "HELLO", Some("shoutcache")),
         &[CaptureSpan::Keyword { start: 0, end: 5 }]
     );
 }

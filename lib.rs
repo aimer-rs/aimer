@@ -76,6 +76,7 @@ pub use aimer_markdown::{
     InlineRule as MarkdownInlineRule, InlineSyntax as MarkdownInlineSyntax,
     LinkHandler as MarkdownLinkHandler, LivePreview as MarkdownLivePreview, MarkdownError,
     MarkdownImage, MarkdownTheme, MarkdownViewer, live_preview as markdown_live_preview,
+    set_cache_budget as set_markdown_cache_budget, trim_cache as trim_markdown_cache,
 };
 pub use aimer_media as media;
 pub use aimer_navigation as navigation;

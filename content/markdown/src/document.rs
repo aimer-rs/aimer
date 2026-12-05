@@ -5,11 +5,13 @@ use std::fmt::{Display, Formatter};
 use aimer_rubick::ShareRef;
 use aimer_utils::error;
 use markdown::mdast::{AlignKind, Node};
+use markdown::unist::Position;
 use markdown::{Constructs, ParseOptions};
 
 use crate::custom::{BlockRule, CustomBlockData, CustomInlineData, InlineRule};
 use crate::html::tokenize;
 use crate::html_blocks::{BlockBuilder, InlineBuilder};
+use crate::weight::give_back_spare_room;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Document {
@@ -135,7 +137,45 @@ struct PreparedSource<'a> {
 }
 
 pub(crate) fn share_ref_range(source: &ShareRef<str>, start: usize, end: usize) -> ShareRef<str> {
-    source.clone().project(move |source| &source[start..end])
+    source.clone().slice(start..end)
+}
+
+/// Where `value` reads in `within`, the source of the node it is of.
+///
+/// Text mostly starts where its node does, and the code of a fenced block on the line after: those
+/// two are tried by comparing bytes, which in a debug build is far quicker than the search that
+/// finds the rest.
+fn place_of(within: &str, value: &str) -> Option<usize> {
+    let reads_at = |at: usize| within.as_bytes()[at..].starts_with(value.as_bytes());
+    if reads_at(0) {
+        return Some(0);
+    }
+    match within.find('\n') {
+        Some(end) if reads_at(end + 1) => Some(end + 1),
+        _ => within.find(value),
+    }
+}
+
+/// What converting the parser's tree needs besides the tree.
+#[derive(Clone, Copy)]
+struct Conversion<'a> {
+    inline_rules: &'a [InlineRule],
+    /// The text the tree was parsed from, when text that reads the same can be borrowed from it.
+    source: Option<&'a ShareRef<str>>,
+}
+
+impl Conversion<'_> {
+    /// The text the parser gave as `value` for the node at `position`: the part of the node's source
+    /// that reads the same, which costs nothing, or `value` itself where none does, as with escapes
+    /// and entities, or lines that lose a quote mark or their indentation.
+    fn text(self, value: String, position: Option<&Position>) -> ShareRef<str> {
+        let borrowed = self.source.zip(position).and_then(|(source, position)| {
+            let start = position.start.offset;
+            let at = start + place_of(source.as_ref().get(start..position.end.offset)?, &value)?;
+            Some(share_ref_range(source, at, at + value.len()))
+        });
+        borrowed.unwrap_or_else(|| ShareRef::from(value))
+    }
 }
 
 fn validate_rules(
@@ -430,6 +470,8 @@ impl Document {
         inline_rules: &[InlineRule],
     ) -> Result<Self, MarkdownError> {
         validate_rules(block_rules, inline_rules)?;
+        // A document keeps its text, so it borrows only what will go on reading as it does now.
+        let source_owner = source_owner.filter(|owner| owner.is_fixed());
         let mut prepared = prepare_source(source, source_owner, block_rules, inline_rules)?;
         let options = ParseOptions {
             constructs: Constructs::gfm(),
@@ -448,8 +490,14 @@ impl Document {
         let Node::Root(root) = root else {
             unreachable!("resolving references does not change what a node is")
         };
-        let mut blocks = convert_blocks(root.children, inline_rules)?;
+        let conversion = Conversion {
+            inline_rules,
+            // The positions of the tree are in what was parsed, which custom blocks make another text.
+            source: source_owner.filter(|_| matches!(prepared.source, Cow::Borrowed(_))),
+        };
+        let mut blocks = convert_blocks(root.children, conversion)?;
         replace_custom_blocks(&mut blocks, &mut prepared.blocks);
+        give_back_spare_room(&mut blocks);
         Ok(Self { blocks })
     }
 }
@@ -518,13 +566,13 @@ fn resolve_references(root: &mut Node) {
 
 fn convert_blocks(
     nodes: Vec<Node>,
-    inline_rules: &[InlineRule],
+    conversion: Conversion<'_>,
 ) -> Result<Vec<Block>, MarkdownError> {
     // What is without HTML is converted one block at a time, as it always was.
     if !nodes.iter().any(|node| matches!(node, Node::Html(_))) {
         return nodes
             .into_iter()
-            .map(|node| convert_block(node, inline_rules))
+            .map(|node| convert_block(node, conversion))
             .collect();
     }
     // HTML is opened in one block and closed in another, with Markdown between: the blocks are given in order to what keeps what is open.
@@ -532,25 +580,25 @@ fn convert_blocks(
     for node in nodes {
         match node {
             Node::Html(html) => builder.html(&html.value)?,
-            other => builder.block(convert_block(other, inline_rules)?),
+            other => builder.block(convert_block(other, conversion)?),
         }
     }
     Ok(builder.finish())
 }
 
-fn convert_block(node: Node, inline_rules: &[InlineRule]) -> Result<Block, MarkdownError> {
+fn convert_block(node: Node, conversion: Conversion<'_>) -> Result<Block, MarkdownError> {
     match node {
         Node::Heading(heading) => Ok(Block::Heading {
             depth: heading.depth,
-            content: convert_inlines(heading.children, inline_rules)?,
+            content: convert_inlines(heading.children, conversion)?,
         }),
         Node::Paragraph(paragraph) => Ok(Block::Paragraph(convert_inlines(
             paragraph.children,
-            inline_rules,
+            conversion,
         )?)),
         Node::Blockquote(quote) => Ok(Block::Blockquote(convert_blocks(
             quote.children,
-            inline_rules,
+            conversion,
         )?)),
         Node::List(list) => {
             let ordered = list.ordered;
@@ -566,7 +614,7 @@ fn convert_block(node: Node, inline_rules: &[InlineRule]) -> Result<Block, Markd
                     };
                     Ok(ListItem {
                         checked: item.checked,
-                        blocks: convert_blocks(item.children, inline_rules)?,
+                        blocks: convert_blocks(item.children, conversion)?,
                     })
                 })
                 .collect::<Result<_, MarkdownError>>()?;
@@ -576,11 +624,14 @@ fn convert_block(node: Node, inline_rules: &[InlineRule]) -> Result<Block, Markd
                 items,
             })
         }
-        Node::Code(code) => Ok(Block::Code {
-            value: code.value.into(),
-            language: code.lang.map(ShareRef::from),
-            meta: code.meta.map(ShareRef::from),
-        }),
+        Node::Code(code) => {
+            let position = code.position.as_ref();
+            Ok(Block::Code {
+                value: conversion.text(code.value, position),
+                language: code.lang.map(|language| conversion.text(language, position)),
+                meta: code.meta.map(|meta| conversion.text(meta, position)),
+            })
+        }
         Node::ThematicBreak(_) => Ok(Block::ThematicBreak),
         Node::Table(table) => {
             let alignments = table.align.into_iter().map(Alignment::from).collect();
@@ -600,7 +651,7 @@ fn convert_block(node: Node, inline_rules: &[InlineRule]) -> Result<Block, Markd
                                     "Markdown table row contains a non-cell node",
                                 ));
                             };
-                            convert_inlines(cell.children, inline_rules)
+                            convert_inlines(cell.children, conversion)
                         })
                         .collect::<Result<_, MarkdownError>>()?;
                     Ok(TableRow { cells })
@@ -609,8 +660,8 @@ fn convert_block(node: Node, inline_rules: &[InlineRule]) -> Result<Block, Markd
             Ok(Block::Table { alignments, rows })
         }
         Node::FootnoteDefinition(footnote) => Ok(Block::FootnoteDefinition {
-            identifier: footnote.identifier.into(),
-            blocks: convert_blocks(footnote.children, inline_rules)?,
+            identifier: conversion.text(footnote.identifier, footnote.position.as_ref()),
+            blocks: convert_blocks(footnote.children, conversion)?,
         }),
         // HTML is converted with the blocks around it, by `convert_blocks`.
         Node::Html(_) => Err(MarkdownError::new(
@@ -625,38 +676,49 @@ fn convert_block(node: Node, inline_rules: &[InlineRule]) -> Result<Block, Markd
 
 fn convert_inlines(
     nodes: Vec<Node>,
-    inline_rules: &[InlineRule],
+    conversion: Conversion<'_>,
 ) -> Result<Vec<Inline>, MarkdownError> {
     let mut result = InlineBuilder::new();
     for node in nodes {
         match node {
-            Node::Text(text) => push_text_with_soft_breaks(result.top(), text.value, inline_rules)?,
+            Node::Text(text) => {
+                let value = conversion.text(text.value, text.position.as_ref());
+                push_text_with_soft_breaks(result.top(), value, conversion.inline_rules)?
+            }
             Node::Break(_) => result.push(Inline::HardBreak),
             Node::Emphasis(emphasis) => result.push(Inline::Emphasis(convert_inlines(
                 emphasis.children,
-                inline_rules,
+                conversion,
             )?)),
             Node::Strong(strong) => result.push(Inline::Strong(convert_inlines(
                 strong.children,
-                inline_rules,
+                conversion,
             )?)),
             Node::Delete(delete) => result.push(Inline::Delete(convert_inlines(
                 delete.children,
-                inline_rules,
+                conversion,
             )?)),
-            Node::InlineCode(code) => result.push(Inline::Code(code.value.into())),
-            Node::Link(link) => result.push(Inline::Link {
-                url: link.url.into(),
-                title: link.title.map(ShareRef::from),
-                content: convert_inlines(link.children, inline_rules)?,
-            }),
-            Node::Image(image) => result.push(Inline::Image {
-                url: image.url.into(),
-                title: image.title.map(ShareRef::from),
-                alt: image.alt.into(),
-            }),
+            Node::InlineCode(code) => {
+                result.push(Inline::Code(conversion.text(code.value, code.position.as_ref())))
+            }
+            Node::Link(link) => {
+                let position = link.position.as_ref();
+                result.push(Inline::Link {
+                    url: conversion.text(link.url, position),
+                    title: link.title.map(|title| conversion.text(title, position)),
+                    content: convert_inlines(link.children, conversion)?,
+                })
+            }
+            Node::Image(image) => {
+                let position = image.position.as_ref();
+                result.push(Inline::Image {
+                    url: conversion.text(image.url, position),
+                    title: image.title.map(|title| conversion.text(title, position)),
+                    alt: conversion.text(image.alt, position),
+                })
+            }
             Node::FootnoteReference(reference) => result.push(Inline::FootnoteReference {
-                identifier: reference.identifier.into(),
+                identifier: conversion.text(reference.identifier, reference.position.as_ref()),
             }),
             // The tags of HTML among the words open and close what the words between them are in.
             Node::Html(item) => result.feed(tokenize(&item.value))?,
@@ -674,10 +736,9 @@ fn convert_inlines(
 
 fn push_text_with_soft_breaks(
     result: &mut Vec<Inline>,
-    value: String,
+    value: ShareRef<str>,
     inline_rules: &[InlineRule],
 ) -> Result<(), MarkdownError> {
-    let value = ShareRef::from(value);
     if !value.contains('\n') {
         return push_extended_image_text(result, value, inline_rules);
     }
@@ -827,6 +888,142 @@ mod tests {
 
     fn parse(source: &str) -> Document {
         Document::parse(source).expect("fixture should parse")
+    }
+
+    /// Every piece of text of `blocks`, in order.
+    fn texts_of(blocks: &[Block]) -> Vec<ShareRef<str>> {
+        fn inlines(content: &[Inline], found: &mut Vec<ShareRef<str>>) {
+            for inline in content {
+                match inline {
+                    Inline::Text(value) | Inline::Code(value) => found.push(value.clone()),
+                    Inline::SoftBreak | Inline::HardBreak => {}
+                    Inline::Emphasis(content) | Inline::Strong(content) | Inline::Delete(content) => inlines(content, found),
+                    Inline::Link { url, title, content } => {
+                        found.push(url.clone());
+                        found.extend(title.clone());
+                        inlines(content, found);
+                    }
+                    Inline::Image { url, title, alt } => {
+                        found.push(url.clone());
+                        found.extend(title.clone());
+                        found.push(alt.clone());
+                    }
+                    Inline::FootnoteReference { identifier } => found.push(identifier.clone()),
+                    Inline::Custom(data) => found.extend([data.text.clone(), data.label.clone()]),
+                }
+            }
+        }
+        fn walk(blocks: &[Block], found: &mut Vec<ShareRef<str>>) {
+            for block in blocks {
+                match block {
+                    Block::Heading { content, .. } | Block::Paragraph(content) => inlines(content, found),
+                    Block::Blockquote(blocks) | Block::Aligned { blocks, .. } => walk(blocks, found),
+                    Block::List { items, .. } => items.iter().for_each(|item| walk(&item.blocks, found)),
+                    Block::Code { value, language, meta } => {
+                        found.push(value.clone());
+                        found.extend(language.clone());
+                        found.extend(meta.clone());
+                    }
+                    Block::ThematicBreak => {}
+                    Block::Table { rows, .. } => {
+                        rows.iter().flat_map(|row| &row.cells).for_each(|cell| inlines(cell, found));
+                    }
+                    Block::FootnoteDefinition { identifier, blocks } => {
+                        found.push(identifier.clone());
+                        walk(blocks, found);
+                    }
+                    Block::Details { summary, blocks, .. } => {
+                        inlines(summary, found);
+                        walk(blocks, found);
+                    }
+                    Block::Custom(data) => {
+                        found.push(data.text.clone());
+                        walk(&data.content.blocks, found);
+                    }
+                }
+            }
+        }
+        let mut found = Vec::new();
+        walk(blocks, &mut found);
+        found
+    }
+
+    fn lies_in(part: &str, whole: &str) -> bool {
+        let whole = whole.as_bytes().as_ptr_range();
+        let part = part.as_bytes().as_ptr_range();
+        whole.start <= part.start && part.end <= whole.end
+    }
+
+    /// Text written as it is shown: plain, styled, code, links, images, a table and a code block,
+    /// with characters of more than one byte before and in them.
+    const AS_WRITTEN: &str = "# Héading 🍍\n\nSome *styled* and **strong** words with `a code span`, a [link](https://example.com \"Title\") and ![an image](picture.png).\nA second line.\n\n- ítem one\n- item [^note]\n\n| a | b |\n|---|---|\n| ç | `d` |\n\n```rust title\nfn main() {}\nlet x = 1;\n```\n\n[^note]: the footnote\n";
+
+    #[test]
+    fn text_that_is_written_as_it_is_shown_is_borrowed_from_the_source() {
+        let source = ShareRef::<str>::from(AS_WRITTEN.to_owned());
+
+        let document = Document::parse_shared(source.clone()).expect("fixture should parse");
+
+        assert_eq!(document, parse(AS_WRITTEN), "borrowing changes where text is, not what it is");
+        let texts = texts_of(&document.blocks);
+        assert!(texts.len() > 20, "{texts:?}");
+        let copied: Vec<_> = texts.iter().filter(|text| !lies_in(text, &source)).collect();
+        assert!(copied.is_empty(), "copied: {copied:?}");
+    }
+
+    #[test]
+    fn the_place_of_a_value_is_one_where_it_reads() {
+        assert_eq!(place_of("word and more", "word"), Some(0));
+        assert_eq!(place_of("```\ncode\n```", "code\n"), Some(4));
+        assert_eq!(place_of("`é code`", "code"), Some(4));
+        assert_eq!(place_of("```code\nother\n```", "code"), Some(3), "on the first line, not the second");
+        assert_eq!(place_of("é\n", ""), Some(0));
+        assert_eq!(place_of("last line\n", "none"), None);
+        assert_eq!(place_of("short", "much longer than it"), None);
+    }
+
+    #[test]
+    fn text_that_differs_from_what_is_written_is_a_copy() {
+        let written = "fish &amp; chips \\* here\n\n> quoted over\n> two lines\n\n    indented\n    code\n\n<p>some   html</p>\n";
+        let source = ShareRef::<str>::from(written.to_owned());
+
+        let document = Document::parse_shared(source.clone()).expect("fixture should parse");
+
+        assert_eq!(document, parse(written));
+        let texts = texts_of(&document.blocks);
+        for expected in ["fish & chips * here", "quoted over", "indented\ncode", "some html"] {
+            let text = texts.iter().find(|text| &***text == expected).unwrap_or_else(|| panic!("{expected} in {texts:?}"));
+            assert!(!lies_in(text, &source), "{expected}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_borrowed_from_a_source_that_a_selector_gives() {
+        let first = std::rc::Rc::new(std::cell::Cell::new(true));
+        let chosen = std::rc::Rc::clone(&first);
+        let owner = aimer_rubick::Shared::new((AS_WRITTEN.to_owned(), String::from("short")));
+        let source: ShareRef<str> =
+            owner.project(move |pair: &(String, String)| if chosen.get() { pair.0.as_str() } else { pair.1.as_str() });
+
+        let document = Document::parse_shared(source.clone()).expect("fixture should parse");
+        first.set(false);
+
+        // The source now reads as something shorter; the document still reads as what was parsed.
+        assert_eq!(&*source, "short");
+        assert!(texts_of(&document.blocks).iter().all(|text| text.is_fixed()));
+        assert_eq!(document, parse(AS_WRITTEN));
+    }
+
+    #[test]
+    fn a_source_with_custom_syntax_parses_to_the_same_document() {
+        let blocks = [BlockRule::new("note", BlockSyntax::Paired { opening: ":::note", closing: ":::" })];
+        let inlines = [InlineRule::new("tag", InlineSyntax::Paired { opening: "{{", closing: "}}" })];
+        let written = "before {{one}} after\n\n:::note\ninside *the* {{two}} note\n:::\n\nthe *end*\n";
+        let source = ShareRef::<str>::from(written.to_owned());
+
+        let document = Document::parse_shared_with_rules(source, &blocks, &inlines).expect("fixture should parse");
+
+        assert_eq!(document, Document::parse_with_rules(written, &blocks, &inlines).expect("fixture should parse"));
     }
 
     fn push_text_storage(value: &ShareRef<str>, output: &mut Vec<(*const u8, usize)>) {

@@ -662,6 +662,11 @@ opt-level = 3
 [profile.dev.package.aimer_venus]
 opt-level = 3
 
+# It hashes whole documents for its cache pool on every rebuild, which takes several times as long
+# unoptimized (see `CachePool::hash_texts`).
+[profile.dev.package.aimer_alloc]
+opt-level = 3
+
 # Its kernels are generic over a backend and call small trait methods per vector; unoptimized
 # those calls are not inlined, and a scan runs at a fraction of the speed of the byte loop it
 # replaces (see `bench_scanning` in `kernels/bytes.rs`).

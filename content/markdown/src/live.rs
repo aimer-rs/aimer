@@ -21,6 +21,7 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use aimer_color::prelude::Color;
 use aimer_input::input::{HighlightContext, TextEmbed, TextEmbedder, TextHighlighter};
@@ -33,7 +34,8 @@ use crate::MarkdownTheme;
 use aimer_text_buffer::TextSnapshot;
 
 use crate::live_cuts::CutIndex;
-use crate::live_segments::{Piece, SegmentCache, WINDOWED_BYTES, segment_cuts};
+use crate::cache::with_cache;
+use crate::live_segments::{Piece, ShownPieces, WINDOWED_BYTES, segment_cuts};
 
 /// The parse of the last text a highlighter saw. The tree does not depend on
 /// where the cursor is, so moving it between lines costs a walk and not a parse.
@@ -83,8 +85,8 @@ pub struct LivePreview {
     styles: Rc<Styles>,
     theme: MarkdownTheme,
     parsed: Parsed,
-    /// What was read of each piece of the notes read lately; see [`crate::live_segments`].
-    segments: Rc<RefCell<SegmentCache>>,
+    /// The pieces of the note being shown; see [`crate::live_segments`].
+    shown: Rc<RefCell<ShownPieces>>,
     /// Where the pieces of a very long note are near a place; see [`crate::live_cuts`].
     cuts: Rc<RefCell<CutIndex>>,
     title: Option<SpanStyle>,
@@ -99,7 +101,7 @@ impl LivePreview {
             styles: Rc::new(Styles::new(theme)),
             theme: *theme,
             parsed: Parsed::default(),
-            segments: Rc::new(RefCell::new(SegmentCache::new())),
+            shown: Rc::default(),
             cuts: Rc::new(RefCell::new(CutIndex::new())),
             title: None,
             image_height: DEFAULT_IMAGE_HEIGHT,
@@ -180,20 +182,35 @@ impl LivePreview {
                 span
             })
             .collect();
-        self.pieces_of(&spans, &|span| Cow::Borrowed(&text[span.clone()]))
+        // Whoever asks about the same text is reading the same version of the note. The top bit is
+        // left to the versions of a note read a window at a time.
+        let round = (with_cache(|cache| cache.text_hash(text)) | 1) & !WINDOW_ROUNDS;
+        self.pieces_of(round, &spans, &|span| Cow::Borrowed(&text[span.clone()]))
     }
 
     /// The reading of each of `spans`, whose text `text_of` gives.
     fn pieces_of<'a>(
         &self,
+        round: u64,
         spans: &[Range<usize>],
         text_of: &dyn Fn(&Range<usize>) -> Cow<'a, str>,
     ) -> Option<Vec<(Range<usize>, Rc<Piece>)>> {
-        let mut cache = self.segments.borrow_mut();
-        spans
-            .iter()
-            .map(|span| Some((span.clone(), cache.piece(&text_of(span), parse)?)))
-            .collect()
+        let mut shown = self.shown.borrow_mut();
+        shown.next_call();
+        with_cache(|cache| {
+            spans
+                .iter()
+                .map(|span| Some((span.clone(), shown.piece(cache, round, &text_of(span), parse)?)))
+                .collect()
+        })
+    }
+
+    /// The pieces of `text` that hold `range`, and the round they are read in.
+    fn window(&self, text: &TextSnapshot, range: Range<usize>) -> (u64, Vec<Range<usize>>) {
+        let mut cuts = self.cuts.borrow_mut();
+        cuts.follow(text);
+        let spans = cuts.pieces(range);
+        (WINDOW_ROUNDS | self.styles.id << 32 | cuts.revision(), spans)
     }
 
     /// [`ranges`](Self::ranges) from the pieces of the text, each read and painted apart.
@@ -215,12 +232,8 @@ impl LivePreview {
         if text.len() < WINDOWED_BYTES {
             return self.ranges(&text.slice(0..text.len()), context);
         }
-        let spans = {
-            let mut cuts = self.cuts.borrow_mut();
-            cuts.follow(text);
-            cuts.pieces(range)
-        };
-        match self.pieces_of(&spans, &|span| text.slice(span.clone())) {
+        let (round, spans) = self.window(text, range);
+        match self.pieces_of(round, &spans, &|span| text.slice(span.clone())) {
             Some(pieces) => self.paint_pieces(&pieces, &|span| text.slice(span.clone()), context),
             None => Vec::new(),
         }
@@ -243,7 +256,7 @@ impl LivePreview {
                 .filter(|lines| lines.start <= length)
                 .map(|lines| (lines.start, lines.end.min(length)));
             let piece_text = text_of(span);
-            let painted = piece.ranges(active, |root| paint(&piece_text, &local, &self.styles, root));
+            let painted = piece.ranges(self.styles.id, active, |root| paint(&piece_text, &local, &self.styles, root));
             match (span.start, self.title) {
                 // The title is the first line, which the first piece holds.
                 (0, Some(title)) => {
@@ -296,12 +309,8 @@ impl LivePreview {
         if text.len() < WINDOWED_BYTES {
             return self.embeds(&text.slice(0..text.len()), context);
         }
-        let spans = {
-            let mut cuts = self.cuts.borrow_mut();
-            cuts.follow(text);
-            cuts.pieces(range)
-        };
-        let Some(pieces) = self.pieces_of(&spans, &|span| text.slice(span.clone())) else {
+        let (round, spans) = self.window(text, range);
+        let Some(pieces) = self.pieces_of(round, &spans, &|span| text.slice(span.clone())) else {
             return Vec::new();
         };
         let mut seen: std::collections::HashMap<u64, u64> = std::collections::HashMap::new();
@@ -618,7 +627,12 @@ fn parse_cached(cache: &Parsed, text: &str) -> Option<Rc<Node>> {
 }
 
 /// The theme, turned into the span styles the painter lays down.
+/// Marks the round of a note read a window at a time.
+const WINDOW_ROUNDS: u64 = 1 << 63;
+
 struct Styles {
+    /// Tells what is painted with these styles from what is painted with others.
+    id: u64,
     headings: [SpanStyle; 6],
     quote: SpanStyle,
     link: SpanStyle,
@@ -636,7 +650,9 @@ impl Styles {
             let style = &theme.headings[index];
             SpanStyle::new().font_size(style.font_size).font_weight(style.font_weight)
         };
+        static LOOKS: AtomicU64 = AtomicU64::new(0);
         Self {
+            id: LOOKS.fetch_add(1, Ordering::Relaxed),
             headings: [heading(0), heading(1), heading(2), heading(3), heading(4), heading(5)],
             quote: merged(colored(theme.blockquote.color), italic()),
             link: theme.link,
@@ -1874,6 +1890,104 @@ mod tests {
             let _ = preview.ranges(&shifted, &HighlightContext::new(&shifted, at..at));
         }
         assert_eq!(crate::live_segments::pieces_parsed(), before, "a cursor move does not parse");
+    }
+
+    /// A note long enough to be read in pieces, of paragraphs with a link and styled words.
+    fn linked_paragraphs() -> String {
+        (0..12)
+            .map(|index| format!("{}\n\n", format!("part {index} [link](https://example.com) and *style*. ").repeat(25)))
+            .collect()
+    }
+
+    #[test]
+    fn previews_of_different_themes_share_the_parse_and_paint_their_own() {
+        let text = linked_paragraphs();
+        assert!(segment_cuts(&text).is_some());
+        let context = HighlightContext::default();
+        let mut other_theme = theme();
+        other_theme.link = colored(Color::from(0xFF00FFu32));
+        let one = LivePreview::new(&theme());
+        let two = LivePreview::new(&other_theme);
+
+        let first = format!("{:?}", one.ranges(&text, &context));
+        let before = crate::live_segments::pieces_parsed();
+        let second = format!("{:?}", two.ranges(&text, &context));
+
+        assert_eq!(crate::live_segments::pieces_parsed(), before, "the second preview parsed pieces again");
+        assert_ne!(first, second);
+        assert_eq!(second, format!("{:?}", two.ranges_whole(&text, &context)));
+        assert_eq!(first, format!("{:?}", one.ranges(&text, &context)));
+    }
+
+    #[test]
+    fn a_preview_does_not_parse_what_it_shows_again_when_the_cache_holds_nothing() {
+        let text = linked_paragraphs();
+        let context = HighlightContext::default();
+        let preview = LivePreview::new(&theme());
+        crate::set_cache_budget(0);
+        let _ = preview.ranges(&text, &context);
+
+        let before = crate::live_segments::pieces_parsed();
+        let _ = preview.embeds(&text, &context);
+        let _ = preview.ranges(&text, &context);
+        assert_eq!(crate::live_segments::pieces_parsed(), before, "the same text was parsed again");
+
+        let mut edited = text.clone();
+        edited.insert(text.len() / 2, 'x');
+        let _ = preview.ranges(&edited, &context);
+        let read = crate::live_segments::pieces_parsed() - before;
+        assert!(read <= 2, "the edit read {read} pieces");
+    }
+
+    #[test]
+    fn typing_in_a_preview_does_not_push_documents_out_of_the_cache() {
+        let text = linked_paragraphs();
+        let preview = LivePreview::new(&theme());
+        let again = || crate::parse_document(aimer_rubick::Shared::<str>::from("# Kept").as_share_ref());
+        let document = again();
+        assert!(aimer_rubick::Shared::ptr_eq(&document, &again()));
+        let _ = preview.ranges(&text, &HighlightContext::default());
+        // Room for the note twice over, so that what typing leaves behind has to go somewhere.
+        crate::set_cache_budget(2 * crate::cache::with_cache(|cache| cache.bytes()));
+
+        let at = text.len() / 2;
+        let mut edited = text.clone();
+        for step in 0..200 {
+            edited.insert(at + step, 'x');
+            // The field asks for both after each key.
+            let context = HighlightContext::new(&edited, at + step + 1..at + step + 1);
+            let _ = preview.ranges(&edited, &context);
+            let _ = preview.embeds(&edited, &context);
+        }
+
+        assert!(aimer_rubick::Shared::ptr_eq(&document, &again()), "typing evicted the document");
+        crate::set_cache_budget(crate::cache::CACHE_BUDGET);
+    }
+
+    #[test]
+    fn typing_in_a_windowed_note_does_not_push_documents_out_of_the_cache() {
+        let text = linked_paragraphs().repeat(WINDOWED_BYTES / linked_paragraphs().len() + 2);
+        assert!(text.len() >= WINDOWED_BYTES);
+        let preview = LivePreview::new(&theme());
+        let again = || crate::parse_document(aimer_rubick::Shared::<str>::from("# Kept").as_share_ref());
+        let document = again();
+        assert!(aimer_rubick::Shared::ptr_eq(&document, &again()));
+        let mut snapshot = TextSnapshot::from_text(&text);
+        let at = text.find("[link]").expect("the note has links");
+        let window = at.saturating_sub(4000)..at + 4000;
+        let _ = preview.ranges_window(&snapshot, window.clone(), &HighlightContext::default());
+        crate::set_cache_budget(2 * crate::cache::with_cache(|cache| cache.bytes()));
+
+        for step in 0..200 {
+            snapshot = snapshot.with_replaced(at + step..at + step, "x");
+            let context = HighlightContext::in_snapshot(&snapshot, at + step + 1..at + step + 1);
+            // The field asks for both, and not always about the same bytes.
+            let _ = preview.ranges_window(&snapshot, window.clone(), &context);
+            let _ = preview.embeds_window(&snapshot, at..at + 2000, &context);
+        }
+
+        assert!(aimer_rubick::Shared::ptr_eq(&document, &again()), "typing evicted the document");
+        crate::set_cache_budget(crate::cache::CACHE_BUDGET);
     }
 
     /// What a keystroke costs the preview of a long note: the ranges and the embeds after a

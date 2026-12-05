@@ -30,13 +30,15 @@ const BLOCK_BYTES: usize = 64 * 1024;
 /// The states of a note's scan, for the text the index follows.
 pub(crate) struct CutIndex {
     text: TextSnapshot,
+    /// How many times the text followed has changed.
+    revision: u64,
     /// States at line starts, in order, each made by reading the text before it.
     checkpoints: Vec<Scan>,
 }
 
 impl CutIndex {
     pub(crate) fn new() -> Self {
-        Self { text: TextSnapshot::new(), checkpoints: Vec::new() }
+        Self { text: TextSnapshot::new(), revision: 0, checkpoints: Vec::new() }
     }
 
     /// Follows the index to `text`, which is the text it knew edited: the states before the first
@@ -47,11 +49,19 @@ impl CutIndex {
         }
         let kept = match self.text.diff(text) {
             None => usize::MAX,
-            Some((changed, _)) => changed.start,
+            Some((changed, _)) => {
+                self.revision += 1;
+                changed.start
+            }
         };
         let keep = self.checkpoints.partition_point(|state| state.at <= kept);
         self.checkpoints.truncate(keep);
         self.text = text.clone();
+    }
+
+    /// A number that changes when the text followed does.
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// The nearest character boundary at or before `byte`.
