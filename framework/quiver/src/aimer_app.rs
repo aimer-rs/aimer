@@ -780,6 +780,9 @@ pub struct HeadlessAimerApp<W: Widget + 'static> {
     /// The UI-thread runtime that was installed for this thread before this
     /// application took it over, put back when the application is dropped.
     previous_runtime: Option<std::rc::Rc<Venus>>,
+    /// Set when a task of this application was woken from another thread, until
+    /// the frame that polls it is asked for.
+    task_woken: std::sync::Arc<AtomicBool>,
     /// How this window asks for frames while another window of the thread is
     /// the active one. Dropped with the application.
     _window_scope: aimer_events::window::WindowScopeRegistration,
@@ -824,6 +827,14 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
         ));
         #[cfg(target_arch = "wasm32")]
         venus.set_poll_context(crate::browser_poll_context::BrowserPollContext);
+
+        // A window's loop hears of a task woken from another thread — a timer that
+        // ended, a request that finished — and draws the frame that polls it.
+        let task_woken = std::sync::Arc::new(AtomicBool::new(false));
+        venus.set_notifier({
+            let task_woken = task_woken.clone();
+            move || task_woken.store(true, Ordering::Release)
+        });
 
         let window = WindowHandle::headless(options.size, scale_factor);
         let frame_request_reason = Rc::new(Cell::new(None));
@@ -908,6 +919,7 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
                 move || observe_frame_request(&frame_request_reason)
             }),
             previous_runtime,
+            task_woken,
             _window_scope: window_scope,
             #[cfg(test)]
             last_frame_result: None,
@@ -1226,9 +1238,17 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
             .expect("a headless application always owns a headless window")
     }
 
-    /// Returns and clears whether application code requested another frame.
+    /// Returns and clears whether application code requested another frame, or a
+    /// task of the application was woken from another thread, by a timer for
+    /// one, and is waiting for a frame to run in.
     pub fn take_redraw_request(&self) -> bool {
-        self.window.take_redraw_request()
+        let woken = self.task_woken.swap(false, Ordering::AcqRel);
+        if woken {
+            // Neutral, as in a window's loop: what the task does says what the
+            // frame has to cover.
+            self.app.note_frame_request(FrameRequestKind::Scoped);
+        }
+        self.window.take_redraw_request() || woken
     }
 
     /// Returns redraw coalescing counters for the headless display-tick

@@ -207,6 +207,9 @@ struct ScrollBarRuntime {
     /// What the growth was when it was last logged, so only changes are.
     grab_logged: Cell<f32>,
     v2_paint_snapshot: Cell<Option<ScrollBarPaint>>,
+    /// Set while a timer waits for the end of the idle delay. The timer holds it
+    /// weakly, to know whether the bar is still there.
+    wake_armed: Rc<Cell<bool>>,
 }
 
 impl ScrollBarRuntime {
@@ -298,8 +301,48 @@ impl ScrollBarRuntime {
         self.grab.unfinished(held)
     }
 
-    /// Whether the bar is waiting out its idle delay, which only a frame can
-    /// end: nothing else will happen to wake it.
+    /// Sees to what the visibility of the bar needs after it was brought to
+    /// `now`.
+    ///
+    /// A fade is made of frames. The idle delay before one is not: nothing
+    /// changes while it passes, so one timer asks for the frame at its end.
+    /// Activity moves that end, and the frame that finds it moved starts a timer
+    /// for what is left.
+    fn schedule_visibility_frame(&self, now: aimer_utils::AnimInstant) {
+        let fading = self.transition_start.get().is_some();
+        // A host with no timer leaves only frames to notice the delay has passed.
+        if fading || (self.counting_down() && !self.wake_armed.get() && !self.arm_wake(now)) {
+            aimer_events::window::request_scroll_frame();
+        }
+    }
+
+    /// Starts the timer that asks for a frame when the idle delay ends, and
+    /// returns whether there was a timer to start.
+    fn arm_wake(&self, now: aimer_utils::AnimInstant) -> bool {
+        use aimer_events::window::{active_window, request_scroll_frame, with_window_scope};
+
+        let idle = self.last_activity.get().map_or(Duration::ZERO, |last| now.duration_since(last));
+        // The fade waits for the delay to be over, not merely reached.
+        let left = Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS + 1).saturating_sub(idle);
+        let armed = Rc::downgrade(&self.wake_armed);
+        // A timer is answered with whichever window is then at work.
+        let window = active_window();
+        let scheduled = aimer_venus::spawn_delayed(left, move || {
+            let Some(armed) = armed.upgrade() else {
+                return;
+            };
+            armed.set(false);
+            match window {
+                Some(window) => with_window_scope(window, request_scroll_frame),
+                None => request_scroll_frame(),
+            }
+        });
+        self.wake_armed.set(scheduled.is_ok());
+        scheduled.is_ok()
+    }
+
+    /// Whether the bar is waiting out its idle delay: shown, with nothing
+    /// holding it.
     fn counting_down(&self) -> bool {
         self.showing.get() && !self.held.get()
     }
@@ -832,11 +875,7 @@ fn prepare_scrollbar_paint(
     if !MOBILE && runtime.track_fading(track_hovered) {
         ctrl.request_animation_frame();
     }
-    // A transition, and the idle delay before the fade, end only on a frame
-    // that nothing else is going to ask for.
-    if runtime.transition_start.get().is_some() || runtime.counting_down() {
-        ctrl.request_animation_frame();
-    }
+    runtime.schedule_visibility_frame(aimer_utils::AnimInstant::now());
     if alpha <= 0.0 {
         return None;
     }
@@ -1236,6 +1275,187 @@ mod tests {
     fn the_default_track_has_a_visible_hover_color() {
         let hover: Color = ScrollTrack::default().hover_color.into();
         assert!(hover.to_rgba().3 > 0, "a transparent hover color shows no track");
+    }
+
+    /// Timers that fire when a test says so, in place of a real clock.
+    #[derive(Clone, Default)]
+    struct Timers(Rc<std::cell::RefCell<Vec<(Duration, Option<aimer_venus::oneshot::Sender<()>>)>>>);
+
+    impl aimer_venus::PollContext for Timers {
+        fn enter(&self, poll: &mut dyn FnMut()) {
+            poll();
+        }
+
+        fn sleep(&self, duration: Duration) -> Option<std::pin::Pin<Box<dyn Future<Output = ()>>>> {
+            let (sender, receiver) = aimer_venus::oneshot::channel();
+            self.0.borrow_mut().push((duration, Some(sender)));
+            Some(Box::pin(async move {
+                let _ = receiver.await;
+            }))
+        }
+    }
+
+    /// A thread with a scheduler that has [`Timers`], and a count of the frames asked for.
+    struct Host {
+        venus: Rc<aimer_venus::Venus>,
+        timers: Timers,
+        frames: Rc<Cell<usize>>,
+    }
+
+    impl Host {
+        fn new() -> Self {
+            let venus = aimer_venus::Venus::new();
+            let timers = Timers::default();
+            venus.set_poll_context(timers.clone());
+            venus.install();
+            Self { venus, timers, frames: count_frames() }
+        }
+
+        fn timer_count(&self) -> usize {
+            self.timers.0.borrow().len()
+        }
+
+        fn timer_duration(&self, index: usize) -> Duration {
+            self.timers.0.borrow()[index].0
+        }
+
+        fn fire(&self, index: usize) {
+            // The task has to be waiting on its timer before the timer can end.
+            self.venus.run_microtasks();
+            let sender = self.timers.0.borrow_mut()[index].1.take().expect("a timer fires once");
+            let _ = sender.send(());
+            self.venus.run_microtasks();
+        }
+    }
+
+    impl Drop for Host {
+        fn drop(&mut self) {
+            aimer_venus::Venus::uninstall();
+        }
+    }
+
+    /// Counts the frames asked for on this thread from now on.
+    fn count_frames() -> Rc<Cell<usize>> {
+        let frames = Rc::new(Cell::new(0));
+        let counted = Rc::clone(&frames);
+        aimer_events::window::set_thread_redraw_requester(move || counted.set(counted.get() + 1));
+        frames
+    }
+
+    /// A bar that has faded in by the instant returned, and was last active then.
+    fn shown_bar() -> (ScrollBarRuntime, aimer_utils::AnimInstant) {
+        let runtime = ScrollBarRuntime::default();
+        let start = aimer_utils::AnimInstant::now();
+        let shown = start + Duration::from_millis(SCROLLBAR_SHOW_DURATION_MS);
+        runtime.update(Vec2d::ZERO, true, false, start);
+        runtime.update(Vec2d::ZERO, true, false, shown);
+        (runtime, shown)
+    }
+
+    const HOLD: Duration = Duration::from_millis(SCROLLBAR_IDLE_HOLD_MS);
+
+    #[test]
+    fn an_idle_bar_waits_for_its_delay_on_one_timer_and_asks_for_no_frame() {
+        let host = Host::new();
+        let (runtime, shown) = shown_bar();
+
+        runtime.schedule_visibility_frame(shown);
+        runtime.schedule_visibility_frame(shown + HOLD / 2);
+
+        assert_eq!((host.frames.get(), host.timer_count()), (0, 1));
+        // Just past the delay, which the fade waits to be over.
+        assert!(host.timer_duration(0) > HOLD && host.timer_duration(0) <= HOLD + Duration::from_millis(2));
+    }
+
+    #[test]
+    fn the_end_of_the_delay_asks_for_the_frame_that_starts_the_fade() {
+        let host = Host::new();
+        let (runtime, shown) = shown_bar();
+        runtime.schedule_visibility_frame(shown);
+
+        host.fire(0);
+
+        assert_eq!(host.frames.get(), 1);
+        let after = shown + host.timer_duration(0);
+        runtime.update(Vec2d::ZERO, false, false, after);
+        assert!(!runtime.showing.get(), "the fade has begun");
+        runtime.schedule_visibility_frame(after);
+        assert_eq!((host.frames.get(), host.timer_count()), (2, 1), "a fade is made of frames");
+    }
+
+    #[test]
+    fn a_timer_that_fires_after_later_activity_waits_for_what_is_left() {
+        let host = Host::new();
+        let (runtime, shown) = shown_bar();
+        runtime.schedule_visibility_frame(shown);
+        let later = shown + HOLD / 2;
+        runtime.update(Vec2d { x: 0.0, y: 10.0 }, false, false, later);
+
+        host.fire(0);
+        runtime.update(Vec2d { x: 0.0, y: 10.0 }, false, false, shown + HOLD);
+        runtime.schedule_visibility_frame(shown + HOLD);
+
+        assert!(runtime.showing.get(), "the delay began again when the content moved");
+        assert_eq!(host.timer_count(), 2);
+        let left = host.timer_duration(1);
+        assert!(left > HOLD / 2 && left <= HOLD / 2 + Duration::from_millis(2), "{left:?}");
+    }
+
+    #[test]
+    fn a_bar_that_is_held_or_hidden_waits_for_nothing() {
+        let host = Host::new();
+        let (runtime, shown) = shown_bar();
+        runtime.update(Vec2d::ZERO, false, true, shown);
+        runtime.schedule_visibility_frame(shown);
+        ScrollBarRuntime::default().schedule_visibility_frame(shown);
+
+        assert_eq!((host.frames.get(), host.timer_count()), (0, 0));
+    }
+
+    #[test]
+    fn without_a_timer_frames_watch_for_the_end_of_the_delay() {
+        let frames = count_frames();
+        let (runtime, shown) = shown_bar();
+
+        runtime.schedule_visibility_frame(shown);
+        runtime.schedule_visibility_frame(shown + HOLD / 2);
+
+        assert_eq!(frames.get(), 2);
+    }
+
+    #[test]
+    fn the_timer_of_a_bar_that_is_gone_asks_for_nothing() {
+        let host = Host::new();
+        let (runtime, shown) = shown_bar();
+        runtime.schedule_visibility_frame(shown);
+        drop(runtime);
+
+        host.fire(0);
+
+        assert_eq!(host.frames.get(), 0);
+    }
+
+    #[test]
+    fn the_timer_asks_the_window_the_bar_is_in() {
+        use aimer_events::window::{WindowKey, register_window_scope, with_window_scope};
+        let host = Host::new();
+        let counts = [Rc::new(Cell::new(0)), Rc::new(Cell::new(0))];
+        let keys = [WindowKey::from_address(1), WindowKey::from_address(2)];
+        let _registered: Vec<_> = keys
+            .iter()
+            .zip(&counts)
+            .map(|(key, count)| {
+                let count = Rc::clone(count);
+                register_window_scope(*key, move || count.set(count.get() + 1), || {})
+            })
+            .collect();
+        let (runtime, shown) = shown_bar();
+        with_window_scope(keys[0], || runtime.schedule_visibility_frame(shown));
+
+        // The timer is answered while the other window is the one at work.
+        with_window_scope(keys[1], || host.fire(0));
+
+        assert_eq!((counts[0].get(), counts[1].get()), (1, 0));
     }
 }
 
