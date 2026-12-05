@@ -1,5 +1,15 @@
 use crate::request::{self, Request, WindowCommand};
 
+/// How hard a window asks to be looked at while the user is elsewhere: the
+/// bouncing Dock icon of macOS, the flashing taskbar button of Windows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attention {
+    /// Signals once.
+    Once,
+    /// Keeps signalling until the application is brought forward.
+    UntilFocused,
+}
+
 /// Names one window of the application, for as long as the application runs.
 ///
 /// A window is asked for with [`NewWindow`](crate::NewWindow) or the
@@ -95,6 +105,20 @@ impl WindowId {
         self.command(WindowCommand::SetMaximized(maximized));
     }
 
+    /// Whether the window has the keyboard, as of the last the platform said.
+    ///
+    /// `false` for a window that is closed, not yet created, or not yet
+    /// reported on. Cheap enough to ask every frame. Call it on the UI thread.
+    pub fn is_focused(self) -> bool {
+        request::is_focused(self)
+    }
+
+    /// Asks the user to look at the window, or withdraws the request with
+    /// `None`. A platform ignores it for an application already in front.
+    pub fn request_attention(self, attention: Option<Attention>) {
+        self.command(WindowCommand::RequestAttention(attention));
+    }
+
     fn command(self, command: WindowCommand) {
         request::push(Request::Command(self, command));
     }
@@ -135,6 +159,41 @@ mod tests {
                 (id, WindowCommand::Resize(300, 200)),
                 (id, WindowCommand::SetMinimized(true)),
                 (id, WindowCommand::SetMaximized(false)),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_window_has_the_keyboard_between_the_host_saying_so_and_taking_it_back() {
+        let id = request::next_id();
+        request::mark_open(id);
+        assert!(!id.is_focused(), "nothing is known about a window nobody reported on");
+
+        request::mark_focused(id, true);
+        assert!(id.is_focused());
+        request::mark_focused(id, false);
+        assert!(!id.is_focused());
+
+        request::mark_focused(id, true);
+        request::mark_closed(id);
+        assert!(!id.is_focused(), "a closed window does not have the keyboard");
+    }
+
+    #[test]
+    fn asking_for_attention_and_withdrawing_it_are_commands() {
+        request::drain();
+        let id = request::next_id();
+
+        id.request_attention(Some(Attention::Once));
+        id.request_attention(Some(Attention::UntilFocused));
+        id.request_attention(None);
+
+        assert_eq!(
+            commands(),
+            [
+                (id, WindowCommand::RequestAttention(Some(Attention::Once))),
+                (id, WindowCommand::RequestAttention(Some(Attention::UntilFocused))),
+                (id, WindowCommand::RequestAttention(None)),
             ]
         );
     }
