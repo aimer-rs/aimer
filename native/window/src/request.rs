@@ -12,7 +12,7 @@ use std::rc::Rc;
 use aimer_widget::AnyWidget;
 use aimer_widget::components::context::InheritedStates;
 
-use crate::{WindowAttr, WindowId};
+use crate::{Attention, WindowAttr, WindowId};
 
 /// A change to a window that already exists.
 #[doc(hidden)]
@@ -28,6 +28,8 @@ pub enum WindowCommand {
     Resize(u32, u32),
     /// Minimizes or restores the window.
     SetMinimized(bool),
+    /// Asks the user to look at the window, or withdraws the request.
+    RequestAttention(Option<Attention>),
     /// Maximizes or restores the window.
     SetMaximized(bool),
 }
@@ -55,6 +57,7 @@ pub enum Request {
 aimer_tls::thread_local! {
     static QUEUE: RefCell<VecDeque<Request>> = const { RefCell::new(VecDeque::new()) };
     static OPEN: RefCell<HashSet<WindowId>> = RefCell::new(HashSet::new());
+    static FOCUSED: RefCell<HashSet<WindowId>> = RefCell::new(HashSet::new());
     static NEXT_ID: Cell<u64> = const { Cell::new(1) };
 }
 
@@ -94,6 +97,24 @@ pub fn mark_closed(id: WindowId) {
     OPEN.with(|open| {
         open.borrow_mut().remove(&id);
     });
+    mark_focused(id, false);
+}
+
+/// Records that the window `id` gained or lost the keyboard.
+#[doc(hidden)]
+pub fn mark_focused(id: WindowId, focused: bool) {
+    FOCUSED.with(|set| {
+        let mut set = set.borrow_mut();
+        if focused {
+            set.insert(id);
+        } else {
+            set.remove(&id);
+        }
+    });
+}
+
+pub(crate) fn is_focused(id: WindowId) -> bool {
+    FOCUSED.with(|set| set.borrow().contains(&id))
 }
 
 pub(crate) fn is_open(id: WindowId) -> bool {

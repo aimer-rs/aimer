@@ -13,7 +13,7 @@ pub mod window_attr;
 pub use aimer_platform::window_backdrop::WindowMaterial;
 pub use backdrop::{WindowBackdrop, WindowBackdropState};
 pub use exit_policy::ExitPolicy;
-pub use id::WindowId;
+pub use id::{Attention, WindowId};
 pub use new_window::{ContentBuilder, NewWindow, RequiredBuilder};
 pub use window_attr::WindowAttr;
 pub use window_widget::Window;
@@ -23,7 +23,7 @@ pub use window_widget::Window;
 pub mod host {
     pub use crate::exit_policy::AfterClose;
     pub use crate::request::{
-        OpenRequest, Request, WindowCommand, drain, mark_closed, mark_open,
+        OpenRequest, Request, WindowCommand, drain, mark_closed, mark_focused, mark_open,
     };
 }
 

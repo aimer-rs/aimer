@@ -445,6 +445,12 @@ impl DesktopHost {
             }
             WindowCommand::SetMinimized(minimized) => native.set_minimized(minimized),
             WindowCommand::SetMaximized(maximized) => native.set_maximized(maximized),
+            WindowCommand::RequestAttention(attention) => {
+                native.request_user_attention(attention.map(|attention| match attention {
+                    aimer_window::Attention::Once => winit::window::UserAttentionType::Informational,
+                    aimer_window::Attention::UntilFocused => winit::window::UserAttentionType::Critical,
+                }));
+            }
         }
     }
 
@@ -586,6 +592,9 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
         };
         if matches!(event, WindowEvent::Focused(true)) {
             self.focused = Some(id);
+        }
+        if let WindowEvent::Focused(focused) = event {
+            aimer_window::host::mark_focused(self.windows[index].app_id, focused);
         }
         {
             let window = &mut self.windows[index];
