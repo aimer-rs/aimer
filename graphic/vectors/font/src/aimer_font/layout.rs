@@ -15,7 +15,7 @@ use std::sync::Arc;
 use super::{Reader, SfntError, SfntFace, Tag};
 use crate::font::TextLanguage;
 use crate::glyph_rasterizer::NORMAL_GLYPH_WEIGHT;
-use hashbrown::HashMap;
+use aimer_alloc::HashMap;
 
 use crate::unicode_script::Script;
 

@@ -9,6 +9,7 @@ description = "Backend-independent draw lists, render tree, compositor and frame
 workspace = true
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_cupid_font.workspace = true
 aimer_cupid_svg.workspace = true
 aimer_primitives.workspace = true

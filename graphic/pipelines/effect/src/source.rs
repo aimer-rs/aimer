@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn each_language_is_distinct() {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = aimer_alloc::HashSet::new();
         for language in [
             ShaderLanguage::Wgsl,
             ShaderLanguage::Msl,

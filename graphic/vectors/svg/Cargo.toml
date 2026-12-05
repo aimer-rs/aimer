@@ -8,5 +8,6 @@ description = "SVG parsing, scene types and path tessellation for the Cupid rend
 workspace = true
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_color.workspace = true
 thiserror.workspace = true

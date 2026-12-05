@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use aimer_alloc::{HashMap, HashSet};
 
 use crate::damage_region::DamageSet;
 

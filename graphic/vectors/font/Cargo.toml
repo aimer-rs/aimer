@@ -31,7 +31,6 @@ aimer_tls.workspace = true
 aimer_cupid_svg.workspace = true
 aimer_simd.workspace = true
 aimer_utils.workspace = true
-hashbrown.workspace = true
 unicode-bidi.workspace = true
 unicode-linebreak.workspace = true
 unicode-segmentation.workspace = true

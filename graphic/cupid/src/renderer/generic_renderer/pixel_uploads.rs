@@ -6,7 +6,7 @@
 //! without being drawn, never into one the GPU may still be sampling, and a
 //! picture drawn again (a render with no new frame) is not written again.
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 
 use crate::backend::{
     Extent3d, GpuBackend, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDescriptor,

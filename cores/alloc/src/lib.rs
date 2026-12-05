@@ -1,9 +1,14 @@
 #![doc = include_str!("../README.md")]
 
 mod arena;
+pub mod collections;
 mod tracked;
 
 pub use crate::arena::Arena;
+pub use crate::collections::{
+    BitSet, FastBuildHasher, HashMap, HashSet, LruVec, NodeId, RingBuffer, SentinelList, SlotKey,
+    SlotMap, Vector,
+};
 pub use crate::tracked::{
     CollectTracked, Counters, MemoryTag, Tracked, TrackedBox, TrackedVec, Usage, release, track,
     usage,

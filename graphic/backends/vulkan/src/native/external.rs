@@ -10,7 +10,7 @@
 //! [`ExternalSupport`] says so and an import returns `None`, which draws
 //! nothing.
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::ffi::{CStr, c_char};
 
 use ash::vk;

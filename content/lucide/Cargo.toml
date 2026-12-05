@@ -8,6 +8,7 @@ description = "Embedded Lucide icons for Aimer SVG widgets"
 workspace = true
 
 [dependencies]
+aimer_alloc.workspace = true
 aimer_time.workspace = true
 aimer_attribute.workspace = true
 aimer_svg.workspace = true

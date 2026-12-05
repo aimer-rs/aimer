@@ -27,7 +27,7 @@ use super::paint_cache::{CachedTextPaint, PaintVariant};
 use super::recency_cache::RecencyCache;
 use super::text_layout::{PositionedGlyph, PositionedTextLayout};
 use crate::glyph_rasterizer::GlyphKey;
-use hashbrown::HashSet;
+use aimer_alloc::HashSet;
 
 /// A cached layout and what is worked out from it once.
 ///

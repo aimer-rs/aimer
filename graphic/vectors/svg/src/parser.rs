@@ -9,7 +9,8 @@ mod icon_tests;
 mod shapes;
 use shapes::element_path;
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
+use std::hash::RandomState;
 use std::sync::Arc;
 
 use super::resources::{
@@ -21,6 +22,11 @@ use super::{
     SvgGradientUnits, SvgLineCap, SvgLineJoin, SvgNode, SvgNodeId, SvgPaint, SvgPaintOrder,
     SvgPathCommand, SvgScene, SvgSpreadMethod, SvgStroke, SvgTransform, SvgViewport,
 };
+
+/// A map keyed by text of the document. A document can come from anywhere, so these keep `std`'s
+/// randomly keyed hasher, which resists keys chosen to collide. Maps keyed by node ids, which the
+/// parser numbers itself, use the default one.
+type DocumentMap<V> = HashMap<String, V, RandomState>;
 use super::{SvgFitPolicy, SvgPreserveAspectRatio, SvgViewBox};
 
 const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
@@ -184,7 +190,7 @@ struct OpenNode {
 struct UseReference {
     node: SvgNodeId,
     target_id: String,
-    attrs: HashMap<String, String>,
+    attrs: DocumentMap<String>,
     style: Style,
 }
 
@@ -239,9 +245,9 @@ struct CssRule {
 #[derive(Default)]
 struct Stylesheet {
     rules: Vec<CssRule>,
-    by_id: HashMap<String, Vec<(usize, CssSpecificity)>>,
-    by_class: HashMap<String, Vec<(usize, CssSpecificity)>>,
-    by_element: HashMap<String, Vec<(usize, CssSpecificity)>>,
+    by_id: DocumentMap<Vec<(usize, CssSpecificity)>>,
+    by_class: DocumentMap<Vec<(usize, CssSpecificity)>>,
+    by_element: DocumentMap<Vec<(usize, CssSpecificity)>>,
     next_order: usize,
 }
 
@@ -281,8 +287,8 @@ pub fn parse_svg_document(bytes: impl AsRef<[u8]>) -> Result<SvgParsedDocument, 
     let mut nodes: Vec<SvgNode> = Vec::new();
     let mut geometries = Vec::new();
     let mut unsupported_elements = Vec::new();
-    let mut node_ids = HashMap::<String, SvgNodeId>::new();
-    let mut id_attributes = HashMap::<String, (String, HashMap<String, String>)>::new();
+    let mut node_ids = DocumentMap::<SvgNodeId>::default();
+    let mut id_attributes = DocumentMap::<(String, DocumentMap<String>)>::default();
     let mut use_references = Vec::new();
     let mut stack: Vec<OpenNode> = Vec::new();
     let mut cursor = 0;
@@ -927,13 +933,13 @@ fn find_tag_end(source: &str, mut cursor: usize) -> Result<usize, SvgParseError>
 
 fn parse_tag(
     body: &str,
-) -> Result<(&str, std::collections::HashMap<String, String>), SvgParseError> {
+) -> Result<(&str, DocumentMap<String>), SvgParseError> {
     let name_end = body.find(char::is_whitespace).unwrap_or(body.len());
     let name = &body[..name_end];
     if name.is_empty() {
         return Err(SvgParseError::InvalidXml("empty tag name"));
     }
-    let mut attrs = std::collections::HashMap::new();
+    let mut attrs = DocumentMap::default();
     let bytes = body.as_bytes();
     let mut i = name_end;
     while i < bytes.len() {
@@ -1036,7 +1042,7 @@ impl CascadePriority {
 
 fn parse_style(
     mut style: Style,
-    attrs: &HashMap<String, String>,
+    attrs: &DocumentMap<String>,
     tag: &str,
     stylesheet: &Stylesheet,
 ) -> Result<Style, SvgParseError> {
@@ -1044,7 +1050,7 @@ fn parse_style(
     style.clip_path = None;
     style.mask = None;
     style.filter = None;
-    let mut declarations = HashMap::<String, (String, CascadePriority)>::new();
+    let mut declarations = DocumentMap::<(String, CascadePriority)>::default();
     for (key, value) in attrs {
         if is_supported_style_property(key) {
             insert_cascaded_declaration(
@@ -1197,7 +1203,7 @@ fn parse_local_reference(value: &str) -> Result<Option<Arc<str>>, SvgParseError>
 }
 
 fn insert_cascaded_declaration(
-    declarations: &mut HashMap<String, (String, CascadePriority)>,
+    declarations: &mut DocumentMap<(String, CascadePriority)>,
     property: &str,
     value: &str,
     priority: CascadePriority,
@@ -1817,7 +1823,7 @@ fn normalize_gradient_stops(stops: Vec<SvgGradientStop>) -> Arc<[SvgGradientStop
 }
 
 fn gradient_number(
-    attrs: &HashMap<String, String>,
+    attrs: &DocumentMap<String>,
     name: &str,
     default: f32,
 ) -> Result<f32, SvgParseError> {
@@ -1925,8 +1931,8 @@ fn collect_node_paints(
 
 fn resolve_use_references(
     references: &[UseReference],
-    node_ids: &HashMap<String, SvgNodeId>,
-    id_attributes: &HashMap<String, (String, HashMap<String, String>)>,
+    node_ids: &DocumentMap<SvgNodeId>,
+    id_attributes: &DocumentMap<(String, DocumentMap<String>)>,
     stylesheet: &Stylesheet,
     root_transform: SvgTransform,
     nodes: &mut [SvgNode],
@@ -2028,7 +2034,7 @@ fn resolve_use_references(
 }
 
 fn style_paint(
-    attrs: &HashMap<String, String>,
+    attrs: &DocumentMap<String>,
     tag: &str,
     name: &str,
     gradients: &[SvgGradient],
@@ -2065,12 +2071,12 @@ fn style_paint(
 }
 
 fn computed_style_value(
-    attrs: &HashMap<String, String>,
+    attrs: &DocumentMap<String>,
     tag: &str,
     property: &str,
     stylesheet: &Stylesheet,
 ) -> Option<String> {
-    let mut declarations = HashMap::<String, (String, CascadePriority)>::new();
+    let mut declarations = DocumentMap::<(String, CascadePriority)>::default();
     for (key, value) in attrs {
         if key == property {
             insert_cascaded_declaration(
@@ -2349,7 +2355,7 @@ fn collect_resources(
     Ok(graph)
 }
 
-fn resource_id(attrs: &HashMap<String, String>) -> Result<Arc<str>, SvgParseError> {
+fn resource_id(attrs: &DocumentMap<String>) -> Result<Arc<str>, SvgParseError> {
     attrs
         .get("id")
         .filter(|id| !id.trim().is_empty())
@@ -2358,7 +2364,7 @@ fn resource_id(attrs: &HashMap<String, String>) -> Result<Arc<str>, SvgParseErro
 }
 
 fn resource_units(
-    attrs: &HashMap<String, String>,
+    attrs: &DocumentMap<String>,
     name: &str,
     default: SvgResourceUnits,
 ) -> Result<SvgResourceUnits, SvgParseError> {
@@ -2367,7 +2373,7 @@ fn resource_units(
 }
 
 fn resource_number(
-    attrs: &HashMap<String, String>,
+    attrs: &DocumentMap<String>,
     name: &str,
     default: f32,
 ) -> Result<f32, SvgParseError> {
@@ -2423,7 +2429,7 @@ fn filter_input(value: Option<&str>, default: SvgFilterInput) -> SvgFilterInput 
 
 fn parse_filter_primitive(
     name: &str,
-    attrs: &HashMap<String, String>,
+    attrs: &DocumentMap<String>,
     default_input: SvgFilterInput,
 ) -> Result<SvgFilterPrimitive, SvgParseError> {
     let input = || filter_input(attrs.get("in").map(String::as_str), default_input.clone());

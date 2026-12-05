@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use aimer_alloc::HashSet;
 use std::hash::Hash;
 use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]

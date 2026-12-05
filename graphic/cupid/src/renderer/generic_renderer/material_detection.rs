@@ -81,8 +81,8 @@ pub(super) fn render_plan_uses_material(
 /// drawn: see `ActiveOpacityGroup::seeded`.
 pub(super) fn groups_sampling_backdrop(
     operations: &[&RetainedRenderOperation],
-) -> std::collections::HashSet<u64> {
-    let mut found = std::collections::HashSet::new();
+) -> aimer_alloc::HashSet<u64> {
+    let mut found = aimer_alloc::HashSet::new();
     let mut open = Vec::<u64>::new();
     for operation in operations {
         match &operation.kind {

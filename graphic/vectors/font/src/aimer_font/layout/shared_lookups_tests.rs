@@ -114,7 +114,7 @@ fn two_pairs_that_share_a_slot_never_answer_for_each_other() {
 
     let wide = |x_advance| Some((ValueAdjustment { x_advance, ..ValueAdjustment::default() }, ValueAdjustment::default()));
     let mut table = PairTable::default();
-    let mut seen = std::collections::HashMap::new();
+    let mut seen = aimer_alloc::HashMap::new();
     let (first, second) = (0..100_000u32)
         .map(|pair| (7usize, pair))
         .find_map(|key| seen.insert(PairTable::slot_of(&key), key).map(|earlier| (earlier, key)))

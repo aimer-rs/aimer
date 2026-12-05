@@ -18,7 +18,7 @@ use super::*;
 
 /// Every node's position in creation order: two trees built by the same
 /// operations name the same node differently, but give it the same position.
-fn labels(tree: &RenderTree) -> std::collections::HashMap<RenderNodeId, usize> {
+fn labels(tree: &RenderTree) -> aimer_alloc::HashMap<RenderNodeId, usize> {
     tree.draw_cmd
         .borrow()
         .nodes
@@ -28,7 +28,7 @@ fn labels(tree: &RenderTree) -> std::collections::HashMap<RenderNodeId, usize> {
         .collect()
 }
 
-fn describe(operation: &RenderOp, labels: &std::collections::HashMap<RenderNodeId, usize>) -> String {
+fn describe(operation: &RenderOp, labels: &aimer_alloc::HashMap<RenderNodeId, usize>) -> String {
     let label = |id: &RenderNodeId| labels.get(id).copied().map_or("?".to_owned(), |n| n.to_string());
     match operation {
         RenderOp::Draw(item) => format!(

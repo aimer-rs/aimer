@@ -7,3 +7,7 @@ edition = "2024"
 workspace = true
 
 [dependencies]
+
+[dev-dependencies]
+# Only for the timing harness of `collections::hash_map`, which compares against it.
+hashbrown.workspace = true

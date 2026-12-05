@@ -6,7 +6,7 @@ pub(crate) use aimer_pipeline_core::AntiAlias;
 pub(crate) use aimer_primitives as utilities;
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 
 use bytemuck::{Pod, Zeroable};
 
@@ -526,7 +526,7 @@ impl<B: crate::backend::GpuBackend> ImagePipeline<B> {
         height: u32,
         data: &[u8],
     ) -> bool {
-        use std::collections::hash_map::Entry;
+        use aimer_alloc::collections::Entry;
         match self.textures.entry(id) {
             Entry::Occupied(_) => false,
             Entry::Vacant(vacant) => {

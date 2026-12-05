@@ -9,7 +9,7 @@ pub use run_advances::RunAdvances;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
-use hashbrown::{HashMap, HashSet};
+use aimer_alloc::{HashMap, HashSet};
 
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -3277,7 +3277,7 @@ mod tests {
     use std::hash::{Hash, Hasher};
     use std::sync::Arc;
 
-    use hashbrown::{HashMap, HashSet};
+    use aimer_alloc::{HashMap, HashSet};
 
     use super::*;
     use crate::font::{FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight};

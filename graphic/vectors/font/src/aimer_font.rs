@@ -3,7 +3,7 @@
 // platform bridge in the surrounding pipeline.
 #![allow(dead_code)]
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::fmt;
 use std::sync::{Arc, OnceLock, RwLock};
 

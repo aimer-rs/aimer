@@ -45,7 +45,7 @@
 //! feature. It is deliberately outside the portable Aimer rasterizer.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::font_resolver::mapped_font_file;

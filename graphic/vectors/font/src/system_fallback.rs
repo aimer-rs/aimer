@@ -33,7 +33,7 @@
 //! unsupported system faces unresolved so the portable profile cannot invoke
 //! Core Text implicitly.
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 

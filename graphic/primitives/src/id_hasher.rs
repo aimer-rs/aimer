@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn a_map_with_this_hasher_behaves_like_any_other_map() {
-        let mut map = hashbrown::HashMap::<u64, u64, IdBuildHasher>::default();
+        let mut map = aimer_alloc::HashMap::<u64, u64, IdBuildHasher>::default();
         for id in 1..=500u64 {
             assert_eq!(map.insert(id, id * 2), None);
         }

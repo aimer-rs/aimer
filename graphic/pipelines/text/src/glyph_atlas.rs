@@ -1,4 +1,4 @@
-use hashbrown::HashMap;
+use aimer_alloc::HashMap;
 
 use super::glyph_rasterizer::GlyphKey;
 

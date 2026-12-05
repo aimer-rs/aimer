@@ -23,7 +23,7 @@
 
 use std::hash::Hash;
 
-use hashbrown::HashMap;
+use aimer_alloc::HashMap;
 
 /// How many frames an entry may go unread before an over-budget frame is
 /// allowed to evict it.
@@ -354,7 +354,7 @@ mod tests {
     /// A timing harness, to run by itself in the debug build
     /// (`cargo test -p aimer_text_pipeline layout_key_timing -- --ignored --nocapture`). In the debug build a
     /// lookup is about a fifth building the key, a third hashing it and the rest the probe and the compare
-    /// of the text, which is `hashbrown`'s own code unoptimized: a hasher that is cheaper changes none of it.
+    /// of the text, which is the table's own code unoptimized: a hasher that is cheaper changes none of it.
     #[test]
     #[ignore = "a timing harness: run by itself, in the debug build"]
     fn layout_key_timing() {

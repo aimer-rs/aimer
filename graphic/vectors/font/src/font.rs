@@ -20,7 +20,7 @@
 //! should bundle a licensed, readable replacement for every required script,
 //! weight, style, and color format.
 
-use std::collections::HashMap;
+use aimer_alloc::HashMap;
 use std::fmt::{Display, Formatter};
 use std::sync::{Arc, OnceLock, RwLock};
 
