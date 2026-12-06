@@ -91,4 +91,5 @@ the user closes it.
 
 ## Not here yet
 
-Choosing folders and saving files are not part of this first version.
+Choosing folders works on macOS and Windows only; elsewhere a folder pick fails
+with `PickError::Unsupported`. Saving files is not part of this first version.

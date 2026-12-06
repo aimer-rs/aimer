@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod backdrop;
+pub mod close_request;
 mod content;
 mod exit_policy;
 mod id;
@@ -12,6 +13,7 @@ pub mod window_attr;
 
 pub use aimer_platform::window_backdrop::WindowMaterial;
 pub use backdrop::{WindowBackdrop, WindowBackdropState};
+pub use close_request::CloseRequestSubscription;
 pub use exit_policy::ExitPolicy;
 pub use id::{Attention, WindowId};
 pub use new_window::{ContentBuilder, NewWindow, RequiredBuilder};
@@ -21,9 +23,11 @@ pub use window_widget::Window;
 /// What the event loop that hosts windows uses. Not for applications.
 #[doc(hidden)]
 pub mod host {
+    pub use crate::close_request::dispatch as dispatch_close_request;
     pub use crate::exit_policy::AfterClose;
     pub use crate::request::{
-        OpenRequest, Request, WindowCommand, drain, mark_closed, mark_focused, mark_open,
+        OpenRequest, Request, WindowCommand, drain, mark_closed, mark_focused, mark_maximized,
+        mark_open,
     };
 }
 

@@ -145,6 +145,10 @@ pub use aimer_live_activity as live_activity;
 /// The user asking a running application to show itself again, such as a click
 /// on its Dock icon on macOS; see [`reopen::subscribe`].
 pub use aimer_platform::reopen;
+/// The user asking a single window to close (such as `Alt+F4` or taskbar close),
+/// held back for as long as someone is subscribed for that window; see
+/// [`close_request::subscribe`] and [`WindowId::on_close_request`].
+pub use aimer_quiver::{CloseRequestSubscription, close_request};
 /// The user asking the application to quit, such as `Cmd+Q` on macOS, held back
 /// for as long as someone is subscribed; see [`quit_request::subscribe`].
 pub use aimer_platform::quit_request;

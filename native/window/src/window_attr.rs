@@ -20,6 +20,8 @@ pub struct WindowAttr {
     pub(crate) transparent: bool,
     pub(crate) visible: bool,
     pub(crate) maximized: bool,
+    pub(crate) extend_into_titlebar: bool,
+    pub(crate) titlebar_drag_height: Option<f32>,
     pub(crate) remember: Option<String>,
 }
 
@@ -37,6 +39,8 @@ impl WindowAttr {
             transparent: false,
             visible: true,
             maximized: false,
+            extend_into_titlebar: false,
+            titlebar_drag_height: None,
             remember: None,
         }
     }
@@ -102,6 +106,40 @@ impl WindowAttr {
     pub fn maximized(mut self, maximized: bool) -> Self {
         self.maximized = maximized;
         self
+    }
+
+    /// Extends the window's client drawing surface into the native titlebar area
+    /// while preserving native window borders, shadows, and snapping where supported.
+    ///
+    /// On Windows, this keeps the DWM frame (rounded corners, drop shadow, resize
+    /// borders, Aero Snap) while letting widgets draw all the way to the top edge.
+    /// Pair with [`Self::titlebar_drag_height`] so unclaimed clicks in the top strip
+    /// drag the window or double-click to maximize.
+    #[inline]
+    pub fn extend_into_titlebar(mut self, extend: bool) -> Self {
+        self.extend_into_titlebar = extend;
+        self
+    }
+
+    /// Sets the height, in logical pixels from the top edge, of the titlebar strip
+    /// where an unclaimed primary press drags the window (and a double-click toggles
+    /// maximize). Non-positive or non-finite values disable the drag strip.
+    #[inline]
+    pub fn titlebar_drag_height(mut self, height: f32) -> Self {
+        self.titlebar_drag_height = (height.is_finite() && height > 0.0).then_some(height);
+        self
+    }
+
+    /// Whether the client surface is extended into the native titlebar area.
+    #[inline]
+    pub fn is_extended_into_titlebar(&self) -> bool {
+        self.extend_into_titlebar
+    }
+
+    /// The configured height of the draggable titlebar strip in logical pixels, if any.
+    #[inline]
+    pub fn titlebar_drag_height_value(&self) -> Option<f32> {
+        self.titlebar_drag_height
     }
 
     /// Makes the window remember where it was, how big, and whether it was
@@ -186,7 +224,23 @@ mod tests {
         assert!(!attributes.transparent);
         assert!(attributes.visible);
         assert!(!attributes.maximized);
+        assert!(!attributes.is_extended_into_titlebar());
+        assert_eq!(attributes.titlebar_drag_height_value(), None);
         assert_eq!(attributes.remembered_as(), None);
+    }
+
+    #[test]
+    fn titlebar_extension_and_drag_height_sanitize_invalid_values() {
+        let extended = WindowAttr::new()
+            .extend_into_titlebar(true)
+            .titlebar_drag_height(40.0);
+        assert!(extended.is_extended_into_titlebar());
+        assert_eq!(extended.titlebar_drag_height_value(), Some(40.0));
+
+        for invalid in [0.0, -10.0, f32::NAN, f32::INFINITY] {
+            let cleared = extended.clone().titlebar_drag_height(invalid);
+            assert_eq!(cleared.titlebar_drag_height_value(), None);
+        }
     }
 
     #[test]

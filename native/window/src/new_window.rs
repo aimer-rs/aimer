@@ -90,6 +90,20 @@ impl NewWindow {
         self
     }
 
+    /// Extends the window's client drawing surface into the native titlebar area.
+    #[inline]
+    pub fn extend_into_titlebar(mut self, extend: bool) -> Self {
+        self.attr = self.attr.extend_into_titlebar(extend);
+        self
+    }
+
+    /// Sets the height, in logical pixels, of the draggable titlebar strip.
+    #[inline]
+    pub fn titlebar_drag_height(mut self, height: f32) -> Self {
+        self.attr = self.attr.titlebar_drag_height(height);
+        self
+    }
+
     /// Lets the window see what `ctx` sees: the providers above the widget
     /// that is building.
     ///

@@ -105,6 +105,21 @@ impl WindowId {
         self.command(WindowCommand::SetMaximized(maximized));
     }
 
+    /// Toggles the window between maximized and restored states.
+    pub fn toggle_maximized(self) {
+        self.command(WindowCommand::ToggleMaximized);
+    }
+
+    /// Begins an OS-managed window drag from the current pointer position.
+    pub fn drag_window(self) {
+        self.command(WindowCommand::DragWindow);
+    }
+
+    /// Whether the window is currently maximized, as last reported by the platform.
+    pub fn is_maximized(self) -> bool {
+        request::is_maximized(self)
+    }
+
     /// Whether the window has the keyboard, as of the last the platform said.
     ///
     /// `false` for a window that is closed, not yet created, or not yet
@@ -117,6 +132,17 @@ impl WindowId {
     /// `None`. A platform ignores it for an application already in front.
     pub fn request_attention(self, attention: Option<Attention>) {
         self.command(WindowCommand::RequestAttention(attention));
+    }
+
+    /// Registers `handler` to intercept OS close requests for this window
+    /// (such as `Alt+F4`, taskbar close, or the native close button).
+    ///
+    /// While the returned [`crate::CloseRequestSubscription`] is alive, the
+    /// window stays open and `handler` runs on the UI thread instead of
+    /// closing immediately. Calling [`Self::close`] still closes the window
+    /// right away.
+    pub fn on_close_request(self, handler: impl Fn() + 'static) -> crate::CloseRequestSubscription {
+        crate::close_request::subscribe(self, handler)
     }
 
     fn command(self, command: WindowCommand) {
@@ -149,6 +175,8 @@ mod tests {
         id.resize(300, 200);
         id.set_minimized(true);
         id.set_maximized(false);
+        id.toggle_maximized();
+        id.drag_window();
 
         assert_eq!(
             commands(),
@@ -159,8 +187,26 @@ mod tests {
                 (id, WindowCommand::Resize(300, 200)),
                 (id, WindowCommand::SetMinimized(true)),
                 (id, WindowCommand::SetMaximized(false)),
+                (id, WindowCommand::ToggleMaximized),
+                (id, WindowCommand::DragWindow),
             ]
         );
+    }
+
+    #[test]
+    fn maximized_state_tracks_host_reports_and_clears_on_close() {
+        let id = request::next_id();
+        request::mark_open(id);
+        assert!(!id.is_maximized());
+
+        request::mark_maximized(id, true);
+        assert!(id.is_maximized());
+        request::mark_maximized(id, false);
+        assert!(!id.is_maximized());
+
+        request::mark_maximized(id, true);
+        request::mark_closed(id);
+        assert!(!id.is_maximized());
     }
 
     #[test]

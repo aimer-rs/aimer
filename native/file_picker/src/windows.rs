@@ -1,4 +1,4 @@
-//! Windows: `IFileOpenDialog`.
+//! Windows: `IFileOpenDialog`, which picks folders too (`FOS_PICKFOLDERS`).
 //!
 //! `Show` is a modal call that owns its own message loop until the user
 //! finishes, so it runs on Venus's offload pool in its own COM apartment and the
@@ -23,8 +23,8 @@ use windows::Win32::System::Com::{
 use windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FileOpenDialog,
-    IFileOpenDialog, SIGDN_FILESYSPATH,
+    FILEOPENDIALOGOPTIONS, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST,
+    FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH,
 };
 use windows::core::{HRESULT, HSTRING, PCWSTR};
 
@@ -82,10 +82,7 @@ fn show(owner: usize, request: &FilePicker) -> PickResult<Vec<PathBuf>> {
     // SAFETY (all calls below): methods on the dialog this thread owns, with
     // arguments that outlive each call.
     unsafe {
-        let mut options = dialog.GetOptions().map_err(platform)? | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST;
-        if request.multiple {
-            options |= FOS_ALLOWMULTISELECT;
-        }
+        let options = options(dialog.GetOptions().map_err(platform)?, request);
         dialog.SetOptions(options).map_err(platform)?;
 
         if let Some(title) = &request.title {
@@ -101,7 +98,8 @@ fn show(owner: usize, request: &FilePicker) -> PickResult<Vec<PathBuf>> {
                 pszSpec: PCWSTR(spec.as_ptr()),
             })
             .collect();
-        if !specs.is_empty() {
+        // A folder dialog shows no files, so a file type would only add an empty drop-down.
+        if !request.folder && !specs.is_empty() {
             dialog.SetFileTypes(&specs).map_err(platform)?;
         }
 
@@ -129,6 +127,17 @@ fn show(owner: usize, request: &FilePicker) -> PickResult<Vec<PathBuf>> {
         }
         Ok(paths)
     }
+}
+
+/// The dialog's options for `request`, on top of the `base` the dialog starts with: only real file-system
+/// paths, which must exist, and either folders or files (several when the request allows).
+fn options(base: FILEOPENDIALOGOPTIONS, request: &FilePicker) -> FILEOPENDIALOGOPTIONS {
+    let mut options = base | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
+    options |= if request.folder { FOS_PICKFOLDERS } else { FOS_FILEMUSTEXIST };
+    if request.multiple {
+        options |= FOS_ALLOWMULTISELECT;
+    }
+    options
 }
 
 /// The drop-down entries: a display name and a `*.a;*.b` pattern each, as
@@ -165,6 +174,24 @@ fn pattern(extensions: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_pick_asks_the_dialog_for_folders() {
+        let options = options(FILEOPENDIALOGOPTIONS(0), &FilePicker::new().folder(true));
+        assert!(options.contains(FOS_PICKFOLDERS));
+        assert!(options.contains(FOS_PATHMUSTEXIST));
+        assert!(!options.contains(FOS_FILEMUSTEXIST));
+    }
+
+    #[test]
+    fn a_file_pick_asks_the_dialog_for_existing_files() {
+        let single = options(FILEOPENDIALOGOPTIONS(0), &FilePicker::new());
+        assert!(!single.contains(FOS_PICKFOLDERS));
+        assert!(single.contains(FOS_FILEMUSTEXIST));
+        assert!(!single.contains(FOS_ALLOWMULTISELECT));
+        let several = options(FILEOPENDIALOGOPTIONS(0), &FilePicker::new().multiple(true));
+        assert!(several.contains(FOS_ALLOWMULTISELECT));
+    }
 
     #[test]
     fn patterns_list_every_extension() {

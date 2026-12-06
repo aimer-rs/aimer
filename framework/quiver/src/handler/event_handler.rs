@@ -116,7 +116,13 @@ impl WindowEventHandler {
             }
         }
         match event {
-            WindowEvent::CloseRequested => Self::close_window(app, event_loop),
+            WindowEvent::CloseRequested => {
+                if aimer_window::host::dispatch_close_request(aimer_window::WindowId::MAIN) {
+                    app.request_full_redraw();
+                } else {
+                    Self::close_window(app, event_loop);
+                }
+            }
 
             WindowEvent::RedrawRequested => app.render(event_loop),
 
@@ -333,7 +339,13 @@ impl WindowEventHandler {
         event: WindowEvent,
     ) -> HeadlessEventAction {
         match event {
-            WindowEvent::CloseRequested => HeadlessEventAction::Exit,
+            WindowEvent::CloseRequested => {
+                if aimer_window::host::dispatch_close_request(aimer_window::WindowId::MAIN) {
+                    HeadlessEventAction::Render
+                } else {
+                    HeadlessEventAction::Exit
+                }
+            }
             WindowEvent::RedrawRequested => HeadlessEventAction::Render,
             WindowEvent::Resized(size) => {
                 Self::apply_resize(size, app);
@@ -653,12 +665,42 @@ impl WindowEventHandler {
             || app
                 .event_dispatcher
                 .is_captured(PointerKey::new(PointerSource::Mouse, 0));
-        if !press_starts_window_drag(app.macos_windowing.window_drag_height(), pos, button, claimed)
+        if press_starts_window_drag(app.macos_windowing.window_drag_height(), pos, button, claimed)
         {
-            return false;
+            app.macos_windowing.begin_window_drag((pos.x, pos.y));
+            return true;
         }
-        app.macos_windowing.begin_window_drag((pos.x, pos.y));
-        true
+        if app.window_attr.is_extended_into_titlebar()
+            && press_starts_window_drag(
+                app.window_attr.titlebar_drag_height_value(),
+                pos,
+                button,
+                claimed,
+            )
+        {
+            let now = aimer_time::Instant::now();
+            let is_double_click = app.last_titlebar_click.is_some_and(|(prev_time, prev_pos)| {
+                now.saturating_duration_since(prev_time) <= std::time::Duration::from_millis(400)
+                    && (pos.x - prev_pos.x).abs() <= 5.0
+                    && (pos.y - prev_pos.y).abs() <= 5.0
+            });
+            if is_double_click {
+                app.last_titlebar_click = None;
+                if let Some(native) = app.native_window() {
+                    native.set_maximized(!native.is_maximized());
+                }
+            } else {
+                app.last_titlebar_click = Some((now, pos));
+                // `drag_window` hands the move loop to the OS, which consumes the release.
+                app.pressed_button = None;
+                if let Some(native) = app.native_window() {
+                    let _ = native.drag_window();
+                }
+            }
+            return true;
+        }
+        app.last_titlebar_click = None;
+        false
     }
 
     /// Moves the window with the pointer while a drag the framework started is
