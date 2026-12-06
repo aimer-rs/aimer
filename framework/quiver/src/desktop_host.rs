@@ -94,6 +94,7 @@ impl Shared {
             cursor_pos: crate::handler::event_handler::CURSOR_OUTSIDE_POSITION,
             touch_pointer: false,
             pressed_button: None,
+            last_titlebar_click: None,
             current_modifiers: Default::default(),
             double_tap: Default::default(),
             ime_composing: false,
@@ -366,6 +367,7 @@ impl DesktopHost {
         };
         let key = WindowHandle::native(native.clone()).key();
         let id = native.id();
+        let is_maximized = native.is_maximized();
         let frame_slot = Arc::new(AtomicU8::new(0));
         let scope = register_window_scope_with(
             key,
@@ -388,6 +390,7 @@ impl DesktopHost {
             drew: false,
         });
         aimer_window::host::mark_open(app_id);
+        aimer_window::host::mark_maximized(app_id, is_maximized);
         // info!("window {id:?} opened ({} open)", self.windows.len());
         let window = self.windows.last_mut().expect("the window was just added");
         let _active = enter_window_scope(key);
@@ -445,6 +448,10 @@ impl DesktopHost {
             }
             WindowCommand::SetMinimized(minimized) => native.set_minimized(minimized),
             WindowCommand::SetMaximized(maximized) => native.set_maximized(maximized),
+            WindowCommand::ToggleMaximized => native.set_maximized(!native.is_maximized()),
+            WindowCommand::DragWindow => {
+                let _ = native.drag_window();
+            }
             WindowCommand::RequestAttention(attention) => {
                 native.request_user_attention(attention.map(|attention| match attention {
                     aimer_window::Attention::Once => winit::window::UserAttentionType::Informational,
@@ -595,6 +602,30 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
         }
         if let WindowEvent::Focused(focused) = event {
             aimer_window::host::mark_focused(self.windows[index].app_id, focused);
+        }
+        if matches!(event, WindowEvent::Resized(_) | WindowEvent::Moved(_)) {
+            let app_id = self.windows[index].app_id;
+            if let Some(native) = self.windows[index].app.native_window() {
+                aimer_window::host::mark_maximized(app_id, native.is_maximized());
+            }
+        }
+        if matches!(event, WindowEvent::CloseRequested) {
+            let held = {
+                let window = &mut self.windows[index];
+                let _active = enter_window_scope(window.key);
+                if aimer_window::host::dispatch_close_request(window.app_id) {
+                    window.app.request_full_redraw();
+                    true
+                } else {
+                    WindowEventHandler::close_window(&mut window.app, event_loop);
+                    false
+                }
+            };
+            if held {
+                self.process_requests(event_loop);
+            }
+            self.reap(event_loop);
+            return;
         }
         {
             let window = &mut self.windows[index];

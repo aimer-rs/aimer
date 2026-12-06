@@ -26,3 +26,5 @@ pub mod macos_window;
 pub mod web_safe_area;
 #[cfg(target_os = "windows")]
 pub mod windows_backdrop;
+#[cfg(any(target_os = "windows", test))]
+pub mod windows_titlebar;

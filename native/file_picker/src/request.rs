@@ -97,8 +97,8 @@ impl FilePicker {
 
     /// Chooses folders instead of files. The default is files.
     ///
-    /// Only macOS shows a folder picker so far; elsewhere [`pick`](Self::pick) fails with
-    /// [`PickError::Unsupported`]. Filters do not apply to a folder pick.
+    /// Only macOS and Windows show a folder picker so far; elsewhere [`pick`](Self::pick) fails
+    /// with [`PickError::Unsupported`]. Filters do not apply to a folder pick.
     #[inline]
     pub fn folder(mut self, folder: bool) -> Self {
         self.folder = folder;
@@ -151,7 +151,7 @@ impl FilePicker {
         if let Err(error) = self.validate() {
             return ready(Err(error));
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         if self.folder {
             return ready(Err(PickError::Unsupported));
         }
@@ -185,7 +185,7 @@ mod tests {
         assert!(FilePicker::new().folder(true).is_folder());
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     #[test]
     fn a_folder_pick_is_unsupported_where_there_is_no_folder_picker() {
         use std::task::{Context, Poll, Waker};

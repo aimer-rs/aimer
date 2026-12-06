@@ -51,7 +51,8 @@ pub use aimer_render::render_ctx;
 pub(crate) use aimer_platform::{system_appearance, system_safe_area};
 pub use aimer_window::window_attr;
 pub use aimer_window::{
-    Attention, ExitPolicy, NewWindow, Window, WindowAttr, WindowBackdrop, WindowId, WindowMaterial,
+    Attention, CloseRequestSubscription, ExitPolicy, NewWindow, Window, WindowAttr, WindowBackdrop,
+    WindowId, WindowMaterial, close_request,
 };
 /// Opening, controlling and closing windows.
 pub use aimer_window as windows;

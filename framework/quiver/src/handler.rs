@@ -865,6 +865,9 @@ pub struct AimerApplicationHandler<W: Widget + 'static> {
     /// otherwise every move looks like a primary-button move and a
     /// secondary-button drag loses its identity halfway through.
     pub pressed_button: Option<aimer_events::pointer::PointerButton>,
+    /// Timestamp and logical position of the last unclaimed press in an extended
+    /// titlebar drag strip, used to recognize double-click-to-maximize.
+    pub(crate) last_titlebar_click: Option<(aimer_time::Instant, Vec2d)>,
     pub current_modifiers: aimer_events::element::Modifiers,
     /// Watches the modifier keys for a double tap, which is a shortcut (`DoubleShift`).
     pub(crate) double_tap: aimer_shortcut::DoubleTap,
@@ -2091,6 +2094,10 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
             // Owned by whoever still holds it: the window is destroyed when the
             // last handle goes, which is what lets a closed window be freed.
             let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
+            #[cfg(target_os = "windows")]
+            if self.window_attr.is_extended_into_titlebar() {
+                aimer_platform::ffi_utils::windows_titlebar::install(&window);
+            }
             #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
             if let Some(name) = self.window_attr.remembered_as() {
                 crate::window_memory::enter_remembered_fullscreen(name, &window);

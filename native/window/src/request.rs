@@ -32,6 +32,10 @@ pub enum WindowCommand {
     RequestAttention(Option<Attention>),
     /// Maximizes or restores the window.
     SetMaximized(bool),
+    /// Toggles the window between maximized and restored states.
+    ToggleMaximized,
+    /// Starts an OS-managed window drag (supporting native snapping).
+    DragWindow,
 }
 
 /// A new window to create.
@@ -58,6 +62,7 @@ aimer_tls::thread_local! {
     static QUEUE: RefCell<VecDeque<Request>> = const { RefCell::new(VecDeque::new()) };
     static OPEN: RefCell<HashSet<WindowId>> = RefCell::new(HashSet::new());
     static FOCUSED: RefCell<HashSet<WindowId>> = RefCell::new(HashSet::new());
+    static MAXIMIZED: RefCell<HashSet<WindowId>> = RefCell::new(HashSet::new());
     static NEXT_ID: Cell<u64> = const { Cell::new(1) };
 }
 
@@ -98,6 +103,24 @@ pub fn mark_closed(id: WindowId) {
         open.borrow_mut().remove(&id);
     });
     mark_focused(id, false);
+    mark_maximized(id, false);
+}
+
+/// Records whether the window `id` is currently maximized.
+#[doc(hidden)]
+pub fn mark_maximized(id: WindowId, maximized: bool) {
+    MAXIMIZED.with(|set| {
+        let mut set = set.borrow_mut();
+        if maximized {
+            set.insert(id);
+        } else {
+            set.remove(&id);
+        }
+    });
+}
+
+pub(crate) fn is_maximized(id: WindowId) -> bool {
+    MAXIMIZED.with(|set| set.borrow().contains(&id))
 }
 
 /// Records that the window `id` gained or lost the keyboard.
