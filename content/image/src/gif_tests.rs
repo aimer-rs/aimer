@@ -4,6 +4,7 @@ use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 
 use super::*;
+use crate::decode::is_gif;
 
 const RED: [u8; 4] = [255, 0, 0, 255];
 const GREEN: [u8; 4] = [0, 255, 0, 255];
@@ -86,65 +87,6 @@ fn recognizes_gif_signatures_only() {
     assert!(!is_gif(b"\x89PNG\r\n\x1a\n"));
     assert!(!is_gif(b"GIF"));
     assert!(!is_gif(b""));
-}
-
-#[test]
-fn registry_remembers_gifs_and_ignores_other_bytes() {
-    let bytes = rgb_gif(Repeat::Infinite);
-    register("test:registry-roundtrip".into(), &bytes);
-    register("test:registry-png".into(), b"\x89PNG\r\n\x1a\n");
-
-    assert_eq!(
-        lookup("test:registry-roundtrip").as_deref(),
-        Some(&*bytes)
-    );
-    assert!(lookup("test:registry-png").is_none());
-    assert!(lookup("test:registry-missing").is_none());
-}
-
-#[test]
-fn registry_drops_the_oldest_entries_past_its_entry_limit() {
-    let mut registry = Registry::new();
-    for index in 0..REGISTRY_MAX_ENTRIES + 6 {
-        registry.insert(format!("entry-{index}"), Arc::from(vec![0_u8; 8]));
-    }
-
-    assert_eq!(registry.entries.len(), REGISTRY_MAX_ENTRIES);
-    assert!(registry.get("entry-0").is_none());
-    assert!(registry.get("entry-5").is_none());
-    assert!(registry.get("entry-6").is_some());
-    assert!(registry.get(&format!("entry-{}", REGISTRY_MAX_ENTRIES + 5)).is_some());
-}
-
-#[test]
-fn registry_drops_the_oldest_entries_past_its_byte_limit() {
-    let mut registry = Registry::new();
-    let chunk = REGISTRY_MAX_BYTES / 2 + 1;
-    registry.insert("a".into(), Arc::from(vec![0_u8; chunk]));
-    registry.insert("b".into(), Arc::from(vec![0_u8; chunk]));
-
-    assert!(registry.get("a").is_none());
-    assert!(registry.get("b").is_some());
-    assert_eq!(registry.bytes, chunk);
-}
-
-#[test]
-fn registry_replaces_an_entry_without_double_counting_its_bytes() {
-    let mut registry = Registry::new();
-    registry.insert("a".into(), Arc::from(vec![0_u8; 100]));
-    registry.insert("a".into(), Arc::from(vec![0_u8; 40]));
-
-    assert_eq!(registry.entries.len(), 1);
-    assert_eq!(registry.bytes, 40);
-}
-
-#[test]
-fn registry_keys_do_not_collide_across_source_kinds() {
-    let file = key_file(std::path::Path::new("a.gif"));
-    let asset = key_asset("a.gif");
-    let network = key_network("a.gif");
-
-    assert!(file != asset && asset != network && file != network);
 }
 
 #[test]
@@ -248,50 +190,21 @@ fn a_header_declaring_a_gigantic_canvas_is_refused_before_any_allocation() {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
-fn loaders_register_gifs_under_the_keys_their_source_looks_up() {
-    use std::path::PathBuf;
-
-    use super::super::source::{ImageSource, decode_registering};
-    use crate::ImageProvider;
+fn a_loaded_gif_keeps_its_bytes_for_playback_and_a_still_image_does_not() {
+    use crate::source::{ImageSource, Target};
 
     let bytes = rgb_gif(Repeat::Infinite);
-    let path = PathBuf::from("gif-tests/registered-through-the-loader.gif");
-    let url = "https://example.invalid/gif-tests/registered.gif";
-    let asset = "gif-tests/registered-asset.gif";
-
-    assert!(ImageSource::File(path.clone()).animation_bytes().is_none());
-    decode_registering(key_file(&path), &bytes).expect("gif decodes");
-    decode_registering(key_network(url), &bytes).expect("gif decodes");
-    decode_registering(key_asset(asset), &bytes).expect("gif decodes");
-
-    for source in [
-        ImageSource::File(path),
-        ImageSource::Network(url.to_owned()),
-        ImageSource::NetworkWithHeaders(url.to_owned(), Default::default()),
-        ImageSource::Asset(asset.to_owned()),
-    ] {
-        assert_eq!(source.animation_bytes().as_deref(), Some(&*bytes), "{source:?}");
-    }
-    assert!(ImageSource::Id(3).animation_bytes().is_none());
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-#[test]
-fn still_images_are_not_registered_as_animations() {
-    use std::path::PathBuf;
-
-    use super::super::source::{ImageSource, decode_registering};
-    use crate::ImageProvider;
+    let gif = crate::load::load_blocking(&ImageSource::memory(bytes.clone()), Target::UNBOUNDED, u32::MAX)
+        .expect("gif decodes");
+    assert_eq!(gif.animation.as_deref(), Some(&*bytes));
 
     let mut png = Vec::new();
     RgbaImage::from_pixel(2, 2, Rgba(RED))
         .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
         .expect("png encodes");
-    let path = PathBuf::from("gif-tests/a-still-image.png");
-
-    decode_registering(key_file(&path), &png).expect("png decodes");
-
-    assert!(ImageSource::File(path).animation_bytes().is_none());
+    let still = crate::load::load_blocking(&ImageSource::memory(png), Target::UNBOUNDED, u32::MAX)
+        .expect("png decodes");
+    assert!(still.animation.is_none());
 }
 
 #[test]

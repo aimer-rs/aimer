@@ -822,7 +822,7 @@ fn asset_image_example(app_theme: ThemeData) -> AnyWidget {
     demo_card(
         "Asset image",
         "A bundled image can be scaled and decorated without a platform-specific API.",
-        AssetImage::new("assets/my_image.png")
+        Image::asset("assets/my_image.png")
             .fit(BoxFit::FitWidth)
             .boxed(),
         app_theme,

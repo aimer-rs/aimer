@@ -7,7 +7,8 @@ use aimer::style::{
     FontWeight, LayoutSpacing, TextDecoration, TextStyle, Theme, ThemeData,
 };
 use aimer::{
-    AnyWidget, AssetImage, BoxAlignment, BuildContext, Column, Container, Dimension, Row, SizedBox,
+    AnyWidget, BoxAlignment, BuildContext, Column, Container, Dimension, Image, ImageSource, Row,
+    SizedBox,
     State, StateView, StateUpdater, StatefulWidget, Text, TextButton, Widget,
 };
 
@@ -32,11 +33,11 @@ fn platform_image(index: usize) -> &'static str {
     PLATFORM_IMAGE[index % PLATFORM_IMAGE.len()]
 }
 
-fn platform_image_switcher(index: usize) -> AnimatedSwitcher<AssetImage> {
+fn platform_image_switcher(index: usize) -> AnimatedSwitcher<Image<ImageSource>> {
     AnimatedSwitcher::new(
         Duration::from_millis(350),
         curves::FAST_OUT_SLOW_IN,
-        AssetImage::new(platform_image(index)),
+        Image::asset(platform_image(index)),
     )
     .child_key(PLATFORMS[index % PLATFORMS.len()])
     .key(PLATFORM_IMAGE_SWITCHER_KEY)

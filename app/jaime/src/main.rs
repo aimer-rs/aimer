@@ -359,7 +359,7 @@ fn test_image() {
                     )
                     .padding(LayoutSpacing::all(10))
                     .child(
-                        AssetImage::new(Assets::MY_IMAGE)
+                        Image::asset(Assets::MY_IMAGE)
                             .fit(BoxFit::FitWidth)
                             .scale(1.1_f32),
                     ),

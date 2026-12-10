@@ -287,7 +287,7 @@ impl Widget for Svg {
 /// Displays an SVG bundled with the app and registered under `[assets]` in
 /// `aimer.toml`.
 ///
-/// The asset key follows the same platform lookup rules as `AssetImage`:
+/// The asset key follows the same platform lookup rules as `Image::asset`:
 /// Android's asset manager, app-bundle resources on Apple platforms, the
 /// project directory during desktop development, and a root-relative request on
 /// web. Loading and parsing run asynchronously. While loading, the configured

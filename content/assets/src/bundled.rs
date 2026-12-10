@@ -5,7 +5,6 @@ use std::fmt::{self, Display, Formatter};
 use std::sync::{Arc, Mutex};
 
 use crate::font::{FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight};
-use crate::img_widget::source::ImageSource;
 
 /// A file registered under `[assets]` or `[fonts]` in `Aimer.toml`.
 ///
@@ -77,7 +76,7 @@ bundle_type! {
     /// A raster image registered under `[assets]`: `png`, `jpg`, `jpeg`, `gif`,
     /// `webp`, `bmp` or `ico`.
     ///
-    /// Accepted by `AssetImage::new`, and convertible into an [`ImageSource`].
+    /// Accepted by `Image::asset` and `ImageSource::asset` in `aimer_image`.
     BundleImage
 }
 
@@ -99,10 +98,11 @@ impl From<BundleImage> for String {
     }
 }
 
-impl From<BundleImage> for ImageSource {
+/// The form `Image::asset` takes its key in.
+impl AsRef<str> for BundleImage {
     #[inline]
-    fn from(image: BundleImage) -> Self {
-        ImageSource::Asset(image.path.to_owned())
+    fn as_ref(&self) -> &str {
+        self.path
     }
 }
 
@@ -243,7 +243,7 @@ impl BundleFont {
         if let Some(family) = self.registered() {
             return Ok(family);
         }
-        let bytes = ImageSource::load_asset_bytes(self.path).map_err(BundleFontError::Read)?;
+        let bytes = crate::read_asset_bytes(self.path).map_err(BundleFontError::Read)?;
         self.register_bytes(&bytes)
     }
 
@@ -256,7 +256,7 @@ impl BundleFont {
             return Ok(family);
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let bytes = ImageSource::load_asset_bytes(self.path).map_err(BundleFontError::Read)?;
+        let bytes = crate::read_asset_bytes(self.path).map_err(BundleFontError::Read)?;
         #[cfg(target_arch = "wasm32")]
         let bytes = {
             let url = if self.path.starts_with('/') {
@@ -264,7 +264,7 @@ impl BundleFont {
             } else {
                 format!("/{}", self.path)
             };
-            ImageSource::fetch_bytes(&url)
+            crate::fetch_bytes(&url)
                 .await
                 .map_err(BundleFontError::Read)?
         };
@@ -355,7 +355,6 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::AssetImage;
 
     const FONT_BYTES: &[u8] = include_bytes!("../../../graphic/vectors/font/fonts/JetBrainsMono-Regular.ttf");
 
@@ -386,15 +385,11 @@ mod tests {
     }
 
     #[test]
-    fn an_image_converts_into_a_key_and_an_image_source() {
+    fn an_image_converts_into_its_asset_key() {
         const IMAGE: BundleImage = BundleImage::new("logo", "assets/logo.png");
 
         assert_eq!(String::from(IMAGE), "assets/logo.png");
-        assert_eq!(
-            ImageSource::from(IMAGE),
-            ImageSource::Asset("assets/logo.png".to_owned())
-        );
-        assert_eq!(AssetImage::new(IMAGE).key, "assets/logo.png");
+        assert_eq!(IMAGE.as_ref(), "assets/logo.png");
     }
 
     #[test]

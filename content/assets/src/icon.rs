@@ -1,6 +1,6 @@
 //! Theme- and direction-aware icon source contracts.
 
-use super::AssetRef;
+use crate::AssetRef;
 
 /// A glyph, vector, raster, or contextual icon source.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

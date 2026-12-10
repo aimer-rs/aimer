@@ -534,7 +534,7 @@ fn picture_widget(
 
     let source = image.source.to_string();
     if source.starts_with("http://") || source.starts_with("https://") {
-        aimer_assets::NetworkImage::new(source).height(height).fit(BoxFit::Contain).boxed()
+        aimer_image::Image::network(&source).height(height).fit(BoxFit::Contain).boxed()
     } else {
         // A path on disk, resolved relative to the markdown file's directory when relative.
         let path = resolve_image_path(&source, base_dir);
@@ -552,7 +552,7 @@ fn picture_widget(
             };
             return aimer_text::Text::new(fallback).boxed();
         }
-        aimer_assets::Image::new(path).height(height).fit(BoxFit::Contain).boxed()
+        aimer_image::Image::file(path).height(height).fit(BoxFit::Contain).boxed()
     }
 }
 

@@ -9,7 +9,7 @@ use std::time::Duration;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::style::BoxFit;
 use aimer::{
-    AimerApp, AssetImage, Container, Dimension, HeadlessOptions, Row, SizedBox, SvgAsset, Widget,
+    AimerApp, Image, Container, Dimension, HeadlessOptions, Row, SizedBox, SvgAsset, Widget,
 };
 use aimer_cupid::draw_cmd::{DrawCommand, RenderOp};
 
@@ -56,7 +56,7 @@ fn an_svg_beside_an_image_draws_once_it_has_loaded() {
         .children([
             Container::new()
                 .width(Dimension::Px(240.0))
-                .child(AssetImage::new(Assets::MY_IMAGE).fit(BoxFit::FitWidth))
+                .child(Image::asset(Assets::MY_IMAGE).fit(BoxFit::FitWidth))
                 .boxed(),
             SizedBox::new().width(24).boxed(),
             svg().boxed(),

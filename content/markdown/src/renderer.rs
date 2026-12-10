@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use aimer_assets::{AssetImage, NetworkImage};
+use aimer_image::Image;
 use aimer_color::prelude::Color;
 use aimer_collapsible::{CollapsibleList, ListBody, ListHeader};
 use aimer_container::{Container, SizedBox};
@@ -130,22 +130,22 @@ fn build_code_header(
         .boxed()
 }
 
-/// Resolves network URLs with `NetworkImage` and other sources with
-/// `AssetImage`.
+/// Resolves network URLs with [`Image::network`] and other sources with
+/// [`Image::asset`].
 pub fn default_image_resolver(image: &MarkdownImage) -> AnyWidget {
     if image.source.starts_with("http://") || image.source.starts_with("https://") {
         // debug!("Loading network image {}", image.source);
 
         Container::new()
             // .height(400)
-            .child(Row::new().children([NetworkImage::new(image.source.to_string()).height(400)]))
+            .child(Row::new().children([Image::network(&*image.source).height(400)]))
             .boxed()
     } else {
         // debug!("Loading asset image {}", image.source);
 
         Container::new()
             // .height(400)
-            .child(Row::new().children([AssetImage::new(image.source.to_string()).height(400)]))
+            .child(Row::new().children([Image::asset(&*image.source).height(400)]))
             .boxed()
     }
 }
