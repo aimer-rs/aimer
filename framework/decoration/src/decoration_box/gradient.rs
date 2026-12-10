@@ -6,7 +6,8 @@ use aimer_canvas::{
 };
 use aimer_color::prelude::Color;
 
-use super::{Decoration, declared_corner_radii};
+use aimer_cupid::utilities::clamp_radius;
+use super::{Decoration, fitted_corner_radii};
 
 /// Paints a linear, radial or conic color ramp over a box.
 ///
@@ -273,12 +274,11 @@ impl Decoration for Gradient {
         if size.width <= 0.0 || size.height <= 0.0 || self.is_empty() {
             return;
         }
-        let limit = size.width.min(size.height) * 0.5;
         let mut request = MaterialDrawRequest::from_layout(MaterialKind::Gradient, origin, size);
         request.gradient = self.resolve(size);
         request.opacity = 1.0;
-        request.corner_radii =
-            declared_corner_radii(canvas, limit.min(MaterialDrawRequest::MAX_CORNER_RADIUS));
+        request.corner_radii = fitted_corner_radii(canvas, size)
+            .map(|radius| clamp_radius(radius, MaterialDrawRequest::MAX_CORNER_RADIUS));
         canvas.draw_material(request);
     }
 

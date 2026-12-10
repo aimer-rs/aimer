@@ -155,9 +155,99 @@ vertex RectVaryings vs_main(
     return out;
 }
 
+// One corner of Apple's continuous shape. `inward` is the distance in from the
+// two edges that meet there and `reach` how far along each of them the curve
+// starts. `curve` is a fit of the Bezier path SwiftUI draws, as its distance in
+// from the edge in radii, over the direction `t` from the corner's inner origin
+// and the room `x`. The path's outer and middle segments are fitted apart, split
+// at `join`, to within 0.0002 radii.
+static float continuous_corner(float2 inward, float radius, float2 reach) {
+    float near = min(inward.x, inward.y);
+    float room = inward.x > inward.y ? reach.x : reach.y;
+    float low = room - max(inward.x, inward.y);
+    if (low <= 0.0) {
+        return -near;
+    }
+    float t = low / (room - near);
+    float x = (room / radius - 1.0) / 0.528665;
+    float join = (room - 0.63149 * radius) / (room - 0.07491 * radius);
+    float curve;
+    if (t < join) {
+        float u = t / join;
+        float4 powers = float4(1.0, x, x * x, x * x * x);
+        curve = u * u * (dot(float4(0.07490561, -0.5251924, 0.9621962, -0.5018064), powers)
+            + u * (dot(float4(0.07234517, 1.047924, -2.789277, 1.618087), powers)
+            + u * (dot(float4(-0.1271958, -0.6480645, 2.730154, -1.752133), powers)
+            + u * dot(float4(0.05498874, 0.1251777, -0.9030471, 0.6359725), powers))));
+    } else {
+        float3 powers = float3(1.0, x, x * x);
+        curve = dot(float3(0.02927194, 0.06454788, 0.1859326), powers)
+            + t * (dot(float3(-0.1409242, -0.8825157, -0.5421271), powers)
+            + t * (dot(float3(0.8555996, 1.470191, 0.5627541), powers)
+            + t * (dot(float3(-0.5940329, -0.8141956, -0.2432254), powers)
+            + t * dot(float3(0.1415881, 0.1619623, 0.03667098), powers))));
+    }
+    return max((radius * curve - near) * sqrt(1.0 + t * t), -near);
+}
+
+// The distance when one radius rounds the whole box. A negative radius is
+// Apple's continuous corner of that size, reaching 1.528665 radii along an edge
+// where there is space.
+static float corner_distance(float2 point, float2 half_size, float signed_radius) {
+    float limit = min(half_size.x, half_size.y);
+    float radius = min(abs(signed_radius), limit);
+    if (signed_radius < 0.0 && radius > 0.0) {
+        float longest = radius * 1.528665;
+        return continuous_corner(half_size - abs(point), radius, min(float2(longest, longest), half_size));
+    }
+    float2 q = abs(point) - half_size + float2(radius, radius);
+    return length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+// Continuous corners of different sizes, as SwiftUI's `UnevenRoundedRectangle`
+// lays them out: radii are limited along the top and bottom first, then along the
+// sides, and the two corners on a side split it in proportion to their radii. A
+// corner may pass the middle of the box, so each is asked.
+// radii = (top-left, top-right, bottom-right, bottom-left)
+static float uneven_distance(float2 point, float2 half_size, float4 radii) {
+    float2 size = half_size * 2.0;
+    float4 asked = abs(radii);
+    float4 wide = min(asked, max(size.x - asked.yxwz, float4(half_size.x, half_size.x, half_size.x, half_size.x)));
+    float4 r = min(wide, max(size.y - wide.wzyx, float4(half_size.y, half_size.y, half_size.y, half_size.y)));
+    float4 longest = r * 1.528665;
+    float4 ex = min(longest, size.x * r / max(r + r.yxwz, float4(0.000001, 0.000001, 0.000001, 0.000001)));
+    float4 ey = min(longest, size.y * r / max(r + r.wzyx, float4(0.000001, 0.000001, 0.000001, 0.000001)));
+    float2 q = abs(point) - half_size;
+    float d = length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0);
+    float2 from_min = half_size + point;
+    float2 from_max = half_size - point;
+    if (r.x > 0.0) {
+        d = max(d, continuous_corner(float2(from_min.x, from_min.y), r.x, float2(ex.x, ey.x)));
+    }
+    if (r.y > 0.0) {
+        d = max(d, continuous_corner(float2(from_max.x, from_min.y), r.y, float2(ex.y, ey.y)));
+    }
+    if (r.z > 0.0) {
+        d = max(d, continuous_corner(float2(from_max.x, from_max.y), r.z, float2(ex.z, ey.z)));
+    }
+    if (r.w > 0.0) {
+        d = max(d, continuous_corner(float2(from_min.x, from_max.y), r.w, float2(ex.w, ey.w)));
+    }
+    return d;
+}
+
+// Grows (or, with a negative delta, shrinks) a corner and keeps its style.
+static float offset_radius(float radius, float delta) {
+    return radius < 0.0 ? min(radius - delta, 0.0) : max(radius + delta, 0.0);
+}
+
 /// SDF for a rounded rectangle with per-corner radii.
 /// radii = (top-left, top-right, bottom-right, bottom-left)
 static float sdf_rounded_rect(float2 p, float2 half_size, float4 radii) {
+    if ((radii.x < 0.0 || radii.y < 0.0 || radii.z < 0.0 || radii.w < 0.0)
+        && (radii.x != radii.y || radii.x != radii.z || radii.x != radii.w)) {
+        return uneven_distance(p, half_size, radii);
+    }
     // Select the radius for the quadrant the point is in.
     float r;
     if (p.x < 0.0) {
@@ -173,9 +263,7 @@ static float sdf_rounded_rect(float2 p, float2 half_size, float4 radii) {
             r = radii.z; // bottom-right
         }
     }
-    r = min(r, min(half_size.x, half_size.y));
-    float2 q = abs(p) - half_size + float2(r, r);
-    return length(max(q, float2(0.0, 0.0))) + min(max(q.x, q.y), 0.0) - r;
+    return corner_distance(p, half_size, r);
 }
 
 /// Gaussian integral (erf-based) for smooth shadow falloff.
@@ -227,7 +315,7 @@ static float clip_alpha(float2 pixel_pos, float4 clip_rect, float4 clip_radii) {
         return 0.0;
     }
 
-    if (clip_radii.x > 0.0 || clip_radii.y > 0.0 || clip_radii.z > 0.0 || clip_radii.w > 0.0) {
+    if (clip_radii.x != 0.0 || clip_radii.y != 0.0 || clip_radii.z != 0.0 || clip_radii.w != 0.0) {
         // Rounded clip: use SDF.
         float2 clip_center = clip_rect.xy + clip_rect.zw * 0.5;
         float2 clip_half = clip_rect.zw * 0.5;
@@ -435,10 +523,10 @@ fragment float4 fs_main(RectFragmentIn varyings [[stage_in]],
         float2 shadow_half = orig_half + float2(shadow_spread);
         float2 shadow_p = centered - shadow_offset;
         float4 spread_radii = float4(
-            max(varyings.border_radius.x + shadow_spread, 0.0),
-            max(varyings.border_radius.y + shadow_spread, 0.0),
-            max(varyings.border_radius.z + shadow_spread, 0.0),
-            max(varyings.border_radius.w + shadow_spread, 0.0));
+            offset_radius(varyings.border_radius.x, shadow_spread),
+            offset_radius(varyings.border_radius.y, shadow_spread),
+            offset_radius(varyings.border_radius.z, shadow_spread),
+            offset_radius(varyings.border_radius.w, shadow_spread));
         float shadow_d = sdf_rounded_rect(shadow_p, shadow_half, spread_radii);
 
         float sa = shadow_alpha(shadow_d, shadow_blur, is_inset);
@@ -512,10 +600,10 @@ fragment float4 fs_main(RectFragmentIn varyings [[stage_in]],
         float2 expanded_half = varyings.rect_size * 0.5;
         float2 expanded_centered = varyings.local_pos - expanded_half;
         float4 outline_radii = float4(
-            (varyings.border_radius.x > 0.0) ? varyings.border_radius.x + max(ow_top, ow_left) : 0.0,
-            (varyings.border_radius.y > 0.0) ? varyings.border_radius.y + max(ow_top, ow_right) : 0.0,
-            (varyings.border_radius.z > 0.0) ? varyings.border_radius.z + max(ow_bottom, ow_right) : 0.0,
-            (varyings.border_radius.w > 0.0) ? varyings.border_radius.w + max(ow_bottom, ow_left) : 0.0);
+            (varyings.border_radius.x != 0.0) ? offset_radius(varyings.border_radius.x, max(ow_top, ow_left)) : 0.0,
+            (varyings.border_radius.y != 0.0) ? offset_radius(varyings.border_radius.y, max(ow_top, ow_right)) : 0.0,
+            (varyings.border_radius.z != 0.0) ? offset_radius(varyings.border_radius.z, max(ow_bottom, ow_right)) : 0.0,
+            (varyings.border_radius.w != 0.0) ? offset_radius(varyings.border_radius.w, max(ow_bottom, ow_left)) : 0.0);
         float outline_d = sdf_rounded_rect(expanded_centered, expanded_half, outline_radii);
         float outline_outer_alpha = 1.0 - smoothstep(-0.5, 0.5, outline_d);
         float outline_ring_alpha = clamp(outline_outer_alpha - outer_alpha, 0.0, 1.0);
@@ -541,10 +629,10 @@ fragment float4 fs_main(RectFragmentIn varyings [[stage_in]],
         // Inner radii: shrink each corner radius by the max of its two
         // adjacent border widths.
         float4 inner_radii = float4(
-            max(varyings.border_radius.x - max(bw_top, bw_left), 0.0),     // top-left
-            max(varyings.border_radius.y - max(bw_top, bw_right), 0.0),    // top-right
-            max(varyings.border_radius.z - max(bw_bottom, bw_right), 0.0), // bottom-right
-            max(varyings.border_radius.w - max(bw_bottom, bw_left), 0.0)); // bottom-left
+            offset_radius(varyings.border_radius.x, -max(bw_top, bw_left)),     // top-left
+            offset_radius(varyings.border_radius.y, -max(bw_top, bw_right)),    // top-right
+            offset_radius(varyings.border_radius.z, -max(bw_bottom, bw_right)), // bottom-right
+            offset_radius(varyings.border_radius.w, -max(bw_bottom, bw_left))); // bottom-left
 
         float2 inner_p = orig_centered - inner_offset;
         float inner_d = sdf_rounded_rect(inner_p, max(inner_half, float2(0.0, 0.0)), inner_radii);

@@ -4,6 +4,7 @@
 //! can each be used as a decoration on their own, so they can be stacked in a list
 //! without wrapping them in a [`BoxDecoration`].
 
+use aimer_cupid::utilities::inset_radius;
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::Canvas;
 use aimer_color::prelude::Color;
@@ -38,13 +39,9 @@ impl Decoration for Color {
         if !scale.is_finite() || scale <= 0.0 {
             return;
         }
-        // Radii are declared in logical pixels, the space the rect is in. Half the
-        // shorter side is as round as a box can get; a larger declaration is read
-        // as that.
-        let radii = crate::decoration_box::declared_corner_radii(
-            canvas,
-            (size.width.min(size.height) / 2.0).max(0.0),
-        );
+        // Radii are declared in logical pixels, the space the rect is in. A
+        // declaration larger than the box can show is read as the largest it can.
+        let radii = crate::decoration_box::fitted_corner_radii(canvas, size);
         canvas.fill_rect_styled(
             Rect::new(origin.x, origin.y, size.width, size.height),
             (*self).into(),
@@ -223,10 +220,10 @@ impl Decoration for BorderRadius {
     fn child_clip_radius(&self, size: ResolvedSize, scale: f32) -> Option<[f32; 4]> {
         let [r0, r1, r2, r3] = self.resolve(size.width * scale, size.height * scale, scale);
         Some([
-            super::at_least_zero(r0 / scale),
-            super::at_least_zero(r1 / scale),
-            super::at_least_zero(r2 / scale),
-            super::at_least_zero(r3 / scale),
+            inset_radius(r0 / scale, 0.0),
+            inset_radius(r1 / scale, 0.0),
+            inset_radius(r2 / scale, 0.0),
+            inset_radius(r3 / scale, 0.0),
         ])
     }
 }

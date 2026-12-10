@@ -1,3 +1,4 @@
+use aimer_cupid::utilities::clamp_radius;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
 pub use aimer_cupid::material::{
@@ -462,7 +463,7 @@ fn normalize_color(mut color: [f32; 4]) -> [f32; 4] {
 #[inline]
 fn normalize_radii(mut radii: [f32; 4]) -> [f32; 4] {
     for radius in &mut radii {
-        *radius = normalize(*radius, 0.0, 0.0, MaterialDrawRequest::MAX_CORNER_RADIUS);
+        *radius = clamp_radius(*radius, MaterialDrawRequest::MAX_CORNER_RADIUS);
     }
     radii
 }

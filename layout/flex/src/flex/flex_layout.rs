@@ -1255,7 +1255,17 @@ pub(crate) struct FlexLayoutCache {
     painted: Cell<Option<(usize, usize)>>,
     paint_order: UnsafeCell<Option<CachedLayerOrder>>,
     hit_test_index: UnsafeCell<Option<CachedHitTestIndex>>,
+    /// A row a viewport built again asked to bring back, and how many more
+    /// reconciles may hold it before the row is measured. It stays the anchor
+    /// until then: its prediction is too short or too long, so the line alone
+    /// would fall in a neighbour.
+    held_anchor: Cell<Option<(aimer_widget::AnchorItem, u8)>>,
 }
+
+/// How many reconciles a remembered row is held for at most. The row is at the
+/// top of the viewport, so the pass after the one that brought it back
+/// measures it.
+const ANCHOR_HOLD_PASSES: u8 = 4;
 
 impl FlexLayoutCache {
     /// Creates an empty cache.
@@ -1266,7 +1276,28 @@ impl FlexLayoutCache {
             painted: Cell::new(None),
             paint_order: UnsafeCell::new(None),
             hit_test_index: UnsafeCell::new(None),
+            held_anchor: Cell::new(None),
         }
+    }
+
+    /// Holds `item` as the anchor until it is measured; see `held_anchor`.
+    #[inline]
+    pub(crate) fn hold_anchor(&self, item: aimer_widget::AnchorItem) {
+        self.held_anchor.set(Some((item, ANCHOR_HOLD_PASSES)));
+    }
+
+    /// The row held as the anchor for one more reconcile, if any.
+    #[inline]
+    pub(crate) fn held_anchor(&self) -> Option<aimer_widget::AnchorItem> {
+        let (item, passes) = self.held_anchor.get()?;
+        self.held_anchor.set((passes > 1).then_some((item, passes - 1)));
+        Some(item)
+    }
+
+    /// Lets go of the held row, once it was measured.
+    #[inline]
+    pub(crate) fn release_anchor(&self) {
+        self.held_anchor.set(None);
     }
 
     /// The held tables, the one made last first.

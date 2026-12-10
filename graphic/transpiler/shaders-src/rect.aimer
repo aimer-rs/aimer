@@ -60,6 +60,14 @@ const CORNERS: [vec2; 6] = [
     vec2(0.0, 1.0),
 ];
 
+// Grows (or, with a negative delta, shrinks) a corner and keeps its style.
+fn offset_radius(radius: f32, delta: f32) -> f32 {
+    if radius < 0.0 {
+        return min(radius - delta, 0.0);
+    }
+    max(radius + delta, 0.0)
+}
+
 #[vertex]
 fn vs_main(vi: @vertex_index, inst: RectInstance) -> VertexOutput {
     let corner = CORNERS[vi];
@@ -255,10 +263,10 @@ fn fs_main(input: VertexOutput) -> @frag_color {
         let shadow_half = orig_half + vec2(shadow_spread);
         let shadow_p = centered - shadow_offset;
         let spread_radii = vec4(
-            max(input.border_radius.x + shadow_spread, 0.0),
-            max(input.border_radius.y + shadow_spread, 0.0),
-            max(input.border_radius.z + shadow_spread, 0.0),
-            max(input.border_radius.w + shadow_spread, 0.0),
+            offset_radius(input.border_radius.x, shadow_spread),
+            offset_radius(input.border_radius.y, shadow_spread),
+            offset_radius(input.border_radius.z, shadow_spread),
+            offset_radius(input.border_radius.w, shadow_spread),
         );
         let shadow_d = sdf_rounded_rect(shadow_p, shadow_half, spread_radii);
 
@@ -333,10 +341,10 @@ fn fs_main(input: VertexOutput) -> @frag_color {
         let expanded_half = input.rect_size * 0.5;
         let expanded_centered = input.local_pos - expanded_half;
         let outline_radii = vec4(
-            #[select] if input.border_radius.x > 0.0 { input.border_radius.x + max(ow_top, ow_left) } else { 0.0 },
-            #[select] if input.border_radius.y > 0.0 { input.border_radius.y + max(ow_top, ow_right) } else { 0.0 },
-            #[select] if input.border_radius.z > 0.0 { input.border_radius.z + max(ow_bottom, ow_right) } else { 0.0 },
-            #[select] if input.border_radius.w > 0.0 { input.border_radius.w + max(ow_bottom, ow_left) } else { 0.0 },
+            #[select] if input.border_radius.x != 0.0 { offset_radius(input.border_radius.x, max(ow_top, ow_left)) } else { 0.0 },
+            #[select] if input.border_radius.y != 0.0 { offset_radius(input.border_radius.y, max(ow_top, ow_right)) } else { 0.0 },
+            #[select] if input.border_radius.z != 0.0 { offset_radius(input.border_radius.z, max(ow_bottom, ow_right)) } else { 0.0 },
+            #[select] if input.border_radius.w != 0.0 { offset_radius(input.border_radius.w, max(ow_bottom, ow_left)) } else { 0.0 },
         );
         let outline_d = sdf_rounded_rect(expanded_centered, expanded_half, outline_radii);
         let outline_outer_alpha = 1.0 - smoothstep(-0.5, 0.5, outline_d);
@@ -362,10 +370,10 @@ fn fs_main(input: VertexOutput) -> @frag_color {
 
         // Inner radii: shrink each corner radius by the max of its two adjacent border widths
         let inner_radii = vec4(
-            max(input.border_radius.x - max(bw_top, bw_left), 0.0),     // top-left
-            max(input.border_radius.y - max(bw_top, bw_right), 0.0),    // top-right
-            max(input.border_radius.z - max(bw_bottom, bw_right), 0.0), // bottom-right
-            max(input.border_radius.w - max(bw_bottom, bw_left), 0.0),  // bottom-left
+            offset_radius(input.border_radius.x, -max(bw_top, bw_left)),     // top-left
+            offset_radius(input.border_radius.y, -max(bw_top, bw_right)),    // top-right
+            offset_radius(input.border_radius.z, -max(bw_bottom, bw_right)), // bottom-right
+            offset_radius(input.border_radius.w, -max(bw_bottom, bw_left)),  // bottom-left
         );
 
         let inner_p = orig_centered - inner_offset;

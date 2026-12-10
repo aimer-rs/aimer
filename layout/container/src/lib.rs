@@ -40,9 +40,8 @@ mod tests {
     use aimer_space::{Positioned, Stack};
     use aimer_widget::base::BuildContext;
     use aimer_widget::{
-        AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, NamedWidget,
-        Rebuildable, State, StateView, StateUpdater, StatefulElement, StatelessElement,
-        VisitorElement, Widget,
+        AnyElement, AnyWidget, Drawable, Element, EventElement, LayoutElement, NamedWidget, Rebuildable, State,
+        StateUpdater, StateView, StatefulElement, StatelessElement, VisitorElement, Widget,
     };
 
     use super::*;
@@ -198,10 +197,7 @@ mod tests {
             // Content follows the selection (the image in the real app) AND a
             // Row of buttons whose highlight must follow the selection too.
             Column::new().children(vec![
-                Container::new()
-                    .height(180)
-                    .child(crate::ZeroSizedBox)
-                    .boxed(),
+                Container::new().height(180).child(crate::ZeroSizedBox).boxed(),
                 Row::new()
                     .children(vec![
                         button(0, this.index == 0, this.button_observers.clone()),
@@ -270,10 +266,7 @@ mod tests {
             1.0,
             Default::default(),
             Default::default(),
-            aimer_widget::base::WindowHandle::headless(
-                winit::dpi::PhysicalSize::new(width as u32, height as u32),
-                1.0,
-            ),
+            aimer_widget::base::WindowHandle::headless(winit::dpi::PhysicalSize::new(width as u32, height as u32), 1.0),
             #[cfg(not(target_arch = "wasm32"))]
             dummy_async_handle(),
         );
@@ -288,10 +281,7 @@ mod tests {
     }
 
     fn placeholder_section(height: i32) -> AnyWidget {
-        Container::new()
-            .height(height)
-            .child(crate::ZeroSizedBox)
-            .boxed()
+        Container::new().height(height).child(crate::ZeroSizedBox).boxed()
     }
 
     fn build_home_page(
@@ -329,9 +319,7 @@ mod tests {
             .to_element(ctx)
     }
 
-    fn current_live_updater(
-        live_updater: &Rc<RefCell<Option<StateUpdater<TabState>>>>,
-    ) -> StateUpdater<TabState> {
+    fn current_live_updater(live_updater: &Rc<RefCell<Option<StateUpdater<TabState>>>>) -> StateUpdater<TabState> {
         live_updater
             .borrow()
             .as_ref()
@@ -343,8 +331,7 @@ mod tests {
         let initial_ctx = dummy_build_context(500.0, 600.0, None);
         let observer = Rc::new(Cell::new(usize::MAX));
         let live_updater = Rc::new(RefCell::new(None));
-        let button_observers: Rc<Vec<Rc<Cell<i32>>>> =
-            Rc::new((0..4).map(|_| Rc::new(Cell::new(-1))).collect());
+        let button_observers: Rc<Vec<Rc<Cell<i32>>>> = Rc::new((0..4).map(|_| Rc::new(Cell::new(-1))).collect());
 
         let initial_child = build_home_page(
             &initial_ctx,
@@ -370,11 +357,7 @@ mod tests {
         );
 
         driver.update(&initial_ctx);
-        assert_eq!(
-            observer.get(),
-            0,
-            "initial build should publish the default tab index"
-        );
+        assert_eq!(observer.get(), 0, "initial build should publish the default tab index");
 
         current_live_updater(&live_updater).set_state(|state| state.index = 3);
         driver.update(&initial_ctx);
@@ -404,8 +387,7 @@ mod tests {
         let observer_after_resize = observer.get();
         let live_index_after_resize = current_live_updater(&live_updater).read(|state| state.index);
         let verdict = Verdict::classify(observer_after_resize, live_index_after_resize);
-        let button_highlight_after_resize: Vec<i32> =
-            button_observers.iter().map(|o| o.get()).collect();
+        let button_highlight_after_resize: Vec<i32> = button_observers.iter().map(|o| o.get()).collect();
 
         VariantResult {
             label: match (culled, resize_count) {
@@ -506,10 +488,7 @@ mod tests {
         ];
 
         for result in &results {
-            eprintln!(
-                "{} => buttons={:?}",
-                result.label, result.button_highlight_after_resize
-            );
+            eprintln!("{} => buttons={:?}", result.label, result.button_highlight_after_resize);
         }
 
         for result in &results {
@@ -667,10 +646,7 @@ mod tests {
     }
     impl Rebuildable for ConstraintSensitiveColumnProbe {}
 
-    fn constraint_sensitive_column_probe(
-        intrinsic_height: f32,
-        drawn_height: &Rc<Cell<f32>>,
-    ) -> AnyElement {
+    fn constraint_sensitive_column_probe(intrinsic_height: f32, drawn_height: &Rc<Cell<f32>>) -> AnyElement {
         ConstraintSensitiveColumnProbe {
             intrinsic_height,
             drawn_height: drawn_height.clone(),
@@ -695,11 +671,7 @@ mod tests {
 
         let size = row.computed_size(&ctx);
 
-        assert_eq!(
-            c1.get(),
-            300.0,
-            "the only Expanded must receive the full width"
-        );
+        assert_eq!(c1.get(), 300.0, "the only Expanded must receive the full width");
         assert_eq!(
             size,
             ResolvedSize {
@@ -755,29 +727,14 @@ mod tests {
         let ctx = dummy_build_context(300.0, 100.0, None);
         let c1 = Rc::new(Cell::new(0.0));
         let c2 = Rc::new(Cell::new(0.0));
-        let fixed: AnyElement = Container::new()
-            .width(60)
-            .child(crate::ZeroSizedBox)
-            .to_element(&ctx);
-        let row = row_of(vec![
-            fixed,
-            expanded_probe(1.0, &c1),
-            expanded_probe(2.0, &c2),
-        ]);
+        let fixed: AnyElement = Container::new().width(60).child(crate::ZeroSizedBox).to_element(&ctx);
+        let row = row_of(vec![fixed, expanded_probe(1.0, &c1), expanded_probe(2.0, &c2)]);
 
         let _ = row.computed_size(&ctx);
 
         // 300 - 60 = 240 free, split 1:2 => 80 and 160.
-        assert_eq!(
-            c1.get(),
-            80.0,
-            "flex=1 child gets 1/3 of the remaining 240px"
-        );
-        assert_eq!(
-            c2.get(),
-            160.0,
-            "flex=2 child gets 2/3 of the remaining 240px"
-        );
+        assert_eq!(c1.get(), 80.0, "flex=1 child gets 1/3 of the remaining 240px");
+        assert_eq!(c2.get(), 160.0, "flex=2 child gets 2/3 of the remaining 240px");
     }
 
     /// Regression for the website header: a size-less intrinsic child (a
@@ -790,10 +747,7 @@ mod tests {
         let text = Rc::new(Cell::new(0.0));
         let exp = Rc::new(Cell::new(0.0));
         // Row: [ Text(width 50), Expanded ]
-        let row = row_of(vec![
-            intrinsic_probe(50.0, &text),
-            expanded_probe(1.0, &exp),
-        ]);
+        let row = row_of(vec![intrinsic_probe(50.0, &text), expanded_probe(1.0, &exp)]);
 
         let _ = row.computed_size(&ctx);
 
@@ -893,5 +847,4 @@ mod tests {
             "positioned children must receive their measured size, not a zero intrinsic height"
         );
     }
-
 }

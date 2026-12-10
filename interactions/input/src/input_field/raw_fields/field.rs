@@ -2131,6 +2131,12 @@ impl RawTextField {
         !self.wraps_text()
     }
 
+    /// Where the text is drawn scrolled to, in physical pixels: what a press is read against, so it lands on what is shown.
+    #[inline]
+    pub(super) fn painted_scroll_y(&self) -> f32 {
+        painted_scroll(self.scroll_y.get())
+    }
+
     /// How far the text is scrolled sideways, in physical pixels: none for a field that wraps.
     #[inline]
     pub(super) fn scroll_x_offset(&self) -> f32 {
@@ -2201,7 +2207,7 @@ impl RawTextField {
                 continue;
             };
             let x = pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
-            let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.scroll_y.get() } else { 0.0 };
+            let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
             // What is below the last line says nothing of the text, and a pointer there is not on it.
             let Some(grapheme) = geometry.hit_test(x, y) else {
                 continue;
@@ -2260,7 +2266,7 @@ impl RawTextField {
             return;
         };
         let x = pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
-        let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.scroll_y.get() } else { 0.0 };
+        let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
         // What is below the last line says nothing of the text, and a pointer there is not on it.
         let byte = geometry.hit_test(x, y).map(|grapheme| self.controller.value().byte_of_grapheme(grapheme));
         self.menu_hit.set(byte);
@@ -2285,7 +2291,7 @@ impl RawTextField {
             return;
         };
         let x = press.x * scale - abs_x - pad_left + self.scroll_x_offset();
-        let y = press.y * scale - abs_y - pad_top - base_y + if is_multiline { self.scroll_y.get() } else { 0.0 };
+        let y = press.y * scale - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
         let seen = seen.unwrap_or_else(|| Rc::clone(geometry));
         let offset = seen.hit_test(x, y).unwrap_or_else(|| seen.grapheme_count());
         self.drag_origin.set(Some(offset));

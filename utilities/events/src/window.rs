@@ -54,6 +54,42 @@ aimer_tls::thread_local! {
     /// Set while a frame request that a compositor animation alone caused is
     /// being made.
     static SCOPED_FRAME_REQUEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The window whose frame is being prepared, while it is; see
+    /// [`preparing_frame`].
+    static PREPARING_FRAME: std::cell::Cell<Option<WindowKey>> = const { std::cell::Cell::new(None) };
+    /// Whether a scoped request for [`PREPARING_FRAME`] was held back.
+    static HELD_SCOPED_REQUEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `prepare`, the work `window` does before it draws a frame, holding back
+/// the scoped frame requests made for that window meanwhile, and returns
+/// whether any was.
+///
+/// Work done while a frame is prepared — a task that finished, a state it
+/// updated — is drawn by that very frame, so a request for the next one would
+/// only draw a frame with nothing left to do. A caller whose frame then ends
+/// without drawing must make the request itself. Only scoped requests
+/// ([`request_scoped_frame`]) made inside `window`'s scope are held: an
+/// ordinary request may be for something the frame does not cover, and one for
+/// another window is not this frame's to answer.
+#[doc(hidden)]
+pub fn preparing_frame<R>(window: WindowKey, prepare: impl FnOnce() -> R) -> (R, bool) {
+    struct Restore {
+        preparing: Option<WindowKey>,
+        held: bool,
+    }
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            PREPARING_FRAME.with(|preparing| preparing.set(self.preparing));
+            HELD_SCOPED_REQUEST.with(|held| held.set(self.held));
+        }
+    }
+    let _restore = Restore {
+        preparing: PREPARING_FRAME.with(|preparing| preparing.replace(Some(window))),
+        held: HELD_SCOPED_REQUEST.with(|held| held.replace(false)),
+    };
+    let result = prepare();
+    (result, HELD_SCOPED_REQUEST.with(std::cell::Cell::get))
 }
 
 /// Requests the next frame on behalf of work that can be revisited alone.
@@ -67,6 +103,12 @@ aimer_tls::thread_local! {
 /// a frame asks with [`request_animation_frame`] and keeps the frame a full one.
 #[doc(hidden)]
 pub fn request_scoped_frame() {
+    if let Some(preparing) = PREPARING_FRAME.with(std::cell::Cell::get)
+        && active_window() == Some(preparing)
+    {
+        HELD_SCOPED_REQUEST.with(|held| held.set(true));
+        return;
+    }
     let previous = SCOPED_FRAME_REQUEST.with(|flag| flag.replace(true));
     request_animation_frame();
     SCOPED_FRAME_REQUEST.with(|flag| flag.set(previous));
@@ -828,6 +870,49 @@ mod window_scope_tests {
         with_window_scope(a, || assert_eq!(active_window(), Some(a)));
 
         assert_eq!(active_window(), None);
+    }
+
+    #[test]
+    fn a_scoped_request_made_while_its_window_prepares_a_frame_is_held() {
+        let (a, first) = window(0xA);
+
+        let ((), held) = preparing_frame(a, || with_window_scope(a, request_scoped_frame));
+
+        assert!(held);
+        assert_eq!(first.requests.get(), 0, "the frame being prepared draws it");
+    }
+
+    #[test]
+    fn an_ordinary_request_made_while_a_frame_is_prepared_goes_through() {
+        let (a, first) = window(0xA);
+
+        let ((), held) = preparing_frame(a, || with_window_scope(a, request_animation_frame));
+
+        assert!(!held);
+        assert_eq!(first.requests.get(), 1);
+    }
+
+    #[test]
+    fn a_scoped_request_for_another_window_is_not_held() {
+        let (a, first) = window(0xA);
+        let (b, second) = window(0xB);
+
+        let ((), held) = preparing_frame(a, || with_window_scope(b, request_scoped_frame));
+
+        assert!(!held);
+        assert_eq!((first.requests.get(), second.requests.get()), (0, 1));
+    }
+
+    #[test]
+    fn requests_go_through_again_once_the_frame_is_prepared() {
+        let (a, first) = window(0xA);
+        let ((), held) = preparing_frame(a, || with_window_scope(a, request_scoped_frame));
+        assert!(held);
+
+        with_window_scope(a, request_scoped_frame);
+
+        assert_eq!(first.requests.get(), 1);
+        assert!(!preparing_frame(a, || {}).1, "a new preparation starts with nothing held");
     }
 
     /// Cost of entering a window scope, for `cargo nextest run --release

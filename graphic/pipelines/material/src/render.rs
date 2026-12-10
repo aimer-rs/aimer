@@ -1,5 +1,6 @@
 use std::{any::Any, mem::size_of};
 
+use aimer_primitives::clamp_radius_to_box;
 use bytemuck::{Pod, Zeroable};
 
 use super::{
@@ -109,7 +110,7 @@ impl MaterialUniform {
             radii: if request.kind == MaterialKind::LightEdge {
                 let scale = request_scale(&request);
                 request.corner_radii.map(|radius| {
-                    (radius * scale).min(request.bounds[2].min(request.bounds[3]) * 0.5)
+                    clamp_radius_to_box(radius * scale, request.bounds[2], request.bounds[3])
                 })
             } else {
                 request.corner_radii
@@ -916,7 +917,8 @@ fn lens_bevel_width_pixels(request: &MaterialRequest, depth: f32) -> f32 {
     request
         .corner_radii
         .iter()
-        .copied()
+        // A continuous radius may be declared past half the box; the depth may not.
+        .map(|&radius| if radius < 0.0 { (-radius).min(half_shorter_side) } else { radius })
         .filter(|radius| *radius > 0.0)
         .fold(depth, f32::min)
 }
@@ -1103,7 +1105,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{MaterialUniform, backdrop_fits_budget, backdrop_region};
+    use super::{MaterialUniform, backdrop_fits_budget, backdrop_region, lens_bevel_width_pixels};
     use crate::{MaterialKind, MaterialRequest};
 
     #[test]
@@ -1111,6 +1113,13 @@ mod tests {
         assert_eq!(size_of::<MaterialUniform>(), 224);
         assert!(size_of::<MaterialUniform>() <= 256);
         assert_eq!(size_of::<MaterialUniform>() % 16, 0);
+    }
+
+    #[test]
+    fn a_continuous_corner_past_half_the_box_still_bounds_the_bevel_to_half() {
+        let mut request = MaterialRequest::new(MaterialKind::Glass, [0.0, 0.0, 200.0, 80.0]);
+        request.corner_radii = [-150.0, 0.0, 0.0, 0.0];
+        assert_eq!(lens_bevel_width_pixels(&request, 100.0), 40.0);
     }
 
     #[test]

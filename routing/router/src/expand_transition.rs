@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use aimer_widget::base::Color;
 use aimer_animation::{
-    AnyCurve, Curve, ElementBounds, ExpandSpec, curves, last_shared_element, last_shared_element_bounds,
+    AnyCurve, Curve, ElementBounds, ExpandSpec, Flight, clear_flight, curves, last_shared_element,
+    last_shared_element_bounds, set_flight,
 };
 use aimer_widget::Key;
 use aimer_widget::base::{BuildContext, ResolvedSize};
@@ -70,6 +71,10 @@ use crate::transition::{
 /// ```
 pub struct ExpandTransition<R> {
     tag: Option<Rc<dyn Fn(&R) -> Option<Key>>>,
+    companions: Option<Rc<dyn Fn(&R) -> Vec<Companion>>>,
+    /// Where on the timeline the companions travel.
+    companion_span: (f32, f32),
+    companion_curve: AnyCurve,
     duration: Duration,
     curve: AnyCurve,
     /// The motion, described once; it is pointed at the item's geometry on every
@@ -77,6 +82,8 @@ pub struct ExpandTransition<R> {
     motion: ExpandSpec,
     blur: f32,
     background: Option<Background>,
+    /// Asked of the host's inherited state for every navigation, for a zoom.
+    zoom_inset: Option<Rc<dyn Fn(&BuildContext) -> f32>>,
 }
 
 /// Where the colour of the window's background comes from.
@@ -96,6 +103,69 @@ impl Background {
     }
 }
 
+/// A part of an item that travels into the page it opens, such as the item's
+/// title, which moves to where the page puts its own instead of fading out with
+/// the rest of the item.
+///
+/// The part is named twice, by a tag where it sits on the item (a
+/// [`SharedElement`](aimer_animation::SharedElement)) and by one where it rests
+/// on the page (a [`FlightPaint`](aimer_animation::FlightPaint)). The part on
+/// the page is what moves: it starts at the item's part, as small as `scale_from`
+/// of its own size, and ends where the page laid it out. Going back plays the same
+/// travel in reverse.
+#[derive(Clone, Debug)]
+pub struct Companion {
+    from: Key,
+    to: Key,
+    scale_from: f32,
+}
+
+impl Companion {
+    /// A part that sits under `from` on the item and rests under `to` on the page.
+    pub fn new(from: impl Into<Key>, to: impl Into<Key>) -> Self {
+        Self { from: from.into(), to: to.into(), scale_from: 1.0 }
+    }
+    /// How big the part is on the item, as a fraction of its size on the page. The
+    /// default is `1.0`. Text on an item is usually smaller than on the page.
+    pub fn scale_from(mut self, scale: f32) -> Self {
+        self.scale_from = scale;
+        self
+    }
+}
+
+/// A companion found on the item, with where it started.
+struct Traveller {
+    companion: Companion,
+    /// Where the part was when the transition was resolved, which stands in while
+    /// the item is not on screen, as when going back before the feed is rebuilt.
+    start: ElementBounds,
+}
+
+impl std::ops::Deref for Traveller {
+    type Target = Companion;
+    fn deref(&self) -> &Companion { &self.companion }
+}
+
+impl Traveller {
+    /// Tells the page's part how far it has travelled. The item's part is looked
+    /// up again each time, since the feed may have scrolled or been rebuilt.
+    fn publish(&self, progress: f32) {
+        let from = last_shared_element_bounds(&self.from).unwrap_or(self.start);
+        set_flight(&self.to, Flight { from, progress, scale_from: self.scale_from });
+    }
+}
+
+/// How far the companions have travelled when the window is `expansion` of the
+/// way open, on `span` of the timeline and the curve within it.
+fn companion_progress(expansion: f32, span: (f32, f32), curve: &AnyCurve) -> f32 {
+    let (start, end) = span;
+    let width = end - start;
+    if !(expansion.is_finite() && width.is_finite() && width > f32::EPSILON) {
+        return if expansion.is_finite() && expansion < start { 0.0 } else { 1.0 };
+    }
+    curve.transform(((expansion - start) / width).clamp(0.0, 1.0))
+}
+
 impl<R> Default for ExpandTransition<R> {
     fn default() -> Self { Self::new() }
 }
@@ -112,11 +182,15 @@ impl<R> ExpandTransition<R> {
             .expect("a unit item in a unit host has an area");
         Self {
             tag: None,
+            companions: None,
+            companion_span: (0.0, 0.85),
+            companion_curve: curves::FAST_OUT_SLOW_IN.into_any(),
             duration: Duration::from_millis(450),
             curve: curves::LINEAR.into_any(),
             motion,
             blur: 0.0,
             background: None,
+            zoom_inset: None,
         }
     }
     /// Names the item a route is opened from, or `None` for a route that has no
@@ -126,6 +200,30 @@ impl<R> ExpandTransition<R> {
         self.tag = Some(Rc::new(tag));
         self
     }
+    /// Names the parts of the item that travel into the page instead of fading
+    /// with the rest of it, for the route that is being opened or closed.
+    ///
+    /// See [`Companion`]. A route that has none, or whose parts are nowhere on
+    /// screen, is as if the function was not given.
+    #[inline]
+    pub fn companions(mut self, companions: impl Fn(&R) -> Vec<Companion> + 'static) -> Self {
+        self.companions = Some(Rc::new(companions));
+        self
+    }
+    /// Places the companions' travel on the timeline, as fractions in
+    /// `0.0..=1.0`: they are on the item before the start of it and at rest on the
+    /// page after its end. The default is the first 85%, so that they have
+    /// settled a little before the window is full.
+    #[inline]
+    pub fn companion_span(mut self, span: Range<f32>) -> Self {
+        self.companion_span = (span.start, span.end);
+        self
+    }
+    /// Sets the easing of the companions' travel within their span. The default
+    /// is `FAST_OUT_SLOW_IN`. An invalid curve (a non-finite Bézier control
+    /// point) disables the effect.
+    #[inline]
+    pub fn companion_curve(mut self, curve: impl Curve) -> Self { self.companion_curve = curve.into_any(); self }
     /// Sets the duration. Zero performs an immediate swap.
     #[inline]
     pub fn duration(mut self, duration: Duration) -> Self { self.duration = duration; self }
@@ -174,6 +272,23 @@ impl<R> ExpandTransition<R> {
     /// [`ExpandSpec::stretch`].
     #[inline]
     pub fn stretch(mut self, stretch: bool) -> Self { self.motion = self.motion.stretch(stretch); self }
+    /// Has the page scaled evenly to the window's width and clipped to it, so
+    /// that it seems to zoom out of the item. See [`ExpandSpec::zoom`].
+    #[inline]
+    pub fn zoom(mut self, zoom: bool) -> Self { self.motion = self.motion.zoom(zoom); self }
+    /// Sets how much room the page keeps clear before its content on the left, for
+    /// a [`zoom`](Self::zoom), as `resolve` finds it for every navigation: it can
+    /// follow a sidebar that changes width. See [`ExpandSpec::zoom_inset`].
+    #[inline]
+    pub fn zoom_inset_with(mut self, resolve: impl Fn(&BuildContext) -> f32 + 'static) -> Self {
+        self.zoom_inset = Some(Rc::new(resolve));
+        self
+    }
+    /// Keeps the page where it rests and has the window uncover it there, instead
+    /// of carrying the page's top-left corner along with the window. See
+    /// [`ExpandSpec::pinned`].
+    #[inline]
+    pub fn pinned(mut self, pinned: bool) -> Self { self.motion = self.motion.pinned(pinned); self }
     /// Sets the easing of the window's growth over its span. The default is
     /// linear. See [`ExpandSpec::grow_curve`].
     #[inline]
@@ -182,6 +297,11 @@ impl<R> ExpandTransition<R> {
     /// linear. See [`ExpandSpec::dissolve_curve`].
     #[inline]
     pub fn dissolve_curve(mut self, curve: impl Curve) -> Self { self.motion = self.motion.dissolve_curve(curve); self }
+    /// Eases the window's corners on the open's own timeline instead of with the
+    /// window's growth, so they stay round while a quick window is big enough to
+    /// show them. See [`ExpandSpec::radius_curve`].
+    #[inline]
+    pub fn radius_curve(mut self, curve: impl Curve) -> Self { self.motion = self.motion.radius_curve(curve); self }
     /// Blurs the window while the item dissolves into the page, up to `radius`
     /// logical pixels. The default is `0.0`, no blur.
     ///
@@ -290,6 +410,22 @@ impl<R> ExpandTransition<R> {
         }
     }
 
+    /// The companions of `owner` that can be found on the item, each already
+    /// showing where it starts: a page that is built after this is resolved reads
+    /// it on its first frame.
+    fn travellers(&self, owner: &R, reverse: bool) -> Vec<Rc<Traveller>> {
+        let Some(companions) = &self.companions else { return Vec::new() };
+        companions(owner)
+            .into_iter()
+            .filter_map(|companion| {
+                let start = last_shared_element_bounds(&companion.from)?;
+                let traveller = Rc::new(Traveller { companion, start });
+                traveller.publish(if reverse { 1.0 } else { 0.0 });
+                Some(traveller)
+            })
+            .collect()
+    }
+
     /// A zoom with the blur, for a route with nothing to grow from.
     fn zoomed(&self, effect: ResolvedNavigationTransition, reverse: bool) -> ResolvedNavigationTransition {
         let blur = self.blur;
@@ -329,7 +465,10 @@ impl<R: Route> NavigationTransition<R> for ExpandTransition<R> {
         };
         let resolved = snapshot.bounds;
         let anchored = snapshot.content.is_some();
-        let motion = self.motion.clone();
+        let motion = match &self.zoom_inset {
+            Some(inset) => self.motion.clone().zoom_inset(inset(navigation.build_context)),
+            None => self.motion.clone(),
+        };
         let sample = move |p: f32, size: ResolvedSize, origin: (f32, f32)| {
             let Some(spec) = Self::spec_for(&motion, &tag, resolved, anchored, size, origin) else {
                 return AnchoredFrame::FINISHED;
@@ -341,6 +480,19 @@ impl<R: Route> NavigationTransition<R> for ExpandTransition<R> {
                 else { NavigationTransitionFrame { outgoing: frame.backdrop, incoming: frame.page } };
             AnchoredFrame { frame: pages, anchor: frame.anchor }
         };
+        let travellers = self.travellers(owner, reverse);
+        let sample = {
+            let travellers = travellers.clone();
+            let (span, curve) = (self.companion_span, self.companion_curve.clone());
+            move |p: f32, size: ResolvedSize, origin: (f32, f32)| {
+                let expansion = if reverse { 1.0 - p } else { p };
+                let travelled = companion_progress(expansion, span, &curve);
+                for traveller in &travellers {
+                    traveller.publish(travelled);
+                }
+                sample(p, size, origin)
+            }
+        };
         let effect = match snapshot.content {
             Some(content) => ResolvedNavigationTransition::anchored(
                 self.duration, self.curve.clone(),
@@ -350,6 +502,54 @@ impl<R: Route> NavigationTransition<R> for ExpandTransition<R> {
                 self.duration, self.curve.clone(),
                 move |p, size, origin| sample(p, size, origin).frame),
         };
-        effect.map(|effect| self.backed(self.veiled(effect.outgoing_on_top(reverse), reverse), reverse, navigation.build_context))
+        effect.map(|effect| {
+            let effect = self.backed(self.veiled(effect.outgoing_on_top(reverse), reverse), reverse, navigation.build_context);
+            if travellers.is_empty() { return effect; }
+            // The page's parts rest where it laid them out once the travel is over,
+            // however it ended.
+            effect.on_finish(move || {
+                for traveller in &travellers {
+                    clear_flight(&traveller.to);
+                }
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_companions_travel_on_their_own_span_of_the_timeline() {
+        let curve = curves::LINEAR.into_any();
+        let span = (0.2, 0.8);
+
+        assert_eq!(companion_progress(0.0, span, &curve), 0.0);
+        assert_eq!(companion_progress(0.2, span, &curve), 0.0);
+        assert!((companion_progress(0.5, span, &curve) - 0.5).abs() < 1e-6);
+        assert_eq!(companion_progress(0.8, span, &curve), 1.0);
+        assert_eq!(companion_progress(1.0, span, &curve), 1.0);
+    }
+
+    #[test]
+    fn a_span_that_is_nothing_is_a_jump_and_bad_input_is_at_rest() {
+        let curve = curves::LINEAR.into_any();
+
+        // No span to speak of: on the item before it, at rest from it on.
+        assert_eq!(companion_progress(0.4, (0.5, 0.5), &curve), 0.0);
+        assert_eq!(companion_progress(0.6, (0.5, 0.5), &curve), 1.0);
+        assert_eq!(companion_progress(0.6, (0.9, 0.1), &curve), 0.0);
+        assert_eq!(companion_progress(f32::NAN, (0.0, 1.0), &curve), 1.0);
+        assert_eq!(companion_progress(0.5, (f32::NAN, 1.0), &curve), 1.0);
+    }
+
+    #[test]
+    fn a_companion_with_nothing_on_the_item_does_not_travel() {
+        let transition = ExpandTransition::<()>::new()
+            .companions(|_| vec![Companion::new("expand-test-nothing-here", "expand-test-page-part")]);
+
+        assert!(transition.travellers(&(), false).is_empty());
+        assert_eq!(aimer_animation::flight(&Key::from("expand-test-page-part")), None);
     }
 }

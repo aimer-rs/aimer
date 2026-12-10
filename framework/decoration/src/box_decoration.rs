@@ -236,8 +236,8 @@ mod tests {
     /// is a per-node cost on every build. Eight of its bytes-per-color slots
     /// come from the four border and four outline sides, which is why a color
     /// is stored packed: at four bytes per color a slice fits in two words and
-    /// the whole decoration in 192 bytes, where a color carrying HSLA
-    /// components would have made it 336.
+    /// the whole decoration in 200 bytes, eight of them for the corner style,
+    /// where a color carrying HSLA components would have made it 344.
     ///
     /// These numbers are asserted rather than described so that widening a
     /// color, a stroke or a radius shows up here instead of in a frame budget.
@@ -247,7 +247,7 @@ mod tests {
         assert_eq!(size_of::<BorderSlice>(), 16);
         assert_eq!(size_of::<BoxBorder>(), 4 * size_of::<BorderSlice>());
         assert_eq!(size_of::<BoxOutline>(), 4 * size_of::<BorderSlice>());
-        assert_eq!(size_of::<BoxDecoration>(), 192);
+        assert_eq!(size_of::<BoxDecoration>(), 200);
     }
 
     /// Every color model resolves to the same packed value, so a decoration

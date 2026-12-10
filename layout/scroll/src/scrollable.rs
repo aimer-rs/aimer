@@ -538,6 +538,15 @@ impl<W: Widget + 'static> ScrollableState<W> {
             .remember_scroll_offset
             .then(|| scroll_storage::read_offset(&self.key))
             .flatten();
+        // The item it began in brings it back to the same content; see
+        // `scroll_storage`. A reverse viewport keeps its distance from the end.
+        let mut restore_item = (stored_offset.is_some() && !self.reverse)
+            .then(|| scroll_storage::read_item(&self.key))
+            .flatten()
+            .map(|item| aimer_widget::AnchorItem {
+                index: item.index,
+                into: item.into * ctx.scale,
+            });
         // A reverse viewport anchors to the end, so both a stored value and a
         // live controller position are distances from it and seed the offset as
         // `+distance` (see `state::end_anchor`); the declared offset has no
@@ -567,6 +576,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
             && ctrl.is_attached()
         {
             let logical = ctrl.offset();
+            restore_item = None;
             let sign = if self.reverse { 1.0 } else { -1.0 };
             initial_offset = Vec2d {
                 x: sign * logical.x * ctx.scale,
@@ -598,6 +608,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
             scroll_offset: Cell::new(initial_offset),
             storage_key: self.key.clone(),
             remember_scroll_offset: self.remember_scroll_offset,
+            restore_item: Cell::new(restore_item),
             last_pointer_pos: Cell::new(None),
             drag_mode: Cell::new(DragMode::None),
             cached_max_scroll: Cell::new(Vec2d { x: 0.0, y: 0.0 }),

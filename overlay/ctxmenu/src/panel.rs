@@ -136,10 +136,7 @@ fn retained_panel_metrics(
         .border_radius
         .resolve(size.width, size.height, scale)
         .map(|radius| radius / scale);
-    if !radii
-        .iter()
-        .all(|radius| radius.is_finite() && *radius >= 0.0)
-    {
+    if !radii.iter().all(|radius| radius.is_finite()) {
         return None;
     }
 

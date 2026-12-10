@@ -4,6 +4,7 @@
 pub(crate) use aimer_cupid_gpu as backend;
 pub(crate) use aimer_pipeline_core::AntiAlias;
 pub(crate) use aimer_primitives as utilities;
+use aimer_primitives::clamp_radius;
 
 mod gradient;
 mod magnification_style;
@@ -1044,7 +1045,7 @@ fn normalize_color(mut color: [f32; 4]) -> [f32; 4] {
 #[inline]
 fn normalize_radii(mut radii: [f32; 4]) -> [f32; 4] {
     for radius in &mut radii {
-        *radius = normalize(*radius, 0.0, 0.0, 1_024.0);
+        *radius = clamp_radius(*radius, 1_024.0);
     }
     radii
 }

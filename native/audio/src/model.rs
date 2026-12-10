@@ -8,7 +8,7 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AudioSource {
     /// A file registered in `Aimer.toml`, addressed by its project-relative
-    /// path (the same key `AssetImage` uses). It is looked up in the working
+    /// path (the same key `Image::asset` uses). It is looked up in the working
     /// directory, then in the app bundle's resource directory.
     Bundled(String),
     /// A file on the host file system.

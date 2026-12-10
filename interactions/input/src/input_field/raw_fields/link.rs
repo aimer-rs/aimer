@@ -109,7 +109,7 @@ impl RawTextField {
         }
         let found = self.hover_pos.get().filter(|_| Modifiers::current().command()).and_then(|pos: Vec2d| {
             let x = pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
-            let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.scroll_y.get() } else { 0.0 };
+            let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
             let grapheme = geometry.hit_test(x, y)?;
             let byte = self.controller.value().byte_of_grapheme(grapheme);
             let name = self.link_at(geometry, (x, y), byte)?;

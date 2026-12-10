@@ -3,6 +3,8 @@ pub mod backend;
 mod backend_tests {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     mod metal;
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    mod metal_corners;
     #[cfg(any(target_os = "linux", target_os = "android"))]
     mod opengl;
     #[cfg(any(target_os = "linux", target_os = "android"))]

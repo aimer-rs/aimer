@@ -38,7 +38,7 @@ use crate::unique_key::UniqueKeyInput;
 /// #[aimer::assets]
 /// pub struct Assets;
 ///
-/// let image = AssetImage::new(Assets::MY_IMAGE);
+/// let image = Image::asset(Assets::MY_IMAGE);
 /// let inter = Assets::INTER.register()?;
 /// ```
 #[proc_macro_attribute]

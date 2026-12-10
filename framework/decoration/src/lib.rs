@@ -34,7 +34,7 @@ mod opacity_mask_box;
 
 pub use border::{BorderSlice, BorderStyle, BoxBorder, BoxOutline, Stroke};
 pub use box_decoration::BoxDecoration;
-pub use box_decoration::border_radius::BorderRadius;
+pub use box_decoration::border_radius::{BorderRadius, CornerStyle};
 pub use box_decoration::box_shadow::{BoxShadow, ShadowSide};
 
 pub use decoration_box::{

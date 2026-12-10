@@ -582,6 +582,8 @@ impl Canvas {
     ///
     /// The nearest declaration wins. Does not record any drawing commands.
     /// Values are stored as given; consumers sanitize them for their own use.
+    /// A negative radius is a continuous corner of that size, here and in every
+    /// other radius this canvas takes.
     #[inline]
     pub fn set_corner_radii(&self, radii: [f32; 4]) {
         self.corner_radii.set(Some(radii));

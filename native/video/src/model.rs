@@ -7,7 +7,7 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VideoSource {
     /// A file registered in `Aimer.toml`, by its project-relative path (the
-    /// key `AssetImage` uses). Looked up in the working directory, then in the
+    /// key `Image::asset` uses). Looked up in the working directory, then in the
     /// app bundle's resources.
     Bundled(String),
     /// A file on the host file system.

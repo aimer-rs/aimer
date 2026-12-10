@@ -166,6 +166,7 @@ pub struct TabBar {
     bar_shadow: Option<BoxShadow>,
     chrome: BarChrome,
     on_select: Option<SelectCallback>,
+    on_long_press: Option<SelectCallback>,
     item_size: ResolvedSize,
     style: AnyIndicatorStyle,
     motion: AnyMotion,
@@ -190,6 +191,7 @@ impl TabBar {
             bar_shadow: None,
             chrome: BarChrome::new(),
             on_select: None,
+            on_long_press: None,
             item_size: ResolvedSize { width: 96.0, height: 56.0 },
             style: AnyIndicatorStyle::default(),
             motion: motions::BOUNCY.into_any(),
@@ -372,6 +374,17 @@ impl TabBar {
         self
     }
 
+    /// Sets the callback that receives the index of an item the user pressed and
+    /// held without moving away. A hold is not a choice: the indicator goes back
+    /// to the selection and letting go does not call
+    /// [`on_select`](Self::on_select). It only works on a bar that has an
+    /// `on_select`.
+    #[inline]
+    pub fn on_long_press(mut self, on_long_press: impl Fn(usize) + 'static) -> Self {
+        self.on_long_press = Some(Rc::new(on_long_press));
+        self
+    }
+
     /// Sets the size of every item, in logical pixels. Values that are not
     /// finite and positive keep the current size.
     #[inline]
@@ -459,6 +472,7 @@ pub struct TabBarState {
     bar_shadow: Option<BoxShadow>,
     chrome: BarChrome,
     on_select: Option<SelectCallback>,
+    on_long_press: Option<SelectCallback>,
     item_size: ResolvedSize,
     style: AnyIndicatorStyle,
     controller: IndicatorController,
@@ -482,7 +496,14 @@ impl TabBarState {
         match &self.on_select {
             Some(on_select) => {
                 let on_select = on_select.clone();
-                indicator.on_select(move |index| on_select(index))
+                let indicator = indicator.on_select(move |index| on_select(index));
+                match &self.on_long_press {
+                    Some(on_long_press) => {
+                        let on_long_press = on_long_press.clone();
+                        indicator.on_long_press(move |index| on_long_press(index))
+                    }
+                    None => indicator,
+                }
             }
             None => indicator,
         }
@@ -571,6 +592,7 @@ impl State<TabBar> for TabBarState {
             bar_shadow: widget.bar_shadow,
             chrome: widget.chrome,
             on_select: widget.on_select,
+            on_long_press: widget.on_long_press,
             item_size: widget.item_size,
             style: widget.style,
             controller,
@@ -581,6 +603,7 @@ impl State<TabBar> for TabBarState {
         self.orientation = new.orientation;
         self.items = new.items;
         self.on_select = new.on_select;
+        self.on_long_press = new.on_long_press;
         self.item_size = new.item_size;
         self.style = new.style;
         self.selection = new.selection;

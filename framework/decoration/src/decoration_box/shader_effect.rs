@@ -8,7 +8,7 @@ use aimer_canvas::Canvas;
 use aimer_cupid::effects::{self, EffectCommand, ShaderEffect};
 use aimer_cupid::utilities::Rect;
 
-use super::{Decoration, declared_corner_radii};
+use super::{Decoration, fitted_corner_radii};
 
 /// Draws a [`ShaderEffect`] over the decorated box.
 ///
@@ -123,10 +123,9 @@ impl<E: ShaderEffect> Decoration for ShaderEffectDecoration<E> {
             }
         };
         // Effects clip to the active clip, not to the declared shape, so a
-        // rounded box needs an explicit one. Half the shorter side is as round
-        // as a box can get.
-        let radii = declared_corner_radii(canvas, size.width.min(size.height) / 2.0);
-        let rounded = radii.iter().any(|&radius| radius > 0.0);
+        // rounded box needs an explicit one.
+        let radii = fitted_corner_radii(canvas, size);
+        let rounded = radii != [0.0; 4];
         if rounded {
             canvas.push_clip(Rect::new(origin.x, origin.y, size.width, size.height), radii);
         }

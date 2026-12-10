@@ -259,11 +259,11 @@ impl<W: Widget, D: Decoration + 'static> Widget for Container<W, D> {
                 .decoration_source
                 .map(decoration::RetainedDecorationState::new),
             cache: LayoutCache::new(),
-            flags: std::cell::Cell::new(
-                if self.color.is_some() { HAS_COLOR } else { 0 } | if self.fit { FIT } else { 0 },
-            ),
             bounds: InteractionBounds::new(),
-            paint_state: std::cell::Cell::new(ContainerPaintState::new(self.color)),
+            paint_state: std::cell::Cell::new(ContainerPaintState::new(
+                self.color,
+                if self.color.is_some() { HAS_COLOR } else { 0 } | if self.fit { FIT } else { 0 },
+            )),
         }
         .boxed()
     }
@@ -285,14 +285,13 @@ pub struct RawContainer<T: Element, D: Decoration = BoxDecoration> {
     decoration_source: Option<Box<decoration::RetainedDecorationState>>,
     pub child: T,
     pub cache: LayoutCache,
-    flags: std::cell::Cell<u8>,
     pub bounds: InteractionBounds,
     paint_state: std::cell::Cell<ContainerPaintState>,
 }
 
-// Store flags in the former debug-name byte so adding the recorded background
-// keeps the paint state at 16 bytes. Growing it would spill ordinary containers
-// beyond the pool's 512-byte class once identity/provenance headers are included.
+// The flags share a word with the recorded revision: a byte of their own costs
+// eight after alignment, which spills ordinary containers beyond the pool's
+// 512-byte class once identity/provenance headers are included.
 const RAW: u8 = 1;
 const HAS_COLOR: u8 = 2;
 const RECORDED: u8 = 4;
@@ -305,19 +304,43 @@ const FIT_FALLBACK_HEIGHT: f32 = 60.0;
 
 #[derive(Clone, Copy, Default)]
 struct ContainerPaintState {
-    revision: u64,
+    /// The flags in the top byte, the recorded decoration revision below it.
+    flags_and_revision: u64,
     color: Color,
     background: Color,
 }
 
+const FLAGS_SHIFT: u32 = 56;
+/// Revisions are colors or change counters, so the bits above this are spare.
+const REVISION_MASK: u64 = (1 << FLAGS_SHIFT) - 1;
+
 impl ContainerPaintState {
     #[inline]
-    fn new(color: Option<Color>) -> Self {
+    fn new(color: Option<Color>, flags: u8) -> Self {
         Self {
-            revision: 0,
+            flags_and_revision: (flags as u64) << FLAGS_SHIFT,
             color: color.unwrap_or(Color::Transparent),
             background: Color::Transparent,
         }
+    }
+
+    #[inline(always)]
+    fn has(self, flag: u8) -> bool {
+        self.flags_and_revision & ((flag as u64) << FLAGS_SHIFT) != 0
+    }
+
+    /// Whether `revision` is the one last recorded.
+    #[inline(always)]
+    fn recorded_revision_is(self, revision: u64) -> bool {
+        self.flags_and_revision & REVISION_MASK == revision & REVISION_MASK
+    }
+
+    /// Records a paint of `revision` and raises [`RECORDED`].
+    #[inline]
+    fn record(&mut self, revision: u64) {
+        self.flags_and_revision = (self.flags_and_revision & !REVISION_MASK)
+            | (revision & REVISION_MASK)
+            | ((RECORDED as u64) << FLAGS_SHIFT);
     }
 }
 
@@ -408,7 +431,7 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     /// Whether automatic axes hug the child; see [`Container::fit_content`].
     #[inline]
     fn fits_content(&self) -> bool {
-        self.flags.get() & FIT != 0
+        self.paint_state.get().has(FIT)
     }
 
     /// A container is *opaque* when it paints a background — either an explicit
@@ -542,7 +565,8 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
 
     #[inline]
     fn fallback_background(&self) -> Option<Color> {
-        (self.flags.get() & HAS_COLOR != 0).then_some(self.paint_state.get().color)
+        let state = self.paint_state.get();
+        state.has(HAS_COLOR).then_some(state.color)
     }
 
     #[inline]
@@ -764,18 +788,17 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         canvas.finish();
         self.mark_decoration_recorded();
         let mut state = self.paint_state.get();
-        state.revision = self.decoration().revision();
+        state.record(self.decoration().revision());
         state.background = ctx.paint_background();
-        self.flags.set(self.flags.get() | RECORDED);
         self.paint_state.set(state);
     }
 
     fn paint_needs_recording(&self, ctx: &BuildContext) -> bool {
         let state = self.paint_state.get();
-        self.flags.get() & RECORDED == 0
+        !state.has(RECORDED)
             || state.background != ctx.paint_background()
             || self.retained_decoration_needs_recording()
-            || state.revision != self.decoration().revision()
+            || !state.recorded_revision_is(self.decoration().revision())
     }
 
     fn retained_clip(&self, ctx: &BuildContext) -> Option<aimer_cupid::draw_cmd::Rect> {
@@ -973,7 +996,7 @@ impl<T: Element, D: Decoration> VisitorElement for RawContainer<T, D> {
 
 impl<T: Element + 'static, D: Decoration> Element for RawContainer<T, D> {
     fn name(&self) -> &'static str {
-        if self.flags.get() & RAW != 0 {
+        if self.paint_state.get().has(RAW) {
             "RawContainer"
         } else {
             "Container"
@@ -1035,9 +1058,8 @@ impl<E: Element> RawContainer<E> {
             decoration_source: None,
             child,
             cache: LayoutCache::default(),
-            flags: std::cell::Cell::new(RAW),
             bounds: InteractionBounds::new(),
-            paint_state: std::cell::Cell::new(ContainerPaintState::new(None)),
+            paint_state: std::cell::Cell::new(ContainerPaintState::new(None, RAW)),
         }
     }
 }

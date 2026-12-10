@@ -53,6 +53,7 @@ pub struct SlidingIndicator<W = RequiredChild> {
     track: AnyIndicatorTrack,
     style: AnyIndicatorStyle,
     on_select: Option<Rc<dyn Fn(usize)>>,
+    on_long_press: Option<Rc<dyn Fn(usize)>>,
     child: W,
 }
 
@@ -69,6 +70,7 @@ impl SlidingIndicator {
             track: AnyIndicatorTrack::default(),
             style: AnyIndicatorStyle::default(),
             on_select: None,
+            on_long_press: None,
             child: RequiredChild,
         }
     }
@@ -113,6 +115,16 @@ impl SlidingIndicator {
         self
     }
 
+    /// Sets the callback that receives the slot a press was held on for as long
+    /// as a long press takes, without the pointer moving away. The hold is not
+    /// a choice: the indicator goes back where it was and letting go proposes
+    /// nothing. Only handled together with [`on_select`](Self::on_select).
+    #[inline]
+    pub fn on_long_press(mut self, on_long_press: impl Fn(usize) + 'static) -> Self {
+        self.on_long_press = Some(Rc::new(on_long_press));
+        self
+    }
+
     /// Attaches the required content and completes this builder.
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> SlidingIndicator<W> {
@@ -121,6 +133,7 @@ impl SlidingIndicator {
             track: self.track,
             style: self.style,
             on_select: self.on_select,
+            on_long_press: self.on_long_press,
             child,
         }
     }
@@ -168,13 +181,16 @@ impl<W: Widget + 'static> Widget for SlidingIndicator<W> {
         }
         let stack = stack.to_element(ctx);
         match self.on_select {
-            Some(on_select) => IndicatorSurfaceElement::new(
-                stack,
-                self.controller,
-                self.track,
-                on_select,
-            )
-            .boxed(),
+            Some(on_select) => {
+                let surface =
+                    IndicatorSurfaceElement::new(stack, self.controller, self.track, on_select);
+                match self.on_long_press {
+                    Some(on_long_press) => surface
+                        .on_long_press(on_long_press, aimer_gesture::LONG_PRESS_DURATION)
+                        .boxed(),
+                    None => surface.boxed(),
+                }
+            }
             None => stack,
         }
     }

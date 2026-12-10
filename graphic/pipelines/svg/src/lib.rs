@@ -1189,7 +1189,7 @@ fn apply_clip_rect(state: &mut NodeEffectState, next: [f32; 4]) -> bool {
         state.clip_border_radius = [0.0; 4];
         return true;
     }
-    if state.clip_border_radius.iter().any(|radius| *radius > 0.0) {
+    if state.clip_border_radius != [0.0; 4] {
         // The shader carries one rounded rectangle clip. Keep its exact shape
         // when a separate SVG resource cannot be represented at the same time.
         return false;

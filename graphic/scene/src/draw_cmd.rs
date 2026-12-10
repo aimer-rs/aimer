@@ -1181,7 +1181,8 @@ impl RenderTree {
     /// `radii` aligns with `nodes` and gives the top-left, top-right,
     /// bottom-right, and bottom-left radii of the same node's clip in the
     /// clip's local logical pixels. A radius on a node without a clip is
-    /// ignored by rendering. Radii must be finite and non-negative.
+    /// ignored by rendering. Radii must be finite; a negative one is a
+    /// continuous corner of that size.
     #[doc(hidden)]
     pub fn sync_structure_with_clip_radii(
         &self,
@@ -1195,7 +1196,7 @@ impl RenderTree {
             || radii
                 .iter()
                 .flatten()
-                .any(|radius| !radius.is_finite() || *radius < 0.0)
+                .any(|radius| !radius.is_finite())
         {
             return Err(RenderTreeError::InvalidBounds);
         }
@@ -1218,7 +1219,7 @@ impl RenderTree {
                 || update
                     .clip_radius
                     .iter()
-                    .any(|radius| !radius.is_finite() || *radius < 0.0)
+                    .any(|radius| !radius.is_finite())
         }) {
             return Err(RenderTreeError::InvalidBounds);
         }
@@ -1758,7 +1759,8 @@ impl RenderTree {
     /// element's own logical pixels, so it scales with the node's presentation
     /// transform exactly as the clip rectangle does. It is dropped when `clip`
     /// is `None`. An unchanged clip and radius record no damage, which lets a
-    /// caller update the radius every frame of an animation.
+    /// caller update the radius every frame of an animation. A negative radius
+    /// is a continuous corner of that size.
     #[doc(hidden)]
     pub fn set_clip_with_radius(
         &self,
@@ -1767,7 +1769,7 @@ impl RenderTree {
         radius: [f32; 4],
     ) -> Result<(), RenderTreeError> {
         if clip.is_some_and(|clip| !clip.is_valid())
-            || radius.iter().any(|corner| !corner.is_finite() || *corner < 0.0)
+            || radius.iter().any(|corner| !corner.is_finite())
         {
             return Err(RenderTreeError::InvalidBounds);
         }

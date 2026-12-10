@@ -104,6 +104,10 @@ pub struct ScrollState {
     pub(crate) storage_key: Key,
     /// Whether `storage_key` participates in teardown persistence.
     pub(crate) remember_scroll_offset: bool,
+    /// The item, in the content's pixels, a viewport built again at a
+    /// remembered position asks its content to bring back to where it begins.
+    /// Taken by the first layout that hands it to the content.
+    pub(crate) restore_item: Cell<Option<aimer_widget::AnchorItem>>,
     pub(crate) last_pointer_pos: Cell<Option<Vec2d>>,
     pub(crate) drag_mode: Cell<DragMode>,
     pub(crate) cached_max_scroll: Cell<Vec2d>,
@@ -256,6 +260,7 @@ impl ScrollState {
             scroll_offset: Cell::new(offset),
             storage_key: key!(),
             remember_scroll_offset: false,
+            restore_item: Cell::new(None),
             last_pointer_pos: Cell::new(None),
             drag_mode: Cell::new(DragMode::None),
             cached_max_scroll: Cell::new(Vec2d { x: 0.0, y: 0.0 }),

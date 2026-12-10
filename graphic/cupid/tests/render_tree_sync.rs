@@ -198,7 +198,7 @@ fn geometry_sync_rejects_what_the_structure_sync_rejects() {
         tree.sync_geometry(&[geometry(
             Rect::new(0.0, 0.0, 10.0, 10.0),
             None,
-            [-1.0, 0.0, 0.0, 0.0]
+            [f32::NEG_INFINITY, 0.0, 0.0, 0.0]
         )]),
         Err(RenderTreeError::InvalidBounds)
     );

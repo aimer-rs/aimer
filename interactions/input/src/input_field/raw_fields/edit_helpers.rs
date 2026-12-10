@@ -71,6 +71,18 @@ pub(super) fn vertical_scroll_extent(content_height: f32, viewport_height: f32) 
     (content_height - viewport_height).max(0.0)
 }
 
+/// Where a field that scrolls is drawn scrolled to, from where it is scrolled to: both in device pixels.
+///
+/// The glyphs of each line are drawn on a whole device pixel, and a line is seldom a whole number of pixels tall. Drawn
+/// at a scroll between two pixels, each line rounds its own way, and as the text scrolls the lines step a pixel out of
+/// line with one another. Drawn at a whole pixel, each line keeps where it falls inside its pixel, and all of them move
+/// together. Only the drawing is rounded: the scroll is kept as it is, so a wheel that moves the text less than a pixel
+/// at a time still adds up.
+#[inline]
+pub(super) fn painted_scroll(scroll: f32) -> f32 {
+    scroll.round()
+}
+
 #[inline]
 fn vertical_scroll_target(current: f32, delta_y: f32, extent: f32) -> f32 {
     (current - delta_y).clamp(0.0, extent)
@@ -239,7 +251,7 @@ mod vertical_scroll_tests {
     use aimer_events::element::{ElementEvent, ScrollDeltaKind, TouchPhase};
     use aimer_widget::EventElement;
 
-    use super::{scroll_to_reveal_line, vertical_scroll_extent, vertical_scroll_target};
+    use super::{painted_scroll, scroll_to_reveal_line, vertical_scroll_extent, vertical_scroll_target};
     use super::test_support::focused_field;
     use crate::TextEditingController;
 
@@ -247,6 +259,24 @@ mod vertical_scroll_tests {
     fn vertical_scroll_extent_is_the_overflow_below_the_viewport() {
         assert_eq!(vertical_scroll_extent(120.0, 50.0), 70.0);
         assert_eq!(vertical_scroll_extent(40.0, 50.0), 0.0);
+    }
+
+    #[test]
+    fn every_line_moves_with_the_others_while_a_field_scrolls() {
+        // A line seldom is a whole number of device pixels tall, and each line's glyphs are drawn on a whole pixel.
+        let line_height = 24.4;
+        let gaps = |scroll: f32| {
+            let top = |line: usize| (line as f32 * line_height - painted_scroll(scroll)).round();
+            (0..8).map(|line| top(line + 1) - top(line)).collect::<Vec<_>>()
+        };
+        let at_rest = gaps(0.0);
+        for step in 1..60 {
+            let scroll = step as f32 * 0.1;
+            assert_eq!(gaps(scroll), at_rest, "at {scroll}, a line stepped out of line with the others");
+        }
+        assert_eq!(painted_scroll(10.4), 10.0);
+        assert_eq!(painted_scroll(10.6), 11.0);
+        assert_eq!(painted_scroll(0.0), 0.0);
     }
 
     #[test]
