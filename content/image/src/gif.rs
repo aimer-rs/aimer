@@ -1,11 +1,11 @@
 //! Animated GIF playback for the image widgets.
 //!
-//! The static image caches keep one texture per image, so a GIF is shown by
-//! them as its first frame. Playback is layered on top of that:
+//! The image cache keeps one texture per image, so a GIF is shown by it as its
+//! first frame. Playback is layered on top of that:
 //!
-//! * the loaders remember the encoded bytes of every GIF they decode
-//!   ([`register`]), keyed by source;
-//! * a widget whose image settled looks those bytes up once and starts a
+//! * a load that decodes a GIF keeps its encoded bytes on the cache entry,
+//!   beside the first frame;
+//! * a widget whose image settled takes those bytes once and starts a
 //!   [`GifPlayer`];
 //! * the player is fed by a decoder that runs on its own thread and hands
 //!   composited frames over a queue of [`FRAME_WINDOW`] entries. A full queue
@@ -31,7 +31,7 @@ use image::codecs::gif::GifDecoder;
 use image::metadata::LoopCount;
 use image::{AnimationDecoder, Frames, ImageDecoder};
 
-use crate::img_widget::source::constrained_image_size;
+use crate::decode::constrained_image_size;
 
 /// How many decoded frames may wait for the renderer.
 const FRAME_WINDOW: usize = 3;
@@ -96,10 +96,10 @@ impl ControllerState {
 /// # Examples
 ///
 /// ```
-/// use aimer_assets::{GifController, Image};
+/// use aimer_image::{GifController, Image};
 ///
 /// let controller = GifController::paused();
-/// let image = Image::new("loading.gif").gif_controller(controller.clone());
+/// let image = Image::file("loading.gif").gif_controller(controller.clone());
 ///
 /// controller.play();
 /// assert!(controller.is_playing());
@@ -256,97 +256,6 @@ impl GifOptions {
 }
 
 // ---------------------------------------------------------------------------
-// Registry of encoded GIF bytes
-// ---------------------------------------------------------------------------
-
-const REGISTRY_MAX_ENTRIES: usize = 64;
-const REGISTRY_MAX_BYTES: usize = 32 * 1024 * 1024;
-const REGISTRY_MAX_ENTRY_BYTES: usize = 16 * 1024 * 1024;
-
-/// The encoded bytes of the GIFs the loaders decoded, oldest first. Bounded:
-/// the oldest are dropped first, and a player that already holds its bytes is
-/// unaffected.
-struct Registry {
-    entries: VecDeque<(String, Arc<[u8]>)>,
-    bytes: usize,
-}
-
-impl Registry {
-    const fn new() -> Self {
-        Self {
-            entries: VecDeque::new(),
-            bytes: 0,
-        }
-    }
-
-    fn insert(&mut self, key: String, bytes: Arc<[u8]>) {
-        if let Some(position) = self.entries.iter().position(|(entry, _)| *entry == key)
-            && let Some((_, old)) = self.entries.remove(position)
-        {
-            self.bytes -= old.len();
-        }
-        self.bytes += bytes.len();
-        self.entries.push_back((key, bytes));
-        while self.entries.len() > REGISTRY_MAX_ENTRIES || self.bytes > REGISTRY_MAX_BYTES {
-            match self.entries.pop_front() {
-                Some((_, old)) => self.bytes -= old.len(),
-                None => break,
-            }
-        }
-    }
-
-    fn get(&self, key: &str) -> Option<Arc<[u8]>> {
-        self.entries
-            .iter()
-            .find(|(entry, _)| entry == key)
-            .map(|(_, bytes)| Arc::clone(bytes))
-    }
-}
-
-static REGISTRY: Mutex<Registry> = Mutex::new(Registry::new());
-
-/// The registry key of a file image.
-pub(crate) fn key_file(path: &std::path::Path) -> String {
-    format!("file:{}", path.display())
-}
-
-/// The registry key of a bundled asset image.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-pub(crate) fn key_asset(key: &str) -> String {
-    format!("asset:{key}")
-}
-
-/// The registry key of a network image, and on the web of a bundled asset
-/// fetched from the site root.
-pub(crate) fn key_network(url: &str) -> String {
-    format!("net:{url}")
-}
-
-/// Whether `bytes` start with a GIF signature.
-#[inline]
-pub(crate) fn is_gif(bytes: &[u8]) -> bool {
-    bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")
-}
-
-/// Remembers `bytes` under `key` when they are a GIF. Called by the loaders on
-/// their decoding threads, before the decoded image is published, so a widget
-/// that sees the image settle also finds its animation.
-pub(crate) fn register(key: String, bytes: &[u8]) {
-    if !is_gif(bytes) || bytes.len() > REGISTRY_MAX_ENTRY_BYTES {
-        return;
-    }
-    let shared: Arc<[u8]> = Arc::from(bytes);
-    if let Ok(mut registry) = REGISTRY.lock() {
-        registry.insert(key, shared);
-    }
-}
-
-/// The bytes registered under `key`.
-pub(crate) fn lookup(key: &str) -> Option<Arc<[u8]>> {
-    REGISTRY.lock().ok()?.get(key)
-}
-
-// ---------------------------------------------------------------------------
 // Decoding
 // ---------------------------------------------------------------------------
 
@@ -392,7 +301,7 @@ fn frame_resource(image: image::RgbaImage, limit: u32) -> Option<Arc<ImageResour
     let rgba = if (upload_width, upload_height) == (width, height) {
         image.into_raw()
     } else {
-        crate::img_widget::source::downscale_rgba(
+        crate::decode::downscale_rgba(
             image.as_raw(),
             width,
             height,
@@ -797,10 +706,9 @@ enum SlotState {
 
 /// The part of an image widget that plays a GIF, empty for every other image.
 ///
-/// It holds nothing until the still image settles and the loaders turn out to
-/// have registered GIF bytes for it.
-#[doc(hidden)]
-pub struct GifSlot {
+/// It holds nothing until the still image settles and its load turns out to
+/// have kept GIF bytes.
+pub(crate) struct GifSlot {
     options: GifOptions,
     state: RefCell<SlotState>,
 }
@@ -814,7 +722,7 @@ impl Default for GifSlot {
 impl GifSlot {
     /// Creates a slot that plays with `options` if its image is a GIF.
     #[inline]
-    pub fn new(options: GifOptions) -> Self {
+    pub(crate) fn new(options: GifOptions) -> Self {
         Self {
             options,
             state: RefCell::new(SlotState::Unchecked),
@@ -822,7 +730,7 @@ impl GifSlot {
     }
 
     /// Advances the animation. `bytes` is asked at most once, when the still
-    /// image has settled: that is the moment its GIF bytes are registered.
+    /// image has settled: that is when its GIF bytes, if any, are known.
     pub(crate) fn sync(
         &self,
         ctx: &BuildContext,
@@ -834,8 +742,8 @@ impl GifSlot {
                 Some(bytes) => SlotState::Playing(Box::new(GifPlayer::new(
                     bytes,
                     &self.options,
-                    upload_limit(&ctx.window()),
-                    &ctx.window(),
+                    upload_limit(ctx.window()),
+                    ctx.window(),
                 ))),
                 None => SlotState::Static,
             };
@@ -856,14 +764,8 @@ impl GifSlot {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn upload_limit(window: &WindowHandle) -> u32 {
-    crate::img_widget::source::upload_limit(window)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn upload_limit(_window: &WindowHandle) -> u32 {
-    u32::MAX
+    crate::decode::upload_limit(window)
 }
 
 #[cfg(test)]

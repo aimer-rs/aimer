@@ -3,7 +3,7 @@
 
 use aimer::style::{BoxFit, LayoutSpacing, TextStyle, ThemeData};
 use aimer::{
-    AimerApp, AnyWidget, AssetImage, BundleAsset, Column, Container, Dimension, FontWeight, Row,
+    AimerApp, AnyWidget, Image, BundleAsset, Column, Container, Dimension, FontWeight, Row,
     SizedBox, SvgAsset, Text, Widget,
 };
 
@@ -95,7 +95,7 @@ pub fn bundled_assets_example() -> impl Widget {
             .children([
                 Container::new()
                     .width(Dimension::Px(240.0))
-                    .child(AssetImage::new(Assets::MY_IMAGE).fit(BoxFit::FitWidth))
+                    .child(Image::asset(Assets::MY_IMAGE).fit(BoxFit::FitWidth))
                     .boxed(),
                 SizedBox::new().width(24).boxed(),
                 SvgAsset::new(Assets::CAT_SVGREPO_COM)

@@ -22,6 +22,7 @@ aimer_grid.workspace = true
 aimer_scroll.workspace = true
 markdown.workspace = true
 aimer_assets.workspace = true
+aimer_image.workspace = true
 aimer_color.workspace = true
 aimer_style.workspace = true
 webbrowser.workspace = true

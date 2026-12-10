@@ -11,7 +11,7 @@ use aimer::style::{
     TextAlign, TextStyle, Theme, ThemeData,
 };
 use aimer::{
-    AnyWidget, AssetImage, BuildContext, Column, Container, Dimension, GifController, GifLoops,
+    AnyWidget, Image, BuildContext, Column, Container, Dimension, GifController, GifLoops,
     Row, SizedBox, State, StateView, StateUpdater, StatefulWidget, Text, Widget,
 };
 
@@ -105,7 +105,7 @@ impl State<GifExample> for GifExampleState {
                 Container::new()
                     .width(Dimension::Px(480.0))
                     .child(
-                        AssetImage::new(Assets::GIPHY)
+                        Image::asset(Assets::GIPHY)
                             .fit(BoxFit::FitWidth)
                             .gif_loops(GifLoops::Infinite)
                             .gif_controller(this.controller.clone()),

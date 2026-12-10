@@ -1,7 +1,7 @@
 use aimer::animation::{AnimatedBuilder, AnimationController, curves};
 use aimer::style::{BoxDecoration, BoxFit, BoxShadow, LayoutSpacing};
 use aimer::{
-    AimerApp, AssetImage, Color, Colors, Container, Dimension, Svg, SvgDocument, SvgStyle,
+    AimerApp, Image, Color, Colors, Container, Dimension, Svg, SvgDocument, SvgStyle,
     SvgTransform,
 };
 
@@ -59,7 +59,7 @@ fn test_image() {
                     )
                     .padding(LayoutSpacing::all(10))
                     .child(
-                        AssetImage::new("assets/my_image.png")
+                        Image::asset("assets/my_image.png")
                             .fit(BoxFit::FitWidth)
                             .scale(1.1_f32),
                     ),

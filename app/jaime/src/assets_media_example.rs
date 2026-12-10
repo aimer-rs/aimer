@@ -1,16 +1,13 @@
-//! Jaime's bounded asset lifecycle and optional-media fallback example.
+//! Jaime's image cache and optional-media fallback example.
 //!
 //! W17 owns central showcase registration and workspace dependency wiring. The
 //! page remains a deterministic capability/fallback example on native and web
 //! targets.
 
-use std::collections::BTreeMap;
-
+use aimer::style::BoxFit;
 use aimer::{
-    AnyElement, AssetData, AssetLoadOperation, AssetLoadPoll, AssetManager, AssetMetadata,
-    AssetProgress, AssetRef, AssetRequest, AssetResolver, AssetSource, BuildContext, Column,
-    Container, Icon, IconContext, IconDirection, IconSource, IconTheme, IconTint, LoadHandle,
-    LoadState, Text, Widget,
+    AnyElement, BuildContext, Column, Container, Icon, IconContext, IconDirection, IconSource,
+    IconTheme, IconTint, Image, ImageCache, ImageSource, Text, Widget,
 };
 
 use aimer::media::{
@@ -18,63 +15,27 @@ use aimer::media::{
     MediaSource as ModelMediaSource,
 };
 
-#[derive(Clone, Copy, Debug)]
-struct ExampleResolver;
-
-struct ExampleOperation {
-    data: Option<AssetData>,
-    cancelled: bool,
-}
-
-impl AssetLoadOperation for ExampleOperation {
-    fn poll(&mut self) -> AssetLoadPoll {
-        if self.cancelled {
-            return AssetLoadPoll::Cancelled;
-        }
-        self.data
-            .take()
-            .map(AssetLoadPoll::Ready)
-            .unwrap_or(AssetLoadPoll::Pending(AssetProgress::known(1.0).unwrap()))
-    }
-
-    fn cancel(&mut self) {
-        self.cancelled = true;
-    }
-}
-
-impl AssetResolver for ExampleResolver {
-    fn start(
-        &self,
-        _request: &AssetRequest,
-    ) -> Result<Box<dyn AssetLoadOperation>, aimer::AssetError> {
-        let data = AssetData::new(b"<svg viewBox='0 0 16 16'/ >".to_vec()).with_metadata(
-            AssetMetadata::new(Some("image/svg+xml"), Some(16), Some(16), false),
-        );
-        Ok(Box::new(ExampleOperation {
-            data: Some(data),
-            cancelled: false,
-        }))
-    }
-}
+/// The bundled picture the page precaches and shows.
+const PICTURE: &str = "assets/my_image.png";
 
 /// A small public snapshot used by the example test without requiring a renderer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetsMediaSnapshot {
-    asset_is_ready: bool,
     cache_entries: usize,
+    cache_budget_bytes: usize,
     icon_size: u32,
     media_is_unsupported: bool,
 }
 
 impl AssetsMediaSnapshot {
-    /// Returns whether the demo asset reached a ready state.
-    pub const fn asset_is_ready(&self) -> bool {
-        self.asset_is_ready
-    }
-
-    /// Returns the bounded cache entry count.
+    /// Returns how many images the thread's image cache holds.
     pub const fn cache_entries(&self) -> usize {
         self.cache_entries
+    }
+
+    /// Returns the image cache's byte budget for idle images.
+    pub const fn cache_budget_bytes(&self) -> usize {
+        self.cache_budget_bytes
     }
 
     /// Returns the resolved icon size rounded to a logical pixel.
@@ -90,34 +51,13 @@ impl AssetsMediaSnapshot {
 
 /// A deterministic assets/media showcase page.
 pub struct AssetsMediaExample {
-    manager: AssetManager<ExampleResolver>,
-    handle: LoadHandle,
     icon: Icon,
     media: ModelMediaElement,
 }
 
 impl AssetsMediaExample {
-    /// Creates a preload/cache, icon, and unsupported-media demonstration.
+    /// Creates an image cache, icon, and unsupported-media demonstration.
     pub fn new() -> Self {
-        let asset = AssetRef::new(AssetSource::network(
-            "https://cdn.example.test/icons/check.svg",
-            BTreeMap::from([("accept".to_owned(), "image/svg+xml".to_owned())]),
-        ))
-        .expect("the example source has a stable identity");
-        let mut manager = AssetManager::with_cache_config(
-            ExampleResolver,
-            aimer::AssetCacheConfig::new(4, 4 * 1024).expect("positive example cache limits"),
-        );
-        manager
-            .register(asset.clone())
-            .expect("the example manifest entry is unique");
-        let handle = manager
-            .preload(AssetRequest::new(asset))
-            .expect("the example source passes the default policy");
-        manager
-            .poll(handle)
-            .expect("the example resolver is deterministic");
-
         let icon = Icon::new(IconSource::glyph("Symbols", '✓'))
             .size(24.0)
             .expect("the example icon size is finite")
@@ -131,30 +71,18 @@ impl AssetsMediaExample {
         .expect("the example media source is non-empty");
         let _ = media.load();
 
-        Self {
-            manager,
-            handle,
-            icon,
-            media,
-        }
+        Self { icon, media }
     }
 
     /// Builds the model-only state asserted by the integration test.
     pub fn snapshot(&self) -> AssetsMediaSnapshot {
-        let asset_is_ready = matches!(
-            self.manager
-                .status(self.handle),
-            Ok(LoadState::Ready { .. })
-        );
+        let stats = ImageCache::stats();
         let icon = self
             .icon
             .resolve(IconContext::new(IconTheme::Dark, IconDirection::Ltr, false));
         AssetsMediaSnapshot {
-            asset_is_ready,
-            cache_entries: self
-                .manager
-                .cache_stats()
-                .entries(),
+            cache_entries: stats.entries,
+            cache_budget_bytes: ImageCache::budget().bytes,
             icon_size: icon.size().round() as u32,
             media_is_unsupported: matches!(
                 self.media.state(),
@@ -172,6 +100,9 @@ impl Default for AssetsMediaExample {
 
 impl Widget for AssetsMediaExample {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        // Starts decoding before the picture below asks for it; both share
+        // the one cache entry.
+        ImageCache::precache(ctx, ImageSource::asset(PICTURE));
         let snapshot = self.snapshot();
         let icon = self
             .icon
@@ -183,12 +114,16 @@ impl Widget for AssetsMediaExample {
                         .wrapped()
                         .boxed(),
                     Text::new(format!(
-                        "Preload/cache: ready={}, entries={}",
-                        snapshot.asset_is_ready(),
-                        snapshot.cache_entries()
+                        "Image cache: {} entries, {} MiB budget for idle images",
+                        snapshot.cache_entries(),
+                        snapshot.cache_budget_bytes() / (1024 * 1024)
                     ))
                     .wrapped()
                     .boxed(),
+                    Image::asset(PICTURE)
+                        .height(120.0)
+                        .fit(BoxFit::Contain)
+                        .boxed(),
                     Text::new(format!(
                         "Icon: glyph at {}px, tint={:?}",
                         icon.size(),
