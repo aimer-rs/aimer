@@ -1,5 +1,8 @@
 [package]
 name = "aimer_svg"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_svg"
 version.workspace = true
 edition.workspace = true
 description = "Retained SVG parsing and widgets for Aimer"

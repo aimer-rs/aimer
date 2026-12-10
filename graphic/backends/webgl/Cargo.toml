@@ -1,5 +1,8 @@
 [package]
 name = "aimer_webgl"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_webgl"
 version.workspace = true
 edition.workspace = true
 description = "The browser WebGL2 backend for the Cupid rendering engine"

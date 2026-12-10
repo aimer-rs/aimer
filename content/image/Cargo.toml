@@ -1,5 +1,8 @@
 [package]
 name = "aimer_image"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_image"
 version.workspace = true
 edition.workspace = true
 description = "The Image widget and the image cache: file, asset, network and in-memory images"

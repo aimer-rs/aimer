@@ -1,5 +1,9 @@
 [package]
 name = "aimer_haptics"
+description = "aimer_haptics, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_haptics"
 version.workspace = true
 edition.workspace = true
 

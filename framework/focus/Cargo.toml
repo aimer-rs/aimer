@@ -1,5 +1,9 @@
 [package]
 name = "aimer_focus"
+description = "aimer_focus, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_focus"
 version.workspace = true
 edition.workspace = true
 resolver = "3"

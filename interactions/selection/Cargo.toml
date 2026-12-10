@@ -1,5 +1,7 @@
 [package]
 name = "aimer_selection"
+repository.workspace = true
+documentation = "https://docs.rs/aimer_selection"
 version.workspace = true
 edition.workspace = true
 description = "Controlled choice and selection controls for Aimer"

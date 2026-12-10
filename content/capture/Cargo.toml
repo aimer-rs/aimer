@@ -1,5 +1,8 @@
 [package]
 name = "aimer_capture"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_capture"
 version.workspace = true
 edition.workspace = true
 description = "Turns what an Aimer app draws into an image: the window, or the content of a widget"

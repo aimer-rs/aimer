@@ -1,5 +1,9 @@
 [package]
 name = "aimer_feedback"
+description = "aimer_feedback, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_feedback"
 version.workspace = true
 edition.workspace = true
 

@@ -1,5 +1,8 @@
 [package]
 name = "aimer_effect_pipeline"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_effect_pipeline"
 version.workspace = true
 edition.workspace = true
 description = "Application-defined shader effects for the Cupid rendering engine"

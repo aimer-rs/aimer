@@ -1,5 +1,7 @@
 [package]
 name = "aimer_data_view"
+repository.workspace = true
+documentation = "https://docs.rs/aimer_data_view"
 version.workspace = true
 edition.workspace = true
 description = "Platform-neutral collection, table, and tree data-view models for Aimer"

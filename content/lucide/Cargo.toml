@@ -1,5 +1,8 @@
 [package]
 name = "aimer_lucide"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_lucide"
 version.workspace = true
 edition.workspace = true
 description = "Embedded Lucide icons for Aimer SVG widgets"

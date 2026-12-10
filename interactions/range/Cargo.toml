@@ -1,5 +1,7 @@
 [package]
 name = "aimer_range"
+repository.workspace = true
+documentation = "https://docs.rs/aimer_range"
 version.workspace = true
 edition.workspace = true
 resolver = "3"

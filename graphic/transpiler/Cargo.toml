@@ -1,5 +1,8 @@
 [package]
 name = "aimer_transpiler"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_transpiler"
 version.workspace = true
 edition.workspace = true
 description = "Transpiler from the .aimer shader language to WGSL, MSL, HLSL, GLSL and GLSL ES"

@@ -1,5 +1,9 @@
 [package]
 name = "aimer_ffi_utils"
+description = "aimer_ffi_utils, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_ffi_utils"
 version.workspace = true
 edition.workspace = true
 

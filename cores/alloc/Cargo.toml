@@ -1,5 +1,9 @@
 [package]
 name = "aimer_alloc"
+description = "aimer_alloc, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_alloc"
 version.workspace = true
 edition.workspace = true
 

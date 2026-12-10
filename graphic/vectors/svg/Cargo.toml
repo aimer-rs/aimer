@@ -1,5 +1,8 @@
 [package]
 name = "aimer_cupid_svg"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_cupid_svg"
 version.workspace = true
 edition.workspace = true
 description = "SVG parsing, scene types and path tessellation for the Cupid rendering engine"

@@ -1,5 +1,8 @@
 [package]
 name = "aimer_cupid"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_cupid"
 version.workspace = true
 edition.workspace = true
 description = "A rendering engine that optimized for the ui framework"

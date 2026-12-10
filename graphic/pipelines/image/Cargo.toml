@@ -1,5 +1,8 @@
 [package]
 name = "aimer_image_pipeline"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_image_pipeline"
 version.workspace = true
 edition.workspace = true
 description = "Textured-quad image render pipeline for the Cupid rendering engine"

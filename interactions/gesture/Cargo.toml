@@ -1,5 +1,9 @@
 [package]
 name = "aimer_gesture"
+description = "aimer_gesture, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_gesture"
 version.workspace = true
 edition.workspace = true
 resolver = "3"

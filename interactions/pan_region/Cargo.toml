@@ -1,5 +1,9 @@
 [package]
 name = "aimer_pan_region"
+description = "aimer_pan_region, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_pan_region"
 version.workspace = true
 edition.workspace = true
 

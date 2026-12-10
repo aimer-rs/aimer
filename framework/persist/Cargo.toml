@@ -1,5 +1,8 @@
 [package]
 name = "aimer_persist"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_persist"
 version.workspace = true
 edition.workspace = true
 resolver = "3"

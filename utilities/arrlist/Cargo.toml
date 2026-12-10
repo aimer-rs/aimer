@@ -1,5 +1,9 @@
 [package]
 name = "aimer_arrlist"
+description = "aimer_arrlist, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_arrlist"
 version.workspace = true
 edition.workspace = true
 

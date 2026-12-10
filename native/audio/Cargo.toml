@@ -1,5 +1,9 @@
 [package]
 name = "aimer_audio"
+description = "aimer_audio, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_audio"
 version.workspace = true
 edition.workspace = true
 

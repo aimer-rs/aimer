@@ -1,5 +1,7 @@
 [package]
 name = "aimer_media"
+repository.workspace = true
+documentation = "https://docs.rs/aimer_media"
 version.workspace = true
 edition.workspace = true
 description = "Platform-neutral media capability, lifecycle, and capture contracts for Aimer"

@@ -1,5 +1,7 @@
 [package]
 name = "aimer_indicator"
+repository.workspace = true
+documentation = "https://docs.rs/aimer_indicator"
 version.workspace = true
 edition.workspace = true
 description = "A sliding selection indicator, with a liquid glass lens style, for Aimer"

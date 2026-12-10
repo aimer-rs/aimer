@@ -1,5 +1,8 @@
 [package]
 name = "aimer_directx"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_directx"
 version.workspace = true
 edition.workspace = true
 description = "The native Direct3D 12 backend for the Cupid rendering engine"

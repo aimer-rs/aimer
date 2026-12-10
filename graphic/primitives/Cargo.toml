@@ -1,5 +1,8 @@
 [package]
 name = "aimer_primitives"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_primitives"
 version.workspace = true
 edition.workspace = true
 description = "Geometry, color and id primitives shared by the Cupid scene and pipeline crates"

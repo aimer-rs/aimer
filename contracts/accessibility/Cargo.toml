@@ -1,5 +1,9 @@
 [package]
 name = "aimer_accessibility"
+description = "aimer_accessibility, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_accessibility"
 version.workspace = true
 edition.workspace = true
 resolver = "3"
