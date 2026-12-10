@@ -456,6 +456,7 @@ where
             justify_content: self.justify_content,
             gaps: self.gaps,
             overflow_behavior: self.overflow,
+            slots: Default::default(),
             children: self.children_source(ctx),
             cache: Default::default(),
             layout: Default::default(),

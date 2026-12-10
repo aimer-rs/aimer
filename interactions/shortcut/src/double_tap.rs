@@ -1,6 +1,8 @@
 //! Recognizes a modifier key that is tapped twice.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use aimer_time::Instant;
 
 use crate::{ChordMods, Key};
 
@@ -17,8 +19,9 @@ use crate::{ChordMods, Key};
 /// # Examples
 ///
 /// ```
-/// use std::time::{Duration, Instant};
+/// use std::time::Duration;
 /// use aimer_shortcut::{ChordMods, DoubleTap};
+/// use aimer_time::Instant;
 ///
 /// let start = Instant::now();
 /// let at = |ms| start + Duration::from_millis(ms);

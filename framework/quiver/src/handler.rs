@@ -30,6 +30,10 @@ pub(crate) mod user_events;
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) mod web_scroll_phase;
 
+/// Browser focus reports, filtered. Compiled like [`web_scroll_phase`].
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) mod web_focus;
+
 #[cfg(target_os = "android")]
 use crate::aimer_app::ANDROID_APP;
 use crate::aimer_app::{AimerNativePlatformEvent, FrameRequestKind};
@@ -854,6 +858,9 @@ pub struct AimerApplicationHandler<W: Widget + 'static> {
     /// Gesture boundaries inferred for the phase-less browser wheel stream.
     #[cfg(target_arch = "wasm32")]
     pub(crate) web_scroll_phase: crate::handler::web_scroll_phase::WebScrollPhase,
+    /// Whether the application was last told it has the browser's focus.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) web_focus: crate::handler::web_focus::WebFocus,
     pub pending_widget: Option<W>,
     pub cursor_pos: Vec2d,
     /// Whether the last pointer input came from a finger.

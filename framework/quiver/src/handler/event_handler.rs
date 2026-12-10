@@ -277,6 +277,10 @@ impl WindowEventHandler {
             }
 
             WindowEvent::Focused(is_focus) => {
+                #[cfg(target_arch = "wasm32")]
+                if !app.web_focus.accept(is_focus, Self::web_text_input_is_active()) {
+                    return;
+                }
                 if !is_focus {
                     Self::notify_attention_lost();
                     // A key released while another window had focus is never reported here.
@@ -756,7 +760,7 @@ impl WindowEventHandler {
             return;
         }
         let held = aimer_shortcut::ChordMods::from_event(&app.current_modifiers);
-        let Some(tapped) = app.double_tap.modifiers_changed(held, std::time::Instant::now()) else {
+        let Some(tapped) = app.double_tap.modifiers_changed(held, aimer_time::Instant::now()) else {
             return;
         };
         let Some(key) = aimer_shortcut::Key::double_tap(tapped) else {
@@ -1117,6 +1121,15 @@ impl WindowEventHandler {
             platform_gesture::pinch(pos, 0.0, TouchPhase::Ended),
         );
         started.is_consumed()
+    }
+
+    /// Whether the hidden input of a text field is the page's active element.
+    #[cfg(target_arch = "wasm32")]
+    fn web_text_input_is_active() -> bool {
+        web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.active_element())
+            .is_some_and(|element| element.id() == aimer_events::web::TEXT_INPUT_ID)
     }
 
     /// Resolves the gesture phase of one browser wheel event.

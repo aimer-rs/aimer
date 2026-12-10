@@ -1,7 +1,7 @@
 [package]
 name = "aimer_venus"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 resolver = "3"
 description = "Aimer's UI-thread async runtime: frame-aligned, non-Send task scheduling with an offload pool for blocking work"
 repository = "https://github.com/Cottons29/aimer"

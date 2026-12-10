@@ -1,7 +1,7 @@
 [package]
 name = "aimer_image"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "The Image widget and the image cache: file, asset, network and in-memory images"
 
 [lints]

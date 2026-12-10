@@ -1,9 +1,9 @@
 [package]
 name = "aimer"
-version = "0.1.0"
-edition = "2024"
-description = "The organized export of other Aimer project"
-repository = "https://github.com/Cottons29/aimer"
+version.workspace = true
+edition.workspace = true
+description = "A developer ergonomics and cross-platform UI framework"
+repository = "https://github.com/aimer-rs/aimer"
 authors = ["cottons29", "lycuttons@gmail.com"]
 license = "MIT OR Apache-2.0"
 readme = "README.md"
@@ -15,6 +15,17 @@ workspace = true
 
 [lib]
 path = "lib.rs"
+
+
+[workspace.package]
+version = "26.0.0-alpha"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/aimer-rs/aimer"
+authors = ["cottons29", "lycuttons@gmail.com"]
+keywords = ["gui", "rust"]
+categories = ["development-tools", "gui"]
+
 
 [dependencies]
 aimer_attribute.workspace = true
@@ -89,6 +100,7 @@ aimer_std.workspace = true
 aimer_time.workspace = true
 aimer_arrlist.workspace = true
 aimer_tls.workspace = true
+aimer_simd = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The `http_request_button` example fetches a real URL, to show that a
@@ -102,6 +114,9 @@ winit.workspace = true
 
 [features]
 default = ["native", "web"]
+
+
+simd = ["dep:aimer_simd"]
 # Enables the platform's native backend dependencies. Backend selection is
 # determined by target cfgs, not by this feature.
 canvas = []
@@ -369,7 +384,6 @@ members = [
 ]
 
 [workspace.dependencies]
-
 aimer_cupid = { path = "graphic/cupid", default-features = false, features = [
     "apple-core-text",
     "native",
@@ -546,7 +560,6 @@ two-face = { version = "0.5.2", default-features = false, features = [
 ] }
 
 # Macros Dependencies
-# f033ef1403b4dbd276d95c26ff05b51d758d7b14 | https://github.com/dtolnay/syn.git
 syn = { version = "2.0.118", features = ["full", "visit", "visit-mut"] }
 proc-macro2 = { version = "1.0.106", features = ["span-locations"] }
 quote = "1.0.46"
@@ -634,7 +647,6 @@ windows = { version = "0.62.2", default-features = false, features = [
     "Win32_Graphics_Dxgi_Common",
     "Win32_System_Threading",
 ] }
-
 colored = "3.1.1"
 arboard = "3.6.1"
 thiserror = "2.0.18"

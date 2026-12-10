@@ -1,7 +1,7 @@
 [package]
 name = "aimer_capture"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "Turns what an Aimer app draws into an image: the window, or the content of a widget"
 
 [lints]

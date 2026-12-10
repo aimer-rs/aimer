@@ -1,7 +1,7 @@
 [package]
 name = "aimer_sum_tree"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "A persistent B+tree whose nodes carry summaries of what is below them"
 
 [lints]

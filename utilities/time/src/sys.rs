@@ -4,7 +4,9 @@
 //! panics on `wasm32-unknown-unknown`, so there the clock reads the host's
 //! `performance.now()` and stores the result as the time since the time origin.
 
+// This is the one place the native clock is named; the crate-level ban exists for everyone else.
 #[cfg(not(target_arch = "wasm32"))]
+#[allow(clippy::disallowed_types)]
 pub(crate) use std::time::Instant;
 
 #[cfg(target_arch = "wasm32")]

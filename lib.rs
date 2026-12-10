@@ -11,6 +11,7 @@ pub use aimer_image::DiskCacheConfig;
 pub use aimer_assets::{
     FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight, *,
 };
+pub use aimer_attribute::{BoxConstraint, DimensionRange};
 pub use aimer_attribute::dimension::{Dimension, NumberExt};
 pub use aimer_attribute::position::Vec2d;
 pub use aimer_attribute::size::{ResolvedSize, Size};
@@ -131,6 +132,11 @@ pub mod screen {
     pub use aimer_quiver::RefreshRate;
     pub use aimer_screen::*;
 }
+
+
+#[cfg(feature = "simd")]
+pub use aimer_simd as simd;
+
 
 pub use aimer_tls as tls;
 

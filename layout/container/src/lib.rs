@@ -2,6 +2,7 @@ mod single_child;
 
 pub use single_child::aspecratio::{AspectRatio, RatioOption};
 pub use single_child::center::Center;
+pub use single_child::constrained_box::ConstrainedBox;
 pub use single_child::container::Container;
 #[doc(hidden)]
 pub use single_child::container::RetainedBoxDecoration;

@@ -311,11 +311,16 @@ impl RawTextField {
 
 /// Identifier of the hidden `<input>` element the browser composes into.
 #[cfg(target_arch = "wasm32")]
-pub(super) const HIDDEN_INPUT_ID: &str = "__aimer_hidden_input";
+pub(super) const HIDDEN_INPUT_ID: &str = aimer_events::web::TEXT_INPUT_ID;
 
-/// Identifier of the `<canvas>` element the application is rendered into.
+/// Returns the `<canvas>` element the application is rendered into.
+///
+/// The tag is part of the selector because a host page may hold another element
+/// with the same id, and a lookup by id alone would find whichever comes first.
 #[cfg(target_arch = "wasm32")]
-const CANVAS_ID: &str = "aimer_app";
+fn wasm_canvas(document: &web_sys::Document) -> Option<web_sys::Element> {
+    document.query_selector("canvas#aimer_app").ok().flatten()
+}
 
 /// Converts a caret rectangle expressed in logical canvas coordinates into the
 /// viewport rectangle the hidden input element is placed at.
@@ -349,7 +354,7 @@ pub(super) fn ime_overlay_rect(caret: ImeCaretArea, canvas_origin: (f32, f32)) -
 pub(super) fn wasm_canvas_origin() -> (f32, f32) {
     let Some(canvas) = web_sys::window()
         .and_then(|window| window.document())
-        .and_then(|document| document.get_element_by_id(CANVAS_ID))
+        .and_then(|document| wasm_canvas(&document))
     else {
         return (0.0, 0.0);
     };
@@ -442,7 +447,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
                         evt.prevent_default();
                         let Some(w) = web_sys::window() else { return };
                         let Some(doc) = w.document() else { return };
-                        let Some(canvas) = doc.get_element_by_id(CANVAS_ID) else {
+                        let Some(canvas) = wasm_canvas(&doc) else {
                             return;
                         };
                         let new_evt = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
@@ -477,7 +482,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
                         evt.prevent_default();
                         let Some(w) = web_sys::window() else { return };
                         let Some(doc) = w.document() else { return };
-                        let Some(canvas) = doc.get_element_by_id(CANVAS_ID) else {
+                        let Some(canvas) = wasm_canvas(&doc) else {
                             return;
                         };
                         let new_evt = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
@@ -519,7 +524,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
                         let Some(data) = evt.data() else { return };
                         let Some(w) = web_sys::window() else { return };
                         let Some(doc) = w.document() else { return };
-                        let Some(canvas) = doc.get_element_by_id(CANVAS_ID) else {
+                        let Some(canvas) = wasm_canvas(&doc) else {
                             return;
                         };
                         // Synthesize a keydown + keyup pair for each character so
@@ -566,7 +571,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
                         }
                         let Some(w) = web_sys::window() else { return };
                         let Some(doc) = w.document() else { return };
-                        let Some(canvas) = doc.get_element_by_id(CANVAS_ID) else {
+                        let Some(canvas) = wasm_canvas(&doc) else {
                             return;
                         };
                         for ch in data.chars() {
@@ -607,8 +612,33 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
     if show {
         input.set_value("");
         input.focus().ok();
-    } else {
-        input.blur().ok();
+        return;
+    }
+    // Hand the keyboard back to the application: a plain blur would leave it
+    // with the page, where no shortcut reaches the canvas.
+    let had_focus = document
+        .active_element()
+        .is_some_and(|element| element.id() == HIDDEN_INPUT_ID);
+    input.blur().ok();
+    if had_focus
+        && let Some(canvas) = wasm_canvas(&document)
+    {
+        canvas.unchecked_into::<web_sys::HtmlElement>().focus().ok();
+    }
+}
+
+/// Focuses the hidden input again after a press on a field that already has
+/// focus. Every press on the canvas gives the canvas the browser's focus, which
+/// would leave the field without an input method or a virtual keyboard.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn wasm_refocus_text_input() {
+    use wasm_bindgen::JsCast;
+
+    if let Some(element) = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.get_element_by_id(HIDDEN_INPUT_ID))
+    {
+        element.unchecked_into::<web_sys::HtmlElement>().focus().ok();
     }
 }
 

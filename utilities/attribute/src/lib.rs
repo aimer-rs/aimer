@@ -7,7 +7,7 @@ pub mod size;
 pub mod units;
 
 pub use bounds::Bounds;
-pub use constraints::BoxConstraint;
+pub use constraints::{BoxConstraint, DimensionRange};
 pub use devices::platform::Platform;
 pub use dimension::{CacheBounds, Dimension, NumberExt, hash_f32};
 pub use position::Vec2d;

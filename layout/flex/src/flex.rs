@@ -913,6 +913,7 @@ mod layout_cache_tests;
 #[doc(hidden)]
 pub mod raw_flex;
 pub mod row_column;
+pub(crate) mod slot;
 #[cfg(test)]
 mod saturation_tests;
 #[cfg(test)]

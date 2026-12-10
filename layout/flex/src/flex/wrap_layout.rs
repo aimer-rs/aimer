@@ -283,14 +283,8 @@ impl RawFlex {
             x: (offset_x * scale).round() / scale,
             y: (offset_y * scale).round() / scale,
         };
-        let mut child_ctx = ctx.clone();
-        child_ctx.parent_size = child_size;
-        child_ctx.box_constraint = BoxConstraint {
-            min_width: 0.0,
-            min_height: 0.0,
-            max_width: child_size.width,
-            max_height: child_size.height,
-        };
+        let is_row = !matches!(self.direction, FlexDirection::Column);
+        let mut child_ctx = self.slots.context(ctx, child, child_size, is_row);
         child_ctx.set_visible_rect(ctx
             .visible_rect()
             .map(|(x, y, width, height)| (x - offset_x, y - offset_y, width, height)));
@@ -334,14 +328,8 @@ impl RawFlex {
                 continue;
             }
 
-            let mut child_ctx = ctx.clone();
-            child_ctx.parent_size = child_size;
-            child_ctx.box_constraint = BoxConstraint {
-                min_width: 0.0,
-                min_height: 0.0,
-                max_width: child_size.width,
-                max_height: child_size.height,
-            };
+            let is_row = !matches!(self.direction, FlexDirection::Column);
+            let mut child_ctx = self.slots.context(ctx, child, child_size, is_row);
             child_ctx.set_visible_rect(ctx
                 .visible_rect()
                 .map(|(x, y, width, height)| (x - offset_x, y - offset_y, width, height)));

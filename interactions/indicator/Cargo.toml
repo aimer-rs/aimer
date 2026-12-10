@@ -1,7 +1,7 @@
 [package]
 name = "aimer_indicator"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 description = "A sliding selection indicator, with a liquid glass lens style, for Aimer"
 license = "MIT"
 

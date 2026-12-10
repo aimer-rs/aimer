@@ -1,5 +1,6 @@
 pub mod aspecratio;
 pub mod center;
+pub mod constrained_box;
 pub mod container;
 pub mod custom_shape;
 pub mod glass;

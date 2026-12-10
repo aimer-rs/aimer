@@ -1,4 +1,5 @@
 use aimer_attribute::dimension::Dimension;
+use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_cupid::draw_cmd::Rect;
 use aimer_macro::{Rebuildable};
@@ -7,7 +8,7 @@ use std::hash::{Hash, Hasher};
 
 use aimer_widget::{
     AnyElement, AnyWidget, ContentHash, ContentHasher, Drawable, Element, EventElement,
-    EventTreeRole, LayoutCache, LayoutElement, VisitorElement, Widget,
+    EventTreeRole, InteractionBounds, LayoutCache, LayoutElement, VisitorElement, Widget,
 };
 
 use crate::ZeroSizedBox;
@@ -134,6 +135,7 @@ impl<W: Widget + 'static> Widget for SizedBox<W> {
             child,
             color: self.color,
             cache: LayoutCache::new(),
+            bounds: InteractionBounds::new(),
             debug_name: "SizedBox",
         }
         .boxed()
@@ -148,6 +150,7 @@ pub struct RawSizedBox<E: Element> {
     pub(crate) color: Color,
     pub(crate) child: E,
     pub(crate) cache: LayoutCache,
+    pub(crate) bounds: InteractionBounds,
     pub(crate) debug_name: &'static str,
 }
 
@@ -178,7 +181,28 @@ impl<E: Element> Drawable for RawSizedBox<E> {
         true
     }
 
+    fn interaction_size(&self, ctx: &BuildContext) -> Option<ResolvedSize> {
+        Some(self.computed_size(ctx))
+    }
+
+    fn adopt_interaction_source(&self, source: aimer_widget::InteractionSource) {
+        self.bounds.adopt(source);
+    }
+
+    fn interaction_disagreement(&self) -> Option<aimer_widget::InteractionDisagreement> {
+        self.bounds.disagreement("SizedBox")
+    }
+
+    fn sync_paint_geometry(&self, ctx: &BuildContext) {
+        if ctx.scale.is_finite() && ctx.scale > 0.0 {
+            let size = self.computed_size(ctx);
+            self.bounds
+                .measure(&ctx.canvas, ctx.scale, size.width, size.height);
+        }
+    }
+
     fn update(&self, ctx: &BuildContext) {
+        self.sync_paint_geometry(ctx);
         let size = self.computed_size(ctx);
         let width = size.width;
         let height = size.height;
@@ -290,6 +314,42 @@ impl<E: Element> LayoutElement for RawSizedBox<E> {
         self.cache.invalidate();
         self.child.invalidate_layout();
     }
+
+    fn event_tree_bounds(&self) -> Option<(Vec2d, Vec2d)> {
+        // These bounds follow paint transforms such as scroll offsets, so the
+        // cached event index keeps the box as a candidate and dispatch checks
+        // the live ones.
+        None
+    }
+
+    /// The box itself, grown to take in whatever its child reaches outside it,
+    /// which would otherwise be out of the pointer's reach.
+    ///
+    /// `None` until the box has been drawn once.
+    fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
+        with_child_reach(&self.bounds, &self.child)
+    }
+}
+
+/// A box's own bounds, grown to take in whatever its child reaches outside them.
+pub(super) fn with_child_reach(
+    bounds: &InteractionBounds,
+    child: &impl LayoutElement,
+) -> Option<(Vec2d, Vec2d)> {
+    let (start, end) = bounds.pos_start_end()?;
+    let Some((child_start, child_end)) = child.pos_start_end() else {
+        return Some((start, end));
+    };
+    Some((
+        Vec2d {
+            x: start.x.min(child_start.x),
+            y: start.y.min(child_start.y),
+        },
+        Vec2d {
+            x: end.x.max(child_end.x),
+            y: end.y.max(child_end.y),
+        },
+    ))
 }
 
 #[cfg(test)]
@@ -492,6 +552,24 @@ mod tests {
             tree.take_damage(),
             vec![RenderRect::new(0.0, 0.0, 24.0, 12.0)]
         );
+    }
+
+    /// A page whose outer box is a `SizedBox` is measured through these bounds,
+    /// by the swipe back among others.
+    #[tokio::test]
+    async fn sized_box_reports_where_it_is_once_drawn() {
+        let ctx = context_with_scale(2.0);
+        let element = SizedBox::new()
+            .width(24.0)
+            .height(12.0)
+            .to_element(&ctx);
+        assert!(element.pos_start_end().is_none());
+
+        ctx.canvas.begin_frame();
+        element.update(&ctx);
+
+        let (start, end) = element.pos_start_end().expect("a drawn box has bounds");
+        assert_eq!((end.x - start.x, end.y - start.y), (24.0, 12.0));
     }
 
     #[tokio::test]

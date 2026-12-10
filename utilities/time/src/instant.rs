@@ -1,3 +1,6 @@
+// `sys::Instant` is `std::time::Instant` on native targets, so this file is the sanctioned place the banned name appears.
+#![allow(clippy::disallowed_types, clippy::disallowed_methods)]
+
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 use std::time::Duration;
 
