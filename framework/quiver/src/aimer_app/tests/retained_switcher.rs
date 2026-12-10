@@ -1,46 +1,32 @@
 use super::*;
 
-use std::cell::UnsafeCell;
 use std::time::Duration;
 
 use aimer_animation::{AnimatedSwitcher, curves};
-use aimer_assets::img_widget::image_widget::RawImageWidget;
-use aimer_assets::{ImageProvider, ImageResult};
 use aimer_cupid::draw_cmd::{DrawCommand as LocalCommand, ImageResource, RenderOp};
-use aimer_style::BoxFit;
-use aimer_widget::LayoutCache;
+use aimer_image::{Image, ImageSource};
 
+/// An image whose pixels are ready the moment it is built.
 #[derive(Clone, Debug)]
-struct ReadyImage(Arc<ImageResource>);
+struct ReadyImage {
+    source: ImageSource,
+    texture_id: u32,
+}
 
-impl ImageProvider for ReadyImage {
-    fn get_image(&self, _ctx: &BuildContext) -> ImageResult {
-        ImageResult::Success(self.0.texture_id())
-    }
-
-    fn retained_image_resource(&self, _ctx: &BuildContext) -> Option<Arc<ImageResource>> {
-        Some(self.0.clone())
+impl ReadyImage {
+    /// A `width` x `height` image of one `shade`.
+    fn new(width: u32, height: u32, shade: u8) -> Self {
+        let pixels: Arc<[u8]> = Arc::from([shade, 0, 0, 255].repeat((width * height) as usize));
+        Self {
+            texture_id: ImageResource::texture_id_for(&pixels, width, height),
+            source: ImageSource::rgba(width, height, pixels).unwrap(),
+        }
     }
 }
 
 impl Widget for ReadyImage {
-    fn to_element(self, _ctx: &BuildContext) -> AnyElement {
-        RawImageWidget {
-            source: self,
-            size: Size::new(Dimension::Auto, Dimension::Auto),
-            cache: LayoutCache::new(),
-            fit: BoxFit::None,
-            keep_aspect_ratio: true,
-            original_size: Cell::new(None),
-            loading_element: None,
-            error_element: None,
-            cached_id: UnsafeCell::new(None),
-            cached_texture_epoch: Cell::new(0),
-            paint_changed: Cell::new(false),
-            scale: 1.0,
-            animation: Default::default(),
-        }
-        .boxed()
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        Image::new().source(self.source).to_element(ctx)
     }
 }
 
@@ -196,25 +182,14 @@ fn returning_to_a_ready_image_starts_the_crossfade_without_a_flash_or_resize() {
     let _serial = VIRTUALIZED_RENDER_TEST_LOCK
         .lock()
         .unwrap_or_else(|p| p.into_inner());
-    let ready = |id, width, height| {
-        ReadyImage(Arc::new(
-            ImageResource::rgba8_with_intrinsic_size(
-                id,
-                1,
-                1,
-                1,
-                width,
-                height,
-                Arc::from([255_u8; 4]),
-            )
-            .unwrap(),
-        ))
-    };
+    let images = [ReadyImage::new(400, 200, 255), ReadyImage::new(100, 200, 128)];
+    let ids = [images[0].texture_id, images[1].texture_id];
+    assert_ne!(ids[0], ids[1]);
     let updater = Rc::new(Cell::new(None));
     let mut app = AimerApp::start_headless_with(
         ImagePage {
             updater: updater.clone(),
-            images: [ready(1001, 400, 200), ready(1002, 100, 200)],
+            images,
         },
         HeadlessOptions {
             size: PhysicalSize::new(320, 240),
@@ -225,7 +200,7 @@ fn returning_to_a_ready_image_starts_the_crossfade_without_a_flash_or_resize() {
     let updater = updater.get().unwrap();
     let initial = presented_images(app.app.render_tree());
     assert_eq!(initial.len(), 1);
-    assert_eq!(initial[0].0, 1001);
+    assert_eq!(initial[0].0, ids[0]);
     assert_eq!(initial[0].1, 1.0);
 
     for selected in [1, 0, 1, 0] {
@@ -241,17 +216,17 @@ fn returning_to_a_ready_image_starts_the_crossfade_without_a_flash_or_resize() {
                 2,
                 "both ready images must be present on frame {frame}"
             );
-            assert_eq!(images[0].0, 1001 + (1 - selected) as u32);
+            assert_eq!(images[0].0, ids[1 - selected]);
             assert!(
                 images[0].1 > 0.999,
                 "outgoing image must start visible: {images:?}"
             );
-            assert_eq!(images[1].0, 1001 + selected as u32);
+            assert_eq!(images[1].0, ids[selected]);
             assert!(
                 images[1].1 < 0.001,
                 "incoming image must start transparent: {images:?}"
             );
-            let wide = images.iter().find(|image| image.0 == 1001).unwrap();
+            let wide = images.iter().find(|image| image.0 == ids[0]).unwrap();
             assert_eq!(
                 wide.2, initial[0].2,
                 "returning to a ready image must preserve its geometry"
@@ -267,7 +242,7 @@ fn returning_to_a_ready_image_starts_the_crossfade_without_a_flash_or_resize() {
             1,
             "a completed transition must remove its outgoing image"
         );
-        assert_eq!(images[0].0, 1001 + selected as u32);
+        assert_eq!(images[0].0, ids[selected]);
         assert_eq!(images[0].1, 1.0);
     }
 }
@@ -277,18 +252,16 @@ fn a_ready_image_added_during_draw_starts_transparent_in_the_same_frame() {
     let _serial = VIRTUALIZED_RENDER_TEST_LOCK
         .lock()
         .unwrap_or_else(|p| p.into_inner());
-    let ready = |id| {
-        ReadyImage(Arc::new(
-            ImageResource::rgba8(id, 1, 1, 1, Arc::from([255_u8; 4])).unwrap(),
-        ))
-    };
+    let ready_images = [ReadyImage::new(1, 1, 255), ReadyImage::new(1, 1, 64)];
+    let ids = [ready_images[0].texture_id, ready_images[1].texture_id];
+    assert_ne!(ids[0], ids[1]);
     let updater = Rc::new(Cell::new(None));
     let selected = Rc::new(Cell::new(None));
     let mut app = AimerApp::start_headless_with(
         SwitchDuringDraw {
             updater: updater.clone(),
             selected: selected.clone(),
-            images: [ready(2001), ready(2002)],
+            images: ready_images,
         },
         HeadlessOptions {
             size: PhysicalSize::new(320, 240),
@@ -307,12 +280,12 @@ fn a_ready_image_added_during_draw_starts_transparent_in_the_same_frame() {
             2,
             "the same frame must resolve both ready images: {images:?}"
         );
-        assert_eq!(images[0].0, 2001 + (1 - index) as u32);
+        assert_eq!(images[0].0, ids[1 - index]);
         assert!(
             images[0].1 > 0.999,
             "the outgoing image starts visible: {images:?}"
         );
-        assert_eq!(images[1].0, 2001 + index as u32);
+        assert_eq!(images[1].0, ids[index]);
         assert!(
             images[1].1 < 0.001,
             "the incoming image must not flash at full opacity: {images:?}"
@@ -322,4 +295,165 @@ fn a_ready_image_added_during_draw_starts_transparent_in_the_same_frame() {
         app.render_frame();
         assert_eq!(presented_images(app.app.render_tree()).len(), 1);
     }
+}
+
+/// A 2x2 opaque red PNG: decoding it takes a trip through the image cache's
+/// background loader, unlike pixels handed over in memory.
+pub(super) const RED_PNG: [u8; 74] = [
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x08, 0x06, 0x00, 0x00, 0x00, 0x72, 0xb6, 0x0d,
+    0x24, 0x00, 0x00, 0x00, 0x11, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0,
+    0x1f, 0x84, 0x19, 0x60, 0x0c, 0x00, 0x47, 0xca, 0x07, 0xf9, 0x67, 0x59, 0x6e, 0xb7, 0x00, 0x00,
+    0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+/// An image whose builder shows a placeholder while it loads and cross-fades
+/// to the picture, the way an app gives its images a skeleton. The fade lasts
+/// a day, so a frame taken after the load sees its very start.
+fn fading_image(bytes: Arc<[u8]>) -> Image<ImageSource> {
+    Image::memory(bytes)
+        .width(40.0)
+        .height(40.0)
+        .builder(|state| {
+            let (key, shown) = match state.phase() {
+                aimer_image::ImagePhase::Ready => ("ready", Widget::boxed(state.image())),
+                aimer_image::ImagePhase::Loading | aimer_image::ImagePhase::Failed => (
+                    "skeleton",
+                    aimer_container::Container::new()
+                        .color(aimer_widget::base::Colors::Gray.into())
+                        .child(aimer_container::ZeroSizedBox)
+                        .boxed(),
+                ),
+            };
+            AnimatedSwitcher::new(Duration::from_secs(86_400), curves::LINEAR, shown)
+                .child_key(key)
+        })
+}
+
+/// [`fading_image`] in a 40-pixel box.
+fn skeleton_then_fade(bytes: Arc<[u8]>) -> impl Widget {
+    aimer_container::Container::new()
+        .width(40.0)
+        .height(40.0)
+        .child(fading_image(bytes))
+}
+
+fn headless(widget: impl Widget + 'static) -> HeadlessAimerApp<impl Widget + 'static> {
+    AimerApp::start_headless_with(
+        widget,
+        HeadlessOptions {
+            size: PhysicalSize::new(320, 240),
+            scale_factor: 1.0,
+        },
+    )
+}
+
+/// Renders frames until the picture is presented or a generous limit passes.
+fn render_until_presented(app: &mut HeadlessAimerApp<impl Widget + 'static>) -> Vec<(u32, f32, Rect)> {
+    for _ in 0..2_000 {
+        app.render_frame();
+        let images = presented_images(app.app.render_tree());
+        if !images.is_empty() {
+            return images;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    Vec::new()
+}
+
+#[test]
+fn a_loading_image_builder_crossfades_from_its_skeleton_to_the_picture() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let mut app = headless(skeleton_then_fade(Arc::from(RED_PNG)));
+    app.render_frame();
+    assert!(
+        presented_images(app.app.render_tree()).is_empty(),
+        "nothing is decoded on the first frame, so only the skeleton shows"
+    );
+
+    let images = render_until_presented(&mut app);
+    assert_eq!(images.len(), 1, "the picture arrives: {images:?}");
+    assert!(
+        images[0].1 < 0.001,
+        "the picture fades in from transparent rather than popping in: {images:?}"
+    );
+    for _ in 0..3 {
+        app.render_frame();
+        let images = presented_images(app.app.render_tree());
+        assert_eq!(images.len(), 1, "one picture, placed once: {images:?}");
+        assert!(images[0].1 < 0.001, "still at the start of the fade: {images:?}");
+    }
+}
+
+#[test]
+fn a_cached_image_builder_shows_the_picture_at_once_without_a_fade() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    // Pixels in memory are told apart by their allocation: both apps share it.
+    let bytes: Arc<[u8]> = Arc::from(RED_PNG);
+    let mut first = headless(skeleton_then_fade(bytes.clone()));
+    assert_eq!(render_until_presented(&mut first).len(), 1);
+    drop(first);
+
+    let mut again = headless(skeleton_then_fade(bytes));
+    again.render_frame();
+    let images = presented_images(again.app.render_tree());
+    assert_eq!(images.len(), 1, "the cached picture shows on the first frame");
+    assert_eq!(images[0].1, 1.0, "a cached picture is not faded in: {images:?}");
+}
+
+/// The clip corner radii of every image drawn, in render order.
+fn image_clip_radii(tree: &aimer_cupid::draw_cmd::RenderTree) -> Vec<[f32; 4]> {
+    let mut radii = Vec::new();
+    for operation in tree.render_order(&[Rect::new(0.0, 0.0, 320.0, 240.0)]) {
+        if let RenderOp::Draw(item) = operation
+            && item
+                .snapshot()
+                .commands
+                .iter()
+                .any(|command| matches!(command, LocalCommand::DrawImageWithResource { .. }))
+        {
+            radii.push(item.clip_radius);
+        }
+    }
+    radii
+}
+
+/// An app's round avatar: a container with a circular border radius around an
+/// image whose builder fades it in. The picture sits several elements below
+/// the container — the image's own box and the cross-fade — and must still be
+/// clipped to the circle, both mid-fade and once settled.
+#[test]
+fn a_round_container_clips_a_built_image_to_its_circle() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let round = |bytes: Arc<[u8]>| {
+        aimer_container::Container::new()
+            .width(40.0)
+            .height(40.0)
+            .box_decoration(aimer_style::BoxDecoration::new().border_radius(20.0))
+            .child(fading_image(bytes))
+    };
+    let bytes: Arc<[u8]> = Arc::from(RED_PNG);
+
+    let mut loading = headless(round(bytes.clone()));
+    assert_eq!(render_until_presented(&mut loading).len(), 1);
+    assert_eq!(
+        image_clip_radii(loading.app.render_tree()),
+        [[20.0; 4]],
+        "the fading picture is clipped to the circle"
+    );
+    drop(loading);
+
+    let mut cached = headless(round(bytes));
+    cached.render_frame();
+    assert_eq!(
+        image_clip_radii(cached.app.render_tree()),
+        [[20.0; 4]],
+        "a picture shown at once is clipped to the circle"
+    );
 }

@@ -43,3 +43,24 @@ pub fn notify_live_children_changed() {
     LIVE_CHILDREN_GENERATION.fetch_add(1, Ordering::Release);
     notify_retained_render_structure_changed();
 }
+
+/// Notifies the tree that the element being updated changed which children it
+/// exposes, while it stays where it is.
+///
+/// Like [`notify_live_children_changed`], but scoped to that element: the
+/// render tree re-synchronizes its subtree alone instead of collecting the
+/// whole window, and the next frame may revisit it alone. Call it from the
+/// element's own `update` or `sync_paint_state`. Outside an element's walk it
+/// falls back to [`notify_live_children_changed`].
+#[doc(hidden)]
+pub fn notify_children_changed_in_place(ctx: &crate::components::context::BuildContext) {
+    let Some(element) = super::draw_invalidation_owner() else {
+        notify_live_children_changed();
+        return;
+    };
+    LIVE_CHILDREN_GENERATION.fetch_add(1, Ordering::Release);
+    super::notify_subtree_changed_in_place(element);
+    // The change is logged as a replaced subtree, which the next frame revisits
+    // alone only if it knows the context to revisit it with.
+    super::remember_rebuild_context(element, ctx);
+}

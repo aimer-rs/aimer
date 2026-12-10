@@ -1,11 +1,11 @@
-use crate::base::BuildContext;
 use crate::AnyElement;
+use crate::base::BuildContext;
 use aimer_rubick::{Rubick, UiAllocator};
 use std::ops::Deref;
 
 pub mod child_builder;
-pub mod retain;
 mod recovery;
+pub mod retain;
 pub(crate) use aimer_element::state_slots;
 pub mod stateful;
 pub mod stateless;
@@ -84,7 +84,7 @@ pub trait Widget {
     /// directly in the returned owner. Other values use one heap allocation.
     /// Despite the historical method name, allocation is therefore not
     /// guaranteed. Moving an inline owner also moves this widget.
-    /// 
+    ///
     /// Using [`Widget::notype`] instead because this is not meaningful
     fn boxed(self) -> AnyWidget
     where
@@ -93,6 +93,13 @@ pub trait Widget {
         AnyWidget::new(self)
     }
 
+    /// A shorthand of [`Option::<W>::None.notype()`]
+    fn absent() -> AnyWidget
+    where
+        Self: Sized + 'static,
+    {
+        Option::<AnyWidget>::None.notype()
+    }
 
     /// Erases this widget into an inline-or-heap [`AnyWidget`].
     ///
@@ -100,8 +107,19 @@ pub trait Widget {
     /// directly in the returned owner. Other values use one heap allocation.
     /// Despite the historical method name, allocation is therefore not
     /// guaranteed. Moving an inline owner also moves this widget.
-    fn notype(self) -> AnyWidget where Self: Sized + 'static {
+    fn notype(self) -> AnyWidget
+    where
+        Self: Sized + 'static,
+    {
         AnyWidget::new(self)
+    }
+
+    /// Wrap the Widget inside the Option<W>
+    fn some(self) -> Option<Self>
+    where
+        Self: Sized + 'static,
+    {
+        Some(self)
     }
 
     /// Erases this widget using the supplied application UI allocator.
@@ -162,7 +180,7 @@ pub trait Widget {
 impl<T: Widget + 'static> Widget for fn() -> T {
     fn to_element(self, ctx: &BuildContext) -> AnyElement
     where
-        Self: Sized
+        Self: Sized,
     {
         (self)().to_element(ctx)
     }
@@ -203,12 +221,11 @@ impl<T: Widget + 'static> Widget for fn() -> T {
 impl<T: Widget + 'static> Widget for fn(&BuildContext) -> T {
     fn to_element(self, ctx: &BuildContext) -> AnyElement
     where
-        Self: Sized
+        Self: Sized,
     {
         (self)(ctx).to_element(ctx)
     }
 }
-
 
 /// The object-safe half of [`Widget`].
 ///
@@ -378,7 +395,6 @@ impl AnyWidget {
         // never drops it in place, which is the contract `take` requires.
         return unsafe { self.0.take(|widget| (*widget).to_element_in_place(ctx)) };
     }
-
 }
 
 impl Deref for AnyWidget {
@@ -511,7 +527,11 @@ mod tests {
 
     #[allow(dead_code)]
     fn stub_that_diverges_in_one_branch(ready: bool) -> impl Widget {
-        if ready { crate::ErrorWidget::new("ready") } else { todo!() }
+        if ready {
+            crate::ErrorWidget::new("ready")
+        } else {
+            todo!()
+        }
     }
 
     /// A stubbed widget keeps working as a child, wherever a `Widget` is taken.
@@ -626,10 +646,7 @@ mod tests {
             container.is_inline(),
             "a container sized widget must fit the erased owner"
         );
-        assert!(
-            container.0.is_direct(),
-            "erasing must not store projection adapters"
-        );
+        assert!(container.0.is_direct(), "erasing must not store projection adapters");
     }
 
     #[test]

@@ -19,8 +19,14 @@ use crate::control::controller::AnimationController;
 use crate::primitives::curve::{AnyCurve, Curve};
 use crate::primitives::time::AnimInstant;
 
+/// Asks for the frame that starts a transition.
+///
+/// The transition starts during the rebuild that changed the child, and the
+/// same frame walks the rebuilt subtree, where the switcher asks for each next
+/// frame of the fade as one that may revisit it alone. Nothing outside the
+/// subtree needs this frame either, so it may be scoped.
 fn request_next_frame() {
-    aimer_events::window::request_animation_frame();
+    aimer_events::window::request_scoped_frame();
 }
 
 /// A widget that cross-fades between its old and new child when the child
@@ -302,6 +308,15 @@ impl Drawable for AnimatedSwitcherElement {
         }
 
         let has_old_child = unsafe { (&*self.old_child.get()).is_some() };
+        // An animation-only revisit of this element alone calls this and not
+        // `update`, so the next frame is asked for here. Once the fade is over,
+        // the outgoing child is dropped by `update_retained`, which only a walk
+        // of the subtree reaches.
+        if self.in_controller.is_animating() || self.out_controller.is_animating() {
+            aimer_widget::request_isolated_animation_frame(ctx);
+        } else if has_old_child && self.out_controller.value() >= 1.0 {
+            aimer_widget::request_isolated_subtree_animation_frame(ctx);
+        }
         if has_old_child
             && !ctx.set_local_v2_child_presentation_at(
                 0,
@@ -324,18 +339,23 @@ impl Drawable for AnimatedSwitcherElement {
         }
         self.current_child.update(ctx);
 
+        // A fade frame changes only the controllers and the children's
+        // presentation opacity, both set on this element, so it revisits the
+        // switcher alone, as `AnimatedPaint` does: the faded children are
+        // retained and neither walked nor re-synchronized. Only the frame that
+        // drops the outgoing child changes the subtree.
         let active = self.in_controller.is_animating() || self.out_controller.is_animating();
         if active {
-            request_next_frame();
+            aimer_widget::request_isolated_animation_frame(ctx);
         } else if self.out_controller.value() >= 1.0
             && unsafe { (&*self.old_child.get()).is_some() }
         {
             unsafe { *self.old_child.get() = None };
             // The render tree still holds the outgoing child's nodes: tell it
-            // the structure changed and give it a frame to resync, or the old
+            // this subtree changed and give it a frame to resync, or the old
             // picture stays painted behind the new one.
-            aimer_widget::notify_hosted_element_tree_changed();
-            request_next_frame();
+            aimer_widget::notify_children_changed_in_place(ctx);
+            aimer_widget::request_isolated_subtree_animation_frame(ctx);
         }
     }
 }

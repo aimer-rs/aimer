@@ -29,6 +29,7 @@ pub mod rebuild_stats;
 pub mod reconciliation_plan;
 pub mod relative_units;
 pub mod safe_area;
+pub mod scroll_anchor;
 pub mod semantics;
 // #[doc(hidden)]
 pub mod state_slots;
@@ -80,7 +81,8 @@ pub use crate::components::element::{
     has_active_v2_render_tree, keep_ticking_elements_reachable, layout_invalidation_generation,
     live_children_generation, mark_paint_damage, mark_paint_damage_full,
     notify_element_tree_changed, notify_extent_changed, notify_hosted_element_tree_changed,
-    notify_layout_changed, notify_live_children_changed, notify_retained_render_structure_changed,
+    notify_children_changed_in_place, notify_layout_changed, notify_live_children_changed,
+    notify_retained_render_structure_changed,
     notify_subtree_changed_in_place,
     rebuild_invalidation_generation, retained_render_structure_generation, set_rebuild_source_path,
     take_declined_paint_elements, take_paint_frame_damage, take_unmapped_draws, text_layout_epoch,
@@ -88,7 +90,8 @@ pub use crate::components::element::{
 };
 // #[doc(hidden)]
 pub use crate::components::element::{
-    KeepReachable, ScopedCursor, VisibleWindow, animation_only_targets, has_scoped_rebuilds_since,
+    KeepReachable, ScopedCursor, VisibleWindow, animation_only_targets, await_wake, remember_rebuild_context, wake,
+    has_scoped_rebuilds_since,
     is_animation_only_frame, keep_element_reachable, may_escape_ancestor_clips,
     may_skip_settled_offscreen, note_state_update_marked, preserving_dirty_paths,
     rebuild_descent_count, rebuild_dirty_children, rebuild_keepalive_count,
@@ -146,6 +149,11 @@ pub use crate::hover_reconciliation::{
 };
 // #[doc(hidden)]
 pub use crate::paint_damage::PaintDamageTracker;
+#[doc(hidden)]
+pub use crate::scroll_anchor::{
+    AnchorAxis, AnchorItem, AnchorReport, report_scroll_anchor_item, scroll_anchor_frame, scroll_anchor_line,
+    shift_scroll_anchor, take_scroll_anchor_restore, with_scroll_anchor,
+};
 pub use crate::rebuild_stats::RebuildStats;
 #[cfg(feature = "frame-stats")]
 pub use crate::rebuild_stats::{reset as reset_rebuild_stats, take as take_rebuild_stats};

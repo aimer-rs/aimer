@@ -70,10 +70,11 @@ mod window_paint_state_tests;
 #[cfg(test)]
 pub(crate) use animation_only::begin_full_traversal as begin_traversal_for_tests;
 pub use animation_only::{
-    animation_only_targets, is_animation_only_frame, release_window_contexts,
+    animation_only_targets, await_wake, is_animation_only_frame, release_window_contexts,
+    remember_rebuild_context,
     request_isolated_animation_frame, request_isolated_subtree_animation_frame,
     run_animation_only_pass, set_animation_only_frame, set_frame_rebuilt_roots, traversal_counts,
-    with_v2_animation_only_context,
+    wake, with_v2_animation_only_context,
 };
 use animation_only::{
     begin_full_traversal, capture_rebuilt_root, enter_subtree_walk, finish_full_traversal,
@@ -83,7 +84,9 @@ use compositor_applied::{
     compositor_animation_may_be_applied, forget_unmapped_compositor_animations,
     note_compositor_animation_applied, note_compositor_animation_cleared,
 };
-pub use live_children::{live_children_generation, notify_live_children_changed};
+pub use live_children::{
+    live_children_generation, notify_children_changed_in_place, notify_live_children_changed,
+};
 use node::ElementNode;
 pub(crate) use scoped_rebuild::rename_scoped_rebuilds_since;
 pub use scoped_rebuild::{
@@ -1305,6 +1308,9 @@ pub struct DirtySource {
     /// it again on every untracked read. A source that never saw a tracked
     /// build therefore stays conservative.
     reads_context: Cell<bool>,
+    /// Whether the element expects a finished task to rebuild it, and keeps the
+    /// context a scoped frame revisits it with ready for that.
+    expects_task_rebuild: Cell<bool>,
 }
 
 impl DirtySource {
@@ -1314,7 +1320,21 @@ impl DirtySource {
             path: RefCell::new(None),
             indexed: Cell::new(false),
             reads_context: Cell::new(true),
+            expects_task_rebuild: Cell::new(false),
         })
+    }
+
+    /// Sets whether the element expects a finished task to rebuild it. See
+    /// `StateUpdater::expect_task_rebuild`.
+    #[inline]
+    pub fn expect_task_rebuild(&self, expect: bool) {
+        self.expects_task_rebuild.set(expect);
+    }
+
+    /// Whether the element expects a finished task to rebuild it.
+    #[inline]
+    pub fn expects_task_rebuild(&self) -> bool {
+        self.expects_task_rebuild.get()
     }
 
     /// Starts a build that records whether it reads inherited context.

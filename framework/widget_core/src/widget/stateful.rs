@@ -540,6 +540,24 @@ impl<S: 'static> StateUpdater<S> {
         }
     }
 
+    /// Says whether a finished task is expected to rebuild this state.
+    ///
+    /// A `set_state` made by a task asks for a scoped frame, which rebuilds
+    /// the state's subtree and revisits it alone, but only once the element's
+    /// context is known: the first rebuild of a state otherwise walks the whole
+    /// tree to find it. While this is set, every walk keeps that context ready,
+    /// so even the first rebuild is scoped. It costs a context copy the first
+    /// time and a lookup on each walk, so set it while the rebuild is pending
+    /// (an image loading, a request in flight) and clear it once it arrived.
+    ///
+    /// Does nothing on an empty updater or one whose element is gone.
+    #[inline]
+    pub fn expect_task_rebuild(&self, expect: bool) {
+        if let Some(slot) = self.slot {
+            let _ = slot.try_resolve(|inner| inner.dirty_source.expect_task_rebuild(expect));
+        }
+    }
+
     /// Attempts to queue a state mutation without panicking when this updater
     /// is empty or no longer resolves to a live slot.
     ///
@@ -2177,6 +2195,12 @@ impl Drawable for StatefulElement {
         self.rebuild_if_dirty(ctx);
         // Safety: single-threaded rendering pipeline
         let child = unsafe { &*self.child.0.get() };
+        // A rebuild replaces the child, which is given this same context.
+        if self.dirty_source.borrow().expects_task_rebuild()
+            && let Some(child_id) = child.element_id()
+        {
+            aimer_element::remember_rebuild_context(child_id, ctx);
+        }
 
         // The retained tree draws the generated child through its own render
         // nodes; this element only keeps the state owner's subtree current.
