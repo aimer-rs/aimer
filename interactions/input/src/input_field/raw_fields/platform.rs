@@ -388,6 +388,37 @@ pub(super) fn wasm_place_ime_input(caret: ImeCaretArea) {
         .ok();
 }
 
+/// The init dictionary of a copy of `evt`, which the forwarders dispatch on the canvas.
+///
+/// The fields are set one by one: `web-sys` deprecated the chained builder methods in favour of
+/// these setters.
+#[cfg(target_arch = "wasm32")]
+fn copy_keyboard_init(evt: &web_sys::KeyboardEvent) -> web_sys::KeyboardEventInit {
+    let init = web_sys::KeyboardEventInit::new();
+    init.set_key(&evt.key());
+    init.set_code(&evt.code());
+    init.set_location(evt.location());
+    init.set_repeat(evt.repeat());
+    init.set_is_composing(evt.is_composing());
+    init.set_bubbles(true);
+    init.set_cancelable(true);
+    init.set_ctrl_key(evt.ctrl_key());
+    init.set_shift_key(evt.shift_key());
+    init.set_alt_key(evt.alt_key());
+    init.set_meta_key(evt.meta_key());
+    init
+}
+
+/// The init dictionary of the key event that stands in for one typed character.
+#[cfg(target_arch = "wasm32")]
+fn synthetic_keyboard_init(key: &str) -> web_sys::KeyboardEventInit {
+    let init = web_sys::KeyboardEventInit::new();
+    init.set_key(key);
+    init.set_bubbles(true);
+    init.set_cancelable(true);
+    init
+}
+
 /// On wasm32 / mobile browsers, focusing a hidden `<input>` element inside a
 /// user-gesture handler is the only reliable way to raise the virtual keyboard.
 ///
@@ -452,18 +483,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
                         };
                         let new_evt = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
                             evt.type_().as_str(),
-                            web_sys::KeyboardEventInit::new()
-                                .key(&evt.key())
-                                .code(&evt.code())
-                                .location(evt.location())
-                                .repeat(evt.repeat())
-                                .is_composing(evt.is_composing())
-                                .bubbles(true)
-                                .cancelable(true)
-                                .ctrl_key(evt.ctrl_key())
-                                .shift_key(evt.shift_key())
-                                .alt_key(evt.alt_key())
-                                .meta_key(evt.meta_key()),
+                            &copy_keyboard_init(&evt),
                         )
                         .unwrap();
                         canvas.dispatch_event(&new_evt).ok();
@@ -487,18 +507,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
                         };
                         let new_evt = web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
                             evt.type_().as_str(),
-                            web_sys::KeyboardEventInit::new()
-                                .key(&evt.key())
-                                .code(&evt.code())
-                                .location(evt.location())
-                                .repeat(evt.repeat())
-                                .is_composing(evt.is_composing())
-                                .bubbles(true)
-                                .cancelable(true)
-                                .ctrl_key(evt.ctrl_key())
-                                .shift_key(evt.shift_key())
-                                .alt_key(evt.alt_key())
-                                .meta_key(evt.meta_key()),
+                            &copy_keyboard_init(&evt),
                         )
                         .unwrap();
                         canvas.dispatch_event(&new_evt).ok();
@@ -536,10 +545,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
                                 let synth =
                                     web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
                                         event_type,
-                                        web_sys::KeyboardEventInit::new()
-                                            .key(&key)
-                                            .bubbles(true)
-                                            .cancelable(true),
+                                        &synthetic_keyboard_init(&key),
                                     )
                                     .unwrap();
                                 canvas.dispatch_event(&synth).ok();
@@ -580,10 +586,7 @@ pub(super) fn wasm_request_keyboard(show: bool, input_type: InputType) {
                                 let synth =
                                     web_sys::KeyboardEvent::new_with_keyboard_event_init_dict(
                                         event_type,
-                                        web_sys::KeyboardEventInit::new()
-                                            .key(&key)
-                                            .bubbles(true)
-                                            .cancelable(true),
+                                        &synthetic_keyboard_init(&key),
                                     )
                                     .unwrap();
                                 canvas.dispatch_event(&synth).ok();

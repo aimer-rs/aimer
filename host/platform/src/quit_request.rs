@@ -124,6 +124,7 @@ pub fn install() {
     // message — object, selector, object, returning `NSUInteger` — and a
     // NUL-terminated type encoding. Adding to a class that already answers the
     // selector fails and changes nothing.
+    #[allow(unexpected_cfgs)]
     unsafe {
         let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
         let delegate: *mut Object = msg_send![app, delegate];

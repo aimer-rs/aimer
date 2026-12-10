@@ -88,6 +88,17 @@ fn backing_rects<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<Rect> {
                     let (left, top) = item.transform.transform_point(item.origin.0 + rect.x, item.origin.1 + rect.y);
                     let (right, bottom) = item.transform.transform_point(
                         item.origin.0 + rect.x + rect.width, item.origin.1 + rect.y + rect.height);
+                    // The window is the part of the host the renderer lets through: a backing with
+                    // rounded corners is clipped to the window, so what is shown is the clip's overlap.
+                    let (left, top, right, bottom) = match item.clip {
+                        Some(clip) => (
+                            left.max(clip.x),
+                            top.max(clip.y),
+                            right.min(clip.x + clip.width),
+                            bottom.min(clip.y + clip.height),
+                        ),
+                        None => (left, top, right, bottom),
+                    };
                     Some(Rect::new(left, top, right - left, bottom - top))
                 }
                 _ => None,
