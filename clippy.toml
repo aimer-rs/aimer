@@ -3,3 +3,11 @@ avoid-breaking-exported-api = false
 disallowed-macros = [
     { path = "std::thread_local", reason = "use aimer_tls::thread_local!, which shares one OS TLS key (std aborts on Android once keys run out)" },
 ]
+
+disallowed-types = [
+    { path = "std::time::Instant", reason = "use aimer_time::Instant (or aimer_utils::AnimInstant), which reads performance.now() in the browser; std::time::Instant panics on wasm32-unknown-unknown" },
+]
+
+disallowed-methods = [
+    { path = "std::time::Instant::now", reason = "use aimer_time::Instant::now (or aimer_utils::AnimInstant::now), which reads performance.now() in the browser; std::time::Instant::now panics on wasm32-unknown-unknown" },
+]

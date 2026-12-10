@@ -179,6 +179,11 @@ impl EventElement for RawTextField {
                     let is_inside = self.cached_bounds.is_inside(pos.x, pos.y);
 
                     if is_inside {
+                        #[cfg(target_arch = "wasm32")]
+                        if self.is_focused() {
+                            wasm_refocus_text_input();
+                        }
+
                         // A secondary click asks for the desktop menu, not a
                         // caret: it neither moves the selection it is about to
                         // act on nor starts a drag.

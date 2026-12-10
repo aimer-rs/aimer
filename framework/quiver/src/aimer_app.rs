@@ -885,6 +885,8 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
                 held_scoped_request: None,
                 #[cfg(target_arch = "wasm32")]
                 web_scroll_phase: crate::handler::web_scroll_phase::WebScrollPhase::new(),
+                #[cfg(target_arch = "wasm32")]
+                web_focus: Default::default(),
                 pending_widget: Some(widget),
                 cursor_pos: crate::handler::event_handler::CURSOR_OUTSIDE_POSITION,
                 touch_pointer: false,
@@ -1714,6 +1716,8 @@ fn start_event_loop(
                 held_scoped_request: None,
                 #[cfg(target_arch = "wasm32")]
                 web_scroll_phase: crate::handler::web_scroll_phase::WebScrollPhase::new(),
+                #[cfg(target_arch = "wasm32")]
+                web_focus: Default::default(),
                 pending_widget: Some(widget),
                 cursor_pos: crate::handler::event_handler::CURSOR_OUTSIDE_POSITION,
                 touch_pointer: false,

@@ -1,7 +1,7 @@
 [package]
 name = "aimer_shortcut"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 
 [lints]
 workspace = true
@@ -11,6 +11,7 @@ path = "src/lib.rs"
 
 [dependencies]
 aimer_events.workspace = true
+aimer_time.workspace = true
 aimer_tls.workspace = true
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]

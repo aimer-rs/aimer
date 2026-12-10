@@ -1,4 +1,5 @@
 use std::ops::Range;
+use crate::flex::slot::SlotMemo;
 use std::rc::Rc;
 
 use crate::flex::children_source::{ChildrenSource, EagerChildren};
@@ -246,6 +247,7 @@ impl<W: Widget + 'static> Widget for Flex<W> {
             layout: FlexLayoutCache::new(),
             item_extent: None,
             overflow_behavior: self.overflow,
+            slots: Default::default(),
             debug_name: "Flex",
         }
         .boxed()
@@ -282,6 +284,7 @@ pub struct RawFlex {
     /// with arithmetic.
     pub(crate) item_extent: Option<Dimension>,
     pub(crate) overflow_behavior: OverflowBehavior,
+    pub(crate) slots: SlotMemo,
     pub(crate) debug_name: &'static str,
 }
 
@@ -306,6 +309,7 @@ impl RawFlex {
             layout: Default::default(),
             item_extent: None,
             overflow_behavior: Default::default(),
+            slots: Default::default(),
             debug_name,
         }
     }
@@ -1105,14 +1109,7 @@ impl RawFlex {
             x: (offset_x * scale).round() / scale,
             y: (offset_y * scale).round() / scale,
         };
-        let mut child_ctx = ctx.clone();
-        child_ctx.parent_size = child_size;
-        child_ctx.box_constraint = BoxConstraint {
-            min_width: 0.0,
-            min_height: 0.0,
-            max_width: child_size.width,
-            max_height: child_size.height,
-        };
+        let mut child_ctx = self.slots.context(ctx, child, child_size, self.is_row());
         child_ctx.set_visible_rect(
             ctx.visible_rect()
                 .map(|(vx, vy, vw, vh)| (vx - offset.x, vy - offset.y, vw, vh)),
@@ -1385,14 +1382,7 @@ impl Drawable for RawFlex {
                 return;
             }
 
-            let mut draw_ctx = ctx.clone();
-            draw_ctx.parent_size = child_size;
-            draw_ctx.box_constraint = BoxConstraint {
-                min_width: 0.0,
-                min_height: 0.0,
-                max_width: c_w,
-                max_height: c_h,
-            };
+            let mut draw_ctx = self.slots.context(ctx, child, child_size, is_row);
             draw_ctx.set_visible_rect(
                 ctx.visible_rect()
                     .map(|(vx, vy, vw, vh)| (vx - offset_x, vy - offset_y, vw, vh)),

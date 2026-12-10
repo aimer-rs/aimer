@@ -6,4 +6,5 @@ pub mod link;
 pub mod pointer;
 mod soft_keyboard;
 pub mod text_editing;
+pub mod web;
 pub mod window;
