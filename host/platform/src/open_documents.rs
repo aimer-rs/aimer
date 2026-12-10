@@ -23,6 +23,7 @@
 /// yet is told it cannot open the file. Calling it again, or on another platform,
 /// does nothing; a delegate that already answers the message is left alone.
 #[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
 pub fn install() {
     use std::ffi::{CStr, c_char};
     use std::path::PathBuf;

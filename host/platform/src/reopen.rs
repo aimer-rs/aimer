@@ -103,6 +103,7 @@ pub fn dispatch(has_visible_windows: bool) -> bool {
 /// reopen one, so the method is added to it here; a delegate that already has
 /// one is left alone.
 #[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
 pub fn install() {
     use objc::runtime::{BOOL, Object, Sel, YES, class_addMethod};
     use objc::{Encode, class, msg_send, sel, sel_impl};

@@ -9,6 +9,23 @@ license = "MIT OR Apache-2.0"
 readme = "README.md"
 keywords = ["gui", "rust"]
 categories = ["development-tools", "gui"]
+# Repository tooling, CI and the agent skill are not part of the crate. The README's images stay.
+exclude = [
+    ".assets/aimer-app/",
+    ".cargo/",
+    ".config/",
+    ".github/",
+    ".gitattributes",
+    ".gitignore",
+    "AGENTS.md",
+    "DEPENDENCY_POLICY.md",
+    "clippy.toml",
+    "deny.toml",
+    "rust-analyzer.toml",
+    "rustfmt.toml",
+    "scripts/",
+    "tests/",
+]
 
 [lints]
 workspace = true
@@ -384,115 +401,115 @@ members = [
 ]
 
 [workspace.dependencies]
-aimer_cupid = { path = "graphic/cupid", default-features = false, features = [
+aimer_cupid = { path = "graphic/cupid", version = "26.0.0-alpha", default-features = false, features = [
     "apple-core-text",
     "native",
 ] }
-aimer_simd = { path = "cores/simd" }
-aimer_sum_tree = { path = "cores/sum_tree" }
-aimer_text_buffer = { path = "cores/text_buffer" }
-aimer_primitives = { path = "graphic/primitives" }
-aimer_scene = { path = "graphic/scene" }
-aimer_pipeline_core = { path = "graphic/pipelines/core" }
-aimer_rect_pipeline = { path = "graphic/pipelines/rect" }
-aimer_image_pipeline = { path = "graphic/pipelines/image" }
-aimer_svg_pipeline = { path = "graphic/pipelines/svg" }
-aimer_text_pipeline = { path = "graphic/pipelines/text" }
-aimer_material_pipeline = { path = "graphic/pipelines/material" }
-aimer_effect_pipeline = { path = "graphic/pipelines/effect" }
-aimer_cupid_svg = { path = "graphic/vectors/svg" }
-aimer_cupid_font = { path = "graphic/vectors/font" }
-aimer_cupid_gpu = { path = "graphic/cupid_gpu" }
-aimer_wgpu = { path = "graphic/backends/wgpu" }
-aimer_metal = { path = "graphic/backends/metal" }
-aimer_vulkan = { path = "graphic/backends/vulkan" }
-aimer_opengl = { path = "graphic/backends/opengl" }
-aimer_directx = { path = "graphic/backends/directx" }
-aimer_webgl = { path = "graphic/backends/webgl" }
-aimer_webgpu = { path = "graphic/backends/webgpu" }
-aimer_rubick = { path = "cores/rubick" }
-aimer_alloc = { path = "cores/alloc" }
-aimer_venus = { path = "cores/venus" }
-aimer_quiver = { path = "framework/quiver", default-features = false }
-aimer_daemon = { path = "host/daemon" }
-aimer_frame_stats = { path = "host/frame_stats" }
-aimer_platform = { path = "host/platform" }
-aimer_prendre = { path = "host/prendre", default-features = false }
-aimer_profiling = { path = "host/profiling" }
-aimer_render = { path = "graphic/render", default-features = false }
-aimer_canvas = { path = "graphic/canvas" }
-aimer_transpiler = { path = "graphic/transpiler" }
-aimer_animation = { path = "framework/animation" }
-aimer_gesture = { path = "interactions/gesture" }
-aimer_input = { path = "interactions/input" }
-aimer_container = { path = "layout/container" }
-aimer_decoration = { path = "framework/decoration" }
-aimer_flex = { path = "layout/flex" }
-aimer_grid = { path = "layout/grid" }
-aimer_scroll = { path = "layout/scroll" }
-aimer_space = { path = "layout/space" }
-aimer_widget = { path = "framework/widget" }
-aimer_widget_core = { path = "framework/widget_core" }
-aimer_async_builder = { path = "framework/async_builder" }
-aimer_focusable = { path = "framework/focusable" }
-aimer_element = { path = "framework/element" }
-aimer_color = { path = "cores/color" }
-aimer_attribute = { path = "utilities/attribute" }
-aimer_utils = { path = "utilities/utils" }
-aimer_events = { path = "utilities/events" }
-aimer_tls = { path = "utilities/tls" }
-aimer_arrlist = { path = "utilities/arrlist" }
-aimer_time = { path = "utilities/time" }
-aimer_focus = { path = "framework/focus" }
-aimer_text = { path = "content/text" }
-aimer_image = { path = "content/image" }
-aimer_text_selection = { path = "content/text_selection" }
-aimer_router = { path = "routing/router" }
-aimer_assets = { path = "content/assets" }
-aimer_style = { path = "framework/style" }
-aimer_std = { path = "cores/std" }
-aimer_macro = { path = "utilities/macro" }
-aimer_provider = { path = "framework/provider" }
-aimer_svg = { path = "content/svg" }
-aimer_lottie = { path = "content/lottie" }
-aimer_custom_paint = { path = "content/custom_paint" }
-aimer_lucide = { path = "content/lucide" }
-aimer_capture = { path = "content/capture" }
-aimer_markdown = { path = "content/markdown" }
-aimer_modal = { path = "overlay/modal" }
-aimer_dnd = { path = "interactions/dnd" }
-aimer_shortcut = { path = "interactions/shortcut" }
-aimer_accessibility = { path = "contracts/accessibility" }
-aimer_selection = { path = "interactions/selection" }
-aimer_indicator = { path = "interactions/indicator" }
-aimer_range = { path = "interactions/range" }
-aimer_form = { path = "contracts/form" }
-aimer_picker = { path = "interactions/picker" }
-aimer_feedback = { path = "interactions/feedback" }
-aimer_navigation = { path = "routing/navigation" }
-aimer_data_view = { path = "contracts/data_view" }
-aimer_i18n = { path = "contracts/i18n" }
-aimer_media = { path = "contracts/media" }
-aimer_storage = { path = "services/storage" }
-aimer_persist = { path = "framework/persist" }
-aimer_vault = { path = "services/vault" }
-aimer_passkey = { path = "services/passkey" }
-aimer_shape = { path = "cores/shape" }
-aimer_collapsible = { path = "interactions/collapsible" }
-aimer_pan_region = { path = "interactions/pan_region" }
-aimer_clipboard = { path = "native/clipboard" }
-aimer_haptics = { path = "native/haptics" }
-aimer_file_picker = { path = "native/file_picker" }
-aimer_image_picker = { path = "native/image_picker" }
-aimer_audio = { path = "native/audio" }
-aimer_video = { path = "native/video" }
-aimer_device = { path = "native/device" }
-aimer_screen = { path = "native/screen" }
-aimer_window = { path = "native/window" }
-aimer_tray = { path = "native/tray" }
-aimer_notification = { path = "native/notification" }
-aimer_live_activity = { path = "native/live_activity" }
-aimer_ctxmenu = { path = "overlay/ctxmenu" }
+aimer_simd = { path = "cores/simd", version = "26.0.0-alpha" }
+aimer_sum_tree = { path = "cores/sum_tree", version = "26.0.0-alpha" }
+aimer_text_buffer = { path = "cores/text_buffer", version = "26.0.0-alpha" }
+aimer_primitives = { path = "graphic/primitives", version = "26.0.0-alpha" }
+aimer_scene = { path = "graphic/scene", version = "26.0.0-alpha" }
+aimer_pipeline_core = { path = "graphic/pipelines/core", version = "26.0.0-alpha" }
+aimer_rect_pipeline = { path = "graphic/pipelines/rect", version = "26.0.0-alpha" }
+aimer_image_pipeline = { path = "graphic/pipelines/image", version = "26.0.0-alpha" }
+aimer_svg_pipeline = { path = "graphic/pipelines/svg", version = "26.0.0-alpha" }
+aimer_text_pipeline = { path = "graphic/pipelines/text", version = "26.0.0-alpha" }
+aimer_material_pipeline = { path = "graphic/pipelines/material", version = "26.0.0-alpha" }
+aimer_effect_pipeline = { path = "graphic/pipelines/effect", version = "26.0.0-alpha" }
+aimer_cupid_svg = { path = "graphic/vectors/svg", version = "26.0.0-alpha" }
+aimer_cupid_font = { path = "graphic/vectors/font", version = "26.0.0-alpha" }
+aimer_cupid_gpu = { path = "graphic/cupid_gpu", version = "26.0.0-alpha" }
+aimer_wgpu = { path = "graphic/backends/wgpu", version = "26.0.0-alpha" }
+aimer_metal = { path = "graphic/backends/metal", version = "26.0.0-alpha" }
+aimer_vulkan = { path = "graphic/backends/vulkan", version = "26.0.0-alpha" }
+aimer_opengl = { path = "graphic/backends/opengl", version = "26.0.0-alpha" }
+aimer_directx = { path = "graphic/backends/directx", version = "26.0.0-alpha" }
+aimer_webgl = { path = "graphic/backends/webgl", version = "26.0.0-alpha" }
+aimer_webgpu = { path = "graphic/backends/webgpu", version = "26.0.0-alpha" }
+aimer_rubick = { path = "cores/rubick", version = "26.0.0-alpha" }
+aimer_alloc = { path = "cores/alloc", version = "26.0.0-alpha" }
+aimer_venus = { path = "cores/venus", version = "26.0.0-alpha" }
+aimer_quiver = { path = "framework/quiver", version = "26.0.0-alpha", default-features = false }
+aimer_daemon = { path = "host/daemon", version = "26.0.0-alpha" }
+aimer_frame_stats = { path = "host/frame_stats", version = "26.0.0-alpha" }
+aimer_platform = { path = "host/platform", version = "26.0.0-alpha" }
+aimer_prendre = { path = "host/prendre", version = "26.0.0-alpha", default-features = false }
+aimer_profiling = { path = "host/profiling", version = "26.0.0-alpha" }
+aimer_render = { path = "graphic/render", version = "26.0.0-alpha", default-features = false }
+aimer_canvas = { path = "graphic/canvas", version = "26.0.0-alpha" }
+aimer_transpiler = { path = "graphic/transpiler", version = "26.0.0-alpha" }
+aimer_animation = { path = "framework/animation", version = "26.0.0-alpha" }
+aimer_gesture = { path = "interactions/gesture", version = "26.0.0-alpha" }
+aimer_input = { path = "interactions/input", version = "26.0.0-alpha" }
+aimer_container = { path = "layout/container", version = "26.0.0-alpha" }
+aimer_decoration = { path = "framework/decoration", version = "26.0.0-alpha" }
+aimer_flex = { path = "layout/flex", version = "26.0.0-alpha" }
+aimer_grid = { path = "layout/grid", version = "26.0.0-alpha" }
+aimer_scroll = { path = "layout/scroll", version = "26.0.0-alpha" }
+aimer_space = { path = "layout/space", version = "26.0.0-alpha" }
+aimer_widget = { path = "framework/widget", version = "26.0.0-alpha" }
+aimer_widget_core = { path = "framework/widget_core", version = "26.0.0-alpha" }
+aimer_async_builder = { path = "framework/async_builder", version = "26.0.0-alpha" }
+aimer_focusable = { path = "framework/focusable", version = "26.0.0-alpha" }
+aimer_element = { path = "framework/element", version = "26.0.0-alpha" }
+aimer_color = { path = "cores/color", version = "26.0.0-alpha" }
+aimer_attribute = { path = "utilities/attribute", version = "26.0.0-alpha" }
+aimer_utils = { path = "utilities/utils", version = "26.0.0-alpha" }
+aimer_events = { path = "utilities/events", version = "26.0.0-alpha" }
+aimer_tls = { path = "utilities/tls", version = "26.0.0-alpha" }
+aimer_arrlist = { path = "utilities/arrlist", version = "26.0.0-alpha" }
+aimer_time = { path = "utilities/time", version = "26.0.0-alpha" }
+aimer_focus = { path = "framework/focus", version = "26.0.0-alpha" }
+aimer_text = { path = "content/text", version = "26.0.0-alpha" }
+aimer_image = { path = "content/image", version = "26.0.0-alpha" }
+aimer_text_selection = { path = "content/text_selection", version = "26.0.0-alpha" }
+aimer_router = { path = "routing/router", version = "26.0.0-alpha" }
+aimer_assets = { path = "content/assets", version = "26.0.0-alpha" }
+aimer_style = { path = "framework/style", version = "26.0.0-alpha" }
+aimer_std = { path = "cores/std", version = "26.0.0-alpha" }
+aimer_macro = { path = "utilities/macro", version = "26.0.0-alpha" }
+aimer_provider = { path = "framework/provider", version = "26.0.0-alpha" }
+aimer_svg = { path = "content/svg", version = "26.0.0-alpha" }
+aimer_lottie = { path = "content/lottie", version = "26.0.0-alpha" }
+aimer_custom_paint = { path = "content/custom_paint", version = "26.0.0-alpha" }
+aimer_lucide = { path = "content/lucide", version = "26.0.0-alpha" }
+aimer_capture = { path = "content/capture", version = "26.0.0-alpha" }
+aimer_markdown = { path = "content/markdown", version = "26.0.0-alpha" }
+aimer_modal = { path = "overlay/modal", version = "26.0.0-alpha" }
+aimer_dnd = { path = "interactions/dnd", version = "26.0.0-alpha" }
+aimer_shortcut = { path = "interactions/shortcut", version = "26.0.0-alpha" }
+aimer_accessibility = { path = "contracts/accessibility", version = "26.0.0-alpha" }
+aimer_selection = { path = "interactions/selection", version = "26.0.0-alpha" }
+aimer_indicator = { path = "interactions/indicator", version = "26.0.0-alpha" }
+aimer_range = { path = "interactions/range", version = "26.0.0-alpha" }
+aimer_form = { path = "contracts/form", version = "26.0.0-alpha" }
+aimer_picker = { path = "interactions/picker", version = "26.0.0-alpha" }
+aimer_feedback = { path = "interactions/feedback", version = "26.0.0-alpha" }
+aimer_navigation = { path = "routing/navigation", version = "26.0.0-alpha" }
+aimer_data_view = { path = "contracts/data_view", version = "26.0.0-alpha" }
+aimer_i18n = { path = "contracts/i18n", version = "26.0.0-alpha" }
+aimer_media = { path = "contracts/media", version = "26.0.0-alpha" }
+aimer_storage = { path = "services/storage", version = "26.0.0-alpha" }
+aimer_persist = { path = "framework/persist", version = "26.0.0-alpha" }
+aimer_vault = { path = "services/vault", version = "26.0.0-alpha" }
+aimer_passkey = { path = "services/passkey", version = "26.0.0-alpha" }
+aimer_shape = { path = "cores/shape", version = "26.0.0-alpha" }
+aimer_collapsible = { path = "interactions/collapsible", version = "26.0.0-alpha" }
+aimer_pan_region = { path = "interactions/pan_region", version = "26.0.0-alpha" }
+aimer_clipboard = { path = "native/clipboard", version = "26.0.0-alpha" }
+aimer_haptics = { path = "native/haptics", version = "26.0.0-alpha" }
+aimer_file_picker = { path = "native/file_picker", version = "26.0.0-alpha" }
+aimer_image_picker = { path = "native/image_picker", version = "26.0.0-alpha" }
+aimer_audio = { path = "native/audio", version = "26.0.0-alpha" }
+aimer_video = { path = "native/video", version = "26.0.0-alpha" }
+aimer_device = { path = "native/device", version = "26.0.0-alpha" }
+aimer_screen = { path = "native/screen", version = "26.0.0-alpha" }
+aimer_window = { path = "native/window", version = "26.0.0-alpha" }
+aimer_tray = { path = "native/tray", version = "26.0.0-alpha" }
+aimer_notification = { path = "native/notification", version = "26.0.0-alpha" }
+aimer_live_activity = { path = "native/live_activity", version = "26.0.0-alpha" }
+aimer_ctxmenu = { path = "overlay/ctxmenu", version = "26.0.0-alpha" }
 
 # Generic Dependencies
 

@@ -21,14 +21,33 @@ impl Mailbox {
         Self { asked: AtomicU64::new(0), answered: AtomicU64::new(0), answer: Mutex::new(None) }
     }
 
+    /// Makes a request and returns its number. Numbers only grow, so a newer answer serves an older
+    /// request too.
     fn request(&self) -> u64 {
-        0
+        self.asked.fetch_add(1, Ordering::Relaxed) + 1
     }
 
-    fn answer_if_asked(&self, _stats: impl FnOnce() -> RendererMemoryStats) {}
+    /// Gathers the statistics only when a request has no answer yet, and stores them for the requests
+    /// up to the one that was asked.
+    fn answer_if_asked(&self, stats: impl FnOnce() -> RendererMemoryStats) {
+        // Two relaxed loads on a frame that nothing asked of: the common case stops here.
+        let asked = self.asked.load(Ordering::Relaxed);
+        if asked == self.answered.load(Ordering::Relaxed) {
+            return;
+        }
+        let stats = stats();
+        *self.answer.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(stats);
+        // The answer is written before the number that publishes it, so a reader that sees the
+        // number also sees the answer.
+        self.answered.store(asked, Ordering::Release);
+    }
 
-    fn since(&self, _request: u64) -> Option<RendererMemoryStats> {
-        None
+    /// The answer, once it is for `request` or a later one.
+    fn since(&self, request: u64) -> Option<RendererMemoryStats> {
+        if self.answered.load(Ordering::Acquire) < request {
+            return None;
+        }
+        *self.answer.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
