@@ -2,7 +2,6 @@
 name = "aimer_notification"
 version.workspace = true
 edition.workspace = true
-publish = false
 
 [lints]
 workspace = true

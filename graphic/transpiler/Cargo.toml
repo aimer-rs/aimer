@@ -3,7 +3,6 @@ name = "aimer_transpiler"
 version.workspace = true
 edition.workspace = true
 description = "Transpiler from the .aimer shader language to WGSL, MSL, HLSL, GLSL and GLSL ES"
-publish = false
 
 [lints]
 workspace = true

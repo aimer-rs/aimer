@@ -2,7 +2,6 @@
 name = "aimer_file_picker"
 version.workspace = true
 edition.workspace = true
-publish = false
 description = "Aimer's file picker: the operating system's own open dialog, as a future"
 
 [lints]

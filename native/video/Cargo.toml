@@ -2,7 +2,6 @@
 name = "aimer_video"
 version.workspace = true
 edition.workspace = true
-publish = false
 description = "Video playback drawn straight from the decoder's GPU memory"
 
 [lints]
