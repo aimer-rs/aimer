@@ -27,4 +27,5 @@ pub use widgets::{
     ImplicitAnimatedBuilder, MorphStyle, MorphTransition, PaintPresentation, PresentationClip,
     RotationTransition, ScaleTransition, SharedElement, SlideTransition, last_shared_element, last_shared_element_bounds,
     shared_element_bounds, SharedContent, SharedElementSnapshot,
+    CopyScope, Flight, FlightPaint, clear_flight, flight, set_flight,
 };

@@ -66,10 +66,16 @@ pub struct ExpandSpec {
     anchored: bool,
     crossfade: bool,
     stretch: bool,
+    pinned: bool,
+    zoom: bool,
+    zoom_inset: f32,
     grow: (f32, f32),
     dissolve: (f32, f32),
     blur_hold: f32,
     grow_curve: AnyCurve,
+    /// The easing of the corners over the window's span, when they are not to
+    /// follow the window's own growth.
+    radius_curve: Option<AnyCurve>,
     dissolve_curve: AnyCurve,
 }
 
@@ -100,10 +106,14 @@ impl ExpandSpec {
             anchored: false,
             crossfade: false,
             stretch: false,
+            pinned: false,
+            zoom: false,
+            zoom_inset: 0.0,
             grow: DEFAULT_GROW,
             dissolve: DEFAULT_DISSOLVE,
             blur_hold: 0.0,
             grow_curve: AnyCurve::default(),
+            radius_curve: None,
             dissolve_curve: AnyCurve::default(),
         })
     }
@@ -123,10 +133,14 @@ impl ExpandSpec {
         spec.anchored = self.anchored;
         spec.crossfade = self.crossfade;
         spec.stretch = self.stretch;
+        spec.pinned = self.pinned;
+        spec.zoom = self.zoom;
+        spec.zoom_inset = self.zoom_inset;
         spec.grow = self.grow;
         spec.dissolve = self.dissolve;
         spec.blur_hold = self.blur_hold;
         spec.grow_curve = self.grow_curve.clone();
+        spec.radius_curve = self.radius_curve.clone();
         spec.dissolve_curve = self.dissolve_curve.clone();
         Some(spec)
     }
@@ -197,6 +211,54 @@ impl ExpandSpec {
         self
     }
 
+    /// Keeps the page where it rests, and has the window uncover it there instead
+    /// of carrying its top-left corner along. Off by default.
+    ///
+    /// Unpinned, the page is moved to the window's corner, so the window shows the
+    /// top-left of the page and the page's content slides into place as the window
+    /// opens. That suits a page whose content starts at its own corner. A page
+    /// that leaves room around its content (for a sidebar that floats over it, say)
+    /// has that room carried along, and its content sits well inside the small
+    /// window. Pinned, the page is never moved: the window is a hole that grows
+    /// over it, showing whatever is under it, and what the member sees is where the
+    /// page will end up. A part of the item that travels to its place on the page
+    /// then has a place that holds still. Stretching the page (see
+    /// [`stretch`](Self::stretch)) moves it all the same, and wins.
+    pub fn pinned(mut self, pinned: bool) -> Self {
+        self.pinned = pinned;
+        self
+    }
+
+    /// Has the page scaled evenly to the window's width, from the window's corner,
+    /// and clipped to the window. Off by default.
+    ///
+    /// The page is a miniature of itself in the window: its whole layout at the
+    /// window's fraction of the host's width, on both axes, with as much of it
+    /// showing as the window is tall. As the window opens the page grows with it
+    /// until it is the page, and so the page seems to zoom out of the item. Unlike
+    /// [`stretch`](Self::stretch) it is never squeezed out of shape, however wide
+    /// and flat the item is; unlike the default it is never shown at full size
+    /// inside a small window. Stretching wins over this, and this over
+    /// [`pinned`](Self::pinned).
+    pub fn zoom(mut self, zoom: bool) -> Self {
+        self.zoom = zoom;
+        self
+    }
+
+    /// Sets how much room, in the page's own pixels, the page keeps clear before its
+    /// content on the left, for a [`zoom`](Self::zoom). The default is zero.
+    ///
+    /// A page that makes room for something floating over it (a sidebar, say) has
+    /// that room carried into the small window, so its content sits well in from the
+    /// window's edge while the item's own content does not, and the two cannot be
+    /// crossed neatly. With the inset, the window's corner is where the page's
+    /// content begins: the room is not shown at first, and comes back as the window
+    /// opens, until it is the page. Negative or non-finite values count as zero.
+    pub fn zoom_inset(mut self, inset: f32) -> Self {
+        self.zoom_inset = sanitize(inset);
+        self
+    }
+
     /// Places the window's growth on the timeline, as fractions in `0.0..=1.0`.
     /// The default is all of it, `0.0..1.0`.
     ///
@@ -233,6 +295,18 @@ impl ExpandSpec {
     /// ignored.
     pub fn grow_curve(mut self, curve: impl Curve) -> Self {
         self.grow_curve = valid_or(curve, self.grow_curve);
+        self
+    }
+
+    /// Sets the easing of the window's corners over the window's [span](Self::grow),
+    /// from the item's radius to the page's. By default they follow the window's
+    /// own growth, so a window that grows quickly loses its corners as quickly.
+    /// With a curve of their own they round off on the timeline whatever the
+    /// window is doing, and a quick window keeps them while it is big enough for
+    /// them to be seen. An invalid curve is ignored.
+    pub fn radius_curve(mut self, curve: impl Curve) -> Self {
+        let own = self.radius_curve.clone().unwrap_or_default();
+        self.radius_curve = Some(valid_or(curve, own));
         self
     }
 
@@ -278,11 +352,41 @@ impl ExpandSpec {
             lerp(self.source.width, self.viewport.width).max(0.0),
             lerp(self.source.height, self.viewport.height).max(0.0),
         );
-        // A window that has grown to the whole host clips nothing.
-        let reveal = (q < 1.0 && !self.stretch).then_some(window);
+        let position = Mat3::translate(lerp(self.source.x, 0.0), lerp(self.source.y, 0.0));
+        let zoom = self.zoom && !self.stretch;
+        let pinned = self.pinned && !self.stretch && !zoom;
+        // The room before the page's content that is held back, which comes back as
+        // the window opens.
+        let zoom_inset = (self.zoom_inset * (1.0 - q.clamp(0.0, 1.0))).min(self.viewport.width * 0.9);
+        // The page's content shown evenly across the window, with no empty strip
+        // beside it where the held-back room was.
+        let zoom_scale = window.width / (self.viewport.width - zoom_inset);
+        // A window that has grown to the whole host clips nothing. A page that is
+        // pinned is clipped to where the window is in the host, not to where the
+        // window is on its own.
+        let reveal = (q < 1.0 && !self.stretch).then(|| {
+            if zoom {
+                // As much of the page as the window holds at that scale, from where
+                // its content begins.
+                ElementBounds::new(
+                    zoom_inset,
+                    0.0,
+                    self.viewport.width - zoom_inset,
+                    (window.height / zoom_scale).min(self.viewport.height),
+                )
+            } else if pinned {
+                ElementBounds::new(lerp(self.source.x, 0.0), lerp(self.source.y, 0.0), window.width, window.height)
+            } else {
+                window
+            }
+        });
         // A curve that overshoots must not carry the radius below zero: a
         // negative radius is declined by the host and the page would blink out.
-        let corner_radius = lerp(self.source_radius, self.page_radius).max(0.0);
+        let corner_radius_at = match &self.radius_curve {
+            Some(curve) => curve.transform(Self::through(self.grow, p)),
+            None => q,
+        };
+        let corner_radius = (self.source_radius + (self.page_radius - self.source_radius) * corner_radius_at).max(0.0);
         let backdrop = PaintPresentation {
             opacity: 1.0 - self.scrim * q.clamp(0.0, 1.0),
             ..PaintPresentation::IDENTITY_OPAQUE
@@ -299,10 +403,15 @@ impl ExpandSpec {
             (false, _) => (dissolved, 0.0),
         };
 
-        let position = Mat3::translate(lerp(self.source.x, 0.0), lerp(self.source.y, 0.0));
         // The page is as large as the host: scaled by how much of it the window is,
         // and then moved to the window's corner, it fills the window, like the copy.
-        let page_transform = if self.stretch {
+        let page_transform = if pinned {
+            Mat3::identity()
+        } else if zoom {
+            position
+                .mul(&Mat3::translate(-zoom_inset * zoom_scale, 0.0))
+                .mul(&Mat3::scale(zoom_scale, zoom_scale))
+        } else if self.stretch {
             position.mul(&Mat3::scale(
                 window.width / self.viewport.width,
                 window.height / self.viewport.height,
@@ -323,14 +432,29 @@ impl ExpandSpec {
             // window's corner: its box is the window, and it is the item that
             // grows. It is gone, dissolved into the page, before it is far from
             // the item's shape.
-            anchor: PaintPresentation {
-                transform: position.mul(&Mat3::scale(
-                    window.width / self.source.width,
-                    window.height / self.source.height,
-                )),
-                opacity: anchor_opacity,
-                corner_radius: 0.0,
-                reveal: None,
+            anchor: if zoom {
+                // The copy grows on both axes by the window's share of the item's
+                // width, as the page grows by its share of the host's, so the two
+                // are always in proportion and one can be crossed with the other
+                // without either being out of shape. It shows only what is in
+                // the window, with the window's corners.
+                let scale = window.width / self.source.width;
+                PaintPresentation {
+                    transform: position.mul(&Mat3::scale(scale, scale)),
+                    opacity: anchor_opacity,
+                    corner_radius,
+                    reveal: (q < 1.0).then(|| ElementBounds::new(0.0, 0.0, self.source.width, window.height / scale)),
+                }
+            } else {
+                PaintPresentation {
+                    transform: position.mul(&Mat3::scale(
+                        window.width / self.source.width,
+                        window.height / self.source.height,
+                    )),
+                    opacity: anchor_opacity,
+                    corner_radius: 0.0,
+                    reveal: None,
+                }
             },
         }
     }
@@ -354,6 +478,173 @@ mod tests {
 
     fn height(spec: &ExpandSpec, p: f32) -> f32 {
         spec.sample(p).page.reveal.map_or(VIEWPORT.height, |window| window.height)
+    }
+
+    #[test]
+    fn the_corners_can_round_off_on_the_timeline_instead_of_with_the_window() {
+        let fast = spec().source_radius(16.0).grow_curve(curves::EASE_OUT);
+        // Following the window, which has mostly grown by half way, the corners
+        // have mostly gone with it.
+        let following = fast.sample(0.5);
+        assert!(following.page.corner_radius < 6.0, "{}", following.page.corner_radius);
+        // Given a curve of their own they are half way at half way.
+        let own = fast.clone().radius_curve(curves::LINEAR);
+        assert!((own.sample(0.5).page.corner_radius - 8.0).abs() < 1e-3);
+        // A zoomed copy is rounded with it.
+        let zoomed = own.clone().zoom(true).sample(0.5);
+        assert_eq!(zoomed.anchor.corner_radius, zoomed.page.corner_radius);
+        // The window itself is not touched by it.
+        assert_eq!(own.sample(0.5).page.reveal, fast.sample(0.5).page.reveal);
+        // The ends are the same: the item's, and none at all.
+        assert_eq!(own.sample(0.0).page.corner_radius, 16.0);
+        assert_eq!(own.sample(1.0).page.corner_radius, 0.0);
+        // It runs over the window's span, not over the whole timeline.
+        let spanned = own.clone().grow(0.5..1.0);
+        assert_eq!(spanned.sample(0.5).page.corner_radius, 16.0);
+        assert!((spanned.sample(0.75).page.corner_radius - 8.0).abs() < 1e-3);
+        // A curve that overshoots cannot make them negative.
+        let overshoot = fast.radius_curve(curves::cubic_bezier(0.34, 1.56, 0.64, 1.0));
+        for step in 0..=20 {
+            assert!(overshoot.sample(step as f32 / 20.0).page.is_finite(), "{step}");
+        }
+        // It survives being pointed at other geometry.
+        let moved = own.retargeted(ElementBounds::new(0.0, 0.0, 100.0, 100.0), VIEWPORT).unwrap();
+        assert!((moved.sample(0.5).page.corner_radius - 8.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_zoomed_page_can_hold_back_its_leading_inset_so_its_content_starts_where_the_items_does() {
+        let spec = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT)
+            .unwrap().anchored(true).zoom(true).zoom_inset(100.0);
+
+        // On the item, the page's own left edge is 100 before the content: the
+        // content, not that, is what is at the window's corner, and the part before
+        // it is not shown.
+        let start = spec.sample(0.0).page;
+        // The scale is that of the page without the room: the window is filled by
+        // the content, with no empty strip beside it.
+        let scale = 200.0 / 300.0;
+        assert_eq!(start.transform.transform_point(100.0, 0.0), (50.0, 100.0));
+        assert!((start.transform.transform_point(400.0, 0.0).0 - 250.0).abs() < 1e-3, "content reaches the window's right edge");
+        let reveal = start.reveal.unwrap();
+        assert_eq!((reveal.x, reveal.width), (100.0, 300.0));
+        assert!((reveal.height - 80.0 / scale).abs() < 1e-3);
+        // Half way, half of it has come back.
+        let middle = spec.sample(0.5).page;
+        assert_eq!(middle.transform.transform_point(50.0, 0.0), (25.0, 50.0));
+        assert_eq!(middle.reveal.unwrap().x, 50.0);
+        // At the end it is the page, and the inset is its own again.
+        let end = spec.sample(1.0).page;
+        assert_eq!((end.transform, end.reveal), (Mat3::identity(), None));
+        // Without a zoom, or with an inset that is nothing, there is none.
+        let plain = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT).unwrap().anchored(true).zoom(true);
+        assert_eq!(plain.clone().zoom_inset(-5.0).sample(0.3).page, plain.sample(0.3).page);
+        assert_eq!(spec.clone().zoom_inset(f32::NAN).sample(0.3).page, spec.clone().zoom_inset(0.0).sample(0.3).page);
+        assert_eq!(spec.clone().zoom(false).sample(0.3).page, spec.clone().zoom(false).zoom_inset(0.0).sample(0.3).page);
+        // It survives being pointed at other geometry.
+        let moved = spec.retargeted(ElementBounds::new(0.0, 0.0, 200.0, 100.0), VIEWPORT).unwrap();
+        assert_eq!(moved.sample(0.0).page.reveal.unwrap().x, 100.0);
+        for step in 0..=20 {
+            assert!(spec.sample(step as f32 / 20.0).page.is_finite(), "{step}");
+        }
+    }
+
+    #[test]
+    fn a_zoomed_item_is_scaled_evenly_with_the_page_and_clipped_to_the_window() {
+        let narrow = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT).unwrap().anchored(true).zoom(true);
+
+        // On the item it is the item, as large as it was.
+        let start = narrow.sample(0.0).anchor;
+        assert_eq!(start.transform.transform_point(0.0, 0.0), (50.0, 100.0));
+        assert_eq!(start.transform.transform_point(200.0, 80.0), (250.0, 180.0));
+        // Half way the window is one and a half times as wide as the item: the copy
+        // is, on both axes, and the page is one and a half times as large as it was
+        // too, so the two grow together and what is drawn on one stays over what
+        // is drawn on the other.
+        let middle = narrow.sample(0.5);
+        assert_eq!(middle.anchor.transform.transform_point(200.0, 0.0), (25.0 + 300.0, 50.0));
+        assert_eq!(middle.anchor.transform.transform_point(0.0, 80.0), (25.0, 50.0 + 120.0));
+        let page_scale = middle.page.transform.transform_point(1.0, 0.0).0 - middle.page.transform.transform_point(0.0, 0.0).0;
+        let copy_scale = middle.anchor.transform.transform_point(1.0, 0.0).0 - middle.anchor.transform.transform_point(0.0, 0.0).0;
+        assert!((copy_scale / page_scale - 2.0 / 1.0).abs() < 1e-4, "{copy_scale} {page_scale}");
+        // It shows what is in the window and no more, and is as rounded.
+        let reveal = middle.anchor.reveal.unwrap();
+        assert!((reveal.width - 200.0).abs() < 1e-3 && (reveal.height - 360.0 / 1.5).abs() < 1e-3);
+        assert_eq!(middle.anchor.corner_radius, middle.page.corner_radius);
+        assert_eq!(middle.anchor.opacity, narrow.clone().zoom(false).sample(0.5).anchor.opacity);
+        // Unzoomed, the copy is stretched to the window, as it always was.
+        assert_eq!(narrow.clone().zoom(false).sample(0.5).anchor.reveal, None);
+        // Finite throughout, and clipped to nothing once the window is the host.
+        for step in 0..=20 {
+            assert!(narrow.sample(step as f32 / 20.0).anchor.is_finite(), "{step}");
+        }
+    }
+
+    #[test]
+    fn a_zoomed_page_is_scaled_to_the_windows_width_and_clipped_to_the_window() {
+        let narrow = ExpandSpec::new(ElementBounds::new(50.0, 100.0, 200.0, 80.0), VIEWPORT).unwrap().anchored(true).zoom(true);
+
+        // The window is half the host's width, so the page is shown at half size,
+        // from the window's corner, and only as much of it as the window holds.
+        let start = narrow.sample(0.0);
+        assert_eq!(start.page.transform.transform_point(0.0, 0.0), (50.0, 100.0));
+        assert_eq!(start.page.transform.transform_point(400.0, 0.0), (250.0, 100.0));
+        assert_eq!(start.page.transform.transform_point(0.0, 100.0), (50.0, 150.0), "the same scale on both axes");
+        assert_eq!(start.page.reveal, Some(ElementBounds::new(0.0, 0.0, 400.0, 160.0)));
+        // Half way the window is three quarters of the host's width.
+        let middle = narrow.sample(0.5);
+        assert_eq!(middle.page.transform.transform_point(400.0, 0.0), (25.0 + 300.0, 50.0));
+        let reveal = middle.page.reveal.unwrap();
+        assert!((reveal.width - 400.0).abs() < 1e-3 && (reveal.height - 360.0 / 0.75).abs() < 1e-3);
+        // At the end it is the page as it is.
+        let end = narrow.sample(1.0);
+        assert_eq!((end.page.transform, end.page.reveal), (Mat3::identity(), None));
+        // The corner is rounded as it is shown, and the copy fades as it always did.
+        assert!((middle.page.corner_radius - 6.0).abs() < 1e-5);
+        assert_eq!(middle.anchor.opacity, narrow.clone().zoom(false).sample(0.5).anchor.opacity);
+        // The window cannot show more of the page than there is.
+        for step in 0..=20 {
+            let frame = narrow.sample(step as f32 / 20.0);
+            assert!(frame.page.is_finite());
+            if let Some(reveal) = frame.page.reveal {
+                assert!(reveal.height <= VIEWPORT.height + 1e-3);
+            }
+        }
+        // Stretching wins over zooming, and zooming over pinning.
+        assert_eq!(narrow.clone().stretch(true).sample(0.5).page, narrow.clone().zoom(false).stretch(true).sample(0.5).page);
+        assert_eq!(narrow.clone().pinned(true).sample(0.5).page, narrow.sample(0.5).page);
+        // It survives being pointed at other geometry.
+        let moved = narrow.retargeted(ElementBounds::new(0.0, 0.0, 100.0, 100.0), VIEWPORT).unwrap();
+        assert_eq!(moved.sample(0.0).page.transform.transform_point(400.0, 0.0), (100.0, 0.0));
+    }
+
+    #[test]
+    fn a_pinned_page_stays_where_it_rests_and_the_window_uncovers_it() {
+        let pinned = spec().pinned(true);
+
+        // The page is never moved: what the window shows is the part of it that is
+        // under the window, in the host's own coordinates.
+        let start = pinned.sample(0.0);
+        assert_eq!(start.page.transform, Mat3::identity());
+        assert_eq!(start.page.reveal, Some(ElementBounds::new(0.0, 260.0, 400.0, 160.0)));
+        let middle = pinned.sample(0.5);
+        assert_eq!(middle.page.transform, Mat3::identity());
+        let window = middle.page.reveal.unwrap();
+        assert!((window.y - 130.0).abs() < 1e-3 && (window.height - 400.0).abs() < 1e-3);
+        // At the end the window is the host and nothing clips.
+        let end = pinned.sample(1.0);
+        assert_eq!((end.page.transform, end.page.reveal), (Mat3::identity(), None));
+        // The window is the same one the unpinned page grows: the copy, the corners
+        // and the backdrop do not care where the page is.
+        let free = spec().sample(0.5);
+        assert_eq!(middle.anchor, free.anchor);
+        assert_eq!(middle.backdrop, free.backdrop);
+        assert_eq!(middle.page.corner_radius, free.page.corner_radius);
+        // Stretching the page takes it away from where it rests, which wins.
+        assert_eq!(spec().pinned(true).stretch(true).sample(0.5).page, spec().stretch(true).sample(0.5).page);
+        // It survives being pointed at other geometry.
+        let moved = pinned.retargeted(ElementBounds::new(10.0, 40.0, 300.0, 100.0), VIEWPORT).unwrap();
+        assert_eq!(moved.sample(0.0).page.transform, Mat3::identity());
     }
 
     #[test]

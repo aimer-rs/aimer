@@ -77,7 +77,7 @@ pub use style::alignment::{ColumnAlignment, RowAlignment};
 // Compatibility exports; decoration types are owned by aimer_decoration.
 pub use aimer_decoration::{
     BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxDecoration, BoxOutline, BoxShadow,
-    ShadowSide, Stroke,
+    CornerStyle, ShadowSide, Stroke,
 };
 pub use style::box_fit::BoxFit;
 pub use style::layout_spacing::LayoutSpacing;

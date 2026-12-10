@@ -284,13 +284,15 @@ impl WindowRenderTree {
             // unless the log no longer reaches back that far.
             let dirty = aimer_widget::scoped_rebuilds_since(self.scoped_cursor);
             self.scoped_cursor = aimer_widget::scoped_rebuild_cursor();
+            let mut added = Vec::new();
             if let (Some(root), Some(dirty)) = (root, dirty)
-                && self.sync_scoped(root, ctx, scale, &dirty)
+                && self.sync_scoped(root, ctx, scale, &dirty, &mut added)
             {
                 self.sync_counts.scoped += 1;
                 return Ok(RenderTreeSyncResult {
                     refreshed: true,
-                    ..RenderTreeSyncResult::default()
+                    added_nodes: !added.is_empty(),
+                    added_render_nodes: added,
                 });
             }
         }
@@ -842,6 +844,10 @@ pub struct AimerApplicationHandler<W: Widget + 'static> {
     pub(crate) scroll_smoother: DualScroller,
     /// Reason merged into the redraw currently waiting for this application.
     pub(crate) frame_request_reason: Rc<Cell<Option<FrameRequestKind>>>,
+    /// The walk and pass counts when this frame's preparation held back a
+    /// scoped request (see `aimer_events::window::preparing_frame`). The frame
+    /// owes that request back if it ends with neither count moved.
+    pub(crate) held_scoped_request: Option<(u64, u64)>,
     /// Minimum frame interval against the display refresh; off unless
     /// `AIMER_FRAME_PACING_PERCENT` is set. See [`frame_pacer`].
     pub(crate) frame_pacer: frame_pacer::FramePacer,
@@ -1198,8 +1204,23 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         // exhaustion. Both happen after the input above and before the build
         // below, which is the whole contract: a `set_state` from a future that
         // resolved is visible to *this* frame, not the next one.
-        self.venus.run_frame_tasks();
-        self.venus.run_microtasks();
+        // What they change is drawn by this frame, so the scoped requests they
+        // make for it are held back rather than asking for an empty one.
+        let held = match self.window.as_ref().map(WindowHandle::key) {
+            Some(window) => {
+                aimer_events::window::preparing_frame(window, || {
+                    self.venus.run_frame_tasks();
+                    self.venus.run_microtasks();
+                })
+                .1
+            }
+            None => {
+                self.venus.run_frame_tasks();
+                self.venus.run_microtasks();
+                false
+            }
+        };
+        self.held_scoped_request = held.then(aimer_widget::traversal_counts);
 
         FramePreparation {
             scroll_result,
@@ -1304,6 +1325,20 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         }
     }
 
+    /// Makes the scoped request this frame's preparation held back, unless the
+    /// frame walked the tree or ran a pass, which drew what it was for.
+    pub(crate) fn return_held_frame_request(&mut self) {
+        if let Some(counts) = self.held_scoped_request.take()
+            && aimer_widget::traversal_counts() == counts
+            && let Some(window) = &self.window
+        {
+            aimer_events::window::with_window_scope(
+                window.key(),
+                aimer_events::window::request_scoped_frame,
+            );
+        }
+    }
+
     /// The bookkeeping every frame does once the tree has been drawn.
     ///
     /// Whatever the frame has left over is spent on background work — image
@@ -1313,6 +1348,7 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
     /// that continues it, which is what keeps a sliced task moving without a
     /// timer.
     pub(crate) fn end_frame(&mut self) {
+        self.return_held_frame_request();
         aimer_widget::set_scroll_only_frame(false);
         aimer_widget::set_animation_only_frame(false);
         self.settle_pending_focus();
@@ -2398,6 +2434,7 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
             if let Some(android_app) = crate::aimer_app::ANDROID_APP.get() {
                 let Some(native_window) = android_app.native_window() else {
                     debug!("Android native window is not ready yet");
+                    self.return_held_frame_request();
                     return;
                 };
             }
@@ -2460,6 +2497,7 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
             if let Some(window) = &self.window {
                 window.request_redraw();
             }
+            self.return_held_frame_request();
             begin_event_frame();
             return;
         }

@@ -11,6 +11,11 @@
 //! [`run_animation_only_pass`] instead of walking the tree: each registered
 //! element is revisited alone, with that context, and its subtree is left
 //! alone.
+//!
+//! An element waiting for work done elsewhere (a decode, a download) leaves its
+//! context here too, under a key, with [`await_wake`]. When the work is done,
+//! [`wake`] asks for a frame that revisits the elements waiting on that key and
+//! nothing else, instead of a full walk that would find them.
 
 use std::cell::{Cell, RefCell};
 
@@ -29,6 +34,8 @@ enum Reason {
     /// It was the root of a rebuilt subtree: a pass revisits it only on the
     /// frame that rebuilds it again.
     Rebuilt,
+    /// It waits for [`wake`]: a pass revisits it once it is woken.
+    Waiting,
 }
 
 struct Registration {
@@ -52,6 +59,12 @@ struct Registration {
     /// Orders rebuilt roots by when they were last rebuilt, so the least
     /// recently rebuilt can be dropped when too many are kept.
     serial: u64,
+    /// What a waiting element waits on. Unused for other reasons.
+    wake_key: u64,
+    /// Whether a waiting element was woken and is owed a revisit.
+    woken: bool,
+    /// The window the element is shown in, which a wake asks for a frame.
+    window: aimer_events::window::WindowKey,
 }
 
 /// How many rebuilt roots are kept. Each costs a context copy on every full walk.
@@ -135,6 +148,20 @@ impl StaleRoots {
     }
 }
 
+/// Whether `registration` belongs to the window whose frame is being drawn.
+///
+/// Windows on one thread share the registry, and each frame acts only on its
+/// own window's elements: a walk of one window must neither forget another's
+/// animators nor drop the contexts it reaches only in its own walk. With no
+/// window entered, every registration counts, as for a single window.
+#[inline]
+fn in_frame_window(
+    registration: &Registration,
+    window: Option<aimer_events::window::WindowKey>,
+) -> bool {
+    window.is_none_or(|window| registration.window == window)
+}
+
 fn next_serial() -> u64 {
     NEXT_SERIAL.with(|serial| {
         let value = serial.get();
@@ -214,6 +241,9 @@ pub(crate) fn register_animating_element(
                 touched: true,
                 stale: false,
                 serial: next_serial(),
+                wake_key: 0,
+                woken: false,
+                window: ctx.window().key(),
             },
         );
         true
@@ -281,6 +311,42 @@ pub(crate) fn capture_rebuilt_root(element: ElementId, ctx: &BuildContext) {
     if !rebuilt && !STALE_ROOTS.with(|stale| stale.waiting() && stale.may_contain(element)) {
         return;
     }
+    capture(element, ctx, rebuilt);
+}
+
+/// Records `ctx` as the context the subtree rooted at `element` is given, as
+/// if that subtree had just been replaced, so that its first replacement can
+/// already be revisited alone.
+///
+/// A replaced subtree's root is remembered by the first walk after the
+/// replacement, so the replacement before that — the first one — always costs
+/// a whole-tree walk. An element that expects one and wants it cheap — a state
+/// that a finished task will rebuild — calls this from its `update` while it
+/// expects it, naming the root that will be replaced and the context that root
+/// is given. Once remembered, every full walk keeps the context current on its
+/// own.
+pub fn remember_rebuild_context(element: ElementId, ctx: &BuildContext) {
+    let known = REGISTRY.with(|registry| {
+        let mut registry = registry.borrow_mut();
+        let Some(existing) = registry.get_mut(&element) else {
+            return false;
+        };
+        // A waiting element that is rebuilt keeps its context as a rebuilt
+        // root: once woken it would be forgotten.
+        if existing.reason == Reason::Waiting {
+            existing.reason = Reason::Rebuilt;
+            existing.walk_subtree = true;
+            existing.touched = true;
+            existing.serial = next_serial();
+        }
+        true
+    });
+    if !known {
+        capture(element, ctx, true);
+    }
+}
+
+fn capture(element: ElementId, ctx: &BuildContext, rebuilt: bool) {
     REGISTRY.with(|registry| {
         let mut registry = registry.borrow_mut();
         // Whether this call dropped or refreshed a waiting root, which is the
@@ -335,6 +401,9 @@ pub(crate) fn capture_rebuilt_root(element: ElementId, ctx: &BuildContext) {
                             touched: true,
                             stale: false,
                             serial: next_serial(),
+                            wake_key: 0,
+                            woken: false,
+                            window: ctx.window().key(),
                         },
                     );
                 }
@@ -393,6 +462,108 @@ fn request_isolated(ctx: &BuildContext, walk_subtree: bool) {
     }
 }
 
+/// Leaves the element being updated waiting for [`wake`] with `key`.
+///
+/// Call it from the element's own `update` on every update it receives while it
+/// waits — for a decode, a download, any work finished outside the frame — and
+/// stop calling it once the wait is over. Waking `key` then revisits the element
+/// alone, with the context it was last given, in place of the whole-tree walk an
+/// ordinary frame request would cost.
+///
+/// The element makes the promise [`request_isolated_animation_frame`] asks for:
+/// what the revisit changes stays inside the element itself. A change that
+/// reaches further is noticed when the render tree is synchronized and the frame
+/// goes back to the full walk.
+///
+/// Calling it requests no frame. Outside an element's update, or under a canvas
+/// transform a lone revisit cannot reproduce, nothing is registered, and a
+/// [`wake`] of the key finds nobody, which tells the caller to request an
+/// ordinary frame.
+pub fn await_wake(ctx: &BuildContext, key: u64) {
+    let Some(element) = DRAW_INVALIDATION_OWNER.with(Cell::get) else {
+        return;
+    };
+    REGISTRY.with(|registry| {
+        let mut registry = registry.borrow_mut();
+        let mut refreshed_stale = false;
+        match registry.get_mut(&element) {
+            Some(existing) if existing.reason == Reason::Waiting => {
+                existing.wake_key = key;
+                existing.woken = false;
+                existing.touched = true;
+                if existing.stale {
+                    // A full walk reached it: its context may have moved.
+                    refreshed_stale = true;
+                    match reproducible_translation(ctx) {
+                        Some(translation) => {
+                            existing.snapshot = ctx.snapshot();
+                            existing.translation = translation;
+                            existing.stale = false;
+                        }
+                        None => {
+                            registry.remove(&element);
+                        }
+                    }
+                }
+            }
+            // An animator is revisited by its own frames, and a rebuilt root keeps
+            // what its rebuilds need; a wake of the key finds nobody and falls
+            // back to an ordinary frame.
+            Some(_) => {}
+            None => {
+                if let Some(translation) = reproducible_translation(ctx) {
+                    registry.insert(
+                        element,
+                        Registration {
+                            reason: Reason::Waiting,
+                            snapshot: ctx.snapshot(),
+                            translation,
+                            walk_subtree: false,
+                            touched: true,
+                            stale: false,
+                            serial: next_serial(),
+                            wake_key: key,
+                            woken: false,
+                            window: ctx.window().key(),
+                        },
+                    );
+                }
+            }
+        }
+        if refreshed_stale && registry.values().all(|registration| !registration.stale) {
+            STALE_ROOTS.with(StaleRoots::clear);
+        }
+    });
+}
+
+/// Wakes every element waiting on `key` (see [`await_wake`]) and asks each of
+/// their windows for a frame that may revisit just them.
+///
+/// Returns `false` when nothing waits on `key`: the element left the tree,
+/// settled already, or could not be registered. A caller with a change to show
+/// must then request an ordinary frame itself.
+///
+/// Keys are compared exactly. Two waiters that happen to share one are both
+/// revisited, which costs a revisit and never misses one.
+pub fn wake(key: u64) -> bool {
+    let mut windows: Vec<aimer_events::window::WindowKey> = Vec::new();
+    REGISTRY.with(|registry| {
+        for registration in registry.borrow_mut().values_mut() {
+            if registration.reason == Reason::Waiting && registration.wake_key == key {
+                registration.woken = true;
+                if !windows.contains(&registration.window) {
+                    windows.push(registration.window);
+                }
+            }
+        }
+    });
+    for window in &windows {
+        note_frame_requested();
+        aimer_events::window::with_window_scope(*window, aimer_events::window::request_scoped_frame);
+    }
+    !windows.is_empty()
+}
+
 /// Marks the subtree of the element being drawn as walked, for as long as the
 /// guard lives.
 pub(crate) struct SubtreeWalk;
@@ -444,7 +615,8 @@ pub(crate) fn pass_skips_subtree(element: ElementId) -> bool {
 
 /// Called as a full traversal begins: forgets the elements that animate, so only
 /// those that animate during it are left afterwards, and marks every recorded
-/// rebuilt root stale, to be refreshed when the traversal reaches it.
+/// rebuilt root and waiting element stale, to be refreshed when the traversal
+/// reaches it.
 pub(crate) fn begin_full_traversal() {
     WALKS.with(|walks| walks.set((walks.get().0 + 1, walks.get().1)));
     super::clean_skip::begin_pointer_regions();
@@ -453,14 +625,21 @@ pub(crate) fn begin_full_traversal() {
         if registry.is_empty() {
             return;
         }
-        registry.retain(|_, registration| registration.reason == Reason::Rebuilt);
+        let window = aimer_events::window::active_window();
+        registry.retain(|_, registration| {
+            registration.reason != Reason::Animating || !in_frame_window(registration, window)
+        });
         STALE_ROOTS.with(|stale| {
             stale.clear();
+            let mut any = false;
             for (element, registration) in registry.iter_mut() {
-                registration.stale = true;
-                stale.insert(*element);
+                if in_frame_window(registration, window) {
+                    registration.stale = true;
+                    stale.insert(*element);
+                    any = true;
+                }
             }
-            stale.waiting.set(!registry.is_empty());
+            stale.waiting.set(any);
         });
     });
 }
@@ -492,8 +671,8 @@ pub(crate) fn finish_full_traversal(left_alone: impl Fn(ElementId) -> bool) {
 }
 
 /// Resolves the elements an animation-only pass has to revisit: everything that
-/// registered an active animation, and the root of each subtree rebuilt for this
-/// frame (`rebuilt`).
+/// registered an active animation, every waiting element that was woken, and the
+/// root of each subtree rebuilt for this frame (`rebuilt`).
 ///
 /// Returns `None` when the frame cannot be a pass: a rebuilt root has no
 /// recorded context (its first rebuild, or one that a full walk did not reach),
@@ -506,6 +685,7 @@ pub fn animation_only_targets<'a>(
     rebuilt: &[ElementId],
     mut resolve: impl FnMut(ElementId) -> Option<&'a dyn Element>,
 ) -> Option<Vec<(ElementId, &'a dyn Element)>> {
+    let window = aimer_events::window::active_window();
     let mut ids: Vec<ElementId> = REGISTRY.with(|registry| {
         let registry = registry.borrow();
         if rebuilt.iter().any(|root| !registry.contains_key(root)) {
@@ -514,7 +694,11 @@ pub fn animation_only_targets<'a>(
         Some(
             registry
                 .iter()
-                .filter(|(_, registration)| registration.reason == Reason::Animating)
+                .filter(|(_, registration)| {
+                    in_frame_window(registration, window)
+                        && (registration.reason == Reason::Animating
+                            || (registration.reason == Reason::Waiting && registration.woken))
+                })
                 .map(|(id, _)| *id)
                 .chain(rebuilt.iter().copied())
                 .collect(),
@@ -569,9 +753,12 @@ impl Drop for PassGuard {
 /// Must run inside [`with_v2_animation_only_context`].
 #[doc(hidden)]
 pub fn run_animation_only_pass(targets: &[(ElementId, &dyn Element)], canvas: &FrameCanvas<'_>) {
+    let window = aimer_events::window::active_window();
     REGISTRY.with(|registry| {
         for registration in registry.borrow_mut().values_mut() {
-            registration.touched = false;
+            if in_frame_window(registration, window) {
+                registration.touched = false;
+            }
         }
     });
     // Targets were resolved before the pass. Updating one can rebuild a stateful
@@ -614,13 +801,20 @@ pub fn run_animation_only_pass(targets: &[(ElementId, &dyn Element)], canvas: &F
         });
         note_frame_requested();
     }
-    // An animator that did not ask for another frame has finished. A rebuilt
-    // root stays until the next full walk, because the next rebuild of the same
-    // root can use what was recorded for it.
+    // An animator that did not ask for another frame has finished, and so has a
+    // woken element that did not wait again. A rebuilt root stays until the next
+    // full walk, because the next rebuild of the same root can use what was
+    // recorded for it, and so does an element still waiting to be woken.
     REGISTRY.with(|registry| {
-        registry
-            .borrow_mut()
-            .retain(|_, registration| registration.touched || registration.reason == Reason::Rebuilt)
+        registry.borrow_mut().retain(|_, registration| {
+            registration.touched
+                || !in_frame_window(registration, window)
+                || match registration.reason {
+                    Reason::Animating => false,
+                    Reason::Rebuilt => true,
+                    Reason::Waiting => !registration.woken,
+                }
+        })
     });
 }
 
@@ -931,6 +1125,214 @@ mod tests {
             capture_rebuilt_root(*root, &ctx);
         }
         assert!(!walk_is_waiting_for_roots());
+    }
+
+    /// Leaves `element` waiting on `key`, as its own update would.
+    fn wait(element: ElementId, ctx: &BuildContext, key: u64) {
+        let _owner = DrawInvalidationOwnerGuard::enter(element);
+        await_wake(ctx, key);
+    }
+
+    fn targets() -> Vec<ElementId> {
+        animation_only_targets(&[], |_| Some(&EmptyElement as &dyn Element))
+            .expect("no rebuilt roots, so it is a pass")
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
+    }
+
+    struct EmptyElement;
+    impl VisitorElement for EmptyElement {}
+    impl Element for EmptyElement {
+        fn name(&self) -> &'static str {
+            "Empty"
+        }
+    }
+    impl EventElement for EmptyElement {}
+    impl Rebuildable for EmptyElement {}
+    impl LayoutElement for EmptyElement {}
+    impl Drawable for EmptyElement {}
+
+    #[test]
+    fn a_waiting_element_is_revisited_only_once_its_key_is_woken() {
+        release_window_contexts();
+        let ctx = context();
+        let (image, other) = (ElementId::next(), ElementId::next());
+        wait(image, &ctx, 7);
+        wait(other, &ctx, 8);
+        assert!(targets().is_empty(), "nothing is owed a revisit before a wake");
+
+        assert!(wake(7));
+
+        assert_eq!(targets(), [image]);
+        release_window_contexts();
+    }
+
+    #[test]
+    fn waking_a_key_nobody_waits_on_says_so() {
+        release_window_contexts();
+        let ctx = context();
+        wait(ElementId::next(), &ctx, 1);
+
+        assert!(!wake(2), "the caller must fall back to an ordinary frame");
+        assert!(targets().is_empty());
+        release_window_contexts();
+    }
+
+    #[test]
+    fn outside_an_update_nothing_is_left_waiting() {
+        release_window_contexts();
+        await_wake(&context(), 3);
+
+        assert!(!wake(3));
+        assert_eq!(remembered_count(), 0);
+    }
+
+    #[test]
+    fn a_waiter_under_a_transform_a_revisit_cannot_reproduce_is_not_registered() {
+        release_window_contexts();
+        let ctx = context();
+        ctx.canvas.save();
+        ctx.canvas.scale(2.0, 2.0);
+        wait(ElementId::next(), &ctx, 4);
+        ctx.canvas.restore();
+
+        assert!(!wake(4));
+        assert_eq!(remembered_count(), 0);
+    }
+
+    #[test]
+    fn a_woken_element_that_stopped_waiting_is_forgotten_after_the_pass() {
+        release_window_contexts();
+        let ctx = context();
+        let (settled, still_waiting, not_woken) = (ElementId::next(), ElementId::next(), ElementId::next());
+        wait(settled, &ctx, 5);
+        wait(still_waiting, &ctx, 5);
+        wait(not_woken, &ctx, 6);
+        assert!(wake(5));
+
+        // The pass revisits both woken elements; only one waits again.
+        REGISTRY.with(|registry| {
+            for registration in registry.borrow_mut().values_mut() {
+                registration.touched = false;
+            }
+        });
+        wait(still_waiting, &ctx, 5);
+        run_animation_only_pass(&[], &ctx.canvas);
+
+        assert!(!is_remembered(settled));
+        assert!(is_remembered(still_waiting));
+        assert!(is_remembered(not_woken), "an element nobody woke keeps waiting");
+        assert!(targets().is_empty(), "waiting again is not a wake");
+        release_window_contexts();
+    }
+
+    #[test]
+    fn a_full_walk_keeps_a_waiter_it_reaches_and_forgets_one_it_does_not() {
+        release_window_contexts();
+        let ctx = context();
+        let (reached, gone) = (ElementId::next(), ElementId::next());
+        wait(reached, &ctx, 9);
+        wait(gone, &ctx, 9);
+
+        begin_full_traversal();
+        assert!(walk_is_waiting_for_roots());
+        wait(reached, &ctx, 9);
+        finish_full_traversal(|_| false);
+
+        assert!(is_remembered(reached));
+        assert!(!is_remembered(gone));
+        assert!(wake(9));
+        assert_eq!(targets(), [reached]);
+        release_window_contexts();
+    }
+
+    #[test]
+    fn reaching_a_waiter_again_replaces_the_context_it_is_revisited_with() {
+        release_window_contexts();
+        let mut ctx = context();
+        let image = ElementId::next();
+        wait(image, &ctx, 10);
+        begin_full_traversal();
+        ctx.set_paint_background(Color::WHITE);
+
+        wait(image, &ctx, 10);
+
+        assert!(!walk_is_waiting_for_roots());
+        let remembered = REGISTRY.with(|registry| {
+            registry.borrow()[&image].snapshot.restore(ctx.canvas.clone()).paint_background()
+        });
+        assert_eq!(remembered, Color::WHITE);
+        release_window_contexts();
+    }
+
+    /// Runs `f` as part of the frame of the window `ctx` belongs to.
+    fn in_window<R>(ctx: &BuildContext, f: impl FnOnce() -> R) -> R {
+        let key = ctx.window().key();
+        // Only a registered window can be the active one.
+        let _registered = aimer_events::window::register_window_scope(key, || {}, || {});
+        aimer_events::window::with_window_scope(key, f)
+    }
+
+    /// Two windows on one thread share the registry; a full walk of one reaches
+    /// nothing of the other, so it must neither forget nor stale what the other
+    /// window registered.
+    #[test]
+    fn a_full_walk_of_one_window_leaves_another_windows_registrations_alone() {
+        release_window_contexts();
+        let (first, second) = (context(), context());
+        assert_ne!(first.window().key(), second.window().key());
+        let (waiter, root) = (ElementId::next(), ElementId::next());
+        in_window(&second, || {
+            wait(waiter, &second, 11);
+            remember_rebuilt(root, &second);
+        });
+
+        in_window(&first, || {
+            begin_full_traversal();
+            assert!(!is_stale(root), "the walk cannot reach another window's root");
+            assert!(!walk_is_waiting_for_roots());
+            finish_full_traversal(|_| false);
+        });
+
+        assert!(is_remembered(waiter));
+        assert!(is_remembered(root));
+        release_window_contexts();
+    }
+
+    #[test]
+    fn a_wake_is_revisited_only_by_the_frame_of_the_waiters_window() {
+        release_window_contexts();
+        let (first, second) = (context(), context());
+        let (in_first, in_second) = (ElementId::next(), ElementId::next());
+        in_window(&first, || wait(in_first, &first, 12));
+        in_window(&second, || wait(in_second, &second, 12));
+
+        assert!(wake(12));
+
+        assert_eq!(in_window(&first, targets), [in_first]);
+        assert_eq!(in_window(&second, targets), [in_second]);
+        release_window_contexts();
+    }
+
+    #[test]
+    fn a_pass_in_one_window_keeps_another_windows_woken_waiter() {
+        release_window_contexts();
+        let (first, second) = (context(), context());
+        let waiter = ElementId::next();
+        in_window(&second, || wait(waiter, &second, 13));
+        assert!(wake(13));
+        REGISTRY.with(|registry| {
+            for registration in registry.borrow_mut().values_mut() {
+                registration.touched = false;
+            }
+        });
+
+        in_window(&first, || run_animation_only_pass(&[], &first.canvas));
+
+        assert!(is_remembered(waiter), "the other window's pass has not run yet");
+        assert_eq!(in_window(&second, targets), [waiter]);
+        release_window_contexts();
     }
 
     /// Timing probe for `cargo nextest run ... --run-ignored only --no-capture`.

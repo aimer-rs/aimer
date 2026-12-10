@@ -80,6 +80,57 @@ aimer_tls::thread_local! {
     static NEXT_OWNER: std::cell::Cell<u64> = const { std::cell::Cell::new(1) };
 }
 
+aimer_tls::thread_local! {
+    /// How many [`CopyScope`]s are building their child right now.
+    static COPY_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Builds its child as part of a copy of an item, which is drawn above the pages
+/// by a transition.
+///
+/// A [`SharedElement`] inside the child is a copy of one that is on the real item,
+/// at the copy's place and scaled with it, so it stays out of the registry: the
+/// tag keeps naming the real element, and nothing of the copy is remembered when
+/// it is dropped. Only elements made while the child is being turned into
+/// elements are copies.
+pub struct CopyScope<W>(W);
+
+impl<W: Widget> CopyScope<W> {
+    /// Marks `child` as a copy.
+    #[inline]
+    pub fn new(child: W) -> Self {
+        Self(child)
+    }
+}
+
+impl<W: Widget> Widget for CopyScope<W> {
+    fn hash(&self) -> Option<ContentHash> {
+        let mut hasher = ContentHasher::named("CopyScope");
+        hasher.write_child(self.0.hash());
+        hasher.finish_hash()
+    }
+
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        struct Leave;
+        impl Drop for Leave {
+            fn drop(&mut self) {
+                COPY_DEPTH.with(|depth| depth.set(depth.get() - 1));
+            }
+        }
+        COPY_DEPTH.with(|depth| depth.set(depth.get() + 1));
+        let _leave = Leave;
+        self.0.to_element(ctx)
+    }
+
+    fn name(&self) -> &'static str {
+        "CopyScope"
+    }
+}
+
+fn building_a_copy() -> bool {
+    COPY_DEPTH.with(|depth| depth.get() > 0)
+}
+
 fn next_owner() -> u64 {
     NEXT_OWNER.with(|next| {
         let owner = next.get();
@@ -294,11 +345,13 @@ impl<W: Widget> Widget for SharedElement<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        if let (Some(tag), Some(content)) = (&self.tag, &self.content) {
+        // A copy of an item is not the item: it names nothing.
+        let tag = if building_a_copy() { None } else { self.tag };
+        if let (Some(tag), Some(content)) = (&tag, &self.content) {
             refresh_content(tag, content);
         }
         RawSharedElement {
-            tag: self.tag,
+            tag,
             content: self.content,
             child: self.child.to_element(ctx),
             owner: next_owner(),
@@ -593,6 +646,31 @@ mod tests {
         node.tree.set_bounds(node.id, Rect::new(30.0, -60.0, 50.0, 60.0)).unwrap();
 
         assert_eq!(bounds("follow"), Some(ElementBounds::new(30.0, -60.0, 50.0, 60.0)));
+    }
+
+    #[test]
+    fn an_element_built_for_a_copy_never_claims_the_tag() {
+        let context = context();
+        let real = tagged("copied", &context);
+        let real_node = Node::at(Rect::new(5.0, 6.0, 20.0, 30.0));
+        real_node.sync(real.as_ref(), &context);
+
+        // The copy of an item is the item again, drawn somewhere else and scaled:
+        // the tags inside it must not take the place of the real ones.
+        let copy = CopyScope::new(SharedElement::new().tag("copied").child(Leaf)).to_element(&context);
+        let copy_node = Node::at(Rect::new(300.0, 400.0, 90.0, 90.0));
+        copy_node.sync(copy.as_ref(), &context);
+        assert_eq!(bounds("copied"), Some(ElementBounds::new(5.0, 6.0, 20.0, 30.0)));
+
+        // And dropping it leaves nothing behind for the way back.
+        drop(copy);
+        drop(real);
+        assert_eq!(last_bounds("copied"), Some(ElementBounds::new(5.0, 6.0, 20.0, 30.0)));
+
+        // Outside the scope elements register as ever.
+        let after = tagged("copied-after", &context);
+        Node::at(Rect::new(1.0, 1.0, 2.0, 2.0)).sync(after.as_ref(), &context);
+        assert!(bounds("copied-after").is_some());
     }
 
     #[test]

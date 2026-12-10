@@ -82,6 +82,20 @@ pub fn request_isolated_subtree_animation_frame(_ctx: &BuildContext) {
     aimer_events::window::request_animation_frame();
 }
 
+/// Without a compositor every rebuild walks the tree: nothing is remembered.
+#[inline]
+pub fn remember_rebuild_context(_element: ElementId, _ctx: &BuildContext) {}
+
+/// Without a compositor there are no lone revisits: nothing is registered.
+#[inline]
+pub fn await_wake(_ctx: &BuildContext, _key: u64) {}
+
+/// Without a compositor nothing waits, so the caller requests an ordinary frame.
+#[inline]
+pub fn wake(_key: u64) -> bool {
+    false
+}
+
 #[doc(hidden)]
 pub fn set_frame_rebuilt_roots(_roots: &[ElementId]) {}
 

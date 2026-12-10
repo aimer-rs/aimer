@@ -12,10 +12,13 @@
 //! collector uses, collects the subtree, and compares the result with what the
 //! last synchronization stored. Only when the subtree has exactly the same
 //! elements in the same arrangement, and its root occupies exactly the same
-//! geometry, are the changed nodes updated in place. Anything else — a node
-//! added or removed, a root that grew or moved, an ancestor that cannot be
-//! walked — is reported as not handled, and the caller does the full
-//! synchronization.
+//! geometry, are the changed nodes updated in place. A subtree that changed
+//! shape — nodes added or removed below a root that stayed where it was — is
+//! spliced into what the last synchronization stored, and the render tree's
+//! structure is brought up to date from that, without collecting the rest of
+//! the window. Anything else — a root that grew or moved, an ancestor that
+//! cannot be walked — is reported as not handled, and the caller does the
+//! full synchronization.
 
 use std::collections::HashMap;
 
@@ -86,12 +89,13 @@ impl WindowRenderTree {
     /// result may follow some subtrees already having been updated; those
     /// updates are correct, and the full synchronization that follows
     /// rewrites everything anyway.
-    pub(super) fn sync_scoped(
+    pub(super) fn sync_scoped<'element, 'context>(
         &mut self,
-        root: &AnyElement,
-        ctx: &BuildContext<'_>,
+        root: &'element AnyElement,
+        ctx: &BuildContext<'context>,
         scale: f32,
         dirty: &[ElementId],
+        added: &mut Vec<AddedRenderNode<'element, 'context>>,
     ) -> bool {
         if self.scoped_sync_disabled || !scale.is_finite() || scale <= 0.0 {
             return false;
@@ -99,20 +103,21 @@ impl WindowRenderTree {
         let Some(mut cache) = self.sync_cache.take() else {
             return false;
         };
-        let handled = self.sync_scoped_with(&mut cache, root, ctx, scale, dirty);
+        let handled = self.sync_scoped_with(&mut cache, root, ctx, scale, dirty, added);
         if handled {
             self.sync_cache = Some(cache);
         }
         handled
     }
 
-    fn sync_scoped_with(
+    fn sync_scoped_with<'element, 'context>(
         &mut self,
         cache: &mut SyncCache,
-        root: &AnyElement,
-        ctx: &BuildContext<'_>,
+        root: &'element AnyElement,
+        ctx: &BuildContext<'context>,
         scale: f32,
         dirty: &[ElementId],
+        added: &mut Vec<AddedRenderNode<'element, 'context>>,
     ) -> bool {
         let targets = {
             let index = cache.index();
@@ -138,21 +143,24 @@ impl WindowRenderTree {
             kept
         };
 
-        for target in targets {
-            if !self.sync_scoped_subtree(cache, root, ctx, scale, target) {
+        // Last first: splicing a subtree moves everything after it, never what
+        // comes before.
+        for target in targets.into_iter().rev() {
+            if !self.sync_scoped_subtree(cache, root, ctx, scale, target, added) {
                 return false;
             }
         }
         true
     }
 
-    fn sync_scoped_subtree(
+    fn sync_scoped_subtree<'element, 'context>(
         &mut self,
         cache: &mut SyncCache,
-        root: &AnyElement,
-        ctx: &BuildContext<'_>,
+        root: &'element AnyElement,
+        ctx: &BuildContext<'context>,
         scale: f32,
         target: usize,
+        added: &mut Vec<AddedRenderNode<'element, 'context>>,
     ) -> bool {
         let end = cache.index().end[target];
 
@@ -167,7 +175,7 @@ impl WindowRenderTree {
 
         // Walk down to the target, deriving its inputs exactly as the full
         // collector derived them for its parent's children.
-        let mut element: &dyn Element = root.as_ref();
+        let mut element: &'element dyn Element = root.as_ref();
         let mut current_ctx = ctx.clone();
         let mut geometry = None;
         let mut clip_radius = [0.0; 4];
@@ -227,12 +235,21 @@ impl WindowRenderTree {
             &mut element_path,
         );
 
-        // The replacement must be the same subtree: the same elements, in the
-        // same arrangement, with nothing new and nothing that had to be
-        // collapsed.
+        if !invalid_bounds.is_empty() {
+            return false;
+        }
+        // Its root must occupy the same geometry. If it does not, the elements
+        // around it are laid out differently too.
+        if specs[0].bounds != cache.specs[target].bounds
+            || clips[0] != cache.clips[target]
+            || clip_radii[0] != cache.clip_radii[target]
+        {
+            return false;
+        }
+        // A replacement of another shape — elements added, removed or moved
+        // within it — is spliced in.
         let range = target..end;
-        if !invalid_bounds.is_empty()
-            || !new_elements.is_empty()
+        if !new_elements.is_empty()
             || element_ids != cache.element_ids[range.clone()]
             || specs.iter().enumerate().skip(1).any(|(offset, spec)| {
                 spec.parent_index
@@ -241,15 +258,21 @@ impl WindowRenderTree {
                         .map(|parent| parent - target)
             })
         {
-            return false;
-        }
-        // Its root must also occupy the same geometry. If it does not, the
-        // elements around it are laid out differently too.
-        if specs[0].bounds != cache.specs[target].bounds
-            || clips[0] != cache.clips[target]
-            || clip_radii[0] != cache.clip_radii[target]
-        {
-            return false;
+            let Some(render_ids) =
+                self.splice_subtree(cache, target, end, specs, element_ids, clips, clip_radii)
+            else {
+                return false;
+            };
+            self.adopt_interaction_bounds(&interactive, &render_ids[target..], scale);
+            added.extend(new_elements.into_iter().map(|(index, element, context, element_path)| {
+                AddedRenderNode {
+                    element,
+                    render_node: render_ids[target + index],
+                    context,
+                    element_path,
+                }
+            }));
+            return true;
         }
 
         let updates = (0..specs.len())
@@ -281,5 +304,91 @@ impl WindowRenderTree {
             cache.clip_radii[node] = clip_radii[offset];
         }
         true
+    }
+
+    /// Replaces the stored subtree at `target..end` with one collected afresh,
+    /// synchronizes the render tree's structure from the result and makes it
+    /// the stored state. Returns the render node of every stored element, or
+    /// `None` when the render tree refused the structure.
+    #[allow(clippy::too_many_arguments)]
+    fn splice_subtree(
+        &mut self,
+        cache: &mut SyncCache,
+        target: usize,
+        end: usize,
+        specs: Vec<RenderNodeSpec>,
+        element_ids: Vec<ElementId>,
+        clips: Vec<Option<RenderRect>>,
+        clip_radii: Vec<[f32; 4]>,
+    ) -> Option<Vec<RenderNodeId>> {
+        let removed = end - target;
+        let inserted = specs.len();
+        let total = cache.specs.len() - removed + inserted;
+        // Positions after the subtree move by the difference in its size;
+        // positions before it stay, and nothing after it has a parent inside it.
+        let moved = |position: usize| {
+            if position >= end {
+                position - removed + inserted
+            } else {
+                position
+            }
+        };
+        // Every stored node keeps its render node, and the geometry the render
+        // tree holds for it now. That is not always what was stored: a viewport
+        // moves its content during the walk (see
+        // `aimer_widget::update_v2_render_node_geometry`), which no
+        // synchronization records, so a stored scroll offset may be stale.
+        let mut all_specs = Vec::with_capacity(total);
+        let mut all_clips = Vec::with_capacity(total);
+        let mut all_radii = Vec::with_capacity(total);
+        let live = |position: usize| {
+            let node = cache.render_ids[position];
+            self.tree.node_state(node).ok().map(|state| (node, state))
+        };
+        for (position, spec) in cache.specs[..target].iter().enumerate() {
+            let (node, state) = live(position)?;
+            all_specs.push(RenderNodeSpec {
+                existing_id: Some(node),
+                bounds: state.bounds,
+                ..*spec
+            });
+            all_clips.push(state.clip);
+            all_radii.push(state.clip_radius);
+        }
+        // Only the new subtree names elements the render tree may not have yet.
+        let root_parent = cache.specs[target].parent_index;
+        all_clips.extend(clips);
+        all_radii.extend(clip_radii);
+        for (offset, spec) in specs.into_iter().enumerate() {
+            all_specs.push(RenderNodeSpec {
+                parent_index: if offset == 0 {
+                    root_parent
+                } else {
+                    spec.parent_index.map(|parent| parent + target)
+                },
+                ..spec
+            });
+        }
+        for (position, spec) in cache.specs.iter().enumerate().skip(end) {
+            let (node, state) = live(position)?;
+            all_specs.push(RenderNodeSpec {
+                existing_id: Some(node),
+                parent_index: spec.parent_index.map(moved),
+                bounds: state.bounds,
+            });
+            all_clips.push(state.clip);
+            all_radii.push(state.clip_radius);
+        }
+        let mut all_ids = Vec::with_capacity(total);
+        all_ids.extend_from_slice(&cache.element_ids[..target]);
+        all_ids.extend(element_ids);
+        all_ids.extend_from_slice(&cache.element_ids[end..]);
+        let render_ids = self
+            .tree
+            .sync_structure_with_clip_radii(&all_specs, &all_clips, &all_radii)
+            .ok()?;
+        self.element_nodes = Rc::new(all_ids.iter().copied().zip(render_ids.iter().copied()).collect());
+        *cache = SyncCache::new(all_ids, all_specs, all_clips, all_radii, render_ids.clone());
+        Some(render_ids)
     }
 }

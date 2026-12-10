@@ -90,6 +90,7 @@ impl Shared {
             event_dispatcher: aimer_widget::EventDispatcher::new(),
             scroll_smoother: crate::handler::scroll_classifier::DualScroller::new(),
             frame_request_reason: Rc::new(std::cell::Cell::new(None)),
+            held_scoped_request: None,
             pending_widget: Some(root),
             cursor_pos: crate::handler::event_handler::CURSOR_OUTSIDE_POSITION,
             touch_pointer: false,
