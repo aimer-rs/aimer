@@ -1,5 +1,8 @@
 [package]
 name = "aimer_file_picker"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_file_picker"
 version.workspace = true
 edition.workspace = true
 description = "Aimer's file picker: the operating system's own open dialog, as a future"

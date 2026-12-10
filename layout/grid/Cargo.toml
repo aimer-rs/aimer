@@ -1,5 +1,9 @@
 [package]
 name = "aimer_grid"
+description = "aimer_grid, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_grid"
 version.workspace = true
 edition.workspace = true
 

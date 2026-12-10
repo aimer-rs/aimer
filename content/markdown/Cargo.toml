@@ -1,5 +1,9 @@
 [package]
 name = "aimer_markdown"
+description = "aimer_markdown, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_markdown"
 version.workspace = true
 edition.workspace = true
 

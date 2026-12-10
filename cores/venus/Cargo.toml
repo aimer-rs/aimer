@@ -1,5 +1,6 @@
 [package]
 name = "aimer_venus"
+documentation = "https://docs.rs/aimer_venus"
 version.workspace = true
 edition.workspace = true
 resolver = "3"

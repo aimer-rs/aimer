@@ -1,5 +1,8 @@
 [package]
 name = "aimer_metal"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_metal"
 version.workspace = true
 edition.workspace = true
 description = "The native Metal backend for the Cupid rendering engine"

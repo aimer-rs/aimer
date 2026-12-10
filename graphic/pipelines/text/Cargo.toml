@@ -1,5 +1,8 @@
 [package]
 name = "aimer_text_pipeline"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_text_pipeline"
 version.workspace = true
 edition.workspace = true
 description = "Glyph atlas and text render pipeline for the Cupid rendering engine"

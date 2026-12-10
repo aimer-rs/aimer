@@ -1,5 +1,8 @@
 [package]
 name = "aimer_time"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_time"
 version.workspace = true
 edition.workspace = true
 description = "Monotonic clocks, frame timing, timers and UTC calendar utilities for Aimer"

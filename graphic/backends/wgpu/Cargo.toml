@@ -1,5 +1,8 @@
 [package]
 name = "aimer_wgpu"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_wgpu"
 version.workspace = true
 edition.workspace = true
 description = "The wgpu backend for the Cupid rendering engine"

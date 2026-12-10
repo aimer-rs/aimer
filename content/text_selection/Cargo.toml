@@ -1,5 +1,9 @@
 [package]
 name = "aimer_text_selection"
+description = "aimer_text_selection, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_text_selection"
 version.workspace = true
 edition.workspace = true
 

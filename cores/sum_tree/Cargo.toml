@@ -1,5 +1,8 @@
 [package]
 name = "aimer_sum_tree"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_sum_tree"
 version.workspace = true
 edition.workspace = true
 description = "A persistent B+tree whose nodes carry summaries of what is below them"

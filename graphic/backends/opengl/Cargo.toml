@@ -1,5 +1,8 @@
 [package]
 name = "aimer_opengl"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_opengl"
 version.workspace = true
 edition.workspace = true
 description = "The direct OpenGL backend for the Cupid rendering engine"

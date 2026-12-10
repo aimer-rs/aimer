@@ -1,5 +1,6 @@
 [package]
 name = "aimer"
+documentation = "https://docs.rs/aimer"
 version.workspace = true
 edition.workspace = true
 description = "A developer ergonomics and cross-platform UI framework"

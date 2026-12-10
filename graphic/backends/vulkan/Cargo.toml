@@ -1,5 +1,8 @@
 [package]
 name = "aimer_vulkan"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_vulkan"
 version.workspace = true
 edition.workspace = true
 description = "The native Vulkan backend for the Cupid rendering engine"

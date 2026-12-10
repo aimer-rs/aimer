@@ -1,5 +1,8 @@
 [package]
 name = "aimer_lottie"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_lottie"
 version.workspace = true
 edition.workspace = true
 description = "Lottie vector animation playback for Aimer"

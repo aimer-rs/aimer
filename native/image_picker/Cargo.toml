@@ -1,5 +1,8 @@
 [package]
 name = "aimer_image_picker"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_image_picker"
 version.workspace = true
 edition.workspace = true
 description = "Aimer's image picker: the photo library on mobile, an image-filtered open dialog elsewhere"

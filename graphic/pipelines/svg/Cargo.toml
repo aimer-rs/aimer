@@ -1,5 +1,8 @@
 [package]
 name = "aimer_svg_pipeline"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_svg_pipeline"
 version.workspace = true
 edition.workspace = true
 description = "SVG mesh render pipeline for the Cupid rendering engine"

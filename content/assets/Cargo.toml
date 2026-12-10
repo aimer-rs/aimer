@@ -1,5 +1,9 @@
 [package]
 name = "aimer_assets"
+description = "aimer_assets, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_assets"
 version.workspace = true
 edition.workspace = true
 

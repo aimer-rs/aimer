@@ -1,5 +1,9 @@
 [package]
 name = "aimer_collapsible"
+description = "aimer_collapsible, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_collapsible"
 version.workspace = true
 edition.workspace = true
 

@@ -1,5 +1,7 @@
 [package]
 name = "aimer_i18n"
+repository.workspace = true
+documentation = "https://docs.rs/aimer_i18n"
 version.workspace = true
 edition.workspace = true
 description = "Deterministic, platform-neutral localization contracts for Aimer"

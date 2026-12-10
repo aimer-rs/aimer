@@ -1,5 +1,8 @@
 [package]
 name = "aimer_scene"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_scene"
 version.workspace = true
 edition.workspace = true
 description = "Backend-independent draw lists, render tree, compositor and frame packets for the Cupid rendering engine"

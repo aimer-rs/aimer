@@ -1,5 +1,8 @@
 [package]
 name = "aimer_shape"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_shape"
 version.workspace = true
 edition.workspace = true
 description = "Validated, platform-neutral paths and paint values for Aimer shapes"

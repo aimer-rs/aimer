@@ -1,5 +1,8 @@
 [package]
 name = "aimer_rect_pipeline"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_rect_pipeline"
 version.workspace = true
 edition.workspace = true
 description = "Instanced rounded-rectangle render pipeline for the Cupid rendering engine"

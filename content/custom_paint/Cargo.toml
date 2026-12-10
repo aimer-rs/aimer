@@ -1,5 +1,8 @@
 [package]
 name = "aimer_custom_paint"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_custom_paint"
 version.workspace = true
 edition.workspace = true
 description = "A widget that hands a box of the layout to application painting code"

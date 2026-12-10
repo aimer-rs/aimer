@@ -1,5 +1,8 @@
 [package]
 name = "aimer_cupid_font"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_cupid_font"
 version.workspace = true
 edition.workspace = true
 description = "Font parsing, shaping, fallback and glyph rasterization for the Cupid rendering engine"

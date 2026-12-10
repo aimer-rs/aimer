@@ -1,5 +1,8 @@
 [package]
 name = "aimer_daemon"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_daemon"
 version.workspace = true
 edition.workspace = true
 description = "A lightweight background process for Aimer: tray icon, timers, graceful quit and autostart, without a window or renderer"

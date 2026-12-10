@@ -1,5 +1,8 @@
 [package]
 name = "aimer_webgpu"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_webgpu"
 version.workspace = true
 edition.workspace = true
 description = "The browser WebGPU backend for the Cupid rendering engine"

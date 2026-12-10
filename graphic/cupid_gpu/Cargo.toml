@@ -1,5 +1,8 @@
 [package]
 name = "aimer_cupid_gpu"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_cupid_gpu"
 version.workspace = true
 edition.workspace = true
 description = "The GPU backend contract and shared shader sources for the Cupid rendering engine"

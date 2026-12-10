@@ -1,5 +1,8 @@
 [package]
 name = "aimer_tls"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_tls"
 version.workspace = true
 edition.workspace = true
 description = "A thread_local! replacement that spends one OS TLS key per thread on every target"

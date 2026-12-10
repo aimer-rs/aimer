@@ -1,5 +1,8 @@
 [package]
 name = "aimer_pipeline_core"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_pipeline_core"
 version.workspace = true
 edition.workspace = true
 description = "Types shared by the Cupid render pipeline crates"

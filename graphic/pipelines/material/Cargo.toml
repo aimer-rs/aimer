@@ -1,5 +1,8 @@
 [package]
 name = "aimer_material_pipeline"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_material_pipeline"
 version.workspace = true
 edition.workspace = true
 description = "Backdrop blur, glass and gradient material pipeline for the Cupid rendering engine"
