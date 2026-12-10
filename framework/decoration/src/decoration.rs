@@ -6,6 +6,7 @@
 //! [`BoxDecoration`], and re-exports the type-erased
 //! [`AnyDecor`].
 
+use aimer_cupid::utilities::inset_radius;
 use std::rc::Rc;
 
 use crate::BoxDecoration;
@@ -281,10 +282,10 @@ impl Decoration for BoxDecoration {
             .border_radius
             .resolve(size.width * scale, size.height * scale, scale);
         Some([
-            at_least_zero(r0 / scale - larger(top, left)),
-            at_least_zero(r1 / scale - larger(top, right)),
-            at_least_zero(r2 / scale - larger(bottom, right)),
-            at_least_zero(r3 / scale - larger(bottom, left)),
+            inset_radius(r0 / scale, larger(top, left)),
+            inset_radius(r1 / scale, larger(top, right)),
+            inset_radius(r2 / scale, larger(bottom, right)),
+            inset_radius(r3 / scale, larger(bottom, left)),
         ])
     }
 

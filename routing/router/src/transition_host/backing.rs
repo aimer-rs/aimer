@@ -10,13 +10,17 @@
 //! scales it onto the window with its presentation. A transition runs in
 //! animation-only frames, which change nodes' transforms, opacities and clips and
 //! leave their recorded paint alone, so a layer that had to be re-recorded for
-//! each window would trail the page it backs. And there is no clip: the layer is
-//! the window's shape, so there is nothing to go missing and leave a host-sized
-//! rectangle over everything behind.
+//! each window would trail the page it backs. For a window with square corners
+//! there is no clip: the layer is the window's shape, so there is nothing to go
+//! missing and leave a host-sized rectangle over everything behind. A window with
+//! rounded corners has the layer clipped to it, scaled evenly so that the rounding
+//! is circular, in the same presentation as the move; and the host does not show
+//! it on the first frame, when its clip can be missing.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
+use aimer_animation::ElementBounds;
 use aimer_canvas::{Canvas, Mat3};
 use aimer_cupid::utilities::{Color as PaintColor, Rect};
 use aimer_widget::base::{BuildContext, Color, ResolvedSize, Size, Vec2d};
@@ -68,6 +72,19 @@ pub(super) fn backing_presentation(finished: bool, followed: &PaintPresentation,
     let Some(Window { rect: [x, y, width, height], host: (host_width, host_height) }) = window_of(followed, host) else {
         return HIDDEN;
     };
+    if followed.corner_radius > 0.0 {
+        // A window with rounded corners has a backing with them, or its square ones
+        // show behind the page's. Stretched onto the window the layer's corners would
+        // be ellipses, so it is scaled evenly instead, by as much as covers the window,
+        // and clipped to the window's size, where the page's own radius is a circle.
+        let scale = (width / host_width).max(height / host_height);
+        return PaintPresentation {
+            transform: Mat3::translate(x, y).mul(&Mat3::scale(scale, scale)),
+            corner_radius: followed.corner_radius,
+            reveal: Some(ElementBounds::new(0.0, 0.0, width / scale, height / scale)),
+            ..PaintPresentation::IDENTITY_OPAQUE
+        };
+    }
     PaintPresentation {
         transform: Mat3::translate(x, y).mul(&Mat3::scale(width / host_width, height / host_height)),
         ..PaintPresentation::IDENTITY_OPAQUE
@@ -221,7 +238,7 @@ mod tests {
     fn the_backing_is_the_host_moved_and_scaled_onto_the_window() {
         // The layer is recorded once, as large as the host, and every frame is only a
         // transform of it: that is all an animation-only frame can change.
-        let shown = presentation(Mat3::translate(10.0, 260.0), Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)), 12.0);
+        let shown = presentation(Mat3::translate(10.0, 260.0), Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)), 0.0);
 
         let backing = backing_presentation(false, &shown, HOST);
 
@@ -230,6 +247,49 @@ mod tests {
         assert_eq!(backing.opacity, 1.0, "opaque, whatever the page's own opacity");
         assert_eq!(backing.reveal, None, "and not clipped: there is nothing to clip");
         assert_eq!(backing.corner_radius, 0.0);
+    }
+
+    #[test]
+    fn a_window_with_rounded_corners_has_a_backing_with_the_same_ones() {
+        // Square, the backing would show at the corners the page's rounding takes off.
+        // It is scaled to the window evenly, and clipped to the window's size, so that
+        // its corners are circles like the page's and not ellipses.
+        let shown = presentation(Mat3::translate(10.0, 260.0), Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)), 12.0);
+
+        let backing = backing_presentation(false, &shown, HOST);
+
+        let scale = backing.transform.transform_point(1.0, 0.0).0 - backing.transform.transform_point(0.0, 0.0).0;
+        let scale_y = backing.transform.transform_point(0.0, 1.0).1 - backing.transform.transform_point(0.0, 0.0).1;
+        assert!((scale - scale_y).abs() < 1e-3, "the same on both axes: {scale} {scale_y}");
+        assert_eq!(backing.transform.transform_point(0.0, 0.0), (10.0, 260.0));
+        let clip = backing.reveal.expect("clipped to the window");
+        assert!((clip.width * scale - 380.0).abs() < 1e-3 && (clip.height * scale - 160.0).abs() < 1e-3);
+        assert_eq!((clip.x, clip.y), (0.0, 0.0));
+        assert!(clip.width <= HOST.width + 1e-3 && clip.height <= HOST.height + 1e-3, "layer under all of it");
+        assert_eq!(backing.corner_radius, 12.0, "as shown, which the host divides the scale out of");
+        assert_eq!(backing.opacity, 1.0);
+        assert!(backing.is_finite());
+    }
+
+    #[test]
+    fn a_window_taller_than_it_is_wide_is_covered_too() {
+        let shown = presentation(Mat3::translate(0.0, 0.0), Some(ElementBounds::new(0.0, 0.0, 100.0, 600.0)), 8.0);
+
+        let backing = backing_presentation(false, &shown, HOST);
+
+        let scale = backing.transform.transform_point(1.0, 0.0).0;
+        let clip = backing.reveal.unwrap();
+        assert!((clip.height * scale - 600.0).abs() < 1e-3 && (clip.width * scale - 100.0).abs() < 1e-3);
+        assert!(clip.width <= HOST.width + 1e-3 && clip.height <= HOST.height + 1e-3);
+    }
+
+    #[test]
+    fn a_window_with_square_corners_has_a_square_unclipped_backing() {
+        let shown = presentation(Mat3::translate(10.0, 260.0), Some(ElementBounds::new(0.0, 0.0, 380.0, 160.0)), 0.0);
+
+        let backing = backing_presentation(false, &shown, HOST);
+
+        assert_eq!((backing.corner_radius, backing.reveal), (0.0, None));
     }
 
     #[test]

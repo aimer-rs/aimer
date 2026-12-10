@@ -6,6 +6,7 @@
 //! ([`Gradient`], [`OpacityGradient`]) live in child modules and are re-exported
 //! from here.
 
+use aimer_cupid::utilities::{clamp_radius, clamp_radius_to_box};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::cell::Cell;
 
@@ -123,13 +124,18 @@ impl<D: Decoration + 'static, W: Widget> Widget for DecorationBox<D, W> {
 
 /// Returns the corner radii that preceding layers declared on `canvas`.
 ///
-/// Each radius is bounded to `0.0..=max`; negative and nonfinite radii yield
-/// square corners. Shared by the material decorations that adopt the box shape.
+/// The size of each radius is bounded to `max` and its sign, the corner style,
+/// is kept; nonfinite radii yield square corners. Shared by the material
+/// decorations that adopt the box shape.
 #[inline]
 pub(crate) fn declared_corner_radii(canvas: &Canvas, max: f32) -> [f32; 4] {
-    canvas
-        .corner_radii()
-        .map(|radius| if radius.is_finite() { radius.clamp(0.0, max) } else { 0.0 })
+    canvas.corner_radii().map(|radius| clamp_radius(radius, max))
+}
+
+/// [`declared_corner_radii`] bounded to what a box of `size` can show.
+#[inline]
+pub(crate) fn fitted_corner_radii(canvas: &Canvas, size: ResolvedSize) -> [f32; 4] {
+    canvas.corner_radii().map(|radius| clamp_radius_to_box(radius, size.width, size.height))
 }
 
 /// Returns `decoration`'s declared outsets with nonfinite and negative values

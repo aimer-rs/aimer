@@ -58,6 +58,14 @@ impl Center {
             child: RequiredChild,
         }
     }
+    
+    /// Create the centering child
+    /// 
+    /// Shorthand for the [`Center::new`] and [`Center::child`]
+    #[inline]
+    pub fn with_child<W: Widget>(child: W) -> Center<W> {
+        Center {child}
+    }
 
     /// Attaches the required child and completes this builder.
     ///

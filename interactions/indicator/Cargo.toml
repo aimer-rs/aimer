@@ -18,6 +18,7 @@ aimer_canvas.workspace = true
 aimer_container.workspace = true
 aimer_decoration.workspace = true
 aimer_events.workspace = true
+aimer_gesture.workspace = true
 aimer_flex.workspace = true
 aimer_space.workspace = true
 aimer_style.workspace = true

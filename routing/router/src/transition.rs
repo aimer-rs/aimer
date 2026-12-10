@@ -100,7 +100,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 pub use aimer_animation::{AnyCurve, Curve, PaintPresentation, curves};
-use aimer_animation::{SharedContent, StageSpans, last_shared_element};
+use aimer_animation::{CopyScope, SharedContent, StageSpans, last_shared_element};
 use aimer_canvas::Mat3;
 use aimer_widget::base::Color;
 use aimer_container::SizedBox;
@@ -212,7 +212,10 @@ impl AnchorContent {
     /// The size the copy is laid out at, in logical pixels.
     pub fn size(&self) -> ResolvedSize { self.size }
     /// Builds a new copy of the item.
-    pub fn build(&self) -> AnyWidget { self.content.build() }
+    ///
+    /// The copy is built inside a [`CopyScope`], so the shared elements in it
+    /// do not take the place of the real ones.
+    pub fn build(&self) -> AnyWidget { CopyScope::new(self.content.build()).boxed() }
 }
 
 /// [`NavigationTransitionFrame`] plus the presentation of an
@@ -247,6 +250,8 @@ pub struct ResolvedNavigationTransition {
     veil_follows: Option<TransitionPage>,
     /// A solid layer directly under the page painted on top, shown as that page is.
     backing: Option<(Color, TransitionPage)>,
+    /// Runs once when the effect has ended, however it ended.
+    on_finish: Option<Box<dyn Fn()>>,
     /// Receives eased progress, the host's logical size, and the host's
     /// top-left corner in the window in logical pixels.
     sampler: Box<dyn Fn(f32, ResolvedSize, (f32, f32)) -> AnchoredFrame>,
@@ -306,7 +311,7 @@ impl ResolvedNavigationTransition {
         if !curve.is_valid() { return None; }
         Some(Self {
             duration, curve, outgoing_on_top: false, anchor, veil: None, veil_above: false,
-            veil_follows: None, backing: None, sampler: Box::new(sampler),
+            veil_follows: None, backing: None, on_finish: None, sampler: Box::new(sampler),
         })
     }
 
@@ -368,6 +373,21 @@ impl ResolvedNavigationTransition {
     pub fn with_backing(mut self, color: Color, page: TransitionPage) -> Self {
         self.backing = Some((color, page));
         self
+    }
+
+    /// Runs `hook` once when the effect has ended: its clock ran out, a swipe
+    /// settled, or another navigation took its place.
+    ///
+    /// For an effect that publishes something while it plays, such as where an
+    /// element is on its way to, and must take it back.
+    pub fn on_finish(mut self, hook: impl Fn() + 'static) -> Self {
+        self.on_finish = Some(Box::new(hook));
+        self
+    }
+
+    /// Tells the effect it has ended; see [`on_finish`](Self::on_finish).
+    pub(crate) fn finished(&self) {
+        if let Some(hook) = &self.on_finish { hook(); }
     }
 
     /// The color and the page of the backing, if the effect has one; see

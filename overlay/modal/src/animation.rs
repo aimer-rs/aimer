@@ -15,6 +15,7 @@ pub struct ModalAnimation {
     pub(crate) enter_curve: AnyCurve,
     pub(crate) exit_curve: AnyCurve,
     pub(crate) content_scale_from: f32,
+    pub(crate) content_slide_from: f32,
 }
 
 impl ModalAnimation {
@@ -26,6 +27,7 @@ impl ModalAnimation {
             enter_curve: curves::EASE_OUT.into_any(),
             exit_curve: curves::EASE_IN.into_any(),
             content_scale_from: 0.96,
+            content_slide_from: 0.0,
         }
     }
 
@@ -56,6 +58,16 @@ impl ModalAnimation {
     /// Sets the content's initial scale in the inclusive `0.0..=1.0` range.
     pub fn content_scale_from(mut self, scale: f32) -> Self {
         self.content_scale_from = normalize_scale(scale);
+        self
+    }
+
+    /// Makes the content rise into place from below instead of scaling in, as a
+    /// bottom sheet does: it starts `fraction` of its own height lower than where
+    /// it rests and the same on the way out. `1.0` starts it fully below its
+    /// place, `0.0`, the default, keeps the scale. A value that is not finite or
+    /// is negative is `0.0`.
+    pub fn content_slide_from(mut self, fraction: f32) -> Self {
+        self.content_slide_from = if fraction.is_finite() { fraction.max(0.0) } else { 0.0 };
         self
     }
 

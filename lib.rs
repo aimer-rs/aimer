@@ -2,8 +2,12 @@ extern crate self as aimer;
 
 
 pub use aimer_accessibility as accessibility;
-pub use aimer_assets::img_widget::image_widget::Image;
-pub use aimer_assets::img_widget::source::ImageSource;
+pub use aimer_image::{
+    DecodeSize, GifController, GifLoops, GifOptions, Image, ImageCache, ImageCacheBudget,
+    ImageCacheStats, ImagePhase, ImageSource, ImageState, RequiredSource,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use aimer_image::DiskCacheConfig;
 pub use aimer_assets::{
     FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight, *,
 };

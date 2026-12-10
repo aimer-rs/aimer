@@ -150,7 +150,7 @@ fn invalid_radii_are_rejected() {
         Rect::new(0.0, 0.0, 100.0, 100.0),
     )];
     for radius in [
-        [-1.0, 0.0, 0.0, 0.0],
+        [f32::NEG_INFINITY, 0.0, 0.0, 0.0],
         [f32::NAN, 0.0, 0.0, 0.0],
         [0.0, f32::INFINITY, 0.0, 0.0],
     ] {

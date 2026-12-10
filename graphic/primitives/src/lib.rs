@@ -1,10 +1,12 @@
 #![doc = include_str!("../README.md")]
 pub mod color;
+pub mod corner;
 pub mod id_hasher;
 pub mod mat3;
 pub mod rgba8;
 
 pub use color::*;
+pub use corner::{clamp_radius, clamp_radius_to_box, inset_radius};
 pub use id_hasher::{IdBuildHasher, IdHasher};
 pub use mat3::*;
 pub use rgba8::Rgba8;

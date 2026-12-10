@@ -1139,7 +1139,7 @@ fn render_bulge_lens(bulge_radius: f32) -> Option<Vec<u8>> {
 
 /// [`render_bulge_lens`]'s scene, with `configure` applied to the lens request
 /// after the bulge setup, so a test can change the shape, style or bevel.
-fn render_lens(
+pub(super) fn render_lens(
     configure: impl FnOnce(&mut crate::pipeline::material::MaterialRequest),
 ) -> Option<Vec<u8>> {
     use std::sync::Arc;

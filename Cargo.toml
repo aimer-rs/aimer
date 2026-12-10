@@ -45,6 +45,7 @@ aimer_animation.workspace = true
 aimer_utils.workspace = true
 aimer_router.workspace = true
 aimer_assets.workspace = true
+aimer_image.workspace = true
 aimer_style.workspace = true
 aimer_alloc.workspace = true
 aimer_text.workspace = true
@@ -332,6 +333,7 @@ members = [
     "interactions/gesture",
     "interactions/input",
     "content/assets",
+    "content/image",
     "content/text",
     "content/text_selection",
     "content/markdown",
@@ -429,6 +431,7 @@ aimer_arrlist = { path = "utilities/arrlist" }
 aimer_time = { path = "utilities/time" }
 aimer_focus = { path = "framework/focus" }
 aimer_text = { path = "content/text" }
+aimer_image = { path = "content/image" }
 aimer_text_selection = { path = "content/text_selection" }
 aimer_router = { path = "routing/router" }
 aimer_assets = { path = "content/assets" }
@@ -492,7 +495,6 @@ raw-window-handle = "0.6.2"
 hashbrown = "0.17.1"
 crossbeam = "0.8.4"
 tokio = "1.52.3"
-once_cell = "1.21.4"
 smallvec = { version = "1.13.2", features = ["const_new"] }
 url = "2.5.8"
 # WebAuthn JSON for `aimer_passkey` on Android, where Credential Manager takes and

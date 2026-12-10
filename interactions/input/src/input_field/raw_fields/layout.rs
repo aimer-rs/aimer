@@ -1,3 +1,4 @@
+use aimer_cupid::utilities::inset_radius;
 use super::*;
 
 struct LocalFieldDecoration {
@@ -24,7 +25,10 @@ pub(super) struct LocalFieldLayout {
     pub(super) line_height: f32,
     pub(super) base_y: f32,
     pub(super) scroll_x: f32,
+    /// Where the text is drawn scrolled to: [`painted_scroll`] of `kept_scroll_y`.
     pub(super) scroll_y: f32,
+    /// Where the text is scrolled to, which the field keeps: see [`painted_scroll`].
+    kept_scroll_y: f32,
     pub(super) geometry: Rc<EditableGeometry>,
     decoration: LocalFieldDecoration,
 }
@@ -111,7 +115,7 @@ fn local_field_decoration(
         return None;
     }
     let radii = decoration.border_radius.resolve(box_width, box_height, scale);
-    if radii.iter().any(|radius| !radius.is_finite() || *radius < 0.0) {
+    if radii.iter().any(|radius| !radius.is_finite()) {
         return None;
     }
     let (border_left, border_top, border_right, border_bottom) =
@@ -141,9 +145,7 @@ fn local_field_decoration(
     )?;
     let outline_color = decoration.outline.effective_color(box_width, box_height, scale);
     let [pad_left, pad_top, pad_right, pad_bottom] = padding;
-    let inner_radius = |radius: f32, x: f32, y: f32| {
-        (radius - x.max(y).min(radius)).max(0.0) / scale
-    };
+    let inner_radius = |radius: f32, x: f32, y: f32| inset_radius(radius, x.max(y)) / scale;
     Some(LocalFieldDecoration {
         background: decoration.background_color.get().unwrap_or(Color::Transparent),
         box_shadows: decoration.box_shadow.clone(),
@@ -495,7 +497,8 @@ impl RawTextField {
             line_height,
             base_y,
             scroll_x,
-            scroll_y,
+            scroll_y: painted_scroll(scroll_y),
+            kept_scroll_y: scroll_y,
             geometry,
             decoration,
         })
@@ -664,7 +667,7 @@ impl Drawable for RawTextField {
                 + self.scroll_x_offset();
             let click_y = click_pos.y * scale - abs_y - padding_top - initial_base_y
                 + if is_multiline {
-                    self.scroll_y.get()
+                    self.painted_scroll_y()
                 } else {
                     0.0
                 };
@@ -824,7 +827,7 @@ impl Drawable for RawTextField {
         // The text is copied for a selection area to hold; a windowed field gives it none.
         let text = if geometry.window.is_some() { String::new() } else { self.controller.text() };
         let scroll_x = self.scroll_x_offset();
-        let scroll_y = if is_multiline { self.scroll_y.get() } else { 0.0 };
+        let scroll_y = if is_multiline { self.painted_scroll_y() } else { 0.0 };
         ctx.canvas.save();
         ctx.canvas
             .translate((outline_left, outline_top).into());
@@ -852,7 +855,7 @@ impl Drawable for RawTextField {
             return false;
         };
         self.scroll_x.set(layout.scroll_x);
-        self.scroll_y.set(layout.scroll_y);
+        self.scroll_y.set(layout.kept_scroll_y);
         if is_multiline {
             self.scroll_y_extent
                 .set(vertical_scroll_extent(total_height, content_height));
@@ -1062,7 +1065,7 @@ impl Drawable for RawTextField {
             let click_x = click_pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
             let click_y = click_pos.y * scale - abs_y - pad_top - base_y
                 + if is_multiline {
-                    self.scroll_y.get()
+                    self.painted_scroll_y()
                 } else {
                     0.0
                 };

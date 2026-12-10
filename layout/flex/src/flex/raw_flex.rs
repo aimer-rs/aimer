@@ -438,7 +438,7 @@ impl RawFlex {
         self.children.reach(range.clone(), ctx);
 
         for _ in 0..RECONCILE_PASSES {
-            let outcome = self.reconcile(ctx, &layout, &range);
+            let outcome = self.reconcile(ctx, &layout, &range, distribution);
             if matches!(outcome, Reconciled::Matched) {
                 break;
             }
@@ -484,6 +484,77 @@ enum Reconciled {
     Refined,
     /// The table cannot be corrected in place and has to be rebuilt.
     Stale,
+}
+
+/// The row a viewport anchors to in a predicted table: the one it begins in.
+#[derive(Clone, Copy)]
+struct AnchorRow {
+    /// The row; the table's length when the viewport begins past its end, so
+    /// that every row is before it.
+    index: usize,
+    /// Where the viewport begins in the table, after `moved`.
+    line: f32,
+    /// How far bringing back a remembered row moved the viewport.
+    moved: f32,
+    /// Whether this is a remembered row, held until it is measured.
+    held: bool,
+}
+
+/// Finds the row the viewport anchors to, `line` being where it begins in this
+/// table. A viewport built again at a remembered position names the row it
+/// began in; it is brought back to it, however far the prediction of the rows
+/// before it puts it from the remembered offset.
+fn anchor_row(
+    layout: &FlexLayout,
+    held: Option<aimer_widget::AnchorItem>,
+    line: f32,
+    distribution: (f32, f32),
+    is_row: bool,
+) -> Option<AnchorRow> {
+    let len = layout.len();
+    if len == 0 {
+        return None;
+    }
+    if let Some(item) = held.filter(|item| item.index < len) {
+        let target = layout.position(item.index, distribution) + item.into;
+        if target.is_finite() {
+            return Some(AnchorRow {
+                index: item.index,
+                line: target,
+                moved: target - line,
+                held: true,
+            });
+        }
+    }
+    // Space distributed between the rows is not in the offsets searched below;
+    // such a list is laid out whole, so nothing in it is predicted.
+    if distribution.1 != 0.0 || line < layout.position(0, distribution) {
+        return None;
+    }
+    let index = if line >= following_start(layout, len - 1, distribution, is_row) {
+        len
+    } else {
+        let at = f64::from(line - distribution.0);
+        layout.visible_range(at, at).start.min(len - 1)
+    };
+    Some(AnchorRow {
+        index,
+        line,
+        moved: 0.0,
+        held: false,
+    })
+}
+
+/// Main-axis position at which what follows child `index` begins: the next
+/// child, or the end of the last.
+#[inline]
+fn following_start(layout: &FlexLayout, index: usize, distribution: (f32, f32), is_row: bool) -> f32 {
+    if index + 1 < layout.len() {
+        layout.position(index + 1, distribution)
+    } else {
+        let total = layout.total();
+        layout.position(0, distribution) + if is_row { total.width } else { total.height }
+    }
 }
 
 /// Whether `value` is a real extent rather than an "unbounded" sentinel.
@@ -833,11 +904,16 @@ impl RawFlex {
     ///
     /// A table containing flex children is never trusted across frames, because
     /// each share depends on what every other child consumed.
+    ///
+    /// Correcting a row that lies wholly above the viewport around the list
+    /// moves the rows on screen; how far is reported to that viewport, which
+    /// moves its offset to match (see `aimer_widget::with_scroll_anchor`).
     fn reconcile(
         &self,
         ctx: &BuildContext,
         layout: &FlexLayout,
         range: &Range<usize>,
+        distribution: (f32, f32),
     ) -> Reconciled {
         // A declared extent is authoritative, so nothing is re-measured.
         if layout.is_declared() {
@@ -859,11 +935,38 @@ impl RawFlex {
         }
 
         let predicted = layout.is_estimated();
+        let axis = if is_row {
+            aimer_widget::AnchorAxis::Horizontal
+        } else {
+            aimer_widget::AnchorAxis::Vertical
+        };
+        // Only a predicted table can move the rows on screen by correcting a row
+        // above them, or put a remembered offset in another row. A measured one,
+        // such as a column holding a header and a list, leaves both to the list
+        // inside it.
+        let anchor = if predicted {
+            ctx.visible_rect()
+                .and_then(|(x, y, _, _)| aimer_widget::scroll_anchor_line(axis, if is_row { x } else { y }))
+                .and_then(|line| {
+                    if let Some(item) = aimer_widget::take_scroll_anchor_restore(axis) {
+                        self.layout.hold_anchor(item);
+                    }
+                    anchor_row(layout, self.layout.held_anchor(), line, distribution, is_row)
+                })
+        } else {
+            None
+        };
+        let held = anchor.filter(|anchor| anchor.held);
+        let mut held_measured = false;
+        // How far the viewport moves: to the row it remembered, and then with
+        // the rows before the anchored one as they are corrected.
+        let mut shifted = anchor.map_or(0.0, |anchor| anchor.moved);
         let mut refined = false;
         for index in range.clone() {
             let Some(child) = self.children.get(index) else {
                 continue;
             };
+            held_measured |= held.is_some_and(|held| held.index == index);
             // A flex child's size comes from distributing the leftover space, so
             // no per-child correction can describe it and the whole list has to
             // be measured together.
@@ -879,9 +982,29 @@ impl RawFlex {
             if !predicted {
                 return Reconciled::Stale;
             }
+            // The anchored row keeps the viewport where it is inside it; only
+            // the rows before it move it.
+            let above = anchor
+                .filter(|anchor| index < anchor.index)
+                .map(|_| following_start(layout, index, distribution, is_row));
             layout.refine(index, size, absent);
+            if let Some(after) = above {
+                shifted += following_start(layout, index, distribution, is_row) - after;
+            }
             refined = true;
         }
+        if held_measured {
+            self.layout.release_anchor();
+        }
+        if let Some(anchor) = anchor
+            && anchor.index < layout.len()
+        {
+            aimer_widget::report_scroll_anchor_item(aimer_widget::AnchorItem {
+                index: anchor.index,
+                into: anchor.line - anchor.moved + shifted - layout.position(anchor.index, distribution),
+            });
+        }
+        aimer_widget::shift_scroll_anchor(shifted);
 
         if refined {
             Reconciled::Refined
@@ -1153,7 +1276,7 @@ impl Drawable for RawFlex {
         self.children.window(range.clone(), ctx);
 
         for _ in 0..RECONCILE_PASSES {
-            let outcome = self.reconcile(ctx, &layout, &range);
+            let outcome = self.reconcile(ctx, &layout, &range, distribution);
             if matches!(outcome, Reconciled::Matched) {
                 break;
             }

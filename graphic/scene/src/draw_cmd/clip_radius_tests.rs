@@ -82,7 +82,7 @@ fn invalid_input_is_rejected_and_changes_nothing() {
     let (tree, child) = scene();
     tree.set_clip_with_radius(child, Some(FULL), [8.0; 4]).unwrap();
 
-    for radius in [[-1.0; 4], [f32::NAN; 4], [f32::INFINITY, 0.0, 0.0, 0.0]] {
+    for radius in [[f32::NEG_INFINITY; 4], [f32::NAN; 4], [f32::INFINITY, 0.0, 0.0, 0.0]] {
         assert_eq!(
             tree.set_clip_with_radius(child, Some(FULL), radius),
             Err(RenderTreeError::InvalidBounds)
@@ -93,6 +93,14 @@ fn invalid_input_is_rejected_and_changes_nothing() {
         Err(RenderTreeError::InvalidBounds)
     );
     assert_eq!(draw(&tree, child).clip_radius, [8.0; 4]);
+}
+
+#[test]
+fn a_negative_radius_is_kept_as_a_continuous_corner() {
+    let (tree, child) = scene();
+    tree.set_clip_with_radius(child, Some(FULL), [-8.0; 4]).unwrap();
+
+    assert_eq!(draw(&tree, child).clip_radius, [-8.0; 4]);
 }
 
 #[test]

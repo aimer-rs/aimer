@@ -4,7 +4,8 @@ use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::{Canvas, MaterialDrawRequest, MaterialKind};
 use aimer_color::prelude::Color;
 
-use super::{Decoration, declared_corner_radii};
+use aimer_cupid::utilities::clamp_radius;
+use super::{Decoration, fitted_corner_radii};
 
 /// Paints a softly blended glass highlight around the edges of a box.
 ///
@@ -146,7 +147,8 @@ impl Decoration for LightEdge {
         request.border_width = self.width.min(limit);
         request.specular_highlight = self.strength;
         request.light_angle = self.light_angle;
-        request.corner_radii = declared_corner_radii(canvas, limit.min(MaterialDrawRequest::MAX_CORNER_RADIUS));
+        request.corner_radii = fitted_corner_radii(canvas, size)
+            .map(|radius| clamp_radius(radius, MaterialDrawRequest::MAX_CORNER_RADIUS));
         request.opacity = 1.0;
         request.tint = [0.0; 4];
         request.blur_radius = 0.0;

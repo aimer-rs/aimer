@@ -1,3 +1,4 @@
+use aimer_cupid::utilities::{clamp_radius, clamp_radius_to_box};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
 use std::cell::Cell;
@@ -304,13 +305,14 @@ impl GlassMaterial {
     ///
     /// Precedence: the explicit [`Self::border_radius`], then the shape that
     /// the decorations painted so far declared on `canvas` (a declared square
-    /// counts), then `fallback`. Results are bounded to `0.0..=MAX_CORNER_RADIUS`.
+    /// counts), then `fallback`. Their size is bounded to `MAX_CORNER_RADIUS` and the sign, the
+    /// corner style, is kept.
     pub(super) fn shape_radii(self, canvas: &Canvas, size: ResolvedSize, fallback: f32) -> [f32; 4] {
         let radii = match self.border_radius {
             Some(radius) => radius.resolve(size.width, size.height, 1.0),
             None => canvas.declared_corner_radii().unwrap_or([fallback; 4]),
         };
-        radii.map(|radius| normalize(radius, 0.0, 0.0, Self::MAX_CORNER_RADIUS))
+        radii.map(|radius| clamp_radius(radius, Self::MAX_CORNER_RADIUS))
     }
 
     /// Returns the shadow color.
@@ -945,8 +947,7 @@ pub(super) fn v2_color(color: Color) -> aimer_cupid::utilities::Color {
 }
 
 pub(super) fn resolved_radii(radii: [f32; 4], size: ResolvedSize) -> [f32; 4] {
-    let limit = (size.width.min(size.height) * 0.5).max(0.0);
-    radii.map(|radius| radius.min(limit))
+    radii.map(|radius| clamp_radius_to_box(radius, size.width, size.height))
 }
 
 #[cfg(test)]
@@ -1022,6 +1023,12 @@ mod tests {
             ),
             [10.0, 8.0, 10.0, 0.0]
         );
+    }
+
+    #[test]
+    fn continuous_radii_may_pass_half_the_surface_extent() {
+        let size = ResolvedSize { width: 40.0, height: 20.0 };
+        assert_eq!(resolved_radii([-100.0, -8.0, -30.0, 0.0], size), [-40.0, -8.0, -30.0, 0.0]);
     }
 
     #[test]

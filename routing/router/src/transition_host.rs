@@ -192,6 +192,7 @@ impl Playback {
         let already = self.finished.replace(true);
         self.controller.set_value(1.0);
         if !already {
+            self.effect.finished();
             // The frames of a transition are animation-only passes, which leave the host's
             // cleanup to a full one, and a transition that has finished asks for no more
             // of its own. Without this the layers stay on screen, as the last frame left
@@ -218,6 +219,7 @@ impl Playback {
         // clock runs it, so they stay where the pages are.
         self.controller.set_value(progress);
         if done && !self.finished.replace(true) {
+            self.effect.finished();
             // The host drops the page beneath on the first frame that sees the swipe
             // finished. Nothing else is bound to ask for one: a touch keeps frames
             // coming with its own events, but the fingers on a trackpad have lifted
@@ -387,7 +389,7 @@ impl Widget for NavigationFrame {
             playback: self.playback, swipe: self.swipe,
             incoming_clip: PresentationClip::default(), outgoing_clip: PresentationClip::default(),
             anchor_clip: PresentationClip::default(), veil_clip: PresentationClip::default(),
-            backing_host, backing_clip: PresentationClip::default(),
+            backing_host, backing_clip: PresentationClip::default(), backing_shown: Cell::new(false),
         }.boxed()
     }
 }
@@ -435,6 +437,11 @@ struct NavigationFrameElement {
     /// The size of the host, for the backing to fill; published on every frame.
     backing_host: SharedHost,
     backing_clip: PresentationClip,
+    /// Whether the backing has been through a frame of its own yet. Recording it
+    /// for the first time resets its corners for that frame, which is one frame of
+    /// square ones behind the rounded item, so the first frame shows it not at all.
+    /// The item's copy covers the window then.
+    backing_shown: Cell<bool>,
 }
 
 // Safety: element traversal and structural mutation run exclusively on the
@@ -659,7 +666,7 @@ impl Drawable for NavigationFrameElement {
                 };
                 let finished = self.playback.as_ref().is_some_and(|playback| playback.finished.get());
                 self.backing_host.set((size.width, size.height));
-                let backing = backing_presentation(finished, &followed, size);
+                let backing = backing_presentation(finished || !self.backing_shown.replace(true), &followed, size);
                 if !backing.apply_to_child(ctx, ordinals.backing, size, &self.backing_clip) { return false; }
             }
         }

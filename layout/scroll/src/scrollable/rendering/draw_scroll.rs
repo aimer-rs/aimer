@@ -273,32 +273,26 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
             ScrollAxis::Horizontal => prepare_ctx.box_constraint.max_width = f32::MAX,
         }
         let initial_offset = self.ctrl.scroll_offset.get();
-        prepare_ctx.set_visible_rect(Some(cache_rect(
-            self.ctrl.axis,
-            Vec2d {
-                x: -initial_offset.x,
-                y: -initial_offset.y,
-            },
-            (viewport_w, viewport_h),
-            Vec2d::ZERO,
-        )));
-        let mut prepared_extent = self.child.prepare_layout(&prepare_ctx);
+        let visible = Vec2d {
+            x: -initial_offset.x,
+            y: -initial_offset.y,
+        };
+        let window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), Vec2d::ZERO);
+        prepare_ctx.set_visible_rect(Some(window));
+        let mut prepared_extent = self.anchored(visible, window, || self.child.prepare_layout(&prepare_ctx)).0;
         let initial_content_size = self.content_size(ctx);
         let mut content_size = initial_content_size;
         // Refining the end anchor can expose another window. Bound the work
         // just as the windowed flex layout bounds its own reconciliation.
         for _ in 0..3 {
             let offset = self.ctrl.scroll_offset.get();
-            prepare_ctx.set_visible_rect(Some(cache_rect(
-                self.ctrl.axis,
-                Vec2d {
-                    x: -offset.x,
-                    y: -offset.y,
-                },
-                (viewport_w, viewport_h),
-                Vec2d::ZERO,
-            )));
-            prepared_extent |= self.child.prepare_layout(&prepare_ctx);
+            let visible = Vec2d {
+                x: -offset.x,
+                y: -offset.y,
+            };
+            let window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), Vec2d::ZERO);
+            prepare_ctx.set_visible_rect(Some(window));
+            prepared_extent |= self.anchored(visible, window, || self.child.prepare_layout(&prepare_ctx)).0;
             let refined = self.child.computed_size(&prepare_ctx);
             if refined == content_size {
                 break;
@@ -498,39 +492,16 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         // crosses the boundary, and that frame is the pause the user feels.
         // The extra content is still clipped on the GPU by the viewport clip
         // set above, so it costs nothing to draw.
-        child_ctx.set_visible_rect(Some(cache_rect(
-            self.ctrl.axis,
-            Vec2d {
-                x: -offset_x,
-                y: -offset_y,
-            },
-            (viewport_w, viewport_h),
-            travel,
-        )));
+        let visible = Vec2d {
+            x: -offset_x,
+            y: -offset_y,
+        };
+        let child_window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), travel);
+        child_ctx.set_visible_rect(Some(child_window));
 
         if aimer_widget::has_active_v2_render_tree() {
             let scale = ctx.scale;
-            let child_pos = self.child.pos().unwrap_or_default();
-            let child_x = child_pos.x + offset_x;
-            let child_y = child_pos.y + offset_y;
-            let bounds = Rect::new(
-                child_x / scale,
-                child_y / scale,
-                content_size.width / scale,
-                content_size.height / scale,
-            );
-            let viewport_clip = Rect::new(
-                -child_x / scale,
-                -child_y / scale,
-                viewport_w / scale,
-                viewport_h / scale,
-            );
-            let clip = self
-                .child
-                .retained_clip(&child_ctx)
-                .map(|child_clip| intersect_rect(viewport_clip, child_clip))
-                .or(Some(viewport_clip));
-            let _ = aimer_widget::update_v2_render_node_geometry(self.child.id(), bounds, clip);
+            self.place_content(&child_ctx, (offset_x, offset_y), content_size, (viewport_w, viewport_h));
 
             if let Some(vertical_bar) = &self.vertical_scroll_bar {
                 let active = matches!(self.ctrl.axis, ScrollAxis::Vertical);
@@ -573,14 +544,47 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         // still updates its physics and bounds without walking its content.
         if ctx.is_rect_visible(0.0, 0.0, viewport_w, viewport_h) {
             let draw_content = || {
-                if aimer_widget::has_active_v2_render_tree() {
-                    self.child.rebuild_if_dirty(&child_ctx);
+                // Rows above the viewport that the content corrects while it
+                // updates move the rows on screen. Follow them in this frame:
+                // the content is placed again before anything is presented.
+                let restoring = self.ctrl.restore_item.get().is_some();
+                let ((), mut shift) = self.anchored(visible, child_window, || {
+                    if aimer_widget::has_active_v2_render_tree() {
+                        self.child.rebuild_if_dirty(&child_ctx);
+                        let mut v2_child_ctx = child_ctx.clone();
+                        v2_child_ctx.parent_pos().x += offset_x;
+                        v2_child_ctx.parent_pos().y += offset_y;
+                        self.child.update(&v2_child_ctx);
+                    } else {
+                        self.child.update(&child_ctx);
+                    }
+                });
+                // Content brought a remembered item back during its update, as a
+                // list nested below other content does: the viewport moved
+                // further than the window the content was just updated for, so
+                // update it once more for the window it shows now. Only the frame
+                // a viewport is built again pays for it.
+                let restored = restoring && self.ctrl.restore_item.get().is_none();
+                if restored && shift != 0.0 && aimer_widget::has_active_v2_render_tree() {
+                    let moved = snap_scroll_offset(self.ctrl.visual_offset(self.ctrl.scroll_offset.get()));
+                    let visible = Vec2d {
+                        x: -moved.x,
+                        y: -moved.y,
+                    };
+                    let window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), Vec2d::ZERO);
                     let mut v2_child_ctx = child_ctx.clone();
-                    v2_child_ctx.parent_pos().x += offset_x;
-                    v2_child_ctx.parent_pos().y += offset_y;
-                    self.child.update(&v2_child_ctx);
-                } else {
-                    self.child.update(&child_ctx);
+                    v2_child_ctx.set_visible_rect(Some(window));
+                    v2_child_ctx.parent_pos().x += moved.x;
+                    v2_child_ctx.parent_pos().y += moved.y;
+                    shift += self.anchored(visible, window, || self.child.update(&v2_child_ctx)).1;
+                }
+                // A remembered item has one frame to be brought back; content
+                // that did not take it by now is not the content it was seen in.
+                self.ctrl.restore_item.set(None);
+                if shift != 0.0 && aimer_widget::has_active_v2_render_tree() {
+                    let followed = snap_scroll_offset(self.ctrl.visual_offset(self.ctrl.scroll_offset.get()));
+                    self.ctrl.last_drawn_offset.set(Some(followed));
+                    self.place_content(&child_ctx, (followed.x, followed.y), content_size, (viewport_w, viewport_h));
                 }
 
                 if provisional_extent || !self.child.is_layout_stable() {
@@ -671,6 +675,89 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
             horizontal_bar.update(&bar_ctx);
             ctx.canvas.restore();
         }
+    }
+}
+
+impl<E: Element> RawScrollableContainer<E> {
+    /// Runs `layout` of the content with this viewport as its scroll anchor, and
+    /// moves the offset by however far content above the viewport moved, so the
+    /// content on screen stays where it is. Returns what `layout` returned and
+    /// that distance.
+    ///
+    /// `visible` is where the viewport begins in the content and `window` the
+    /// rectangle the content was handed, which begins at or before it. A reverse
+    /// viewport keeps its distance from the end instead, so it anchors nothing
+    /// and lets nothing inside it move a viewport around it.
+    fn anchored<R>(&self, visible: Vec2d, window: (f32, f32, f32, f32), layout: impl FnOnce() -> R) -> (R, f32) {
+        let (axis, margin) = match self.ctrl.axis {
+            ScrollAxis::Vertical => (aimer_widget::AnchorAxis::Vertical, visible.y - window.1),
+            ScrollAxis::Horizontal => (aimer_widget::AnchorAxis::Horizontal, visible.x - window.0),
+        };
+        let axis = (!self.ctrl.reverse).then_some(axis);
+        // A viewport built again at a remembered position asks the content to
+        // bring back the item it began in, until a layout takes it.
+        let restore = self.ctrl.restore_item.take();
+        let (result, report) = aimer_widget::scroll_anchor_frame(axis, margin, restore, layout);
+        if !report.restored {
+            self.ctrl.restore_item.set(restore);
+        }
+        let shift = report.shift;
+        let mut offset = self.ctrl.scroll_offset.get();
+        if shift != 0.0 {
+            match self.ctrl.axis {
+                ScrollAxis::Vertical => offset.y -= shift,
+                ScrollAxis::Horizontal => offset.x -= shift,
+            }
+            self.ctrl.set_scroll_offset(offset);
+            offset = self.ctrl.scroll_offset.get();
+        }
+        if self.ctrl.remember_scroll_offset
+            && let Some(item) = report.item
+        {
+            let scale = self.ctrl.last_scale.get().max(f32::EPSILON);
+            crate::scrollable::scroll_storage::save_item(
+                &self.ctrl.storage_key,
+                aimer_widget::AnchorItem {
+                    index: item.index,
+                    into: item.into / scale,
+                },
+                self.ctrl.persisted_offset(offset),
+            );
+        }
+        (result, shift)
+    }
+
+    /// Places the content's render node for the snapped scroll `offset`, clipped
+    /// to the viewport.
+    fn place_content(
+        &self,
+        child_ctx: &BuildContext,
+        (offset_x, offset_y): (f32, f32),
+        content_size: ResolvedSize,
+        (viewport_w, viewport_h): (f32, f32),
+    ) {
+        let scale = child_ctx.scale;
+        let child_pos = self.child.pos().unwrap_or_default();
+        let child_x = child_pos.x + offset_x;
+        let child_y = child_pos.y + offset_y;
+        let bounds = Rect::new(
+            child_x / scale,
+            child_y / scale,
+            content_size.width / scale,
+            content_size.height / scale,
+        );
+        let viewport_clip = Rect::new(
+            -child_x / scale,
+            -child_y / scale,
+            viewport_w / scale,
+            viewport_h / scale,
+        );
+        let clip = self
+            .child
+            .retained_clip(child_ctx)
+            .map(|child_clip| intersect_rect(viewport_clip, child_clip))
+            .or(Some(viewport_clip));
+        let _ = aimer_widget::update_v2_render_node_geometry(self.child.id(), bounds, clip);
     }
 }
 

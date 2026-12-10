@@ -156,6 +156,36 @@ fn a_swipe_that_finishes_asks_for_the_frame_that_cleans_up_after_it() {
 }
 
 #[test]
+fn an_effect_is_told_once_when_it_ends_by_the_clock_or_by_a_swipe() {
+    let ended = Rc::new(Cell::new(0u32));
+
+    let counted = ended.clone();
+    let controller = AnimationController::new(Duration::from_millis(100), curves::LINEAR);
+    controller.forward_from_first_tick();
+    let playback = Playback { controller, effect: progress_effect(false).on_finish(move || counted.set(counted.get() + 1)),
+        finished: Cell::new(false), swipe: None, outgoing: RefCell::new(None) };
+    let now = AnimInstant::now();
+    playback.sample(now, SIZE);
+    playback.sample(now + Duration::from_millis(50), SIZE);
+    assert_eq!(ended.get(), 0, "not while it runs");
+    playback.sample(now + Duration::from_millis(100), SIZE);
+    assert_eq!(ended.get(), 1);
+    playback.sample(now + Duration::from_millis(200), SIZE);
+    assert_eq!(ended.get(), 1, "and not again");
+
+    let counted = ended.clone();
+    let drive = SwipeDrive::new(|| {});
+    let playback = Playback::swipe(progress_effect(true).on_finish(move || counted.set(counted.get() + 1)),
+        drive.clone(), ChildBuilder::from_widget(ErrorWidget::new("underlay")));
+    drive.drag(0.4);
+    drive.release(false);
+    playback.sample(now, SIZE);
+    assert_eq!(ended.get(), 1, "a swipe still settling has not ended");
+    playback.sample(now + Duration::from_millis(500), SIZE);
+    assert_eq!(ended.get(), 2);
+}
+
+#[test]
 fn a_swipe_cut_short_by_another_navigation_counts_as_cancelled() {
     let (playback, drive, commits) = swipe_playback();
     drive.drag(0.9);
@@ -1279,9 +1309,16 @@ mod presentation {
         (tree, root, [first, second])
     }
 
-    pub(super) fn sync(element: &AnyElement, tree: &RenderTree, root: RenderNodeId, context: &BuildContext) -> bool {
+    /// One frame's synchronization of the host's layers.
+    pub(super) fn sync_frame(element: &AnyElement, tree: &RenderTree, root: RenderNodeId, context: &BuildContext) -> bool {
         let retained = tree.context(root).unwrap();
         context.with_local_v2_paint_context(retained, |context| element.sync_paint_state(context))
+    }
+
+    /// The host's layers as they are once it is under way: the first frame is the one
+    /// that records them, and has a layer of its own to show only from the second.
+    pub(super) fn sync(element: &AnyElement, tree: &RenderTree, root: RenderNodeId, context: &BuildContext) -> bool {
+        sync_frame(element, tree, root, context) && sync_frame(element, tree, root, context)
     }
 
     #[test]
@@ -1611,11 +1648,30 @@ mod presentation {
     }
 
     #[test]
-    fn the_backing_is_the_host_scaled_onto_the_window_and_is_not_clipped() {
+    fn the_backing_is_not_shown_on_the_frame_that_records_it() {
+        // Recording the layer for the first time resets its corners for that frame: a
+        // square one behind the rounded item, which is the right angle at the card's
+        // corners. The item's copy covers the window then, so the layer waits a frame.
+        let context = context();
+        let element = host(backed_effect(crate::TransitionPage::Incoming, false), &context);
+        let (tree, root, nodes) = veiled_tree();
+
+        assert!(sync_frame(&element, &tree, root, &context));
+        assert_eq!(tree.presentation(nodes[1]).unwrap().1, 0.0, "hidden on the first frame");
+
+        assert!(sync_frame(&element, &tree, root, &context));
+        assert_eq!(tree.presentation(nodes[1]).unwrap(), (onto_window(), 1.0), "and shown from the second");
+        assert!(sync_frame(&element, &tree, root, &context));
+        assert_eq!(tree.presentation(nodes[1]).unwrap(), (onto_window(), 1.0), "and after it");
+    }
+
+    #[test]
+    fn the_backing_is_the_host_scaled_onto_the_window_and_clipped_to_its_rounded_corners() {
         // The layer is as large as the host, and is presented as the window: moved to
-        // its corner and scaled to its size. A layer that was clipped to the window
-        // instead could be drawn, for a frame, with the move and without the clip: a
-        // host-sized rectangle over everything behind. This one has no clip to lose.
+        // its corner and scaled, evenly, to cover its size. The window has rounded
+        // corners, so the layer is clipped to it and rounded as it is: square, it
+        // would show behind the page at the corners the page has taken off. Its first
+        // frame is not shown, which is when a clip can be missing.
         let context = context();
         let element = host(backed_effect(crate::TransitionPage::Incoming, false), &context);
         let (tree, root, nodes) = veiled_tree();
@@ -1628,9 +1684,10 @@ mod presentation {
         assert_eq!(tree.presentation(nodes[2]).unwrap(), (Mat3::translate(10.0, 20.0), 0.75), "and so is the page on top");
     }
 
-    /// The 100 x 100 host moved and scaled onto `window()`: 40 x 30 at (10, 20).
+    /// The 100 x 100 host moved and scaled onto `window()`: 40 x 30 at (10, 20), by
+    /// the same 0.4 on both axes, which covers it, and clipped to it.
     fn onto_window() -> Mat3 {
-        Mat3::translate(10.0, 20.0).mul(&Mat3::scale(0.4, 0.3))
+        Mat3::translate(10.0, 20.0).mul(&Mat3::scale(0.4, 0.4))
     }
 
     #[test]

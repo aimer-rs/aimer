@@ -90,8 +90,16 @@ fn a_declared_radius_never_exceeds_half_the_box() {
 #[test]
 fn invalid_declared_radii_leave_square_corners() {
     let size = ResolvedSize { width: 80.0, height: 40.0 };
-    let fill = painted_after_declaring(Some([-4.0, f32::NAN, f32::INFINITY, 6.0]), size, 1.0);
+    let fill = painted_after_declaring(Some([f32::NEG_INFINITY, f32::NAN, f32::INFINITY, 6.0]), size, 1.0);
     assert!(matches!(fill, DrawCommand::FillRect { border_radius, .. } if border_radius == [0.0, 0.0, 0.0, 6.0]), "{fill:?}");
+}
+
+#[test]
+fn a_declared_continuous_radius_is_bounded_and_keeps_its_style() {
+    let size = ResolvedSize { width: 80.0, height: 40.0 };
+    // A continuous corner may pass half the box when its neighbours leave room.
+    let fill = painted_after_declaring(Some([-4.0, -100.0, 0.0, 6.0]), size, 1.0);
+    assert!(matches!(fill, DrawCommand::FillRect { border_radius, .. } if border_radius == [-4.0, -80.0, 0.0, 6.0]), "{fill:?}");
 }
 
 #[test]

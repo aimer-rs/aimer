@@ -2,7 +2,9 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
+use aimer_animation::AnimInstant;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
@@ -27,6 +29,28 @@ struct Grab {
     rest: Option<usize>,
 }
 
+/// What the surface does when a press is held on one slot without moving: the
+/// callback, and how long the press has to last.
+struct LongPress {
+    on_long_press: Rc<dyn Fn(usize)>,
+    hold: Duration,
+}
+
+/// A press that may still become a long press.
+#[derive(Clone, Copy)]
+struct Hold {
+    since: AnimInstant,
+    /// Where the pointer went down, in window coordinates.
+    origin: (f32, f32),
+    /// The slot under the pointer when it went down.
+    slot: usize,
+    /// Whether the pointer has moved too far to be resting any more.
+    travelled: bool,
+    /// Whether the long press has been reported, after which the rest of the
+    /// gesture chooses nothing.
+    reported: bool,
+}
+
 /// Owns the pointer gesture over an indicator's content.
 ///
 /// It follows the pattern of the slider: the press is captured, so the moves
@@ -44,6 +68,8 @@ pub(crate) struct IndicatorSurfaceElement {
     /// Where the content is in the window, in logical pixels.
     bounds: InteractionBounds,
     grab: Cell<Option<Grab>>,
+    long_press: Option<LongPress>,
+    hold: Cell<Option<Hold>>,
 }
 
 // Safety: widget rendering and the retained element tree are single-threaded.
@@ -64,7 +90,54 @@ impl IndicatorSurfaceElement {
             on_select,
             bounds: InteractionBounds::new(),
             grab: Cell::new(None),
+            long_press: None,
+            hold: Cell::new(None),
         }
+    }
+
+    /// Reports a press held on one slot for `hold` without the pointer moving
+    /// away, and from then on takes the gesture as that and not a choice: the
+    /// indicator goes back where it was and letting go proposes nothing.
+    pub(crate) fn on_long_press(mut self, on_long_press: Rc<dyn Fn(usize)>, hold: Duration) -> Self {
+        self.long_press = Some(LongPress { on_long_press, hold });
+        self
+    }
+
+    /// Puts the indicator back where the press found it, as when the platform
+    /// takes the pointer away.
+    fn put_back(&self, rest: Option<usize>) {
+        match rest {
+            Some(rest) => self.controller.select(rest as f32),
+            None => self.controller.set_hidden(true),
+        }
+    }
+
+    /// Reports the long press once the press has lasted long enough, or asks
+    /// for another frame to look again while it still may.
+    fn poll_long_press(&self) {
+        let (Some(long_press), Some(grab), Some(hold)) =
+            (&self.long_press, self.grab.get(), self.hold.get())
+        else {
+            return;
+        };
+        if hold.reported || hold.travelled {
+            return;
+        }
+        if AnimInstant::now().duration_since(hold.since) < long_press.hold {
+            // A finger held still produces no events, so nothing else would
+            // bring this back.
+            aimer_events::window::request_animation_frame();
+            return;
+        }
+        self.hold.set(Some(Hold { reported: true, ..hold }));
+        self.release_drag(grab.rest);
+        (long_press.on_long_press)(hold.slot);
+    }
+
+    /// Lets go of the drag without choosing anything.
+    fn release_drag(&self, rest: Option<usize>) {
+        self.controller.end_drag(&self.track);
+        self.put_back(rest);
     }
 
     fn hit_test(&self, x: f32, y: f32) -> bool {
@@ -91,12 +164,20 @@ impl IndicatorSurfaceElement {
             self.track.nearest((pointer.pos.x - bounds.x, pointer.pos.y - bounds.y)),
         );
         self.grab.set(Some(Grab { key, rest }));
+        self.hold.set(self.long_press.as_ref().map(|_| Hold {
+            since: AnimInstant::now(),
+            origin: (pointer.pos.x, pointer.pos.y),
+            slot: pressed,
+            travelled: false,
+            reported: false,
+        }));
         self.controller.begin_drag(pressed as f32, (pointer.pos.x, pointer.pos.y));
         EventResult::consumed().with_pointer_capture(key).with_redraw()
     }
 
     fn release(&self, key: PointerKey, rest: Option<usize>, propose: bool) -> EventResult {
         self.grab.set(None);
+        self.hold.set(None);
         let landed = self.controller.end_drag(&self.track);
         if propose && Some(landed) != rest {
             (self.on_select)(landed);
@@ -109,6 +190,7 @@ impl Drawable for IndicatorSurfaceElement {
     fn update(&self, ctx: &BuildContext) {
         self.save_bounds(ctx);
         self.child.update(ctx);
+        self.poll_long_press();
     }
 
     #[inline]
@@ -172,6 +254,18 @@ impl EventElement for IndicatorSurfaceElement {
             }
             ElementEvent::PointerMove(pointer) => match self.grab.get() {
                 Some(grab) if grab.key == PointerKey::new(pointer.source, pointer.id) => {
+                    match self.hold.get() {
+                        // The press was a long press: the rest of it is not a drag.
+                        Some(hold) if hold.reported => return EventResult::consumed(),
+                        Some(hold) => {
+                            let (dx, dy) = (pointer.pos.x - hold.origin.0, pointer.pos.y - hold.origin.1);
+                            let slop = aimer_gesture::tap_slop(pointer.source);
+                            if dx * dx + dy * dy > slop * slop {
+                                self.hold.set(Some(Hold { travelled: true, ..hold }));
+                            }
+                        }
+                        None => {}
+                    }
                     self.controller.drag_to((pointer.pos.x, pointer.pos.y), &self.track);
                     EventResult::consumed().with_redraw()
                 }
@@ -179,6 +273,11 @@ impl EventElement for IndicatorSurfaceElement {
             },
             ElementEvent::PointerUp(pointer) => match self.grab.get() {
                 Some(grab) if grab.key == PointerKey::new(pointer.source, pointer.id) => {
+                    if self.hold.get().is_some_and(|hold| hold.reported) {
+                        self.grab.set(None);
+                        self.hold.set(None);
+                        return EventResult::consumed().with_pointer_release(grab.key).with_redraw();
+                    }
                     self.controller.drag_to((pointer.pos.x, pointer.pos.y), &self.track);
                     self.release(grab.key, grab.rest, true)
                 }
@@ -189,10 +288,7 @@ impl EventElement for IndicatorSurfaceElement {
             ElementEvent::Cancel => match self.grab.get() {
                 Some(grab) => {
                     let result = self.release(grab.key, grab.rest, false);
-                    match grab.rest {
-                        Some(rest) => self.controller.select(rest as f32),
-                        None => self.controller.set_hidden(true),
-                    }
+                    self.put_back(grab.rest);
                     result
                 }
                 None => EventResult::ignored(),
@@ -235,5 +331,115 @@ impl LayoutElement for IndicatorSurfaceElement {
 
     fn pos_start_end(&self) -> Option<(Vec2d, Vec2d)> {
         self.bounds.pos_start_end()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::time::Duration;
+
+    use aimer_attribute::position::Vec2d;
+    use aimer_events::pointer::{PointerInfo, PointerSource};
+    use aimer_widget::Widget;
+
+    use super::*;
+    use crate::test_support::{Slot, context};
+    use crate::track::tracks;
+
+    struct Probe {
+        surface: IndicatorSurfaceElement,
+        controller: IndicatorController,
+        chosen: Rc<RefCell<Vec<usize>>>,
+        held: Rc<RefCell<Vec<usize>>>,
+    }
+
+    /// A surface over one slot, whose long press has to be held for `hold`.
+    fn probe(hold: Duration) -> Probe {
+        let ctx = context();
+        let controller = IndicatorController::default();
+        let chosen = Rc::new(RefCell::new(Vec::new()));
+        let held = Rc::new(RefCell::new(Vec::new()));
+        let surface = IndicatorSurfaceElement::new(
+            Slot.to_element(&ctx),
+            controller.clone(),
+            tracks::row(3, 10.0, 10.0).into_any(),
+            {
+                let chosen = chosen.clone();
+                Rc::new(move |slot| chosen.borrow_mut().push(slot))
+            },
+        )
+        .on_long_press(
+            {
+                let held = held.clone();
+                Rc::new(move |slot| held.borrow_mut().push(slot))
+            },
+            hold,
+        );
+        surface.update(&ctx);
+        Probe { surface, controller, chosen, held }
+    }
+
+    fn at(x: f32, y: f32) -> PointerInfo {
+        PointerInfo::new(Vec2d { x, y }, PointerSource::Touch, 1, PointerButton::Primary)
+    }
+
+    #[test]
+    fn a_press_held_past_the_time_is_a_long_press_on_the_slot_under_it() {
+        let probe = probe(Duration::ZERO);
+        probe.surface.on_event(&ElementEvent::PointerDown(at(5.0, 5.0)));
+        probe.surface.update(&context());
+
+        assert_eq!(*probe.held.borrow(), [0]);
+    }
+
+    #[test]
+    fn a_long_press_is_reported_once() {
+        let probe = probe(Duration::ZERO);
+        probe.surface.on_event(&ElementEvent::PointerDown(at(5.0, 5.0)));
+        probe.surface.update(&context());
+        probe.surface.update(&context());
+
+        assert_eq!(probe.held.borrow().len(), 1);
+    }
+
+    #[test]
+    fn a_press_not_yet_held_long_enough_is_not_a_long_press() {
+        let probe = probe(Duration::from_secs(60));
+        probe.surface.on_event(&ElementEvent::PointerDown(at(5.0, 5.0)));
+        probe.surface.update(&context());
+
+        assert!(probe.held.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_long_press_chooses_nothing_when_the_finger_lifts() {
+        let probe = probe(Duration::ZERO);
+        probe.surface.on_event(&ElementEvent::PointerDown(at(5.0, 5.0)));
+        probe.surface.update(&context());
+        probe.surface.on_event(&ElementEvent::PointerUp(at(5.0, 5.0)));
+
+        assert!(probe.chosen.borrow().is_empty());
+        assert!(!probe.controller.is_dragging(), "the indicator is let go");
+    }
+
+    #[test]
+    fn a_drag_that_has_travelled_is_not_a_long_press() {
+        let probe = probe(Duration::ZERO);
+        probe.surface.on_event(&ElementEvent::PointerDown(at(5.0, 5.0)));
+        probe.surface.on_event(&ElementEvent::PointerMove(at(5.0 + 60.0, 5.0)));
+        probe.surface.update(&context());
+
+        assert!(probe.held.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_press_released_before_the_time_is_still_a_choice() {
+        let probe = probe(Duration::from_secs(60));
+        probe.surface.on_event(&ElementEvent::PointerDown(at(5.0, 5.0)));
+        probe.surface.update(&context());
+        probe.surface.on_event(&ElementEvent::PointerUp(at(5.0, 5.0)));
+
+        assert!(probe.held.borrow().is_empty());
     }
 }

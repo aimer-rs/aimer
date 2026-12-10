@@ -156,7 +156,12 @@ fn animation_frame(
     size: ResolvedSize,
 ) -> CompositorAnimationFrame {
     let (opacity, scale) = visual_values(progress, animation.content_scale_from);
-    let transform = if scale_content {
+    let transform = if scale_content && animation.content_slide_from != 0.0 {
+        CompositorTransform::Translate {
+            x: 0.0,
+            y: animation.content_slide_from * size.height * (1.0 - progress.clamp(0.0, 1.0)),
+        }
+    } else if scale_content {
         CompositorTransform::Scale {
             sx: scale,
             sy: scale,
@@ -218,6 +223,30 @@ mod tests {
             .mul(&Mat3::scale(0.8, 0.8))
             .mul(&Mat3::translate(-100.0, -40.0));
         assert_eq!(matrix.transform_point(100.0, 40.0), (100.0, 40.0));
+    }
+
+    #[test]
+    fn a_sliding_content_rises_from_below_by_its_own_height_and_settles_in_place() {
+        let size = ResolvedSize { width: 200.0, height: 80.0 };
+        let animation = ModalAnimation::new().content_slide_from(1.0);
+
+        let start = animation_frame(0.0, true, &animation, true, size);
+        assert_eq!(start.transform, CompositorTransform::Translate { x: 0.0, y: 80.0 });
+
+        let half = animation_frame(0.5, true, &animation, true, size);
+        assert_eq!(half.transform, CompositorTransform::Translate { x: 0.0, y: 40.0 });
+
+        let end = animation_frame(1.0, false, &animation, true, size);
+        assert_eq!(end.transform, CompositorTransform::Translate { x: 0.0, y: 0.0 });
+    }
+
+    #[test]
+    fn a_sliding_content_does_not_scale_and_its_barrier_does_not_slide() {
+        let size = ResolvedSize { width: 200.0, height: 80.0 };
+        let animation = ModalAnimation::new().content_slide_from(1.0).content_scale_from(0.5);
+
+        let barrier = animation_frame(0.0, true, &animation, false, size);
+        assert_eq!(barrier.transform, CompositorTransform::Identity);
     }
 
     #[test]

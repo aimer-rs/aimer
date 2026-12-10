@@ -14,7 +14,7 @@ pub fn clip_alpha(pixel_pos: vec2, clip_rect: vec4, clip_radii: vec4) -> f32 {
         return 0.0;
     }
 
-    if clip_radii.x > 0.0 || clip_radii.y > 0.0 || clip_radii.z > 0.0 || clip_radii.w > 0.0 {
+    if clip_radii.x != 0.0 || clip_radii.y != 0.0 || clip_radii.z != 0.0 || clip_radii.w != 0.0 {
         let clip_center = clip_rect.xy + clip_rect.zw * 0.5;
         let clip_half = clip_rect.zw * 0.5;
         let p = pixel_pos - clip_center;

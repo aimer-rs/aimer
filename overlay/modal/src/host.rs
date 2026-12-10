@@ -923,7 +923,7 @@ impl EventElement for RawModalOverlay {
                 .rev()
                 .find(|entry| entry.dispatcher.borrow().is_captured(pointer))
         {
-            let pos = event.get_pointer_pos().unwrap_or_default();
+            let pos = hit_position(event);
             let result = dispatch_hosted_event(entry, pos, event);
             self.track_promoted_capture(result, pointer);
             return self.forward_child_redraw(result);
@@ -935,7 +935,7 @@ impl EventElement for RawModalOverlay {
         }
         let mut result = EventResult::ignored();
         for entry in entries.iter().rev() {
-            let pos = event.get_pointer_pos().unwrap_or_default();
+            let pos = hit_position(event);
             let entry_result = dispatch_hosted_event(entry, pos, event);
             if let Some(pointer) = pointer {
                 self.track_promoted_capture(entry_result, pointer);
@@ -1082,6 +1082,22 @@ impl HostedModal {
     /// focus confined to itself after it is gone.
     fn release_focus_trap(&self) {
         drop(self.focus_trap.borrow_mut().take());
+    }
+}
+
+/// Where `event` is hit-tested inside a hosted modal.
+///
+/// A pointer event says where it is, and so does a gesture the platform recognizes itself (a trackpad pinch, twist, pan,
+/// smart zoom or press): without its position a pinch over a modal would be tested at the top left of the window and miss
+/// the widget under the cursor.
+fn hit_position(event: &ElementEvent) -> aimer_attribute::Vec2d {
+    match event {
+        ElementEvent::Pinch { pos, .. }
+        | ElementEvent::Rotate { pos, .. }
+        | ElementEvent::Pan { pos, .. }
+        | ElementEvent::SmartZoom { pos }
+        | ElementEvent::Pressure { pos, .. } => *pos,
+        _ => event.get_pointer_pos().unwrap_or_default(),
     }
 }
 
@@ -1367,7 +1383,7 @@ mod tests {
         EventTreeRole, LayoutElement, PointerKey, Rebuildable, VisitorElement,
     };
 
-    use super::{HostedModal, ModalId, ModalTimeline, dispatch_hosted_event};
+    use super::{HostedModal, ModalId, ModalTimeline, dispatch_hosted_event, hit_position};
     use crate::ModalAnimation;
 
     fn headless_context() -> BuildContext<'static> {
@@ -1575,6 +1591,21 @@ mod tests {
 
         entry.release_focus_trap();
         assert_eq!(active_focus_trap(), None, "releasing twice is harmless");
+    }
+
+    #[test]
+    fn a_platform_gesture_is_hit_tested_where_it_happens() {
+        let at = Vec2d { x: 120.0, y: 80.0 };
+        let phase = aimer_events::element::TouchPhase::Moved;
+        for event in [
+            ElementEvent::Pinch { pos: at, delta: 0.1, phase },
+            ElementEvent::Rotate { pos: at, delta: 0.1, phase },
+            ElementEvent::Pan { pos: at, delta: Vec2d { x: 1.0, y: 1.0 }, phase },
+            ElementEvent::SmartZoom { pos: at },
+        ] {
+            assert_eq!(hit_position(&event), at, "{event:?}");
+        }
+        assert_eq!(hit_position(&ElementEvent::Cancel), Vec2d::default());
     }
 
     #[test]
