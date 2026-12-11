@@ -16,9 +16,9 @@ impl ModuleLoader for StdLib {
             _ => "",
         };
         match name {
-            "color" => Ok(include_str!("../../../transpiler/shaders-src/lib/color.aimer").to_owned()),
-            "sdf" => Ok(include_str!("../../../transpiler/shaders-src/lib/sdf.aimer").to_owned()),
-            "clip" => Ok(include_str!("../../../transpiler/shaders-src/lib/clip.aimer").to_owned()),
+            "color" => Ok(include_str!("../shaders-src/lib/color.aimer").to_owned()),
+            "sdf" => Ok(include_str!("../shaders-src/lib/sdf.aimer").to_owned()),
+            "clip" => Ok(include_str!("../shaders-src/lib/clip.aimer").to_owned()),
             _ => Err(Error::new(format!(
                 "no shader module `{}`; available: aimer::color, aimer::sdf, aimer::clip",
                 module.join("::")
