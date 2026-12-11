@@ -4,5 +4,5 @@
 rustflags = ["--cfg=web_sys_unstable_apis"]
 
 
-[registry]
-global-min-publish-age = "84 hours"
+#[registry]
+#global-min-publish-age = "84 hours"
