@@ -573,7 +573,7 @@ fn circle_or_pill(rect: Rect, radius: f32, fill: Color, ring: Option<(f32, Color
 ///
 /// Lucide draws in `currentColor`, which a retained scene has no text colour to
 /// take, so the badge's white is put in its place.
-const BADGE_SVG: &str = include_str!("../../../content/lucide/icons/square-mouse-pointer.svg");
+const BADGE_SVG: &str = include_str!("../curosrs/square-mouse-pointer.svg");
 
 /// The icon's markup with its strokes in white.
 fn badge_markup() -> String {

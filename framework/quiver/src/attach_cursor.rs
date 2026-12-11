@@ -26,15 +26,15 @@ pub(crate) const ARROW_SVG: &str = svg_element(include_str!("../curosrs/cursor-a
 /// Two triangles pointing up and down, drawn with a black outline and no fill.
 const RESIZE_SVG: &str = svg_element(include_str!("../curosrs/resize-up-down-svgrepo-com.svg"));
 
-const TEXT_CURSOR: &str = include_str!("../../../content/lucide/icons/text-cursor.svg");
-const POINTER: &str = include_str!("../../../content/lucide/icons/pointer.svg");
-const HAND: &str = include_str!("../../../content/lucide/icons/hand.svg");
-const MOVE: &str = include_str!("../../../content/lucide/icons/move.svg");
-const CROSSHAIR: &str = include_str!("../../../content/lucide/icons/crosshair.svg");
-const LOADER: &str = include_str!("../../../content/lucide/icons/loader.svg");
-const BAN: &str = include_str!("../../../content/lucide/icons/ban.svg");
-const ZOOM_IN: &str = include_str!("../../../content/lucide/icons/zoom-in.svg");
-const ZOOM_OUT: &str = include_str!("../../../content/lucide/icons/zoom-out.svg");
+const TEXT_CURSOR: &str = include_str!("../curosrs/text-cursor.svg");
+const POINTER: &str = include_str!("../curosrs/pointer.svg");
+const HAND: &str = include_str!("../curosrs/hand.svg");
+const MOVE: &str = include_str!("../curosrs/move.svg");
+const CROSSHAIR: &str = include_str!("../curosrs/crosshair.svg");
+const LOADER: &str = include_str!("../curosrs/loader.svg");
+const BAN: &str = include_str!("../curosrs/ban.svg");
+const ZOOM_IN: &str = include_str!("../curosrs/zoom-in.svg");
+const ZOOM_OUT: &str = include_str!("../curosrs/zoom-out.svg");
 
 /// The dark of the arrow's body, which the other glyphs use for their line.
 const INK: &str = "#1d1c1c";
