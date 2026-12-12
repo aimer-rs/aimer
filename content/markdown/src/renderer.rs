@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use aimer_animation::SharedElement;
 use aimer_image::Image;
 use aimer_color::prelude::Color;
 use aimer_collapsible::{CollapsibleList, ListBody, ListHeader};
@@ -17,7 +18,7 @@ use aimer_style::{
 use aimer_svg::{Svg, SvgDocument, SvgStyle};
 use aimer_text::{RichText, SelectionArea, SpanStyle, Text, TextSpan};
 use aimer_widget::base::BuildContext;
-use aimer_widget::{AnyWidget, Widget};
+use aimer_widget::{AnyWidget, Key, Widget};
 
 use crate::custom::{TypedCustomBlockBuilder, TypedCustomInlineBuilder};
 use crate::document::share_ref_range;
@@ -186,7 +187,7 @@ fn inline_span(inline: &Inline, theme: &MarkdownTheme) -> TextSpan {
                 TextSpan::new_shared(alt.clone()),
                 TextSpan::new("]"),
             ]),
-        Inline::FootnoteReference { identifier } => TextSpan::new("")
+        Inline::FootnoteReference { identifier, .. } => TextSpan::new("")
             .style(theme.link)
             .children([
                 TextSpan::new("["),
@@ -195,6 +196,9 @@ fn inline_span(inline: &Inline, theme: &MarkdownTheme) -> TextSpan {
             ])
             .link(format!("#footnote-{identifier}")),
         Inline::Custom(data) => TextSpan::new_shared(data.text.clone()),
+        Inline::Highlight { emphasis, content, .. } => TextSpan::new("")
+            .emphasis(emphasis.clone())
+            .children(content.iter().map(|inline| inline_span(inline, theme))),
     }
 }
 
@@ -522,7 +526,9 @@ fn render_block(
                                 SizedBox::new().height(0).boxed()
                             },
                             Container::new()
-                                .padding(LayoutSpacing::new().left(16).right(16).top(if theme.code_header { 0 } else { 12 }).bottom(16))
+                                .padding(theme.code_padding.unwrap_or_else(|| {
+                                    LayoutSpacing::new().left(16).right(16).top(if theme.code_header { 0 } else { 12 }).bottom(16)
+                                }))
                                 .box_child(
                                     Scrollable::new()
                                         .axis(ScrollAxis::Horizontal)
@@ -621,7 +627,12 @@ fn render_block(
                 .body(ListBody::new().child(body))
                 .boxed()
         }
-        Block::ThematicBreak => SizedBox::new().height(1.0).color(theme.rule_color).boxed(),
+        // A line across the column: a box that is given a height and no width is as wide as its content, and it has none.
+        Block::ThematicBreak => SizedBox::new()
+            .width(aimer_attribute::Dimension::Percent(100.0))
+            .height(1.0)
+            .color(theme.rule_color)
+            .boxed(),
         Block::Table { alignments, rows } => render_table(
             alignments,
             rows,
@@ -632,7 +643,9 @@ fn render_block(
             typed_custom_inlines,
             ctx,
         ),
-        Block::FootnoteDefinition { identifier, blocks } => Row::new()
+        Block::FootnoteDefinition { identifier, blocks, tag, returns } => {
+            let note = with_way_back(blocks, identifier, *returns);
+            let row = Row::new()
             .gaps(LayoutSpacing::all(6_u32))
             .children(vec![
                 RichText::new(
@@ -646,8 +659,8 @@ fn render_block(
                 )
                 .text_style(theme.body)
                 .boxed(),
-                render_blocks(
-                    blocks,
+                Expanded::new().box_child(render_blocks(
+                    &note,
                     theme,
                     link_handler,
                     image_resolver,
@@ -656,9 +669,14 @@ fn render_block(
                     typed_custom_blocks,
                     typed_custom_inlines,
                     ctx,
-                ),
+                )),
             ])
-            .boxed(),
+            .boxed();
+            match tag {
+                Some(tag) => SharedElement::new().tag(tag.clone()).box_child(row),
+                None => row,
+            }
+        }
         Block::Custom(data) => typed_custom_blocks
             .iter()
             .find(|(rule, _)| rule.name() == data.name.as_ref())
@@ -754,7 +772,77 @@ fn render_blocks_with_style(
         .box_children(children)
 }
 
+/// The words of one block, tagged as a [`SharedElement`] when the mark in them has a tag.
+#[allow(clippy::too_many_arguments)]
 fn render_inline_flow(
+    inlines: &[Inline],
+    style: TextStyle,
+    alignment: Option<TextAlign>,
+    theme: &MarkdownTheme,
+    link_handler: Option<&LinkHandler>,
+    image_resolver: &ImageResolver,
+    custom_inlines: &[(crate::InlineRule, CustomInlineBuilder)],
+    typed_custom_inlines: &[(crate::InlineRule, TypedCustomInlineBuilder)],
+    ctx: Option<&BuildContext>,
+) -> AnyWidget {
+    let flow = render_inline_content(
+        inlines,
+        style,
+        alignment,
+        theme,
+        link_handler,
+        image_resolver,
+        custom_inlines,
+        typed_custom_inlines,
+        ctx,
+    );
+    let mut tags = Vec::new();
+    collect_tags(inlines, &mut tags);
+    tags.into_iter()
+        .fold(flow, |flow, tag| SharedElement::new().tag(tag.clone()).box_child(flow))
+}
+
+/// The tags that the marks and the footnote references in `inlines` ask for, in the order they come.
+fn collect_tags<'a>(inlines: &'a [Inline], tags: &mut Vec<&'a Key>) {
+    for inline in inlines {
+        match inline {
+            Inline::Highlight { tag, content, .. } => {
+                tags.extend(tag);
+                collect_tags(content, tags);
+            }
+            Inline::FootnoteReference { tag, .. } => tags.extend(tag),
+            Inline::Emphasis(content)
+            | Inline::Strong(content)
+            | Inline::Delete(content)
+            | Inline::Link { content, .. } => collect_tags(content, tags),
+            _ => {}
+        }
+    }
+}
+
+/// The blocks of a note, with the link that takes the reader back to the words that refer to it at the end of the last
+/// paragraph, as a footnote has it in a page of HTML. Unchanged when nothing refers to the note.
+fn with_way_back(blocks: &[Block], identifier: &ShareRef<str>, returns: bool) -> Vec<Block> {
+    let mut note = blocks.to_vec();
+    if !returns {
+        return note;
+    }
+    let back = Inline::Link {
+        url: crate::footnotes::way_back(identifier).into(),
+        title: None,
+        content: vec![Inline::Text("\u{21a9}\u{fe0e}".into())],
+    };
+    match note.last_mut() {
+        Some(Block::Paragraph(content)) => {
+            content.push(Inline::Text(" ".into()));
+            content.push(back);
+        }
+        _ => note.push(Block::Paragraph(vec![back])),
+    }
+    note
+}
+
+fn render_inline_content(
     inlines: &[Inline],
     style: TextStyle,
     alignment: Option<TextAlign>,
@@ -913,7 +1001,9 @@ fn rich_text_aligned_wrappable<'a>(
     link_handler: Option<&LinkHandler>,
 ) -> AnyWidget {
     let rich = RichText::new(inline_spans(inlines, theme))
-        .text_style(style.text_overflow(TextOverflow::Wrap));
+        .text_style(style.text_overflow(TextOverflow::Wrap))
+        .link_hover_color(theme.link_hover_color);
+    let rich = if theme.link_decoration_on_hover { rich.link_decoration_on_hover() } else { rich };
     let rich = match alignment {
         Some(alignment) => rich.text_align(alignment),
         None => rich,
@@ -938,6 +1028,7 @@ fn rich_text_aligned<'a>(
         .text_style(style)
         .wrapped()
         .link_hover_color(theme.link_hover_color);
+    let rich = if theme.link_decoration_on_hover { rich.link_decoration_on_hover() } else { rich };
     let rich = match alignment {
         Some(alignment) => rich.text_align(alignment),
         None => rich,
@@ -1050,6 +1141,31 @@ mod tests {
             "blockquote document height was {}",
             size.height
         );
+    }
+
+    /// A rule is a line across the document. In a column that lays its children out from the start, a box that is given a height and no
+    /// width is as wide as what is in it, which is nothing: the paragraphs around it are as wide as the room they have, which makes the
+    /// document as wide, and the rule beside them is a line of no length, drawn and not seen.
+    #[test]
+    fn a_thematic_break_is_drawn_across_the_width_the_document_has() {
+        use aimer_cupid::draw_cmd::DrawCommand;
+        let rules = |width: f32| -> Vec<(f32, f32)> {
+            drawn_commands("short\n\n---\n\nshort", width)
+                .iter()
+                .filter_map(|command| match command {
+                    // The only box a line tall in a document of two lines of words and a rule.
+                    DrawCommand::FillRect { rect, .. } if rect.height == 1.0 => Some((rect.width, rect.height)),
+                    _ => None,
+                })
+                .collect()
+        };
+        for width in [320.0, 90.0, 800.0] {
+            let drawn = rules(width);
+            assert_eq!(drawn.len(), 1, "one rule is drawn at {width}: {drawn:?}");
+            let (rule_width, rule_height) = drawn[0];
+            assert!((rule_width - width).abs() < 0.5, "the rule is {rule_width} long where the room is {width}");
+            assert_eq!(rule_height, 1.0, "a line");
+        }
     }
 
     #[test]
@@ -1224,6 +1340,36 @@ mod tests {
         let without = drawn(MarkdownTheme { code_header: false, ..MarkdownTheme::default() });
         assert!(!without.contains("rust"), "{without:?}");
         assert!(without.contains("fn main() {}"));
+    }
+
+    /// The height of the document `source` drawn with `theme`.
+    fn height_of(source: &str, theme: &MarkdownTheme) -> f32 {
+        let resolver: ImageResolver = Rc::new(default_image_resolver);
+        let document = Document::parse(source).unwrap();
+        let (ctx, _canvas) = layout_context_with_canvas(800.0, 400.0);
+        let element = render_document(&document, theme, None, &resolver, &[], &[]).to_element(&ctx);
+        element.layout(&ctx);
+        element.update(&ctx);
+        element.computed_size(&ctx).height
+    }
+
+    /// The room is given to the four sides by one call, so the top and the bottom, which show in the height, are the sides and all of them.
+    #[test]
+    fn a_code_block_has_the_room_round_its_code_that_the_theme_gives_it() {
+        let block = "```rust\nfn main() {}\n```";
+        let near = |a: f32, b: f32, what: &str| assert!((a - b).abs() < 0.5, "{what}: {a} against {b}");
+        let base = MarkdownTheme { code_header: false, ..MarkdownTheme::default() };
+        let flush = height_of(block, &base.code_padding(LayoutSpacing::all(0_u32)));
+        // The usual is 12 at the top and 16 at the bottom, which is what it was before the theme could say.
+        near(height_of(block, &base) - flush, 28.0, "usual");
+        // What is said is what there is.
+        let own = base.code_padding(LayoutSpacing::new().left(3).right(5).top(2).bottom(7));
+        near(height_of(block, &own) - flush, 9.0, "own");
+        // With the header there is none above the code unless the theme says so, and then it is as said.
+        let with_header = MarkdownTheme::default();
+        let header_flush = height_of(block, &with_header.code_padding(LayoutSpacing::all(0_u32)));
+        near(height_of(block, &with_header) - header_flush, 16.0, "with a header only the bottom is left");
+        near(height_of(block, &with_header.code_padding(LayoutSpacing::new().top(10))) - header_flush, 10.0, "top said");
     }
 
     #[test]
@@ -1552,6 +1698,7 @@ mod tests {
             },
             Inline::FootnoteReference {
                 identifier: "note".into(),
+                tag: None,
             },
         ];
         let resolved = inline_spans(&inlines, &theme).flatten(&TextStyle::default());
@@ -1718,5 +1865,39 @@ mod tests {
 
         assert_eq!(block_calls.get(), 1);
         assert_eq!(inline_calls.get(), 1);
+    }
+    #[test]
+    fn a_note_that_is_referred_to_ends_with_the_arrow_back_to_the_words() {
+        let blocks = [Block::Paragraph(vec![Inline::Text("The note.".into())])];
+
+        let with = with_way_back(&blocks, &ShareRef::from("1"), true);
+        let Some(Block::Paragraph(content)) = with.last() else {
+            panic!("a paragraph");
+        };
+        assert!(matches!(
+            content.last(),
+            Some(Inline::Link { url, .. }) if url.as_ref() == "#footnote-ref-1"
+        ));
+
+        assert_eq!(with_way_back(&blocks, &ShareRef::from("1"), false), blocks);
+
+        let code = [Block::Code { value: "x".into(), language: None, meta: None }];
+        let after_code = with_way_back(&code, &ShareRef::from("2"), true);
+        assert!(matches!(after_code.last(), Some(Block::Paragraph(_))), "the arrow gets a line of its own");
+    }
+
+    #[test]
+    fn every_tag_in_a_run_of_words_wraps_it() {
+        let tag: Key = ("a", 1_u64).into();
+        let other: Key = ("b", 2_u64).into();
+        let inlines = [
+            Inline::FootnoteReference { identifier: "1".into(), tag: Some(tag.clone()) },
+            Inline::Emphasis(vec![Inline::FootnoteReference { identifier: "2".into(), tag: Some(other.clone()) }]),
+            Inline::FootnoteReference { identifier: "1".into(), tag: None },
+        ];
+        let mut tags = Vec::new();
+        collect_tags(&inlines, &mut tags);
+
+        assert_eq!(tags, [&tag, &other]);
     }
 }

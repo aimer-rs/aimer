@@ -95,6 +95,7 @@ fn plain_text(inlines: &[Inline], output: &mut String) {
             Inline::Emphasis(children) | Inline::Strong(children) | Inline::Delete(children) => plain_text(children, output),
             Inline::Link { content, .. } => plain_text(content, output),
             Inline::Image { alt, .. } => output.push_str(alt),
+            Inline::Highlight { content, .. } => plain_text(content, output),
             Inline::FootnoteReference { .. } | Inline::Custom(_) => {}
         }
     }

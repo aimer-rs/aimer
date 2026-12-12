@@ -8,6 +8,8 @@ use aimer_widget::{
     RawFocusable, Rebuildable, RequiredChild, VisitorElement, Widget,
 };
 
+use aimer_ctxmenu::ContextMenuStyle;
+
 use crate::selectable::{SelectionScope, selection_coordinator};
 use crate::session::SelectionSession;
 use crate::ui;
@@ -62,6 +64,7 @@ const DEFAULT_SELECTION_COLOR: Color = Color::Rgba(51, 153, 255, 96);
 pub struct SelectionArea<W = RequiredChild> {
     selection_color: Color,
     focus_selection: bool,
+    context_menu_style: Option<ContextMenuStyle>,
     child: W,
 }
 
@@ -72,6 +75,7 @@ impl SelectionArea {
         Self {
             selection_color: DEFAULT_SELECTION_COLOR,
             focus_selection: true,
+            context_menu_style: None,
             child: RequiredChild,
         }
     }
@@ -107,12 +111,25 @@ impl<W> SelectionArea<W> {
         self
     }
 
+    /// Sets the look of the menu that a right-click raises over the text of the region: its panel, rows, labels and hints, as a
+    /// [`ContextMenuStyle`] styles any menu. It is the look of the list a desktop gets; the pill that a long press raises on a touch
+    /// screen keeps the look that suits a finger. Without one the list has the default look.
+    ///
+    /// For an app that has a look of its own for menus, and a text that is in a region it did not make, such as the blocks drawn inside
+    /// an editor.
+    #[inline]
+    pub fn context_menu_style(mut self, style: ContextMenuStyle) -> Self {
+        self.context_menu_style = Some(style);
+        self
+    }
+
     /// Puts `child` inside the region, which makes the region a valid widget.
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> SelectionArea<C> {
         SelectionArea {
             selection_color: self.selection_color,
             focus_selection: self.focus_selection,
+            context_menu_style: self.context_menu_style,
             child,
         }
     }
@@ -123,6 +140,7 @@ impl<W> SelectionArea<W> {
         SelectionArea {
             selection_color: self.selection_color,
             focus_selection: self.focus_selection,
+            context_menu_style: self.context_menu_style,
             child,
         }
         .boxed()
@@ -136,6 +154,7 @@ impl<W: Widget + 'static> Widget for SelectionArea<W> {
             selection_coordinator(ctx),
             self.selection_color,
         );
+        session.ui.set_menu_style(self.context_menu_style);
         let child = ctx.with_state(SelectionScope(Rc::clone(&session)), |ctx| {
             self.child.to_element(ctx)
         });

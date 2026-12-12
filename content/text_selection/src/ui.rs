@@ -39,7 +39,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use aimer_attribute::{Bounds, ResolvedSize, Vec2d};
-use aimer_ctxmenu::{ContextMenu, ContextMenuItem, ContextMenuShape};
+use aimer_ctxmenu::{ContextMenu, ContextMenuItem, ContextMenuShape, ContextMenuStyle};
 use aimer_events::element::ElementEvent;
 use aimer_events::pointer::PointerSource;
 use aimer_modal::{AnchorHandle, ModalHandle, OverlayLayer, OverlayLayerHandle, OverlayPainter};
@@ -78,8 +78,39 @@ impl MenuAction {
     }
 }
 
+impl MenuAction {
+    /// The keys that do the same, written for the platform: what a desktop list says at the end of the row, as a text field's
+    /// menu does for the same verbs.
+    const fn hint(self, mac: bool) -> &'static str {
+        match (self, mac) {
+            (Self::Copy, true) => "\u{2318}C",
+            (Self::Copy, false) => "Ctrl+C",
+            (Self::SelectAll, true) => "\u{2318}A",
+            (Self::SelectAll, false) => "Ctrl+A",
+        }
+    }
+}
+
 /// The actions the callout offers, in the order they are drawn.
 const MENU_ACTIONS: [MenuAction; 2] = [MenuAction::Copy, MenuAction::SelectAll];
+
+/// Whether the keys are the Mac's.
+const PLATFORM_IS_MAC: bool = cfg!(any(target_os = "macos", target_os = "ios"));
+
+/// The rows of a callout in `shape`. The desktop list says the keys that do the same; the pill is for a finger, which has none, and is
+/// no wider than its words.
+fn menu_items(shape: ContextMenuShape, mac: bool) -> Vec<ContextMenuItem> {
+    MENU_ACTIONS
+        .iter()
+        .map(|action| {
+            let item = ContextMenuItem::new(action.label());
+            match shape {
+                ContextMenuShape::List => item.hint(action.hint(mac)),
+                ContextMenuShape::Pill => item,
+            }
+        })
+        .collect()
+}
 
 /// Everything the handles and the callout need to remember between frames.
 ///
@@ -101,6 +132,8 @@ pub struct SelectionUi {
     /// Whether the current selection was made by a finger, which is what
     /// decides that handles are drawn at all.
     touch: Cell<bool>,
+    /// The look the app gave the desktop list, if it did; see [`Self::set_menu_style`].
+    style: RefCell<Option<ContextMenuStyle>>,
     /// The session this furniture belongs to, held weakly: a callout must never
     /// be the reason a region stays alive.
     session: Weak<SelectionSession>,
@@ -118,7 +151,22 @@ impl SelectionUi {
             dragging: Cell::new(None),
             layer: Cell::new(None),
             touch: Cell::new(false),
+            style: RefCell::new(None),
             session,
+        }
+    }
+
+    /// Sets the look of the desktop list that a right-click raises, or takes it away with `None`, which is the default look of the list.
+    /// The pill that a finger raises keeps the look that suits a finger.
+    pub fn set_menu_style(&self, style: Option<ContextMenuStyle>) {
+        *self.style.borrow_mut() = style;
+    }
+
+    /// The look of a callout in `shape`: the app's for the list, when it gave one, and else the default of the shape.
+    fn menu_style(&self, shape: ContextMenuShape) -> ContextMenuStyle {
+        match (&*self.style.borrow(), shape) {
+            (Some(style), ContextMenuShape::List) => style.clone(),
+            _ => ContextMenuStyle::for_shape(shape),
         }
     }
 
@@ -156,13 +204,10 @@ impl SelectionUi {
         let session = self.session.clone();
         let handle = ContextMenu::new()
             .shape(shape)
+            // After the shape, which sets the default look of it.
+            .style(self.menu_style(shape))
             .anchor(self.anchor.clone())
-            .items(
-                MENU_ACTIONS
-                    .iter()
-                    .map(|action| ContextMenuItem::new(action.label()))
-                    .collect(),
-            )
+            .items(menu_items(shape, PLATFORM_IS_MAC))
             // The verb decides what becomes of the callout: `Copy` finishes the
             // job and closes it, `Select All` only reshapes what it acts on.
             .dismiss_on_select(false)
@@ -546,7 +591,7 @@ mod tests {
     use aimer_widget::PointerKey;
     use aimer_widget::base::{Color, WindowHandle};
 
-    use aimer_ctxmenu::ContextMenuShape;
+    use aimer_ctxmenu::{ContextMenuShape, ContextMenuStyle};
 
     use super::*;
     use crate::selectable::{SelectionCoordinator, TextGeometry};
@@ -978,6 +1023,46 @@ mod tests {
             session.handle_circles().is_some(),
             "select-all from the callout keeps the knobs a finger earned"
         );
+    }
+
+    #[test]
+    fn the_rows_of_the_desktop_list_say_their_keys_and_those_of_the_pill_do_not() {
+        let hints = |shape, mac| {
+            menu_items(shape, mac)
+                .iter()
+                .map(|row| row.hint_text().map(str::to_owned))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(hints(ContextMenuShape::List, true), [Some("\u{2318}C".into()), Some("\u{2318}A".into())]);
+        assert_eq!(hints(ContextMenuShape::List, false), [Some("Ctrl+C".into()), Some("Ctrl+A".into())]);
+        assert_eq!(hints(ContextMenuShape::Pill, true), [None, None], "a finger has no keys, and the pill has no room for them");
+    }
+
+    #[test]
+    fn the_rows_are_the_same_verbs_in_every_shape() {
+        for shape in [ContextMenuShape::List, ContextMenuShape::Pill] {
+            let labels: Vec<_> = menu_items(shape, false).iter().map(|row| row.label().to_owned()).collect();
+            assert_eq!(labels, ["Copy", "Select All"]);
+        }
+    }
+
+    #[test]
+    fn the_look_an_app_gave_is_the_look_of_the_list_and_not_of_the_pill() {
+        let (session, _slot, _geometry) = session();
+        let default_list = ContextMenuStyle::list().row_height;
+        assert_eq!(session.ui.menu_style(ContextMenuShape::List).row_height, default_list, "without one, the default");
+
+        session.ui.set_menu_style(Some(ContextMenuStyle::list().row_height(default_list + 11.0)));
+
+        assert_eq!(session.ui.menu_style(ContextMenuShape::List).row_height, default_list + 11.0);
+        assert_eq!(
+            session.ui.menu_style(ContextMenuShape::Pill).row_height,
+            ContextMenuStyle::pill().row_height,
+            "a pill that a finger asks for keeps the look that suits a finger"
+        );
+
+        session.ui.set_menu_style(None);
+        assert_eq!(session.ui.menu_style(ContextMenuShape::List).row_height, default_list, "and it can be taken away");
     }
 
     #[test]

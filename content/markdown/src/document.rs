@@ -2,6 +2,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter};
 
+use aimer_text::Emphasis;
 use aimer_rubick::ShareRef;
 use aimer_utils::error;
 use markdown::mdast::{AlignKind, Node};
@@ -44,6 +45,10 @@ pub enum Block {
     FootnoteDefinition {
         identifier: ShareRef<str>,
         blocks: Vec<Block>,
+        /// Names the note, so a page can scroll to it. Set by the viewer, not the parser.
+        tag: Option<aimer_widget::Key>,
+        /// Whether the words of the document refer to the note, so that it can take the reader back to them.
+        returns: bool,
     },
     /// Blocks that raw HTML placed to one side, as `<p align="center">`, `<div align="center">` and `<center>` do: the paragraphs and
     /// headings in them are aligned, and the other blocks, images and tables, are placed.
@@ -101,8 +106,19 @@ pub enum Inline {
     },
     FootnoteReference {
         identifier: ShareRef<str>,
+        /// Names the block that holds the reference, on the first of a note's references, so a page can scroll
+        /// back to it. Set by the viewer, not the parser.
+        tag: Option<aimer_widget::Key>,
     },
     Custom(CustomInlineData),
+    /// Content drawn on a background of `color`. The parser never makes one:
+    /// the viewer adds it to mark the words a quote repeats.
+    Highlight {
+        emphasis: Emphasis,
+        /// Names the block that holds the mark, so a page can find it.
+        tag: Option<aimer_widget::Key>,
+        content: Vec<Inline>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -662,6 +678,8 @@ fn convert_block(node: Node, conversion: Conversion<'_>) -> Result<Block, Markdo
         Node::FootnoteDefinition(footnote) => Ok(Block::FootnoteDefinition {
             identifier: conversion.text(footnote.identifier, footnote.position.as_ref()),
             blocks: convert_blocks(footnote.children, conversion)?,
+            tag: None,
+            returns: false,
         }),
         // HTML is converted with the blocks around it, by `convert_blocks`.
         Node::Html(_) => Err(MarkdownError::new(
@@ -719,6 +737,7 @@ fn convert_inlines(
             }
             Node::FootnoteReference(reference) => result.push(Inline::FootnoteReference {
                 identifier: conversion.text(reference.identifier, reference.position.as_ref()),
+                tag: None,
             }),
             // The tags of HTML among the words open and close what the words between them are in.
             Node::Html(item) => result.feed(tokenize(&item.value))?,
@@ -898,6 +917,7 @@ mod tests {
                     Inline::Text(value) | Inline::Code(value) => found.push(value.clone()),
                     Inline::SoftBreak | Inline::HardBreak => {}
                     Inline::Emphasis(content) | Inline::Strong(content) | Inline::Delete(content) => inlines(content, found),
+                    Inline::Highlight { content, .. } => inlines(content, found),
                     Inline::Link { url, title, content } => {
                         found.push(url.clone());
                         found.extend(title.clone());
@@ -908,7 +928,7 @@ mod tests {
                         found.extend(title.clone());
                         found.push(alt.clone());
                     }
-                    Inline::FootnoteReference { identifier } => found.push(identifier.clone()),
+                    Inline::FootnoteReference { identifier, .. } => found.push(identifier.clone()),
                     Inline::Custom(data) => found.extend([data.text.clone(), data.label.clone()]),
                 }
             }
@@ -928,7 +948,7 @@ mod tests {
                     Block::Table { rows, .. } => {
                         rows.iter().flat_map(|row| &row.cells).for_each(|cell| inlines(cell, found));
                     }
-                    Block::FootnoteDefinition { identifier, blocks } => {
+                    Block::FootnoteDefinition { identifier, blocks, .. } => {
                         found.push(identifier.clone());
                         walk(blocks, found);
                     }
@@ -1038,6 +1058,7 @@ mod tests {
                 Inline::Emphasis(children)
                 | Inline::Strong(children)
                 | Inline::Delete(children) => collect_inline_text_storage(children, output),
+                Inline::Highlight { content, .. } => collect_inline_text_storage(content, output),
                 Inline::Link {
                     url,
                     title,
@@ -1056,7 +1077,7 @@ mod tests {
                     }
                     push_text_storage(alt, output);
                 }
-                Inline::FootnoteReference { identifier } => {
+                Inline::FootnoteReference { identifier, .. } => {
                     push_text_storage(identifier, output);
                 }
                 Inline::Custom(data) => {
@@ -1101,7 +1122,7 @@ mod tests {
                         }
                     }
                 }
-                Block::FootnoteDefinition { identifier, blocks } => {
+                Block::FootnoteDefinition { identifier, blocks, .. } => {
                     push_text_storage(identifier, output);
                     collect_block_text_storage(blocks, output);
                 }
@@ -1263,9 +1284,10 @@ mod tests {
                 Inline::Emphasis(children)
                 | Inline::Strong(children)
                 | Inline::Delete(children) => inline_text(children),
+                Inline::Highlight { content, .. } => inline_text(content),
                 Inline::Link { content, .. } => inline_text(content),
                 Inline::Image { alt, .. } => alt.to_string(),
-                Inline::FootnoteReference { identifier } => identifier.to_string(),
+                Inline::FootnoteReference { identifier, .. } => identifier.to_string(),
                 Inline::Custom(data) => data.text.to_string(),
             })
             .collect()
@@ -1338,7 +1360,7 @@ mod tests {
             |inline| matches!(inline, Inline::Link { title: Some(title), .. } if title.as_ref() == "title")
         ));
         assert!(inlines.iter().any(|inline| matches!(inline, Inline::Image { url, title: Some(title), alt } if url.as_ref() == "image.jpg" && title.as_ref() == "caption" && alt.as_ref() == "alt")));
-        assert!(inlines.iter().any(|inline| matches!(inline, Inline::FootnoteReference { identifier } if identifier.as_ref() == "one")));
+        assert!(inlines.iter().any(|inline| matches!(inline, Inline::FootnoteReference { identifier, .. } if identifier.as_ref() == "one")));
         assert!(
             matches!(&document.blocks[1], Block::FootnoteDefinition { identifier, .. } if identifier.as_ref() == "one")
         );

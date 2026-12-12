@@ -28,6 +28,7 @@ markdown.workspace = true
 aimer_assets.workspace = true
 aimer_image.workspace = true
 aimer_color.workspace = true
+aimer_animation.workspace = true
 aimer_style.workspace = true
 webbrowser.workspace = true
 aimer_svg.workspace = true

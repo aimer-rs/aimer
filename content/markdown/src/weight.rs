@@ -135,7 +135,7 @@ impl Weigher<'_> {
                     .sum();
                 alignments.capacity() + rows.capacity() * size_of::<TableRow>() + nested
             }
-            Block::FootnoteDefinition { identifier, blocks } => self.text(identifier) + self.blocks(blocks),
+            Block::FootnoteDefinition { identifier, blocks, .. } => self.text(identifier) + self.blocks(blocks),
             Block::Details { summary, blocks, .. } => self.inlines(summary) + self.blocks(blocks),
             Block::Custom(data) => self.text(&data.name) + self.text(&data.text) + self.blocks(&data.content.blocks),
         }
@@ -148,8 +148,9 @@ impl Weigher<'_> {
             Inline::Emphasis(content) | Inline::Strong(content) | Inline::Delete(content) => self.inlines(content),
             Inline::Link { url, title, content } => self.text(url) + self.optional_text(title) + self.inlines(content),
             Inline::Image { url, title, alt } => self.text(url) + self.optional_text(title) + self.text(alt),
-            Inline::FootnoteReference { identifier } => self.text(identifier),
+            Inline::FootnoteReference { identifier, .. } => self.text(identifier),
             Inline::Custom(data) => self.text(&data.name) + self.text(&data.text) + self.text(&data.label),
+            Inline::Highlight { content, .. } => self.inlines(content),
         }
     }
 }

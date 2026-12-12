@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use aimer_assets::{FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight};
 use aimer_color::prelude::Color;
-use aimer_style::{TextDecoration, TextStyle};
+use aimer_style::{LayoutSpacing, TextDecoration, TextStyle};
 use aimer_text::SpanStyle;
 
 const CODE_FONT_FAMILY_NAME: &str = "Aimer Markdown JetBrains Mono";
@@ -47,11 +47,30 @@ pub struct MarkdownTheme {
     pub block_spacing: u32,
     /// Whether a code block has a header above its code, with the name of its language and the button that copies it.
     pub code_header: bool,
+    /// The room round the code of a code block, inside its background. `None` is the usual: 16 pixels at each side and at the bottom,
+    /// and 12 at the top, or none when there is a header above it. `Some` is exactly what it says, and a block that is to be flush with
+    /// the text round it says none.
+    pub code_padding: Option<LayoutSpacing>,
+    /// Whether the decoration of a link in [`link`](Self::link), an underline for one, is drawn only while the pointer is on that
+    /// link. Links are always decorated, as their style says, unless this is set.
+    pub link_decoration_on_hover: bool,
 }
 
 impl MarkdownTheme {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Draws the decoration of links only while the pointer is on them; see [`MarkdownTheme::link_decoration_on_hover`].
+    pub fn link_decoration_on_hover(mut self) -> Self {
+        self.link_decoration_on_hover = true;
+        self
+    }
+
+    /// Sets the room round the code of a code block; see [`MarkdownTheme::code_padding`].
+    pub fn code_padding(mut self, padding: LayoutSpacing) -> Self {
+        self.code_padding = Some(padding);
+        self
     }
 
     pub fn body(mut self, style: TextStyle) -> Self {
@@ -213,6 +232,8 @@ impl Default for MarkdownTheme {
             block_spacing: 8,
             icon_color: Color::Hex(0x0969DA),
             code_header: true,
+            code_padding: None,
+            link_decoration_on_hover: false,
         }
     }
 }
@@ -221,6 +242,11 @@ impl Default for MarkdownTheme {
 mod tests {
     use super::MarkdownTheme;
     use aimer_assets::{FontRegistry, FontStyle, FontWeight};
+
+    #[test]
+    fn a_link_is_decorated_as_its_style_says_at_all_times_unless_the_theme_asks_for_the_pointer() {
+        assert!(!MarkdownTheme::default().link_decoration_on_hover);
+    }
 
     #[test]
     fn default_code_styles_use_the_markdown_code_font() {
