@@ -47,6 +47,8 @@ fn region_texts(texts: &[&str]) -> (Rc<SelectionSession>, Vec<RawRichText>) {
             let slot = session.register(Rc::clone(&plain), Rc::downgrade(&geometry) as _);
             slot.stamp();
             let element = RawRichText {
+                marks: Vec::new(),
+                mark_drawings: Vec::new(),
                 paragraph: Paragraph::new(
                     vec![ResolvedTextSpan::plain(
                         Rc::clone(&plain),
@@ -58,6 +60,7 @@ fn region_texts(texts: &[&str]) -> (Rc<SelectionSession>, Vec<RawRichText>) {
                 plain_text: Rc::clone(&plain),
                 on_link: LinkCallback::default(),
                 link_hover_color: None,
+                link_decoration_on_hover: false,
                 selectable: true,
                 selection_color: DEFAULT_SELECTION_COLOR,
                 binding: RefCell::new(SelectionBinding {

@@ -1,6 +1,7 @@
 use std::ops::Range;
 use std::rc::Rc;
 
+use aimer_animation::AnimationController;
 use aimer_rubick::ShareRef;
 use aimer_style::{
     FontFamily, FontStyle, FontWeight, TextDecoration, TextShadow, TextStyle, TextTransform,
@@ -112,6 +113,17 @@ pub struct SpanStyle {
     /// span. Without one the background is a square. A negative or not-a-number radius is a square, and
     /// a radius larger than half the height of the background is drawn as half of it.
     pub background_radius: Option<f32>,
+    /// Optional trim, in logical pixels, of the inline background at its top and at its bottom, inherited from the
+    /// parent span. The background is as tall as the font's ascent and descent, which for most fonts is close to the
+    /// whole line; an inset makes a chip of it that sits on the glyphs. It changes only the picture, never the layout.
+    /// A negative or not-a-number inset trims nothing, and one larger than half the height of the background leaves a
+    /// line at its middle.
+    pub background_inset: Option<f32>,
+    /// Optional reach, in logical pixels, of the inline background beyond its text at the left and at the right,
+    /// inherited from the parent span. A chip is as wide as its glyphs and no more, which leaves them against its
+    /// edge; an outset gives them room. It changes only the picture, never the layout, so it spreads over the
+    /// spaces beside the text and not over the words. A negative or not-a-number outset adds nothing.
+    pub background_outset: Option<f32>,
     /// Optional outline color for the inline background box, inherited from the parent span.
     /// Drawn when paired with a positive [`border_width`](Self::border_width), even without a
     /// [`background_color`](Self::background_color) fill.
@@ -144,6 +156,8 @@ impl SpanStyle {
             color: None,
             background_color: None,
             background_radius: None,
+            background_inset: None,
+            background_outset: None,
             border_color: None,
             border_width: None,
             text_decoration: None,
@@ -240,6 +254,38 @@ impl SpanStyle {
         self
     }
 
+    /// Trims the inline background by `inset` logical pixels at its top and at its bottom, so it covers the glyphs and
+    /// not the whole line. It changes only the picture, never the layout. See
+    /// [`background_inset`](Self::background_inset).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use aimer_text::SpanStyle;
+    ///
+    /// assert_eq!(SpanStyle::new().background_inset(2.0).background_inset, Some(2.0));
+    /// ```
+    pub const fn background_inset(mut self, inset: f32) -> Self {
+        self.background_inset = Some(inset);
+        self
+    }
+
+    /// Lets the inline background reach `outset` logical pixels beyond its text at the left and at the right, so the
+    /// glyphs have room inside a chip. It changes only the picture, never the layout. See
+    /// [`background_outset`](Self::background_outset).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use aimer_text::SpanStyle;
+    ///
+    /// assert_eq!(SpanStyle::new().background_outset(3.0).background_outset, Some(3.0));
+    /// ```
+    pub const fn background_outset(mut self, outset: f32) -> Self {
+        self.background_outset = Some(outset);
+        self
+    }
+
     /// Sets the outline color of the inline background box; see [`border_color`](Self::border_color).
     #[inline]
     pub const fn border_color(mut self, color: Color) -> Self {
@@ -306,12 +352,72 @@ impl SpanStyle {
     }
 }
 
+/// A mark that draws the eye to a span: a solid fill of `color` with the words
+/// on it, which appears `scale` times the size of the words, closes onto them
+/// and fades.
+///
+/// `controller` is how far through the pulse the mark is, so give it a linear
+/// curve; the mark does its own easing. It is drawn while the value is below
+/// `1.0`, and [`Emphasis::DURATION`] is how long it is meant to take. The
+/// emphasized words of a paragraph make one mark. A child span inherits the
+/// emphasis of the span that contains it.
+///
+/// ```
+/// use aimer_animation::{AnimationController, curves};
+/// use aimer_text::{Emphasis, TextSpan};
+/// use aimer_widget::base::Color;
+///
+/// let pulse = AnimationController::new(Emphasis::DURATION, curves::LINEAR);
+/// let span = TextSpan::new("here").emphasis(Emphasis::new(Color::Rgb(230, 112, 120), pulse).scale(1.2));
+/// ```
+#[derive(Clone)]
+pub struct Emphasis {
+    pub color: Color,
+    pub controller: AnimationController,
+    /// How large the mark begins, as a multiple of its settled size.
+    pub scale: f32,
+}
+
+impl Emphasis {
+    /// How long one pulse of the mark takes.
+    pub const DURATION: std::time::Duration = std::time::Duration::from_millis(650);
+    /// How large a mark begins unless [`Emphasis::scale`] says otherwise.
+    pub const SCALE: f32 = 1.4;
+
+    /// A mark of `color`, on the pulse of `controller`.
+    pub fn new(color: Color, controller: AnimationController) -> Self {
+        Self { color, controller, scale: Self::SCALE }
+    }
+
+    /// Sets how large the mark begins: `1.0` does not grow. A value that is not
+    /// a positive number is taken as `1.0`.
+    pub fn scale(mut self, scale: f32) -> Self {
+        self.scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+        self
+    }
+}
+
+impl std::fmt::Debug for Emphasis {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Emphasis").field("color", &self.color).finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for Emphasis {
+    /// Compares how the marks look. A controller is a live handle to an
+    /// animation, not part of the text it marks.
+    fn eq(&self, other: &Self) -> bool {
+        self.color == other.color && self.scale == other.scale
+    }
+}
+
 #[derive(Clone)]
 pub struct TextSpan {
     pub text: TextSource,
     pub style: SpanStyle,
     pub children: Vec<TextSpan>,
     pub link: Option<TextSource>,
+    pub emphasis: Option<Emphasis>,
 }
 
 impl TextSpan {
@@ -332,6 +438,7 @@ impl TextSpan {
             style: SpanStyle::new(),
             children: Vec::new(),
             link: None,
+            emphasis: None,
         }
     }
 
@@ -358,6 +465,13 @@ impl TextSpan {
         self
     }
 
+    /// Draws this span with an [`Emphasis`], which its children inherit.
+    #[inline]
+    pub fn emphasis(mut self, emphasis: Emphasis) -> Self {
+        self.emphasis = Some(emphasis);
+        self
+    }
+
     #[inline]
     pub fn link(mut self, target: impl Into<Rc<str>>) -> Self {
         self.link = Some(TextSource::from(target.into()));
@@ -374,7 +488,7 @@ impl TextSpan {
     #[inline]
     pub fn flatten(&self, base_style: &TextStyle) -> Vec<ResolvedTextSpan> {
         let mut result = Vec::with_capacity(self.resolved_span_count());
-        self.flatten_into(*base_style, None, None, None, None, &mut result);
+        self.flatten_into(*base_style, None, None, None, None, None, None, None, &mut result);
         result
     }
 
@@ -392,13 +506,19 @@ impl TextSpan {
         inherited_style: TextStyle,
         inherited_link: Option<TextSource>,
         inherited_radius: Option<f32>,
+        inherited_inset: Option<f32>,
+        inherited_outset: Option<f32>,
         inherited_border_color: Option<Color>,
         inherited_border_width: Option<f32>,
+        inherited_emphasis: Option<Emphasis>,
         result: &mut Vec<ResolvedTextSpan>,
     ) {
         let style = self.style.resolve(inherited_style);
         let link = self.link.clone().or(inherited_link);
+        let emphasis = self.emphasis.clone().or(inherited_emphasis);
         let radius = self.style.background_radius.or(inherited_radius);
+        let inset = self.style.background_inset.or(inherited_inset);
+        let outset = self.style.background_outset.or(inherited_outset);
         let border_color = self.style.border_color.or(inherited_border_color);
         let border_width = self.style.border_width.or(inherited_border_width);
         if !self.text.is_empty() {
@@ -408,8 +528,11 @@ impl TextSpan {
                 link: link.clone(),
                 inline_box: self.style.inline_box,
                 background_radius: radius,
+                background_inset: inset,
+                background_outset: outset,
                 border_color,
                 border_width,
+                emphasis: emphasis.clone(),
             });
         }
         for child in &self.children {
@@ -417,8 +540,11 @@ impl TextSpan {
                 style,
                 link.clone(),
                 radius,
+                inset,
+                outset,
                 border_color,
                 border_width,
+                emphasis.clone(),
                 result,
             );
         }
@@ -434,10 +560,16 @@ pub struct ResolvedTextSpan {
     pub inline_box: Option<InlineBox>,
     /// The corner radius of the span's inline background; see [`SpanStyle::background_radius`].
     pub background_radius: Option<f32>,
+    /// The trim at the top and at the bottom of the span's inline background; see [`SpanStyle::background_inset`].
+    pub background_inset: Option<f32>,
+    /// The reach of the span's inline background beyond its text at the left and at the right; see [`SpanStyle::background_outset`].
+    pub background_outset: Option<f32>,
     /// The outline color of the span's inline background box; see [`SpanStyle::border_color`].
     pub border_color: Option<Color>,
     /// The outline stroke width of the span's inline background box; see [`SpanStyle::border_width`].
     pub border_width: Option<f32>,
+    /// The emphasis the span is drawn with, if any; see [`Emphasis`].
+    pub emphasis: Option<Emphasis>,
 }
 
 impl ResolvedTextSpan {
@@ -461,8 +593,11 @@ impl ResolvedTextSpan {
             link: None,
             inline_box: None,
             background_radius: None,
+            background_inset: None,
+            background_outset: None,
             border_color: None,
             border_width: None,
+            emphasis: None,
         }
     }
 }
@@ -1042,6 +1177,26 @@ pub(crate) fn ellipsize_first_line(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_child_span_inherits_the_emphasis_of_the_span_that_contains_it() {
+        let controller = AnimationController::new(
+            std::time::Duration::from_millis(900),
+            aimer_animation::curves::LINEAR,
+        );
+        let emphasis = Emphasis::new(Color::Hex(0x3366FF), controller);
+        let span = TextSpan::root([TextSpan::new("outer ").emphasis(emphasis.clone()).children([
+            TextSpan::new("inner"),
+        ])])
+        .emphasis(emphasis);
+
+        let resolved = span.flatten(&TextStyle::new());
+        assert_eq!(resolved.len(), 2);
+        assert!(resolved.iter().all(|span| span.emphasis.is_some()));
+
+        let plain = TextSpan::root([TextSpan::new("plain")]).flatten(&TextStyle::new());
+        assert!(plain[0].emphasis.is_none());
+    }
+
     use aimer_rubick::ShareRef;
     use aimer_style::{FontFamily, FontWeight, TextShadow, TextStyle, TextTransform};
     use aimer_widget::base::Color;
@@ -1692,5 +1847,39 @@ mod tests {
         assert_eq!(layout.line_count, 1);
         assert!(layout.fragments.iter().all(|fragment| fragment.span_index != 1), "the box is gone");
         assert_eq!(layout.fragments.last().unwrap().text, "abcd…");
+    }
+
+    #[test]
+    fn a_background_inset_is_set_by_the_style_and_inherited_by_the_children_that_set_none() {
+        assert_eq!(SpanStyle::new().background_inset, None);
+        assert_eq!(SpanStyle::new().background_inset(2.5).background_inset, Some(2.5));
+
+        let tree = TextSpan::new("outer ")
+            .style(SpanStyle::new().background_inset(2.0))
+            .child(TextSpan::new("inherits"))
+            .child(TextSpan::new("own").style(SpanStyle::new().background_inset(1.0)));
+        let insets: Vec<_> = tree
+            .flatten(&TextStyle::new())
+            .iter()
+            .map(|span| span.background_inset)
+            .collect();
+        assert_eq!(insets, [Some(2.0), Some(2.0), Some(1.0)]);
+    }
+
+    #[test]
+    fn a_background_outset_is_set_by_the_style_and_inherited_by_the_children_that_set_none() {
+        assert_eq!(SpanStyle::new().background_outset, None);
+        assert_eq!(SpanStyle::new().background_outset(3.0).background_outset, Some(3.0));
+
+        let tree = TextSpan::new("outer ")
+            .style(SpanStyle::new().background_outset(3.0))
+            .child(TextSpan::new("inherits"))
+            .child(TextSpan::new("own").style(SpanStyle::new().background_outset(1.0)));
+        let outsets: Vec<_> = tree
+            .flatten(&TextStyle::new())
+            .iter()
+            .map(|span| span.background_outset)
+            .collect();
+        assert_eq!(outsets, [Some(3.0), Some(3.0), Some(1.0)]);
     }
 }

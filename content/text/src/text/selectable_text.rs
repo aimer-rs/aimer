@@ -323,6 +323,7 @@ impl Drawable for RawSelectableText {
             origin_offset,
             None,
             None,
+            false,
         );
         if self.paragraph.needs_clip() {
             canvas.pop_clip();

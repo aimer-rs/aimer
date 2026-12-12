@@ -1,3 +1,6 @@
+mod emphasis;
+#[doc(hidden)]
+pub mod selection_shape;
 mod paragraph;
 mod rich_text;
 mod styled_range;
@@ -21,4 +24,4 @@ pub use aimer_text_selection::{
 pub use text_button::TextButton;
 pub use aimer_text_selection::TextSource;
 pub use styled_range::StyledRange;
-pub use text_span::{InlineBox, SpanStyle, TextSpan};
+pub use text_span::{Emphasis, InlineBox, SpanStyle, TextSpan};

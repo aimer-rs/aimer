@@ -15,6 +15,7 @@ use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::text_layout_epoch;
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::emphasis::{Drawing, Mark, Run};
 use crate::paragraph::geometry::{
     DecorationPaint, PreparedBackground, prepare_background_runs, prepare_decoration_paint,
     vertical_span_is_visible,
@@ -168,6 +169,18 @@ pub(crate) fn display_color(
     }
 }
 
+/// Whether the decoration of `span`, an underline or a line through it, is drawn. It is always, unless `on_hover_only`: then
+/// that of a link waits for the pointer to be on that link, and words that are no link keep theirs.
+pub(crate) fn decoration_is_shown(
+    span: &ResolvedTextSpan,
+    hovered_link: Option<&crate::TextSource>,
+    on_hover_only: bool,
+) -> bool {
+    !on_hover_only
+        || span.link.is_none()
+        || (hovered_link.is_some() && span.link.as_ref() == hovered_link)
+}
+
 /// A laid-out run of resolved spans with a one-entry layout cache.
 ///
 /// The paragraph owns everything that does not depend on interaction: the
@@ -182,7 +195,7 @@ pub(crate) fn display_color(
 /// let canvas = Canvas::of(ctx);
 /// let scale = ctx.scale;
 /// paragraph.record_retained_v2_backgrounds(&canvas, &layout, scale, origin);
-/// paragraph.record_retained_v2_foreground(&canvas, &layout, scale, origin, None, None);
+/// paragraph.record_retained_v2_foreground(&canvas, &layout, scale, origin, None, None, false);
 /// ```
 pub(crate) struct Paragraph {
     spans: Vec<ResolvedTextSpan>,
@@ -426,12 +439,9 @@ impl Paragraph {
     ) {
         for background in &layout.backgrounds {
             let (red, green, blue, alpha) = background.color.to_rgba();
-            let rect = aimer_cupid::utilities::Rect::new(
-                background.x / scale + origin_offset.x,
-                background.y / scale + origin_offset.y,
-                background.width / scale,
-                background.height / scale,
-            );
+            let (x, y, width, height) =
+                background.logical_bounds(scale, origin_offset.x, origin_offset.y);
+            let rect = aimer_cupid::utilities::Rect::new(x, y, width, height);
             let color = [red, green, blue, alpha];
             if background.radius > 0.0 || background.border_width > 0.0 {
                 // A radius past half the height would overlap itself, so it stops at a pill.
@@ -463,6 +473,86 @@ impl Paragraph {
         }
     }
 
+    /// The controllers of the emphases this paragraph draws, in span order.
+    pub(crate) fn emphasis_controllers(
+        &self,
+    ) -> impl Iterator<Item = &aimer_animation::AnimationController> {
+        self.spans
+            .iter()
+            .filter_map(|span| span.emphasis.as_ref().map(|emphasis| &emphasis.controller))
+    }
+
+    /// The marks over the emphasised words of this layout, once settled: one for
+    /// each shape the words make, and none when nothing here is emphasised. The
+    /// words are marked in the colour of the first of them.
+    pub(crate) fn emphasis_drawings(&self, layout: &PreparedLayout, scale: f32) -> Vec<Drawing> {
+        let Some(emphasis) = self.spans.iter().find_map(|span| span.emphasis.as_ref()) else {
+            return Vec::new();
+        };
+        let marks = Mark::over(
+            layout
+                .fragments
+                .iter()
+                .filter(|fragment| self.spans[fragment.span_index].emphasis.is_some())
+                .map(|fragment| {
+                    let top = fragment.baseline - fragment.ascent;
+                    [
+                        fragment.x / scale,
+                        top / scale,
+                        (fragment.x + fragment.width) / scale,
+                        (top + fragment.height) / scale,
+                    ]
+                }),
+        );
+        let mut drawings: Vec<Drawing> = marks
+            .into_iter()
+            .map(|mark| Drawing {
+                mark,
+                runs: Vec::new(),
+                color: emphasis.color.to_rgba(),
+                peak: emphasis.scale,
+                size: (layout.size.width / scale, layout.size.height / scale),
+            })
+            .collect();
+        for (fragment_index, fragment) in layout.fragments.iter().enumerate() {
+            let span = &self.spans[fragment.span_index];
+            if fragment.text.is_empty() || span.emphasis.is_none() {
+                continue;
+            }
+            // The shape whose lines this text is on.
+            let baseline = fragment.baseline / scale;
+            let Some(drawing) = drawings
+                .iter_mut()
+                .find(|drawing| baseline <= drawing.mark.bounds[3])
+            else {
+                continue;
+            };
+            let style = span.style;
+            let mut push = |text: &str, x: f32, width: Option<f32>| {
+                drawing.runs.push(Run {
+                    text: std::sync::Arc::from(text),
+                    x: x / scale,
+                    width: width.map(|width| width / scale),
+                    baseline,
+                    font_size: style.font_size.max(1) as f32,
+                    font_family: style.font_family,
+                    font_style: style.font_style,
+                    font_weight: style.font_weight.numeric(),
+                    italic: style.font_style == FontStyle::Italic
+                        || style.text_decoration.line.contains(TextDecorationLine::ITALIC),
+                });
+            };
+            if style.letter_spacing != 0.0 || style.word_spacing != 0.0 {
+                for run in &layout.paint_runs[fragment_index] {
+                    push(&fragment.text[run.rendered_range.clone()], run.x, None);
+                }
+            } else {
+                push(&fragment.text, fragment.x, Some(fragment.width));
+            }
+        }
+        drawings
+    }
+
     pub(crate) fn record_retained_v2_foreground(
         &self,
         canvas: &Canvas,
@@ -471,6 +561,7 @@ impl Paragraph {
         origin_offset: Vec2d,
         hovered_link: Option<&crate::TextSource>,
         link_hover_color: Option<Color>,
+        link_decoration_on_hover: bool,
     ) {
         use aimer_cupid::text_pipeline::TextOverflowMode;
         use aimer_cupid::text_pipeline::TextShadowRequest;
@@ -540,6 +631,9 @@ impl Paragraph {
         for decoration in &layout.decorations {
             let fragment = &layout.fragments[decoration.fragment_index];
             let span = &self.spans[fragment.span_index];
+            if !decoration_is_shown(span, hovered_link, link_decoration_on_hover) {
+                continue;
+            }
             let color = decoration
                 .paint
                 .dedicated_color
@@ -1448,7 +1542,7 @@ mod tests {
     };
     use aimer_widget::base::{BuildContext, Color};
 
-    use super::{Paragraph, PreparedLayoutKey, display_color};
+    use super::{Paragraph, PreparedLayoutKey, decoration_is_shown, display_color};
     use crate::text_span::ResolvedTextSpan;
 
     #[test]
@@ -1469,15 +1563,41 @@ mod tests {
     }
 
     #[test]
+    fn a_decoration_of_a_link_that_is_shown_only_on_hover_is_drawn_while_the_pointer_is_on_that_link() {
+        let hovered = crate::TextSource::from("https://aimer.dev");
+        let other = crate::TextSource::from("https://aimer.dev/other");
+        let span = |link: Option<&crate::TextSource>| ResolvedTextSpan {
+            link: link.cloned(),
+            ..ResolvedTextSpan::plain(Rc::from("text"), TextStyle::default())
+        };
+        let (linked, elsewhere, plain) = (span(Some(&hovered)), span(Some(&other)), span(None));
+
+        // Without the option every decoration is drawn, as it always was.
+        for span in [&linked, &elsewhere, &plain] {
+            assert!(decoration_is_shown(span, None, false));
+            assert!(decoration_is_shown(span, Some(&hovered), false));
+        }
+        // With it, the decoration of a link waits for the pointer, and only for that link: another link, and what is not a link, keep theirs.
+        assert!(!decoration_is_shown(&linked, None, true), "the pointer is not on a link");
+        assert!(decoration_is_shown(&linked, Some(&hovered), true), "it is on this one");
+        assert!(!decoration_is_shown(&elsewhere, Some(&hovered), true), "and on another");
+        assert!(decoration_is_shown(&plain, None, true), "an underline of words that are no link is theirs");
+        assert!(decoration_is_shown(&plain, Some(&hovered), true));
+    }
+
+    #[test]
     fn hovered_link_uses_the_configured_color_only_for_its_spans() {
         let hovered = crate::TextSource::from("https://aimer.dev");
         let hover_color = Color::Hex(0x388BFD);
         let linked = ResolvedTextSpan {
+            emphasis: None,
             text: crate::TextSource::from("Aimer"),
             style: TextStyle::new().color(Color::Hex(0x0969DA)),
             link: Some(hovered.clone()),
             inline_box: None,
             background_radius: None,
+            background_inset: None,
+            background_outset: None,
             border_color: None,
             border_width: None,
         };
@@ -1672,12 +1792,15 @@ mod tests {
         let target = crate::TextSource::from("target");
         let paragraph = Paragraph::with_layout(
             vec![ResolvedTextSpan {
+                emphasis: None,
                 text: crate::TextSource::from("link"),
                 style: TextStyle::new()
                     .text_decoration(TextDecoration::new().line(TextDecorationLine::UNDERLINE)),
                 link: Some(target.clone()),
                 inline_box: None,
                 background_radius: None,
+                background_inset: None,
+                background_outset: None,
                 border_color: None,
                 border_width: None,
             }],
@@ -1701,6 +1824,7 @@ mod tests {
                     Vec2d::default(),
                     Some(&target),
                     Some(hover),
+                    false,
                 );
             });
             tree.draw_list_snapshot(root)
@@ -1720,6 +1844,34 @@ mod tests {
         let expected_blue: aimer_cupid::utilities::Color = blue.into();
         assert_eq!(decoration_color(red).to_array(), expected_red.to_array());
         assert_eq!(decoration_color(blue).to_array(), expected_blue.to_array());
+
+        // The underline that waits for the pointer is not in what is drawn until the pointer is on the link.
+        let decorations_drawn = |hovered: Option<&crate::TextSource>, on_hover_only: bool| {
+            let tree = RenderTree::new();
+            let root = tree.add_root(Rect::new(0.0, 0.0, 200.0, 100.0)).unwrap();
+            let retained = tree.context(root).unwrap();
+            context.with_local_v2_paint_context(retained, |context| {
+                let canvas = Canvas::of(context);
+                paragraph.record_retained_v2_foreground(
+                    &canvas,
+                    &layout,
+                    1.0,
+                    Vec2d::default(),
+                    hovered,
+                    None,
+                    on_hover_only,
+                );
+            });
+            tree.draw_list_snapshot(root)
+                .unwrap()
+                .commands
+                .iter()
+                .filter(|command| matches!(command, DrawCommand::DrawTextDecoration { .. }))
+                .count()
+        };
+        assert_eq!(decorations_drawn(None, false), 1, "as it always was");
+        assert_eq!(decorations_drawn(None, true), 0, "the pointer is not on the link");
+        assert_eq!(decorations_drawn(Some(&target), true), 1, "and now it is");
     }
 
     #[cfg(not(target_arch = "wasm32"))]
