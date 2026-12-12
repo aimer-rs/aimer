@@ -374,6 +374,7 @@ impl RawTextWidget {
                     draw_origin,
                     None,
                     None,
+                    false,
                 );
             });
             if clipped {

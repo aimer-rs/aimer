@@ -15,6 +15,7 @@ use aimer_widget::{
 };
 
 use crate::TextSource;
+use crate::emphasis::{self, RawEmphasisMark, SharedDrawing};
 use crate::paragraph::{Paragraph, PreparedLayout, geometry};
 use crate::selection::SelectionPoint;
 use crate::selection::TextHitRegion;
@@ -67,6 +68,8 @@ pub struct RichText {
     text_indent: f32,
     on_link: LinkCallback,
     link_hover_color: Option<Color>,
+    /// Whether the decoration of a link is drawn only while the pointer is on it.
+    link_decoration_on_hover: bool,
     selectable: bool,
     selection_color: Option<Color>,
 }
@@ -99,6 +102,7 @@ impl RichText {
             text_indent: 0.0,
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: false,
             selection_color: None,
         }
@@ -215,6 +219,13 @@ impl RichText {
         self
     }
 
+    /// Draws the decoration of linked text, such as its underline, only while the mouse pointer is over that link. The style of
+    /// the link says what the decoration is; this says when it is seen. Words that are no link are not affected.
+    pub const fn link_decoration_on_hover(mut self) -> Self {
+        self.link_decoration_on_hover = true;
+        self
+    }
+
     /// Enables pointer selection plus select-all and copy keyboard shortcuts.
     pub const fn selectable(mut self) -> Self {
         self.selectable = true;
@@ -253,7 +264,19 @@ impl Widget for RichText {
         let selection_color = self
             .selection_color
             .unwrap_or_else(|| binding.session.selection_color());
+        let layers = if spans.iter().any(|span| span.emphasis.is_some()) {
+            emphasis::LAYERS
+        } else {
+            0
+        };
+        let mark_drawings: Vec<SharedDrawing> = (0..layers).map(|_| Default::default()).collect();
+        let marks = mark_drawings
+            .iter()
+            .map(|drawing| RawEmphasisMark::new(Rc::clone(drawing)).boxed())
+            .collect();
         RawRichText {
+            marks,
+            mark_drawings,
             paragraph: Paragraph::with_layout(
                 spans,
                 self.text_align,
@@ -264,6 +287,7 @@ impl Widget for RichText {
             plain_text,
             on_link: self.on_link.clone(),
             link_hover_color: self.link_hover_color,
+            link_decoration_on_hover: self.link_decoration_on_hover,
             selectable,
             selection_color,
             binding: RefCell::new(binding),
@@ -294,6 +318,8 @@ pub struct RawRichText {
     plain_text: Rc<str>,
     on_link: LinkCallback,
     link_hover_color: Option<Color>,
+    /// Whether the decoration of a link is drawn only while the pointer is on it.
+    link_decoration_on_hover: bool,
     selectable: bool,
     selection_color: Color,
     binding: RefCell<SelectionBinding>,
@@ -308,6 +334,10 @@ pub struct RawRichText {
     /// Inside a [`SelectionArea`](crate::SelectionArea) the region is the one
     /// that holds the focus, and this node is never attached to anything.
     focus_node: FocusNode,
+    /// The layers of the emphasis marks, when something in the text is emphasized,
+    /// and what each of them paints.
+    marks: Vec<AnyElement>,
+    mark_drawings: Vec<SharedDrawing>,
 }
 
 struct LocalV2RichTextPaint {
@@ -320,6 +350,53 @@ struct LocalV2RichTextPaint {
 }
 
 impl RawRichText {
+    /// Works out what the marks paint, for the layout this text has now.
+    fn prepare_emphasis_marks(&self, ctx: &BuildContext) {
+        let mut drawings = self
+            .local_v2_paint_data(ctx)
+            .map(|data| self.paragraph.emphasis_drawings(&data.layout, data.scale))
+            .unwrap_or_default()
+            .into_iter();
+        for shared in &self.mark_drawings {
+            *shared.borrow_mut() = drawings.next();
+        }
+    }
+
+    /// Scales and fades the marks' layers to where the pulse has got to. The
+    /// emphasized words pulse as one, on the first one's controller.
+    fn sync_emphasis_marks(&self, ctx: &BuildContext) {
+        if self.marks.is_empty() {
+            return;
+        }
+        self.prepare_emphasis_marks(ctx);
+        let Some(phase) = self.paragraph.emphasis_controllers().next().map(|pulse| pulse.value())
+        else {
+            return;
+        };
+        for (layer, shared) in self.mark_drawings.iter().enumerate() {
+            if let Some(drawing) = shared.borrow().as_ref() {
+                ctx.set_local_v2_child_presentation_at(
+                    layer,
+                    drawing.transform(emphasis::scale_at(phase, drawing.peak)),
+                    emphasis::opacity_at(phase),
+                );
+            }
+        }
+    }
+
+    /// Moves each emphasis pulse of this text on by the time that has passed,
+    /// and asks for another frame while any of them is still running.
+    fn advance_emphasis(&self) {
+        let mut animating = false;
+        for controller in self.paragraph.emphasis_controllers() {
+            controller.tick(AnimInstant::now());
+            animating |= controller.is_animating();
+        }
+        if animating {
+            aimer_events::window::request_animation_frame();
+        }
+    }
+
     /// The shared geometry this element writes while drawing.
     #[inline]
     fn geometry(&self) -> Rc<TextGeometry> {
@@ -474,7 +551,13 @@ impl RawRichText {
     }
 }
 
-impl VisitorElement for RawRichText {}
+impl VisitorElement for RawRichText {
+    fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
+        for mark in &self.marks {
+            visitor(mark.as_ref());
+        }
+    }
+}
 
 impl Element for RawRichText {
     fn name(&self) -> &'static str {
@@ -809,6 +892,8 @@ impl Drawable for RawRichText {
 
     fn sync_paint_state(&self, ctx: &BuildContext) -> bool {
         self.slot().stamp();
+        self.advance_emphasis();
+        self.sync_emphasis_marks(ctx);
         self.sync_paint_geometry(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let origin = self.geometry().origin(abs_x, abs_y, ctx.scale);
@@ -821,7 +906,40 @@ impl Drawable for RawRichText {
         true
     }
 
-    fn update_retained(&self, _ctx: &BuildContext) {
+    fn child_context_at<'a>(
+        &self,
+        ctx: &BuildContext<'a>,
+        _child: &dyn Element,
+        _child_index: usize,
+    ) -> Option<BuildContext<'a>> {
+        let mut child_ctx = ctx.clone();
+        // The mark reaches past what is visible of the text as it begins.
+        child_ctx.set_visible_rect(None);
+        Some(child_ctx)
+    }
+
+    fn child_geometry_at(
+        &self,
+        ctx: &BuildContext,
+        _child: &dyn Element,
+        child_index: usize,
+    ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
+        // A mark's layer is measured as this is asked, which is before this
+        // text first synchronizes: what it paints has to be known by now.
+        self.prepare_emphasis_marks(ctx);
+        let (width, height) = self.mark_drawings.get(child_index)?.borrow().as_ref()?.size;
+        Some((aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, width, height), None))
+    }
+
+    fn update_retained(&self, ctx: &BuildContext) {
+        // The marks are drawn on layers of their own, which are painted when the
+        // walk reaches them. A layer that was already in the tree when the walk
+        // began is reached no other way.
+        for (index, mark) in self.marks.iter().enumerate() {
+            if let Some(child_ctx) = self.child_context_at(ctx, mark.as_ref(), index) {
+                mark.update(&child_ctx);
+            }
+        }
         if self.selectable && self.owns_session() {
             let session = self.session();
             ui::track_menu(&session);
@@ -905,6 +1023,7 @@ impl Drawable for RawRichText {
             origin_offset,
             hovered_link.as_ref(),
             self.link_hover_color,
+            self.link_decoration_on_hover,
         );
         if self.paragraph.needs_clip() {
             canvas.pop_clip();
@@ -926,7 +1045,7 @@ impl Drawable for RawRichText {
         if current_selection != *geometry.retained_v2_selection.borrow() {
             return true;
         }
-        if self.link_hover_color.is_none() {
+        if self.link_hover_color.is_none() && !self.link_decoration_on_hover {
             return false;
         }
         self.retained_v2_hovered_link(ctx, &data).as_deref()
@@ -1012,6 +1131,7 @@ impl Drawable for RawRichText {
         // the geometry the interaction reads (painted bounds, hit and link
         // regions) current and drives the gesture state around it.
         self.slot().stamp();
+        self.advance_emphasis();
         self.paragraph.prepare_for_paint(ctx);
         self.sync_paint_geometry(ctx);
 
@@ -1143,6 +1263,8 @@ mod tests {
     ) -> RawRichText {
         let window = WindowHandle::headless(winit::dpi::PhysicalSize::new(100, 100), 1.0);
         let text = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![ResolvedTextSpan::plain(
                     Rc::clone(&plain_text),
@@ -1154,6 +1276,7 @@ mod tests {
             plain_text: Rc::clone(&plain_text),
             on_link,
             link_hover_color: Some(Color::Hex(0x388BFD)),
+            link_decoration_on_hover: false,
             selectable: true,
             selection_color: DEFAULT_SELECTION_COLOR,
             binding: standalone_binding(&window, selection_coordinator, plain_text),
@@ -1495,6 +1618,55 @@ mod tests {
     }
 
     #[test]
+    fn drawing_the_text_draws_its_mark_layers() {
+        use aimer_attribute::ResolvedSize;
+        use aimer_canvas::{FrameCanvas, InnerCanvas};
+        use aimer_widget::base::BuildContext;
+        use aimer_widget::{
+            Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement,
+        };
+
+        struct Layer(Rc<std::cell::Cell<usize>>);
+        impl VisitorElement for Layer {}
+        impl Element for Layer {
+            fn name(&self) -> &'static str {
+                "Layer"
+            }
+        }
+        impl EventElement for Layer {}
+        impl Rebuildable for Layer {}
+        impl LayoutElement for Layer {
+            fn computed_size(&self, _ctx: &BuildContext) -> ResolvedSize {
+                ResolvedSize { width: 1.0, height: 1.0 }
+            }
+        }
+        impl Drawable for Layer {
+            fn update(&self, _ctx: &BuildContext) {
+                self.0.set(self.0.get() + 1);
+            }
+        }
+
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let inner = InnerCanvas::new();
+        let context = BuildContext::new(
+            FrameCanvas::new(&inner),
+            ResolvedSize { width: 200.0, height: 100.0 },
+            1.0,
+            Vec2d::default(),
+            Vec2d::default(),
+            WindowHandle::headless(winit::dpi::PhysicalSize::new(200, 100), 1.0),
+            runtime.handle().clone(),
+        );
+        let drawn = Rc::new(std::cell::Cell::new(0));
+        let mut text = selectable_raw_text(LinkCallback::default());
+        text.marks = vec![Layer(Rc::clone(&drawn)).boxed()];
+
+        text.update_retained(&context);
+
+        assert_eq!(drawn.get(), 1);
+    }
+
+    #[test]
     fn selection_highlight_starts_at_the_text_line_top() {
         use aimer_attribute::ResolvedSize;
         use aimer_canvas::{FrameCanvas, InnerCanvas};
@@ -1521,6 +1693,8 @@ mod tests {
         );
         let selection_color = Color::Rgba(255, 0, 128, 64);
         let text = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![ResolvedTextSpan::plain(
                     Rc::from("selected"),
@@ -1532,6 +1706,7 @@ mod tests {
             plain_text: Rc::from("selected"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: true,
             selection_color,
             binding: standalone_binding(
@@ -1599,6 +1774,8 @@ mod tests {
             runtime.handle().clone(),
         );
         let text = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![
                     ResolvedTextSpan::plain(Rc::from("normal "), TextStyle::new().font_size(20)),
@@ -1615,6 +1792,7 @@ mod tests {
             plain_text: Rc::from("normal italic"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: true,
             selection_color: DEFAULT_SELECTION_COLOR,
             binding: standalone_binding(
@@ -1674,6 +1852,8 @@ mod tests {
             max_height: 200.0,
         };
         let text = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![ResolvedTextSpan::plain(
                     Rc::from("first second third"),
@@ -1685,6 +1865,7 @@ mod tests {
             plain_text: Rc::from("first second third"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: true,
             selection_color: DEFAULT_SELECTION_COLOR,
             binding: standalone_binding(
@@ -1750,6 +1931,8 @@ mod tests {
             max_height: 200.0,
         };
         let text = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![
                     ResolvedTextSpan::plain(Rc::from("first\n"), TextStyle::new().font_size(20)),
@@ -1762,6 +1945,7 @@ mod tests {
             plain_text: Rc::from("first\n\nthird"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: true,
             selection_color: DEFAULT_SELECTION_COLOR,
             binding: standalone_binding(
@@ -1862,6 +2046,8 @@ mod tests {
         );
         let link_target = TextSource::from("https://aimer.dev");
         let text = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![
                     ResolvedTextSpan::plain(
@@ -1871,11 +2057,14 @@ mod tests {
                             .font_style(aimer_style::FontStyle::Italic),
                     ),
                     ResolvedTextSpan {
+                        emphasis: None,
                         text: TextSource::from("link"),
                         style: TextStyle::default(),
                         link: Some(link_target.clone()),
                         inline_box: None,
                         background_radius: None,
+                        background_inset: None,
+                        background_outset: None,
                         border_color: None,
                         border_width: None,
                     },
@@ -1887,6 +2076,7 @@ mod tests {
             plain_text: Rc::from("italiclinktail"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: false,
             selection_color: DEFAULT_SELECTION_COLOR,
             binding: standalone_binding(
@@ -1949,15 +2139,20 @@ mod tests {
             runtime.handle().clone(),
         );
         let highlighted_span = ResolvedTextSpan {
+            emphasis: None,
             text: TextSource::from("linked"),
             style: TextStyle::new().background_color(aimer_widget::base::Color::RED),
             link: Some(TextSource::from("https://aimer.dev")),
             inline_box: None,
             background_radius: None,
+            background_inset: None,
+            background_outset: None,
             border_color: None,
             border_width: None,
         };
         let highlighted = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![highlighted_span.clone()],
                 TextAlign::TopLeft,
@@ -1966,6 +2161,7 @@ mod tests {
             plain_text: Rc::from("linked"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: false,
             selection_color: DEFAULT_SELECTION_COLOR,
             binding: standalone_binding(
@@ -1981,8 +2177,11 @@ mod tests {
             focus_node: FocusNode::new(),
         };
         let plain = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![ResolvedTextSpan {
+                    emphasis: None,
                     style: TextStyle {
                         background_color: None,
                         ..highlighted_span.style
@@ -1995,6 +2194,7 @@ mod tests {
             plain_text: Rc::from("linked"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: false,
             selection_color: DEFAULT_SELECTION_COLOR,
             binding: standalone_binding(
@@ -2084,6 +2284,8 @@ mod tests {
             max_height: f32::MAX,
         };
         let rich_text = RawRichText {
+            marks: Vec::new(),
+            mark_drawings: Vec::new(),
             paragraph: Paragraph::new(
                 vec![ResolvedTextSpan::plain(
                     Rc::from("abcdef"),
@@ -2095,6 +2297,7 @@ mod tests {
             plain_text: Rc::from("abcdef"),
             on_link: LinkCallback::default(),
             link_hover_color: None,
+            link_decoration_on_hover: false,
             selectable: false,
             selection_color: DEFAULT_SELECTION_COLOR,
             binding: standalone_binding(

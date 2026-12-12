@@ -80,7 +80,8 @@ pub use aimer_markdown::{
     ImageResolver as MarkdownImageResolver, Inline as MarkdownInline,
     InlineRule as MarkdownInlineRule, InlineSyntax as MarkdownInlineSyntax,
     LinkHandler as MarkdownLinkHandler, LivePreview as MarkdownLivePreview, MarkdownError,
-    MarkdownImage, MarkdownTheme, MarkdownViewer, live_preview as markdown_live_preview,
+    Footnote as MarkdownFootnote, FootnoteSide as MarkdownFootnoteSide, MarkdownImage, MarkdownTheme,
+    MarkdownViewer, footnote_tag as markdown_footnote_tag, live_preview as markdown_live_preview,
     set_cache_budget as set_markdown_cache_budget, trim_cache as trim_markdown_cache,
 };
 pub use aimer_media as media;

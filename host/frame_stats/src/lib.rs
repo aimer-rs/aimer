@@ -57,7 +57,7 @@ pub enum FramePhase {
     /// The widget walk: build, layout and paint into a [`DrawList`].
     ///
     /// [`DrawList`]: aimer_cupid::render_list::DrawList
-    Build,
+  Build,
     /// Encoding the recorded draw list and submitting GPU work.
     Encode,
     /// Presenting the encoded image.

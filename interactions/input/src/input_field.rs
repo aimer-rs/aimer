@@ -11,7 +11,6 @@ pub mod highlight;
 pub mod inlay;
 pub mod underline;
 mod line_highlight;
-mod selection_shape;
 #[cfg(test)]
 mod controller {
     use crate::TextEditingController;
@@ -781,8 +780,7 @@ impl TextFieldState {
     /// inside whatever chrome the field was configured with.
     pub(crate) fn build_field(&self) -> AnyWidget {
         let Some(chrome) = &self.config.chrome else {
-            return aimer_text::SelectionArea::without_focus()
-                .selection_color(self.config.selection_color)
+            return selection_area(&self.config)
                 .child(self.focusable_field())
                 .boxed();
         };
@@ -818,8 +816,7 @@ impl TextFieldState {
                 focus_node.clone(),
                 scope,
             );
-            aimer_text::SelectionArea::without_focus()
-                .selection_color(config.selection_color)
+            selection_area(&config)
                 .child(
                     Focusable::new()
                         .node(focus_node.clone())
@@ -834,6 +831,16 @@ impl TextFieldState {
     #[inline]
     pub fn caret(&self) -> &CaretBlink {
         &self.caret
+    }
+}
+
+/// The selection region around a field: the highlight of the field, and the look of its context menu, so that the text of what is drawn
+/// inside the field, such as an embedded block, raises a menu that looks like the field's own.
+fn selection_area(config: &RawFieldConfig) -> aimer_text::SelectionArea {
+    let area = aimer_text::SelectionArea::without_focus().selection_color(config.selection_color);
+    match &config.context_menu_style {
+        Some(style) => area.context_menu_style(style.clone()),
+        None => area,
     }
 }
 

@@ -1037,6 +1037,8 @@ fn is_plain(style: &SpanStyle) -> bool {
         && style.color.is_none()
         && style.background_color.is_none()
         && style.background_radius.is_none()
+        && style.background_inset.is_none()
+        && style.background_outset.is_none()
         && style.border_color.is_none()
         && style.border_width.is_none()
         && style.text_decoration.is_none()
@@ -1062,6 +1064,8 @@ fn merged(base: SpanStyle, over: SpanStyle) -> SpanStyle {
         color: over.color.or(base.color),
         background_color: over.background_color.or(base.background_color),
         background_radius: over.background_radius.or(base.background_radius),
+        background_inset: over.background_inset.or(base.background_inset),
+        background_outset: over.background_outset.or(base.background_outset),
         border_color: over.border_color.or(base.border_color),
         border_width: over.border_width.or(base.border_width),
         text_decoration,

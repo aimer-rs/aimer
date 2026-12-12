@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 /// One line of a selection, in logical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Row {
+pub struct Row {
     pub left: f32,
     pub right: f32,
     pub top: f32,
@@ -28,7 +28,7 @@ const SAME_PLACE: f32 = 0.5;
 
 /// The outline of `rows`, which go from the top down, as the commands of a path: a closed shape for each run of rows
 /// that touch, with its corners rounded by `radius` where the edges are long enough.
-pub(crate) fn outline(rows: &[Row], radius: f32) -> Vec<SvgPathCommand> {
+pub fn outline(rows: &[Row], radius: f32) -> Vec<SvgPathCommand> {
     let mut path = Vec::new();
     let mut start = 0;
     for end in 1..=rows.len() {
@@ -123,7 +123,7 @@ fn round(corners: &[(f32, f32)], radius: f32, path: &mut Vec<SvgPathCommand>) {
 ///
 /// `None` where the rectangles are not one to a line, in order down: a line of text that runs both ways has two on it,
 /// and what is not one span is not drawn as one shape.
-pub(crate) fn rows_of(rects: &[(f32, f32, f32, f32)], scale: f32, reach: f32, breaks_last: bool) -> Option<Vec<Row>> {
+pub fn rows_of(rects: &[(f32, f32, f32, f32)], scale: f32, reach: f32, breaks_last: bool) -> Option<Vec<Row>> {
     let mut rows: Vec<Row> = Vec::with_capacity(rects.len());
     for &(x, y, width, height) in rects {
         let row = Row { left: x / scale, right: (x + width) / scale, top: y / scale, bottom: (y + height) / scale };
@@ -144,7 +144,7 @@ pub(crate) fn rows_of(rects: &[(f32, f32, f32, f32)], scale: f32, reach: f32, br
 /// The rows that are within `margin` rows of what shows, from `top` down to `bottom` in logical pixels: the shape of the
 /// whole selection is the same wherever it is cut as long as the cut is out of sight, and a selection of a whole file is
 /// drawn for the screen it is on and not for its length. The rows are in order, so this is found by search.
-pub(crate) fn visible(rows: &[Row], top: f32, bottom: f32, margin: usize) -> &[Row] {
+pub fn visible(rows: &[Row], top: f32, bottom: f32, margin: usize) -> &[Row] {
     let first = rows.partition_point(|row| row.bottom <= top);
     let last = rows.partition_point(|row| row.top < bottom);
     if first >= last {
@@ -155,7 +155,7 @@ pub(crate) fn visible(rows: &[Row], top: f32, bottom: f32, margin: usize) -> &[R
 
 /// A scene of one shape, filled with `color`, that fits `width` by `height`. Its coordinates are the pixels of the box, so
 /// drawing it into a rectangle of that size draws it as it is.
-pub(crate) fn scene(path: Vec<SvgPathCommand>, width: f32, height: f32, color: SvgColor) -> SvgScene {
+pub fn scene(path: Vec<SvgPathCommand>, width: f32, height: f32, color: SvgColor) -> SvgScene {
     let node = SvgNode {
         node_id: SvgNodeId(0),
         svg_id: None,

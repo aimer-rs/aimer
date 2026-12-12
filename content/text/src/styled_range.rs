@@ -122,6 +122,8 @@ pub(crate) fn resolve_ranges(
         let mut span = plain_slice(source, start..end, style.resolve(base));
         span.inline_box = style.inline_box;
         span.background_radius = style.background_radius;
+        span.background_inset = style.background_inset;
+        span.background_outset = style.background_outset;
         span.border_color = style.border_color;
         span.border_width = style.border_width;
         spans.push(span);
@@ -222,6 +224,31 @@ mod tests {
         assert_eq!(spans[0].background_radius, None);
         assert_eq!(spans[1].background_radius, Some(4.0));
         assert_eq!(spans[2].background_radius, None);
+    }
+
+    #[test]
+    fn a_range_keeps_the_background_inset_of_its_style() {
+        let chip = SpanStyle::new()
+            .background_color(aimer_widget::base::Color::RED)
+            .background_inset(2.0);
+        let spans = resolve("a `b` c", &[StyledRange::new(2..5, chip)]);
+
+        assert_eq!(pieces(&spans), ["a ", "`b`", " c"]);
+        assert_eq!(spans[0].background_inset, None);
+        assert_eq!(spans[1].background_inset, Some(2.0));
+        assert_eq!(spans[2].background_inset, None);
+    }
+
+    #[test]
+    fn a_range_keeps_the_background_outset_of_its_style() {
+        let chip = SpanStyle::new()
+            .background_color(aimer_widget::base::Color::RED)
+            .background_outset(3.0);
+        let spans = resolve("a `b` c", &[StyledRange::new(2..5, chip)]);
+
+        assert_eq!(spans[0].background_outset, None);
+        assert_eq!(spans[1].background_outset, Some(3.0));
+        assert_eq!(spans[2].background_outset, None);
     }
 
     #[test]

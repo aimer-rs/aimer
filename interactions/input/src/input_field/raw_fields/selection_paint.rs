@@ -2,7 +2,7 @@ use super::*;
 
 // The selection: a rectangle for each line, or, where the field was asked to round it, one shape around all of it.
 
-use crate::input_field::selection_shape;
+use aimer_text::selection_shape;
 
 /// How far a selected line break reaches past the end of its line, as a share of the height of the line.
 const BREAK_REACH: f32 = 0.4;

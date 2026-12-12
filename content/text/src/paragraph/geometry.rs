@@ -19,6 +19,10 @@ pub(crate) struct PreparedBackground {
     pub color: aimer_widget::base::Color,
     /// The corner radius in logical pixels; zero is a square. Never negative or not a number.
     pub radius: f32,
+    /// How far the rectangle is trimmed at its top and at its bottom, in logical pixels. Never negative or not a number.
+    pub inset: f32,
+    /// How far the rectangle reaches beyond its text at the left and at the right, in logical pixels. Never negative or not a number.
+    pub outset: f32,
     /// Optional outline color; drawn when [`border_width`](Self::border_width) is positive.
     pub border_color: Option<aimer_widget::base::Color>,
     /// Outline stroke width in logical pixels; zero means no border. Never negative or NaN.
@@ -176,10 +180,20 @@ pub(crate) fn prepare_background_runs(
             .background_radius
             .filter(|radius| *radius > 0.0)
             .unwrap_or(0.0);
+        let inset = span
+            .background_inset
+            .filter(|inset| *inset > 0.0)
+            .unwrap_or(0.0);
+        let outset = span
+            .background_outset
+            .filter(|outset| *outset > 0.0)
+            .unwrap_or(0.0);
         if let Some(previous) = runs.last_mut()
             && previous.line == fragment.line
             && previous.color == color
             && previous.radius == radius
+            && previous.inset == inset
+            && previous.outset == outset
             && previous.border_color == border_color
             && previous.border_width == border_width
             && (previous.y - y).abs() <= TOUCH_EPSILON
@@ -198,11 +212,30 @@ pub(crate) fn prepare_background_runs(
             height: fragment.height,
             color,
             radius,
+            inset,
+            outset,
             border_color,
             border_width,
         });
     }
     runs
+}
+
+impl PreparedBackground {
+    /// The rectangle to draw, `(x, y, width, height)` in logical pixels from the origin `(origin_x, origin_y)`: the
+    /// run, which is laid out in physical pixels at `scale`, trimmed by its inset at the top and at the bottom, and
+    /// reaching its outset beyond the text at the left and at the right. The inset stops at the middle, so the height
+    /// is never negative.
+    pub(crate) fn logical_bounds(&self, scale: f32, origin_x: f32, origin_y: f32) -> (f32, f32, f32, f32) {
+        let height = self.height / scale;
+        let inset = self.inset.min(height * 0.5);
+        (
+            self.x / scale + origin_x - self.outset,
+            self.y / scale + origin_y + inset,
+            self.width / scale + 2.0 * self.outset,
+            height - 2.0 * inset,
+        )
+    }
 }
 
 /// Appends one hit region per cached grapheme, plus one per line break, in
@@ -353,7 +386,7 @@ mod tests {
     use aimer_style::{TextDecoration, TextDecorationLine, TextDecorationStyle, TextStyle};
 
     use super::{
-        PreparedSelection, prepare_background_runs, prepare_decoration_paint,
+        PreparedBackground, PreparedSelection, prepare_background_runs, prepare_decoration_paint,
         snap_selection_lines_to_pixels, vertical_span_is_visible,
     };
     use crate::paragraph::PreparedFragment;
@@ -615,5 +648,113 @@ mod tests {
         assert_eq!(runs[0].border_width, 1.0);
         assert_eq!(runs[0].radius, 3.0);
         assert_eq!(runs[0].width, 20.0);
+    }
+
+    fn fragment_at(span_index: usize, x: f32) -> PreparedFragment {
+        PreparedFragment {
+            span_index,
+            text: "x".into(),
+            source_range: None,
+            rendered_source_ranges: aimer_alloc::track(Vec::new()),
+            line: 0,
+            x,
+            baseline: 18.0,
+            width: 10.0,
+            height: 12.0,
+            ascent: 8.0,
+            descent: 4.0,
+        }
+    }
+
+    #[test]
+    fn a_background_keeps_the_inset_of_its_span_and_only_merges_with_the_same_one() {
+        let red = aimer_widget::base::Color::RED;
+        let trimmed = |text: &str, inset: Option<f32>| {
+            let mut span =
+                ResolvedTextSpan::plain(Rc::from(text), TextStyle::new().background_color(red));
+            span.background_inset = inset;
+            span
+        };
+        let spans = vec![
+            trimmed("a", Some(2.0)),
+            trimmed("b", Some(2.0)),
+            trimmed("c", None),
+            trimmed("d", Some(-1.0)),
+            trimmed("e", Some(f32::NAN)),
+        ];
+        let fragments: Vec<_> = (0..5).map(|index| fragment_at(index, index as f32 * 10.0)).collect();
+
+        let runs = prepare_background_runs(&fragments, &spans);
+
+        assert_eq!(runs.len(), 2, "the two trimmed spans merge, and the untrimmed, negative and NaN ones merge as all are untrimmed");
+        assert_eq!((runs[0].x, runs[0].width, runs[0].inset), (0.0, 20.0, 2.0));
+        assert_eq!((runs[1].x, runs[1].width, runs[1].inset), (20.0, 30.0, 0.0));
+    }
+
+    #[test]
+    fn a_background_is_trimmed_by_its_inset_top_and_bottom_in_logical_pixels() {
+        let background = |inset: f32| PreparedBackground {
+            line: 0,
+            x: 20.0,
+            y: 40.0,
+            width: 60.0,
+            height: 48.0,
+            color: aimer_widget::base::Color::RED,
+            radius: 0.0,
+            inset,
+            outset: 0.0,
+            border_color: None,
+            border_width: 0.0,
+        };
+        // Laid out in physical pixels at a scale of 2, drawn in logical ones from an origin of (5, 7).
+        assert_eq!(background(0.0).logical_bounds(2.0, 5.0, 7.0), (15.0, 27.0, 30.0, 24.0));
+        assert_eq!(background(3.0).logical_bounds(2.0, 5.0, 7.0), (15.0, 30.0, 30.0, 18.0));
+        // An inset past half the height leaves a line at the middle and never a negative height.
+        assert_eq!(background(40.0).logical_bounds(2.0, 5.0, 7.0), (15.0, 39.0, 30.0, 0.0));
+    }
+
+    #[test]
+    fn a_background_keeps_the_outset_of_its_span_and_only_merges_with_the_same_one() {
+        let red = aimer_widget::base::Color::RED;
+        let wide = |text: &str, outset: Option<f32>| {
+            let mut span =
+                ResolvedTextSpan::plain(Rc::from(text), TextStyle::new().background_color(red));
+            span.background_outset = outset;
+            span
+        };
+        let spans = vec![
+            wide("a", Some(3.0)),
+            wide("b", Some(3.0)),
+            wide("c", None),
+            wide("d", Some(-1.0)),
+            wide("e", Some(f32::NAN)),
+        ];
+        let fragments: Vec<_> = (0..5).map(|index| fragment_at(index, index as f32 * 10.0)).collect();
+
+        let runs = prepare_background_runs(&fragments, &spans);
+
+        assert_eq!(runs.len(), 2, "the two wide spans merge, and the plain, negative and NaN ones merge as all are plain");
+        assert_eq!((runs[0].x, runs[0].width, runs[0].outset), (0.0, 20.0, 3.0));
+        assert_eq!((runs[1].x, runs[1].width, runs[1].outset), (20.0, 30.0, 0.0));
+    }
+
+    #[test]
+    fn a_background_reaches_beyond_its_text_by_its_outset_at_the_left_and_at_the_right_in_logical_pixels() {
+        let background = |outset: f32| PreparedBackground {
+            line: 0,
+            x: 20.0,
+            y: 40.0,
+            width: 60.0,
+            height: 48.0,
+            color: aimer_widget::base::Color::RED,
+            radius: 0.0,
+            inset: 0.0,
+            outset,
+            border_color: None,
+            border_width: 0.0,
+        };
+        // Laid out in physical pixels at a scale of 2, drawn in logical ones from an origin of (5, 7).
+        assert_eq!(background(0.0).logical_bounds(2.0, 5.0, 7.0), (15.0, 27.0, 30.0, 24.0));
+        assert_eq!(background(3.0).logical_bounds(2.0, 5.0, 7.0), (12.0, 27.0, 36.0, 24.0));
     }
 }
