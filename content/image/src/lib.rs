@@ -6,6 +6,8 @@ mod decode;
 #[cfg(not(target_arch = "wasm32"))]
 mod disk;
 mod element;
+#[cfg(not(target_arch = "wasm32"))]
+mod frame_channel;
 mod gif;
 mod image_core;
 mod load;

@@ -8,6 +8,7 @@ repository = "https://github.com/aimer-rs/aimer"
 authors = ["cottons29", "lycuttons@gmail.com"]
 license = "MIT OR Apache-2.0"
 readme = "README.md"
+homepage = "https://aimer.rs"
 keywords = ["gui", "rust"]
 categories = ["development-tools", "gui"]
 # Repository tooling, CI and the agent skill are not part of the crate. The README's images stay.
@@ -67,7 +68,6 @@ aimer_screen.workspace = true
 aimer_platform.workspace = true
 aimer_scroll.workspace = true
 aimer_space.workspace = true
-wasm-bindgen.workspace = true
 aimer_animation.workspace = true
 aimer_utils.workspace = true
 aimer_router.workspace = true
@@ -117,6 +117,10 @@ aimer_time.workspace = true
 aimer_arrlist.workspace = true
 aimer_tls.workspace = true
 aimer_simd = { workspace = true, optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+
 
 [dev-dependencies]
 # The `http_request_button` example fetches a real URL, to show that a
@@ -535,7 +539,6 @@ console_error_panic_hook = "0.1.7"
 winit = { version = "0.30.13", features = ["android-native-activity"] }
 raw-window-handle = "0.6.2"
 hashbrown = "0.17.1"
-crossbeam = "0.8.4"
 tokio = "1.52.3"
 smallvec = { version = "1.13.2", features = ["const_new"] }
 # WebAuthn JSON for `aimer_passkey` on Android, where Credential Manager takes and

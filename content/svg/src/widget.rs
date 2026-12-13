@@ -506,8 +506,8 @@ impl Widget for SvgAsset {
             Some(venus) => {
                 let source = source.clone();
                 venus.spawn(async move {
-                    let _ = updates.send(SvgLoadState::Loading);
-                    let _ = updates.send(load_source(&source).await);
+                    updates.send(SvgLoadState::Loading);
+                    updates.send(load_source(&source).await);
                     announce_load_finished(&window);
                 });
             }
@@ -516,7 +516,7 @@ impl Widget for SvgAsset {
                     &source,
                     SvgLoadState::Error(Arc::from("Venus runtime is unavailable")),
                 );
-                let _ = updates.send(state);
+                updates.send(state);
                 window.request_redraw();
             }
         }
@@ -524,8 +524,8 @@ impl Widget for SvgAsset {
         #[cfg(target_arch = "wasm32")]
         if needs_load {
             wasm_bindgen_futures::spawn_local(async move {
-                let _ = updates.send(SvgLoadState::Loading);
-                let _ = updates.send(load_source(&source).await);
+                updates.send(SvgLoadState::Loading);
+                updates.send(load_source(&source).await);
                 announce_load_finished(&window);
             });
         }

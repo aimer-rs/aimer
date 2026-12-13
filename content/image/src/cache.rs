@@ -18,14 +18,14 @@
 //! nothing finished, a frame costs them one atomic load.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::rc::Weak;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aimer_alloc::{HashMap, NodeId, SentinelList, SlotKey, SlotMap};
 use aimer_cupid::draw_cmd::ImageResource;
 use aimer_widget::base::{BuildContext, WindowHandle};
-use crossbeam::channel::{Receiver, Sender, unbounded};
 
 use crate::decode::Decoded;
 use crate::load;
@@ -50,21 +50,23 @@ fn bump_epoch() {
 /// What a load produced, delivered to the thread that owns the entry.
 pub(crate) type LoadResult = Result<Decoded, Arc<str>>;
 
-struct Mailbox {
-    sender: Sender<(SlotKey, LoadResult)>,
-    receiver: Receiver<(SlotKey, LoadResult)>,
+/// Finished loads that no store has applied yet.
+static MAILBOX: Mutex<VecDeque<(SlotKey, LoadResult)>> = Mutex::new(VecDeque::new());
+
+fn mailbox() -> MutexGuard<'static, VecDeque<(SlotKey, LoadResult)>> {
+    MAILBOX.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-static MAILBOX: LazyLock<Mailbox> = LazyLock::new(|| {
-    let (sender, receiver) = unbounded();
-    Mailbox { sender, receiver }
-});
+/// Takes the oldest posted load. The lock is released before the caller looks
+/// at it.
+fn take_posted() -> Option<(SlotKey, LoadResult)> {
+    mailbox().pop_front()
+}
 
 /// Posts a finished load from any thread. The owning thread applies it the
 /// next time it looks at the cache.
 pub(crate) fn post(key: SlotKey, result: LoadResult) {
-    // The receiver lives in a static and is never dropped.
-    let _ = MAILBOX.sender.send((key, result));
+    mailbox().push_back((key, result));
     bump_epoch();
 }
 
@@ -255,7 +257,7 @@ impl Store {
 
     /// Applies every finished load.
     pub(crate) fn drain(&mut self) {
-        while let Ok((key, result)) = MAILBOX.receiver.try_recv() {
+        while let Some((key, result)) = take_posted() {
             self.complete(key, result);
         }
     }

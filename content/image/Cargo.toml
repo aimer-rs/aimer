@@ -23,7 +23,6 @@ aimer_style.workspace = true
 aimer_tls.workspace = true
 aimer_utils.workspace = true
 aimer_widget.workspace = true
-crossbeam.workspace = true
 image = { workspace = true, features = ["default-formats", "rayon"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

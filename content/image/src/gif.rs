@@ -26,12 +26,16 @@ use std::time::Duration;
 
 use aimer_cupid::draw_cmd::ImageResource;
 use aimer_utils::AnimInstant;
+#[cfg(not(target_arch = "wasm32"))]
+use aimer_venus::mpsc::TryRecvError;
 use aimer_widget::base::{BuildContext, WindowHandle};
 use image::codecs::gif::GifDecoder;
 use image::metadata::LoopCount;
 use image::{AnimationDecoder, Frames, ImageDecoder};
 
 use crate::decode::constrained_image_size;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::frame_channel;
 
 /// How many decoded frames may wait for the renderer.
 const FRAME_WINDOW: usize = 3;
@@ -464,7 +468,7 @@ impl FrameSource {
 
 enum Feed {
     #[cfg(not(target_arch = "wasm32"))]
-    Thread(crossbeam::channel::Receiver<DecodedFrame>),
+    Thread(frame_channel::Receiver<DecodedFrame>),
     #[cfg(any(target_arch = "wasm32", test))]
     Inline(Box<FrameSource>),
 }
@@ -483,8 +487,8 @@ impl Feed {
             #[cfg(not(target_arch = "wasm32"))]
             Feed::Thread(receiver) => match receiver.try_recv() {
                 Ok(frame) => Polled::Frame(frame),
-                Err(crossbeam::channel::TryRecvError::Empty) => Polled::Pending,
-                Err(crossbeam::channel::TryRecvError::Disconnected) => Polled::Ended,
+                Err(TryRecvError::Empty) => Polled::Pending,
+                Err(TryRecvError::Disconnected) => Polled::Ended,
             },
             #[cfg(any(target_arch = "wasm32", test))]
             Feed::Inline(source) => match source.next() {
@@ -505,7 +509,7 @@ fn spawn_feed(
     controller: Arc<ControllerState>,
     skip: usize,
 ) -> Option<Feed> {
-    let (sender, receiver) = crossbeam::channel::bounded(FRAME_WINDOW);
+    let (sender, receiver) = frame_channel::bounded(FRAME_WINDOW);
     std::thread::Builder::new()
         .name("aimer-gif-decoder".into())
         .spawn(move || {

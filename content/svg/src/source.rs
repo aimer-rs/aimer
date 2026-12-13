@@ -3,11 +3,10 @@ use std::collections::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
 use std::io::Read;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 #[cfg(not(target_arch = "wasm32"))]
 use aimer_venus::Venus;
-use crossbeam::channel::{Receiver, Sender, unbounded};
 
 use crate::SvgDocument;
 
@@ -98,42 +97,54 @@ impl std::fmt::Debug for SvgLoadState {
     }
 }
 
+/// Where a load leaves its newest state until the loader is next queried.
+#[derive(Clone, Default)]
+pub(crate) struct StateMailbox(Arc<Mutex<Option<SvgLoadState>>>);
+
+impl StateMailbox {
+    /// Replaces any state not yet taken: only the newest one matters.
+    pub(crate) fn send(&self, state: SvgLoadState) {
+        let replaced = self.slot().replace(state);
+        // Dropped here, after the lock is released.
+        drop(replaced);
+    }
+
+    fn take(&self) -> Option<SvgLoadState> {
+        self.slot().take()
+    }
+
+    fn slot(&self) -> MutexGuard<'_, Option<SvgLoadState>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 pub struct SvgLoader {
     source: SvgSource,
     state: RefCell<SvgLoadState>,
-    updates: Receiver<SvgLoadState>,
-    updates_tx: Sender<SvgLoadState>,
+    updates: StateMailbox,
 }
 
 impl Clone for SvgLoader {
     fn clone(&self) -> Self {
-        let (updates_tx, updates) = unbounded();
         Self {
             source: self.source.clone(),
             state: RefCell::new(self.state()),
-            updates,
-            updates_tx,
+            updates: StateMailbox::default(),
         }
     }
 }
 
 impl SvgLoader {
     pub fn new(source: SvgSource) -> Self {
-        let (updates_tx, updates) = unbounded();
         Self {
             state: RefCell::new(initial_state(&source)),
             source,
-            updates,
-            updates_tx,
+            updates: StateMailbox::default(),
         }
     }
 
     pub fn state(&self) -> SvgLoadState {
-        let mut latest = None;
-        while let Ok(state) = self.updates.try_recv() {
-            latest = Some(state);
-        }
-        if let Some(state) = latest {
+        if let Some(state) = self.updates.take() {
             *self.state.borrow_mut() = state;
         }
         self.state.borrow().clone()
@@ -145,20 +156,20 @@ impl SvgLoader {
     /// Venus runtime. If no Venus runtime is installed on the calling thread,
     /// the load returns an error instead of blocking that thread.
     pub async fn load(&self) -> SvgLoadState {
-        let _ = self.updates_tx.send(SvgLoadState::Loading);
+        self.updates.send(SvgLoadState::Loading);
         let state = load_source(&self.source).await;
-        let _ = self.updates_tx.send(state.clone());
+        self.updates.send(state.clone());
         let _ = self.state();
         state
     }
 
     /// Returns the source and a one-way state mailbox for a background loader.
     ///
-    /// The returned sender is intended to be moved into the loading task. The
-    /// loader itself stays on the render thread and applies messages from its
-    /// receiver when [`Self::state`] is queried.
-    pub(crate) fn background_parts(&self) -> (SvgSource, Sender<SvgLoadState>) {
-        (self.source.clone(), self.updates_tx.clone())
+    /// The returned mailbox is intended to be moved into the loading task. The
+    /// loader itself stays on the render thread and applies what was left there
+    /// when [`Self::state`] is queried.
+    pub(crate) fn background_parts(&self) -> (SvgSource, StateMailbox) {
+        (self.source.clone(), self.updates.clone())
     }
 }
 

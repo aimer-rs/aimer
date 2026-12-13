@@ -34,8 +34,6 @@ frame-stats = ["aimer_render/frame-stats", "aimer_frame_stats/frame-stats", "aim
 [dependencies]
 aimer_time.workspace = true
 aimer_tls.workspace = true
-
-crossbeam.workspace = true
 aimer_animation.workspace = true
 aimer_widget.workspace = true
 aimer_provider.workspace = true

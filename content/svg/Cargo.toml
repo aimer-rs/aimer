@@ -19,7 +19,6 @@ aimer_events.workspace = true
 aimer_utils.workspace = true
 aimer_widget.workspace = true
 aimer_venus.workspace = true
-crossbeam.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

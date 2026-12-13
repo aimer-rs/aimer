@@ -1,6 +1,5 @@
-use crossbeam::queue::ArrayQueue;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Browser event dispatched on `window` after the first successful frame
 /// presentation.
@@ -8,10 +7,12 @@ pub const FIRST_FRAME_RENDERED_EVENT: &str = "aimer:first-frame-rendered";
 
 type FirstFrameCallback = Box<dyn FnOnce() + Send + 'static>;
 
-static FIRST_FRAME_CALLBACK: OnceLock<ArrayQueue<FirstFrameCallback>> = OnceLock::new();
+static FIRST_FRAME_CALLBACK: Mutex<Option<FirstFrameCallback>> = Mutex::new(None);
 
-fn first_frame_callback_queue() -> &'static ArrayQueue<FirstFrameCallback> {
-    FIRST_FRAME_CALLBACK.get_or_init(|| ArrayQueue::new(1))
+fn first_frame_callback() -> MutexGuard<'static, Option<FirstFrameCallback>> {
+    FIRST_FRAME_CALLBACK
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Registers a system callback that runs after the first frame is successfully
@@ -26,22 +27,18 @@ fn first_frame_callback_queue() -> &'static ArrayQueue<FirstFrameCallback> {
 /// when GPU rendering runs on a worker. The `Send` bound allows registration
 /// from another thread.
 pub fn set_first_frame_rendered_callback(callback: impl FnOnce() + Send + 'static) {
-    let queue = first_frame_callback_queue();
-    let mut callback = Box::new(callback) as FirstFrameCallback;
-    loop {
-        while queue.pop().is_some() {}
-        match queue.push(callback) {
-            Ok(()) => break,
-            Err(rejected) => callback = rejected,
-        }
-    }
+    let replaced = first_frame_callback().replace(Box::new(callback));
+    // Dropped after the lock is released, so its destructor may register again.
+    drop(replaced);
 }
 
 pub(crate) fn dispatch_first_frame_rendered() {
     #[cfg(target_arch = "wasm32")]
     dispatch_browser_event();
 
-    if let Some(callback) = first_frame_callback_queue().pop() {
+    // Taken in its own statement so the callback runs with the lock released.
+    let callback = first_frame_callback().take();
+    if let Some(callback) = callback {
         callback();
     }
 }
@@ -149,8 +146,9 @@ mod tests {
     }
 
     #[test]
-    fn registered_callback_is_dispatched() {
+    fn only_the_latest_registered_callback_is_dispatched_once() {
         let dispatches = Arc::new(AtomicUsize::new(0));
+        set_first_frame_rendered_callback(|| panic!("a replaced callback must not run"));
         let callback_dispatches = dispatches.clone();
         set_first_frame_rendered_callback(move || {
             callback_dispatches.fetch_add(1, Ordering::SeqCst);

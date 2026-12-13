@@ -274,6 +274,7 @@ pub mod console {
 #[cfg(feature = "provider")]
 pub use aimer_provider as provider;
 pub use aimer_router as router;
+#[cfg(target_arch = "wasm32")]
 #[doc(hidden)]
 pub use wasm_bindgen;
 
