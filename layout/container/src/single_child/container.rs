@@ -258,7 +258,7 @@ impl<W: Widget, D: Decoration + 'static> Widget for Container<W, D> {
             decoration_source: self
                 .decoration_source
                 .map(decoration::RetainedDecorationState::new),
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             bounds: InteractionBounds::new(),
             paint_state: std::cell::Cell::new(ContainerPaintState::new(
                 self.color,

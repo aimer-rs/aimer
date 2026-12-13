@@ -715,6 +715,13 @@ impl LayoutElement for RawTextWidget {
     fn is_layout_stable(&self) -> bool {
         true
     }
+
+    #[inline]
+    fn invalidate_own_layout(&self) {
+        // A paragraph has no element below it, so nothing is ever replaced
+        // there; the cache is scoped and this is what that contract asks.
+        self.cache.invalidate();
+    }
     fn invalidate_layout(&self) {
         self.cache.invalidate();
         self.cache.with_extra(|slot: &mut Option<RawTextAuxCache>| {
@@ -756,7 +763,7 @@ mod tests {
             line_height: LineHeight::Px(24.0),
             text_indent: 0.0,
             ranges: None,
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             _typeface: Cell::new(None),
         };
 
@@ -779,7 +786,7 @@ mod tests {
             line_height: LineHeight::Px(24.0),
             text_indent: 0.0,
             ranges: None,
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             _typeface: Cell::new(None),
         };
 
@@ -795,7 +802,7 @@ mod tests {
             line_height: LineHeight::Px(24.0),
             text_indent: 8.0,
             ranges: None,
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             _typeface: Cell::new(None),
         };
 
@@ -846,7 +853,7 @@ mod tests {
             line_height: LineHeight::Normal,
             text_indent: 0.0,
             ranges: None,
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             _typeface: Cell::new(None),
         };
 
@@ -896,7 +903,7 @@ mod tests {
             line_height: LineHeight::Normal,
             text_indent: 0.0,
             ranges: None,
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             _typeface: Cell::new(None),
         };
 

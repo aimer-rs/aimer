@@ -1229,8 +1229,8 @@ impl CachedHitTestIndex {
 /// re-measuring the child list. The last painted index range is kept alongside
 /// it so hit testing can skip the children that were never painted.
 ///
-/// A table that measured its children also carries the [element-tree
-/// generation](aimer_widget::element_tree_generation) it was built in, for the
+/// A table that measured its children also carries the [layout tree
+/// generation](aimer_widget::layout_tree_generation) it was built in, for the
 /// same reason [`LayoutCache`](aimer_widget::LayoutCache) does: it states what
 /// the children were, so replacing a generated subtree below this container — a
 /// `setState`, or an `AsyncBuilder` swapping its loading state for the data it
@@ -1319,7 +1319,7 @@ impl FlexLayoutCache {
             if cached.layout_generation != aimer_widget::layout_invalidation_generation() {
                 return None;
             }
-            if cached.generation != aimer_widget::element_tree_generation()
+            if cached.generation != aimer_widget::layout_tree_generation()
                 && cached.layout.describes_measured_children()
             {
                 return None;
@@ -1390,7 +1390,7 @@ impl FlexLayoutCache {
             if cached.constraint != constraint
                 || cached.scale_bits != scale_bits
                 || cached.layout_generation != aimer_widget::layout_invalidation_generation()
-                || cached.generation == aimer_widget::element_tree_generation()
+                || cached.generation == aimer_widget::layout_tree_generation()
                 || !cached.layout.describes_measured_children()
                 || !cached.layout.can_reuse_stable_children()
             {
@@ -1412,7 +1412,7 @@ impl FlexLayoutCache {
             if cached.constraint != constraint
                 || cached.scale_bits != scale_bits
                 || cached.layout_generation != aimer_widget::layout_invalidation_generation()
-                || cached.generation == aimer_widget::element_tree_generation()
+                || cached.generation == aimer_widget::layout_tree_generation()
                 || !cached.layout.describes_measured_children()
             {
                 return None;
@@ -1427,7 +1427,7 @@ impl FlexLayoutCache {
         let table = CachedTable {
             constraint,
             scale_bits,
-            generation: aimer_widget::element_tree_generation(),
+            generation: aimer_widget::layout_tree_generation_to_store(),
             layout_generation: aimer_widget::layout_invalidation_generation(),
             layout,
         };
@@ -1564,6 +1564,11 @@ impl FlexLayoutCache {
             // Taken rather than cloned: the cache it came from is dropped with
             // the container being replaced.
             *held = unsafe { std::mem::take(&mut *old.tables.get()) };
+            // Measured against the children of the container being replaced,
+            // which the replacement does not have. The layout tree generation
+            // need not move for this replacement, so retire them here: a stale
+            // table can still be revalidated child by child.
+            self.retire_measured();
         }
         if self.painted.get().is_none() {
             self.painted.set(old.painted.get());
@@ -1603,6 +1608,23 @@ impl FlexLayoutCache {
 
     /// Drops the table and the painted range.
     #[inline]
+    /// Retires every measured table, as a change of the [layout tree
+    /// generation](aimer_widget::layout_tree_generation) does, for a container
+    /// a subtree was replaced below.
+    ///
+    /// Declared and predicted tables stay: they never asked the children. A
+    /// measured one stays too, as stale, so [`FlexLayoutCache::get_stale_measured`]
+    /// can still revalidate it child by child instead of measuring everything.
+    pub(crate) fn retire_measured(&self) {
+        // Exclusive reference, dropped before `get` can run again.
+        for table in unsafe { &mut *self.tables.get() }.iter_mut().flatten() {
+            if table.layout.describes_measured_children() {
+                // No generation reaches this, so the table is stale from now on.
+                table.generation = u64::MAX;
+            }
+        }
+    }
+
     pub(crate) fn invalidate(&self) {
         unsafe {
             (*self.tables.get()).fill_with(|| None);

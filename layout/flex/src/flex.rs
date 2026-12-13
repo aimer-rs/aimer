@@ -910,6 +910,8 @@ mod lazy_tests {
 mod absent_slot_tests;
 #[cfg(test)]
 mod layout_cache_tests;
+#[cfg(test)]
+mod layout_scope_tests;
 #[doc(hidden)]
 pub mod raw_flex;
 pub mod row_column;

@@ -1164,9 +1164,90 @@ fn hover_frames(target: usize, passes: usize) {
     );
 }
 
+/// `layout [rows] [frames]`: whole headless frames after a scoped update, with
+/// the layout-cache hits, misses and stores each frame pays.
+///
+/// A scoped update replaces one corner of the tree. Measurements outside the
+/// path from the root to that corner still describe their elements, so the
+/// misses here are the cost a layout invalidation that names its element can
+/// remove.
+fn layout_frames(target: usize, frames: usize) {
+    use aimer::quiver::winit::dpi::PhysicalSize;
+    use aimer::quiver::{AimerApp, HeadlessOptions};
+    use aimer::widget::layout_cache::probe;
+
+    let content = content(target, 4);
+    let mut app = AimerApp::start_headless_with(
+        shell(&content),
+        HeadlessOptions {
+            size: PhysicalSize::new(1100, 720),
+            scale_factor: 1.0,
+        },
+    );
+    for _ in 0..6 {
+        app.render_frame();
+    }
+    println!("{} rows, {} deep, headless 1100x720, {frames} frames per scenario", content.rows, content.levels);
+    let scenarios: [(&str, &dyn Fn()); 4] = [
+        ("idle", &|| {}),
+        ("hover one row", &|| {
+            PROBES
+                .with(|probes| probes.leaf.get())
+                .expect("a leaf row was built")
+                .set_state(|state| state.hovered = !state.hovered);
+        }),
+        ("toggle one folder", &|| {
+            PROBES
+                .with(|probes| probes.folder.get())
+                .expect("a folder row was built")
+                .set_state(|state| state.revision = state.revision.wrapping_add(1));
+        }),
+        ("switch tab", &|| {
+            PROBES
+                .with(|probes| probes.tabs.get())
+                .expect("the tab bar was built")
+                .set_state(|state| state.active = (state.active + 1) % TABS);
+        }),
+    ];
+    for (label, trigger) in scenarios {
+        if std::env::args().nth(4).is_some_and(|only| !label.contains(only.as_str())) {
+            continue;
+        }
+        for _ in 0..4 {
+            trigger();
+            app.render_frame();
+        }
+        let _ = probe::take();
+        let mut samples = Vec::with_capacity(frames);
+        for _ in 0..frames {
+            trigger();
+            let start = Instant::now();
+            app.render_frame();
+            samples.push(start.elapsed().as_secs_f64() * 1e6);
+        }
+        let (hits, misses, sets) = probe::take();
+        samples.sort_by(f64::total_cmp);
+        let per = frames as f64;
+        println!(
+            "{label:<18} frame p50 {:>9.1} us  p95 {:>9.1} us   cache/frame: hits {:>8.1}  misses {:>8.1}  stores {:>8.1}",
+            percentile(&samples, 0.50),
+            percentile(&samples, 0.95),
+            hits as f64 / per,
+            misses as f64 / per,
+            sets as f64 / per,
+        );
+    }
+}
+
 fn main() {
     let runtime = runtime();
     let _guard = runtime.enter();
+    if std::env::args().nth(1).as_deref() == Some("layout") {
+        let target = std::env::args().nth(2).and_then(|n| n.parse().ok()).unwrap_or(600);
+        let frames = std::env::args().nth(3).and_then(|n| n.parse().ok()).unwrap_or(60);
+        layout_frames(target, frames);
+        return;
+    }
     if std::env::args().nth(1).as_deref() == Some("frames") {
         let target = std::env::args().nth(2).and_then(|n| n.parse().ok()).unwrap_or(200);
         let passes = std::env::args().nth(3).and_then(|n| n.parse().ok()).unwrap_or(3);

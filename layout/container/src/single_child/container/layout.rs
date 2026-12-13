@@ -56,6 +56,20 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
         self.can_delegate_paint_islands() && self.child.is_layout_stable()
     }
 
+    /// A container measures its child only on an automatic axis; with both
+    /// axes given, its size follows from them, the margins and the constraint.
+    #[inline]
+    fn is_relayout_boundary(&self) -> bool {
+        !matches!(self.width, Dimension::Auto) && !matches!(self.height, Dimension::Auto)
+    }
+
+    #[inline]
+    fn invalidate_own_layout(&self) {
+        self.cache.invalidate();
+        // An erased child retires its own; a concrete one has no node to.
+        self.child.invalidate_own_layout();
+    }
+
     fn size(&self) -> Option<Size> {
         Some(Size {
             width: self.width,

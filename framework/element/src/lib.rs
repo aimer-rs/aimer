@@ -79,6 +79,7 @@ pub use crate::components::element::{
     EventDispatcher, begin_event_frame, begin_paint_frame, element_tree_generation,
     focus_is_settling_between_events, frame_instant, has_active_v2_render_presentation,
     has_active_v2_render_tree, keep_ticking_elements_reachable, layout_invalidation_generation,
+    layout_tree_generation, layout_tree_generation_to_store, rebuild_layout_root,
     live_children_generation, mark_paint_damage, mark_paint_damage_full,
     notify_element_tree_changed, notify_extent_changed, notify_hosted_element_tree_changed,
     notify_children_changed_in_place, notify_layout_changed, notify_live_children_changed,

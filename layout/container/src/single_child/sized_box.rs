@@ -134,7 +134,7 @@ impl<W: Widget + 'static> Widget for SizedBox<W> {
             height: self.height,
             child,
             color: self.color,
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             bounds: InteractionBounds::new(),
             debug_name: "SizedBox",
         }
@@ -264,6 +264,19 @@ impl<E: Element> LayoutElement for RawSizedBox<E> {
             (self.width, self.height),
             (Dimension::Px(_), Dimension::Px(_))
         )
+    }
+
+    /// Only an automatic axis asks the child.
+    #[inline]
+    fn is_relayout_boundary(&self) -> bool {
+        !matches!(self.width, Dimension::Auto) && !matches!(self.height, Dimension::Auto)
+    }
+
+    #[inline]
+    fn invalidate_own_layout(&self) {
+        self.cache.invalidate();
+        // An erased child retires its own; a concrete one has no node to.
+        self.child.invalidate_own_layout();
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {

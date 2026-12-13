@@ -112,6 +112,39 @@ pub trait LayoutElement: VisitorElement {
         false
     }
 
+    /// Returns whether this element sizes itself without asking any descendant.
+    ///
+    /// A relayout boundary answers [`computed_size`](LayoutElement::computed_size)
+    /// and [`content_size`](LayoutElement::content_size) from its own
+    /// configuration, the constraint and the scale alone, so a subtree replaced
+    /// below it cannot change what its ancestors measured: the retirement of
+    /// measurements that a [`rebuild_layout_root`](crate::rebuild_layout_root)
+    /// pass carries up the tree stops here.
+    ///
+    /// Unlike [`is_layout_stable`](LayoutElement::is_layout_stable), which may
+    /// depend on a child that vouches for itself, this must hold whatever the
+    /// descendants are. A wrapper that adds nothing of its own to layout must
+    /// return `false`.
+    #[inline]
+    fn is_relayout_boundary(&self) -> bool {
+        false
+    }
+
+    /// Drops the measurements this element memoized of its own descendants.
+    ///
+    /// Called on each ancestor of a subtree replaced during a
+    /// [`rebuild_layout_root`](crate::rebuild_layout_root) pass, as the pass
+    /// returns through it. An element whose cache is
+    /// [scoped](crate::LayoutCache::scoped) must clear it here, together with
+    /// any other memo of what its children measured, and forward the call to a
+    /// child it holds as a concrete element rather than an erased one. Only this
+    /// element is concerned: erased children clear themselves.
+    ///
+    /// The default does nothing, which is right for an element that memoizes
+    /// nothing or keys its memos by [`element_tree_generation`](crate::element_tree_generation).
+    #[inline]
+    fn invalidate_own_layout(&self) {}
+
     /// get the size from the child when parent has no size explicit
     fn get_size_from_child(&self) -> Option<Size> {
         if let Some(s) = self.size() {

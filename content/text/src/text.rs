@@ -207,7 +207,7 @@ impl Widget for Text {
             line_height: self.line_height,
             text_indent: self.text_indent,
             ranges: None,
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             _typeface: Cell::new(None),
         }
         .boxed()

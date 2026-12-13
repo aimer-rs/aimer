@@ -243,7 +243,7 @@ impl<W: Widget + 'static> Widget for Flex<W> {
             justify_content: self.justify_content,
             gaps: self.gaps,
             children: Box::new(EagerChildren(elements)),
-            cache: LayoutCache::new(),
+            cache: LayoutCache::scoped(),
             layout: FlexLayoutCache::new(),
             item_extent: None,
             overflow_behavior: self.overflow,
@@ -305,7 +305,7 @@ impl RawFlex {
             justify_content: None,
             gaps: Default::default(),
             children: Box::new(EagerChildren(children)),
-            cache: Default::default(),
+            cache: LayoutCache::scoped(),
             layout: Default::default(),
             item_extent: None,
             overflow_behavior: Default::default(),
@@ -1694,6 +1694,13 @@ impl LayoutElement for RawFlex {
     /// would understate, and a window of lazy children has no elements to ask.
     fn get_size_from_child(&self) -> Option<aimer_attribute::size::Size> {
         self.size()
+    }
+
+    /// Retires what this container measured of its children, which are erased
+    /// and retire their own.
+    fn invalidate_own_layout(&self) {
+        self.cache.invalidate();
+        self.layout.retire_measured();
     }
 
     /// Drops this container's tables and those of every child that exists.

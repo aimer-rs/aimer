@@ -458,7 +458,7 @@ where
             overflow_behavior: self.overflow,
             slots: Default::default(),
             children: self.children_source(ctx),
-            cache: Default::default(),
+            cache: aimer_widget::LayoutCache::scoped(),
             layout: Default::default(),
             item_extent: self.item_extent,
             debug_name: debug_name_of(self.direction),

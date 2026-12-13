@@ -48,6 +48,9 @@ mod frame_instant_tests;
 mod geometry_forward;
 #[cfg(test)]
 mod keep_reachable_tests;
+mod layout_scope;
+#[cfg(test)]
+mod layout_scope_tests;
 #[cfg(test)]
 mod mass_mark_tests;
 #[cfg(test)]
@@ -86,6 +89,11 @@ use compositor_applied::{
 };
 pub use live_children::{
     live_children_generation, notify_children_changed_in_place, notify_live_children_changed,
+};
+pub use layout_scope::{layout_tree_generation, layout_tree_generation_to_store, rebuild_layout_root};
+use layout_scope::{
+    advance_layout_tree_generation, begin_layout_scope, end_layout_scope,
+    note_layout_subtree_replaced,
 };
 use node::ElementNode;
 pub(crate) use scoped_rebuild::rename_scoped_rebuilds_since;
@@ -2542,6 +2550,7 @@ pub fn with_rebuild_invalidation<R>(operation: impl FnOnce() -> R) -> R {
 
 fn advance_element_tree_generation() {
     advance_element_tree_generation_counter();
+    advance_layout_tree_generation();
     note_unscoped_tree_change();
 }
 
@@ -2552,6 +2561,11 @@ fn advance_element_tree_generation() {
 /// subtree was replaced, and which one.
 fn advance_element_tree_generation_scoped(root: Option<ElementId>) {
     advance_element_tree_generation_counter();
+    if root.is_some() {
+        note_layout_subtree_replaced();
+    } else {
+        advance_layout_tree_generation();
+    }
     note_scoped_rebuild(root);
 }
 

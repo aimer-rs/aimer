@@ -4,7 +4,10 @@ use std::cell::{RefCell, UnsafeCell};
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::size::ResolvedSize;
 
-use crate::components::element::{element_tree_generation, layout_invalidation_generation};
+use crate::components::element::{
+    element_tree_generation, layout_invalidation_generation, layout_tree_generation,
+    layout_tree_generation_to_store,
+};
 
 /// TEMPORARY diagnostic counters for the layout-cache hit rate.
 pub mod probe {
@@ -52,6 +55,10 @@ struct Measurement {
     constraint: BoxConstraint,
     scale_bits: u32,
     valid: bool,
+    /// Keyed by [`layout_tree_generation`] rather than the element-tree
+    /// generation; see [`LayoutCache::scoped`]. Fixed when the cache is made,
+    /// and kept in padding the struct already has.
+    scoped: bool,
     tree_generation: u64,
     layout_generation: u64,
     size: ResolvedSize,
@@ -68,6 +75,7 @@ impl Measurement {
         },
         scale_bits: 0,
         valid: false,
+        scoped: false,
         tree_generation: 0,
         layout_generation: 0,
         size: ResolvedSize {
@@ -150,6 +158,31 @@ impl LayoutCache {
         }
     }
 
+    /// Creates a cache that a replaced subtree retires only when it lies below
+    /// the element holding the cache.
+    ///
+    /// A [`new`](Self::new) cache is retired by every replacement anywhere in
+    /// the tree. A scoped one is keyed by
+    /// [`layout_tree_generation`](crate::layout_tree_generation) instead, which a
+    /// replacement made during a [`rebuild_layout_root`](crate::rebuild_layout_root)
+    /// pass leaves alone: the pass calls
+    /// [`invalidate_own_layout`](crate::LayoutElement::invalidate_own_layout)
+    /// on each ancestor of the replacement, and the holder must call
+    /// [`invalidate`](Self::invalidate) there. An element that holds a scoped
+    /// cache without doing so keeps measurements its descendants no longer
+    /// describe.
+    pub fn scoped() -> Self {
+        let empty = Measurement {
+            scoped: true,
+            ..Measurement::EMPTY
+        };
+        Self {
+            computed: UnsafeCell::new(empty),
+            content: UnsafeCell::new(empty),
+            extra: RefCell::new(None),
+        }
+    }
+
     /// Runs `callback` with one auxiliary cache slot owned by this layout
     /// cache.
     ///
@@ -188,7 +221,7 @@ impl LayoutCache {
     pub fn set_computed(&self, constraint: BoxConstraint, scale_bits: u32, size: ResolvedSize) {
         probe::set();
         let guard = unsafe { &mut *self.computed.get() };
-        *guard = Self::measurement(constraint, scale_bits, size);
+        *guard = Self::measurement(guard.scoped, constraint, scale_bits, size);
     }
 
     /// Returns cached content_size if constraint, scale, element tree, and
@@ -202,7 +235,7 @@ impl LayoutCache {
     pub fn set_content(&self, constraint: BoxConstraint, scale_bits: u32, size: ResolvedSize) {
         probe::set();
         let guard = unsafe { &mut *self.content.get() };
-        *guard = Self::measurement(constraint, scale_bits, size);
+        *guard = Self::measurement(guard.scoped, constraint, scale_bits, size);
     }
 
     /// Clears the memoized measurement values (call when layout inputs change).
@@ -217,8 +250,19 @@ impl LayoutCache {
         }
     }
 
+    /// The tree generation a measurement of this kind is keyed by.
+    #[inline]
+    fn tree_generation(scoped: bool) -> u64 {
+        if scoped {
+            layout_tree_generation()
+        } else {
+            element_tree_generation()
+        }
+    }
+
     #[inline]
     fn measurement(
+        scoped: bool,
         constraint: BoxConstraint,
         scale_bits: u32,
         size: ResolvedSize,
@@ -227,7 +271,12 @@ impl LayoutCache {
             constraint,
             scale_bits,
             valid: true,
-            tree_generation: element_tree_generation(),
+            scoped,
+            tree_generation: if scoped {
+                layout_tree_generation_to_store()
+            } else {
+                element_tree_generation()
+            },
             layout_generation: layout_invalidation_generation(),
             size,
         }
@@ -247,7 +296,7 @@ impl LayoutCache {
             .describes(
                 constraint,
                 scale_bits,
-                element_tree_generation(),
+                Self::tree_generation(measurement.scoped),
                 layout_invalidation_generation(),
             )
             .then_some(measurement.size);

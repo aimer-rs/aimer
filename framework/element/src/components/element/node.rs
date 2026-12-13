@@ -538,6 +538,17 @@ impl<E: Element + 'static> LayoutElement for ElementNode<E> {
         self.element.is_layout_stable()
     }
 
+    #[inline]
+    fn is_relayout_boundary(&self) -> bool {
+        self.element.is_relayout_boundary()
+    }
+
+    // A node retires its element's measurements itself, as the rebuild pass
+    // returns through it (see `rebuild_if_dirty`); a parent forwarding to its
+    // erased child has nothing left to do.
+    #[inline]
+    fn invalidate_own_layout(&self) {}
+
     fn get_size_from_child(&self) -> Option<Size> {
         self.element.get_size_from_child()
     }
@@ -586,6 +597,7 @@ impl<E: Element + 'static> Rebuildable for ElementNode<E> {
         let _path = RebuildPathGuard::push(self.id.get());
         set_element_rebuild_path(&self.element);
         let _descend = RebuildDescendGuard::enter(own_dirty);
+        let layout_outer = begin_layout_scope();
         let before = element_tree_generation();
         // With the index ready and no work of its own, this element is on a
         // path only because something below it is: let a container that can
@@ -595,6 +607,7 @@ impl<E: Element + 'static> Rebuildable for ElementNode<E> {
             self.element.rebuild_if_dirty(ctx);
         }
         let after = element_tree_generation();
+        end_layout_scope(layout_outer, &self.element);
         if after != before {
             self.set_subtree_generation(after);
         }
@@ -1186,6 +1199,16 @@ impl LayoutElement for AnyElement {
         self.as_ref().is_layout_stable()
     }
 
+    #[inline]
+    fn is_relayout_boundary(&self) -> bool {
+        self.as_ref().is_relayout_boundary()
+    }
+
+    #[inline]
+    fn invalidate_own_layout(&self) {
+        self.as_ref().invalidate_own_layout()
+    }
+
     fn get_size_from_child(&self) -> Option<Size> {
         self.as_ref().get_size_from_child()
     }
@@ -1573,6 +1596,16 @@ impl LayoutElement for Box<dyn Element> {
 
     fn is_layout_stable(&self) -> bool {
         self.as_ref().is_layout_stable()
+    }
+
+    #[inline]
+    fn is_relayout_boundary(&self) -> bool {
+        self.as_ref().is_relayout_boundary()
+    }
+
+    #[inline]
+    fn invalidate_own_layout(&self) {
+        self.as_ref().invalidate_own_layout()
     }
 
     fn get_size_from_child(&self) -> Option<Size> {

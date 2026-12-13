@@ -1674,7 +1674,9 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
 
         let mut prepared_root = None;
         if let Some(root) = root {
-            root.rebuild_if_dirty(&build_ctx);
+            // The window root is measured by nothing: a subtree replaced in
+            // this pass retires only the measurements on the path to it.
+            aimer_widget::rebuild_layout_root(root, &build_ctx);
             begin_event_frame();
             prepared_root = Some(root.id());
         }
