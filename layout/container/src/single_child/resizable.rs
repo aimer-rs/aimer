@@ -411,6 +411,7 @@ impl<W: Widget + 'static> Widget for Resizable<W> {
             grab: Cell::new(Grab::IDLE),
             hovered: Cell::new(None),
             cursor_claim: aimer_utils::cursor::CursorClaim::new(),
+            layout_mark: aimer_widget::LayoutMark::new(),
             child: self.child.to_element(ctx),
         }
         .boxed()
@@ -453,6 +454,8 @@ pub struct RawResizable<E: Element> {
     hovered: Cell<Option<ResizeHandle>>,
     /// Taken while a resize shape is up, so it is only taken down by the element that put it up.
     cursor_claim: aimer_utils::cursor::CursorClaim,
+    /// Tells the elements that measured this box that a drag resized it.
+    layout_mark: aimer_widget::LayoutMark,
     child: E,
 }
 
@@ -544,7 +547,9 @@ impl<E: Element> RawResizable<E> {
         }
         self.size.set(clamped);
         // The row this sits in measured it at the old width and cached that.
-        aimer_widget::notify_layout_changed();
+        // Only the elements above this one measured it, so only they retire
+        // what they measured, when the next rebuild pass reaches this element.
+        self.layout_mark.mark();
         self.on_resize.call(clamped);
         true
     }
@@ -619,6 +624,11 @@ impl<E: Element + 'static> Element for RawResizable<E> {
 }
 
 impl<E: Element + 'static> Rebuildable for RawResizable<E> {
+    fn rebuild_if_dirty(&self, ctx: &BuildContext) {
+        self.layout_mark.visit();
+        self.child.rebuild_if_dirty(ctx);
+    }
+
     #[inline]
     fn option_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
@@ -907,6 +917,8 @@ mod tests {
 
     use super::*;
 
+    mod layout_mark;
+
     struct StubChild;
 
     impl VisitorElement for StubChild {}
@@ -989,6 +1001,7 @@ mod tests {
             grab: Cell::new(Grab::IDLE),
             hovered: Cell::new(None),
             cursor_claim: aimer_utils::cursor::CursorClaim::new(),
+            layout_mark: aimer_widget::LayoutMark::new(),
             child: DrawProbe { draws },
         }
     }
@@ -1070,6 +1083,7 @@ mod tests {
             grab: Cell::new(Grab::IDLE),
             hovered: Cell::new(None),
             cursor_claim: aimer_utils::cursor::CursorClaim::new(),
+            layout_mark: aimer_widget::LayoutMark::new(),
             child: StubChild,
         };
         element.bounds.save(1.0, 0.0, 0.0, 200.0, 100.0);

@@ -5,8 +5,8 @@ use aimer_attribute::BoxConstraint;
 use aimer_attribute::size::ResolvedSize;
 
 use crate::components::element::{
-    element_tree_generation, layout_invalidation_generation, layout_tree_generation,
-    layout_tree_generation_to_store,
+    element_tree_generation, layout_invalidation_generation, layout_reset_generation,
+    layout_tree_generation, layout_tree_generation_to_store,
 };
 
 /// TEMPORARY diagnostic counters for the layout-cache hit rate.
@@ -260,6 +260,18 @@ impl LayoutCache {
         }
     }
 
+    /// The layout generation a measurement is keyed by: a scoped one is retired
+    /// by its own element when only a descendant's size changed, an unscoped one
+    /// by any change of layout anywhere.
+    #[inline]
+    fn layout_generation(scoped: bool) -> u64 {
+        if scoped {
+            layout_reset_generation()
+        } else {
+            layout_invalidation_generation()
+        }
+    }
+
     #[inline]
     fn measurement(
         scoped: bool,
@@ -277,7 +289,7 @@ impl LayoutCache {
             } else {
                 element_tree_generation()
             },
-            layout_generation: layout_invalidation_generation(),
+            layout_generation: Self::layout_generation(scoped),
             size,
         }
     }
@@ -297,7 +309,7 @@ impl LayoutCache {
                 constraint,
                 scale_bits,
                 Self::tree_generation(measurement.scoped),
-                layout_invalidation_generation(),
+                Self::layout_generation(measurement.scoped),
             )
             .then_some(measurement.size);
         if result.is_some() {

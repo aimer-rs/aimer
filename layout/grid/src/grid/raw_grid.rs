@@ -423,7 +423,10 @@ pub(crate) struct RawGrid {
     pub vertical_alignment: GridAlignment,
     pub overflow: GridOverflow,
     pub children: Vec<RawGridItem>,
-    pub layout_cache: RefCell<Vec<(BoxConstraint, u32, u64, Rc<GridLayout>)>>,
+    /// Resolved layouts by constraint and scale, each under the layout
+    /// invalidation and layout tree generations it was resolved at: tracks
+    /// that size to their cells are stale once any cell's subtree changes.
+    pub layout_cache: RefCell<Vec<(BoxConstraint, u32, (u64, u64), Rc<GridLayout>)>>,
 }
 
 #[derive(Clone)]
@@ -436,7 +439,10 @@ pub(crate) struct GridLayout {
 
 impl RawGrid {
     fn layout_grid(&self, ctx: &BuildContext) -> Result<Rc<GridLayout>, GridError> {
-        let layout_generation = aimer_widget::layout_invalidation_generation();
+        let layout_generation = (
+            aimer_widget::layout_reset_generation(),
+            aimer_widget::layout_tree_generation(),
+        );
         if let Some((_, _, _, layout)) =
             self.layout_cache
                 .borrow()
@@ -543,7 +549,12 @@ impl RawGrid {
         cache.push((
             ctx.box_constraint,
             ctx.scale.to_bits(),
-            layout_generation,
+            // A layout resolved while a layout-root pass rebuilds may describe
+            // cells that are about to be replaced; it serves only that pass.
+            (
+                layout_generation.0,
+                aimer_widget::layout_tree_generation_to_store(),
+            ),
             Rc::clone(&layout),
         ));
         Ok(layout)
@@ -977,6 +988,10 @@ impl LayoutElement for RawGrid {
             item.child.invalidate_layout();
         }
     }
+
+    fn invalidate_own_layout(&self) {
+        self.layout_cache.borrow_mut().clear();
+    }
 }
 
 fn rect_intersects_visible_rect(
@@ -1065,6 +1080,8 @@ mod tests {
         GridAlignment, GridError, GridOverflow, GridPlacement, GridTrack, RawGrid, RawGridItem,
         apply_auto_minimum, resolve_placements, resolve_tracks,
     };
+
+    mod layout_scope;
 
     type RecordedVisibleRect = Rc<RefCell<Option<(f32, f32, f32, f32)>>>;
 

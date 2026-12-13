@@ -363,3 +363,34 @@ fn a_gif_paints_its_animation_instead_of_the_still_frame() {
     assert!(!Arc::ptr_eq(&frame, &still), "the player's frame is painted");
     Venus::uninstall();
 }
+
+/// A percentage of the parent is not part of the box constraint, so the size
+/// an image reports must follow the parent even when the constraint is the
+/// same.
+#[test]
+fn a_percentage_size_follows_the_parent_under_the_same_constraint() {
+    let mut ctx = context();
+    let image = ImageElement::new(
+        red_rgba(2, 2),
+        Size::new(Dimension::Percent(50.0), Dimension::Px(8.0)),
+        BoxFit::Fill,
+        1.0,
+        DecodeSize::Auto,
+        GifSlot::default(),
+    );
+    assert_eq!(image.computed_size(&ctx).width, 16.0);
+
+    ctx.parent_size = ResolvedSize {
+        width: 20.0,
+        height: 32.0,
+    };
+
+    assert_eq!(image.computed_size(&ctx).width, 10.0);
+}
+
+/// An image sizes itself from its own size alone; the loading and error
+/// elements it holds never enter it.
+#[test]
+fn an_image_is_a_relayout_boundary() {
+    assert!(element(red_rgba(2, 2), BoxFit::Fill).is_relayout_boundary());
+}

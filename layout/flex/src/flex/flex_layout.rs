@@ -1316,7 +1316,7 @@ impl FlexLayoutCache {
             if cached.constraint != constraint || cached.scale_bits != scale_bits {
                 return None;
             }
-            if cached.layout_generation != aimer_widget::layout_invalidation_generation() {
+            if cached.layout_generation != aimer_widget::layout_reset_generation() {
                 return None;
             }
             if cached.generation != aimer_widget::layout_tree_generation()
@@ -1389,7 +1389,7 @@ impl FlexLayoutCache {
         self.tables().find_map(|cached| {
             if cached.constraint != constraint
                 || cached.scale_bits != scale_bits
-                || cached.layout_generation != aimer_widget::layout_invalidation_generation()
+                || cached.layout_generation != aimer_widget::layout_reset_generation()
                 || cached.generation == aimer_widget::layout_tree_generation()
                 || !cached.layout.describes_measured_children()
                 || !cached.layout.can_reuse_stable_children()
@@ -1411,7 +1411,7 @@ impl FlexLayoutCache {
         self.tables().find_map(|cached| {
             if cached.constraint != constraint
                 || cached.scale_bits != scale_bits
-                || cached.layout_generation != aimer_widget::layout_invalidation_generation()
+                || cached.layout_generation != aimer_widget::layout_reset_generation()
                 || cached.generation == aimer_widget::layout_tree_generation()
                 || !cached.layout.describes_measured_children()
             {
@@ -1428,7 +1428,7 @@ impl FlexLayoutCache {
             constraint,
             scale_bits,
             generation: aimer_widget::layout_tree_generation_to_store(),
-            layout_generation: aimer_widget::layout_invalidation_generation(),
+            layout_generation: aimer_widget::layout_reset_generation(),
             layout,
         };
         // Exclusive reference, dropped before `get` can run again.

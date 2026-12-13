@@ -1171,8 +1171,19 @@ fn hover_frames(target: usize, passes: usize) {
 /// path from the root to that corner still describe their elements, so the
 /// misses here are the cost a layout invalidation that names its element can
 /// remove.
+/// A pointer move to `x` at the height of the sidebar's middle.
+fn cursor_to(x: f64) -> aimer::quiver::winit::event::WindowEvent {
+    use aimer::quiver::winit::dpi::PhysicalPosition;
+    use aimer::quiver::winit::event::{DeviceId, WindowEvent};
+    WindowEvent::CursorMoved {
+        device_id: DeviceId::dummy(),
+        position: PhysicalPosition::new(x, 300.0),
+    }
+}
+
 fn layout_frames(target: usize, frames: usize) {
     use aimer::quiver::winit::dpi::PhysicalSize;
+    use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
     use aimer::quiver::{AimerApp, HeadlessOptions};
     use aimer::widget::layout_cache::probe;
 
@@ -1188,7 +1199,10 @@ fn layout_frames(target: usize, frames: usize) {
         app.render_frame();
     }
     println!("{} rows, {} deep, headless 1100x720, {frames} frames per scenario", content.rows, content.levels);
-    let scenarios: [(&str, &dyn Fn()); 4] = [
+    let drag_step = std::cell::Cell::new(0_u32);
+    // Window events a scenario asks for, sent before its frame.
+    let events = std::cell::RefCell::new(Vec::new());
+    let scenarios: [(&str, &dyn Fn()); 5] = [
         ("idle", &|| {}),
         ("hover one row", &|| {
             PROBES
@@ -1208,6 +1222,23 @@ fn layout_frames(target: usize, frames: usize) {
                 .expect("the tab bar was built")
                 .set_state(|state| state.active = (state.active + 1) % TABS);
         }),
+        // One step of a drag on the sidebar's edge, alternating between two widths. The press
+        // lands on the outer half of the grab band, past the panel's own rows.
+        ("drag sidebar", &|| {
+            let step = drag_step.get();
+            let mut events = events.borrow_mut();
+            drag_step.set(step + 1);
+            match step {
+                // Hover the edge for a frame, then press it, as a hand does.
+                0 => events.push(cursor_to(253.0)),
+                1 => events.push(WindowEvent::MouseInput {
+                    device_id: DeviceId::dummy(),
+                    state: ElementState::Pressed,
+                    button: MouseButton::Left,
+                }),
+                _ => events.push(cursor_to(if step % 2 == 0 { 273.0 } else { 253.0 })),
+            }
+        }),
     ];
     for (label, trigger) in scenarios {
         if std::env::args().nth(4).is_some_and(|only| !label.contains(only.as_str())) {
@@ -1215,13 +1246,20 @@ fn layout_frames(target: usize, frames: usize) {
         }
         for _ in 0..4 {
             trigger();
+            for event in events.borrow_mut().drain(..) {
+                app.send_window_event(event);
+            }
             app.render_frame();
         }
         let _ = probe::take();
         let mut samples = Vec::with_capacity(frames);
         for _ in 0..frames {
             trigger();
+            // Input is part of the frame it changes: the drag step marks layout.
             let start = Instant::now();
+            for event in events.borrow_mut().drain(..) {
+                app.send_window_event(event);
+            }
             app.render_frame();
             samples.push(start.elapsed().as_secs_f64() * 1e6);
         }

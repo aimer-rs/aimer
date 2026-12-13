@@ -24,14 +24,19 @@
 //! traversal whose root may have measuring ancestors of its own).
 
 use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::{DRAW_DEPTH, REBUILD_PATH, REBUILD_TRAVERSAL_DEPTH};
+use super::{DRAW_DEPTH, DirtySource, REBUILD_PATH, REBUILD_TRAVERSAL_DEPTH};
 use crate::components::context::BuildContext;
 use crate::components::element::Element;
 
 /// Advances whenever a tree change retires every scoped measurement.
 static LAYOUT_TREE_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Advances with every layout invalidation that retires every measurement;
+/// see [`layout_reset_generation`].
+static LAYOUT_RESET_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 aimer_tls::thread_local! {
     /// Set by a replacement the ancestor chain on the stack will retire; read
@@ -73,6 +78,29 @@ pub fn layout_tree_generation_to_store() -> u64 {
     } else {
         layout_tree_generation()
     }
+}
+
+/// Returns the generation scoped layout caches key their layout inputs by.
+///
+/// It advances with every invalidation that retires every measurement — a
+/// window resize, [`notify_layout_changed`](super::notify_layout_changed) —
+/// and not when one element's own size changes through a [`LayoutMark`]: the
+/// elements above it retire what they measured themselves.
+/// [`layout_invalidation_generation`](super::layout_invalidation_generation)
+/// advances for both.
+#[doc(hidden)]
+#[inline]
+pub fn layout_reset_generation() -> u64 {
+    LAYOUT_RESET_GENERATION.load(Ordering::Acquire)
+}
+
+#[inline]
+pub(super) fn advance_layout_reset_generation() {
+    LAYOUT_RESET_GENERATION
+        .try_update(Ordering::Release, Ordering::Relaxed, |generation| {
+            generation.checked_add(1)
+        })
+        .expect("exhausted all layout reset generations");
 }
 
 #[inline]
@@ -164,4 +192,74 @@ pub fn rebuild_layout_root(root: &dyn Element, ctx: &BuildContext) {
         root.invalidate_own_layout();
     }
     drop(guard);
+}
+
+/// Retires what the ancestors of one element measured when that element's own
+/// size changes without anything being rebuilt.
+///
+/// An element that sizes itself from runtime state — a panel the user drags
+/// wider — used to call [`notify_layout_changed`](super::notify_layout_changed),
+/// which retires every measurement in every window. An element that owns a
+/// mark calls [`mark`](LayoutMark::mark) instead, and
+/// [`visit`](LayoutMark::visit) from its `rebuild_if_dirty`: the mark makes the
+/// next rebuild pass reach the element, and the visit retires the measurements
+/// of the elements between it and the root, up to the nearest [relayout
+/// boundary](crate::LayoutElement::is_relayout_boundary), exactly as a subtree
+/// replaced there would.
+///
+/// The owner must not itself be a relayout boundary: the change is its own
+/// size, which its parent measured.
+///
+/// Outside a [`rebuild_layout_root`] pass, or before any pass has visited the
+/// owner, the mark falls back to retiring every scoped measurement, so it is
+/// never less correct than the global notification.
+#[doc(hidden)]
+pub struct LayoutMark {
+    /// Whether the owner's size changed since the last visit. Shared with
+    /// `source`, which keeps the owner on the dirty-path index while it is set.
+    pending: Rc<Cell<bool>>,
+    source: Rc<DirtySource>,
+}
+
+impl Default for LayoutMark {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LayoutMark {
+    /// Creates a mark with no change pending.
+    pub fn new() -> Self {
+        let pending = Rc::new(Cell::new(false));
+        Self {
+            source: DirtySource::new(pending.clone()),
+            pending,
+        }
+    }
+
+    /// Records that the owner's size changed.
+    ///
+    /// Consumers of
+    /// [`layout_invalidation_generation`](super::layout_invalidation_generation)
+    /// and unscoped caches see the change at once; scoped measurements above the
+    /// owner are retired when the next rebuild pass reaches it.
+    pub fn mark(&self) {
+        super::advance_layout_change_signal();
+        self.source.mark();
+    }
+
+    /// Records where the owner is, and retires what its ancestors measured if
+    /// its size changed. Call from the owner's `rebuild_if_dirty`.
+    pub fn visit(&self) {
+        REBUILD_PATH.with(|path| {
+            let path = path.borrow();
+            if !path.is_empty() {
+                self.source.set_path(&path);
+            }
+        });
+        if self.pending.get() {
+            self.source.clear();
+            note_layout_subtree_replaced();
+        }
+    }
 }

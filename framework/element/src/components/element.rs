@@ -90,7 +90,10 @@ use compositor_applied::{
 pub use live_children::{
     live_children_generation, notify_children_changed_in_place, notify_live_children_changed,
 };
-pub use layout_scope::{layout_tree_generation, layout_tree_generation_to_store, rebuild_layout_root};
+pub use layout_scope::{
+    LayoutMark, layout_reset_generation, layout_tree_generation, layout_tree_generation_to_store,
+    rebuild_layout_root,
+};
 use layout_scope::{
     advance_layout_tree_generation, begin_layout_scope, end_layout_scope,
     note_layout_subtree_replaced,
@@ -2426,9 +2429,11 @@ pub fn notify_hosted_element_tree_changed() {
 
 /// Returns the generation of the most recent layout invalidation.
 ///
-/// Layout caches include this value in their keys. A layout invalidation can
-/// therefore retire cached measurements without recursively visiting every
-/// descendant of the retained tree.
+/// It advances whenever any element's size may have changed, including a
+/// change only the elements above it retire (see [`LayoutMark`]), so a
+/// consumer can ask whether layout changed since it last looked. Unscoped
+/// layout caches include it in their keys; scoped ones use
+/// [`layout_reset_generation`] instead.
 #[inline]
 pub fn layout_invalidation_generation() -> u64 {
     LAYOUT_INVALIDATION_GENERATION.load(Ordering::Acquire)
@@ -2486,9 +2491,20 @@ pub(crate) fn advance_layout_invalidation_generation() {
     advance_layout_generation_only();
 }
 
-/// Advances the layout invalidation generation alone.
+/// Advances the layout invalidation generation alone, retiring every cached
+/// measurement.
 #[inline]
 fn advance_layout_generation_only() {
+    layout_scope::advance_layout_reset_generation();
+    advance_layout_change_signal();
+}
+
+/// Advances [`layout_invalidation_generation`] without the [layout reset
+/// generation](layout_reset_generation): consumers that only ask whether layout
+/// changed since they last looked see the change, and scoped measurements are
+/// left to the elements that retire them.
+#[inline]
+fn advance_layout_change_signal() {
     LAYOUT_INVALIDATION_GENERATION
         .try_update(Ordering::Release, Ordering::Relaxed, |generation| {
             generation.checked_add(1)

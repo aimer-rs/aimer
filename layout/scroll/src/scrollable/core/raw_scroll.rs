@@ -7,8 +7,8 @@ use aimer_attribute::size::ResolvedSize;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::*;
 use aimer_widget::{
-    AnyElement, Element, EventDispatcher, Rebuildable, element_tree_generation,
-    layout_invalidation_generation,
+    AnyElement, Element, EventDispatcher, Rebuildable, layout_reset_generation,
+    layout_tree_generation, layout_tree_generation_to_store,
 };
 
 pub use crate::scrollable::controller::DragMode;
@@ -126,9 +126,25 @@ impl<E: Element> RawScrollableContainer<E> {
             viewport_h: self.viewport_h,
             vertical_bar_width: self.vertical_bar_width,
             horizontal_bar_height: self.horizontal_bar_height,
-            tree_generation: element_tree_generation(),
-            layout_generation: layout_invalidation_generation(),
+            tree_generation: layout_tree_generation(),
+            layout_generation: layout_reset_generation(),
         }
+    }
+
+    /// Stores `snapshot` under the generation a measurement taken now may be
+    /// kept for: a snapshot taken while a layout-root pass rebuilds describes
+    /// content that may still be replaced, and serves only that pass.
+    #[inline]
+    fn store_snapshot(&self, mut snapshot: CachedScrollLayout) {
+        snapshot.key.tree_generation = layout_tree_generation_to_store();
+        self.layout_cache.snapshot.set(Some(snapshot));
+    }
+
+    /// Drops the measured snapshot; see
+    /// [`LayoutElement::invalidate_own_layout`](aimer_widget::LayoutElement::invalidate_own_layout).
+    #[inline]
+    pub(crate) fn invalidate_layout_snapshot(&self) {
+        self.layout_cache.snapshot.set(None);
     }
 
     /// Resolves the scroll-axis extent against the active constraints.
@@ -271,11 +287,11 @@ impl<E: Element> RawScrollableContainer<E> {
         }
 
         let extents = self.resolved_extents(ctx);
-        self.layout_cache.snapshot.set(Some(CachedScrollLayout {
+        self.store_snapshot(CachedScrollLayout {
             key,
             extents,
             content_size: None,
-        }));
+        });
         extents
     }
 
@@ -328,10 +344,10 @@ impl<E: Element> RawScrollableContainer<E> {
                 extents,
                 content_size: None,
             });
-        self.layout_cache.snapshot.set(Some(CachedScrollLayout {
+        self.store_snapshot(CachedScrollLayout {
             content_size: Some(content_size),
             ..snapshot
-        }));
+        });
         content_size
     }
 
@@ -396,10 +412,10 @@ impl<E: Element> RawScrollableContainer<E> {
         if let Some(snapshot) = self.layout_cache.snapshot.get()
             && snapshot.key == key
         {
-            self.layout_cache.snapshot.set(Some(CachedScrollLayout {
+            self.store_snapshot(CachedScrollLayout {
                 content_size: Some(content_size),
                 ..snapshot
-            }));
+            });
         } else {
             self.layout_cache.snapshot.set(None);
         }
@@ -481,6 +497,7 @@ mod tests {
 
     use super::*;
 
+    mod layout_scope;
     mod redraw_after_refresh;
     mod reverse;
 

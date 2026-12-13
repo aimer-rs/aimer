@@ -433,3 +433,147 @@ fn a_subtree_measured_before_its_commit_is_measured_again_after_it() {
 
     assert_eq!(root.computed_size(&ctx).height, 45.0);
 }
+
+/// Stands for an element that sizes itself from runtime state, as a dragged
+/// panel does, and tells its ancestors through a [`LayoutMark`].
+#[derive(Clone)]
+struct Sizer {
+    height: Rc<Cell<f32>>,
+    mark: Rc<LayoutMark>,
+}
+
+impl Sizer {
+    fn new(height: f32) -> Self {
+        Self {
+            height: Rc::new(Cell::new(height)),
+            mark: Rc::new(LayoutMark::new()),
+        }
+    }
+
+    fn resize(&self, height: f32) {
+        self.height.set(height);
+        self.mark.mark();
+    }
+}
+
+impl VisitorElement for Sizer {}
+impl Element for Sizer {
+    fn name(&self) -> &'static str {
+        "Sizer"
+    }
+}
+impl Drawable for Sizer {
+    fn update(&self, _ctx: &BuildContext) {}
+}
+impl EventElement for Sizer {}
+impl LayoutElement for Sizer {
+    fn computed_size(&self, _ctx: &BuildContext) -> ResolvedSize {
+        height(self.height.get())
+    }
+}
+impl Rebuildable for Sizer {
+    fn rebuild_if_dirty(&self, _ctx: &BuildContext) {
+        self.mark.visit();
+    }
+}
+
+/// `root(changing(sizer), steady(leaf))`, each holder counting what it
+/// measured, as [`tree`] builds with a replacer.
+struct SizerTree {
+    root: AnyElement,
+    sizer: Sizer,
+    root_measured: Rc<Cell<usize>>,
+    changing_measured: Rc<Cell<usize>>,
+    steady_measured: Rc<Cell<usize>>,
+}
+
+fn sizer_tree() -> SizerTree {
+    let sizer = Sizer::new(10.0);
+    let (changing, changing_measured) = Holder::new(vec![sizer.clone().boxed()]);
+    let (steady, steady_measured) = Holder::new(vec![Leaf(20.0).boxed()]);
+    let (root, root_measured) = Holder::new(vec![steady.boxed(), changing.boxed()]);
+    SizerTree {
+        root: root.boxed(),
+        sizer,
+        root_measured,
+        changing_measured,
+        steady_measured,
+    }
+}
+
+#[test]
+fn a_layout_mark_retires_only_the_ancestors_of_its_owner() {
+    let ctx = context();
+    let tree = sizer_tree();
+    // A first pass shows the owner where it is, and leaves an index the next
+    // pass prunes by.
+    rebuild_layout_root(tree.root.as_ref(), &ctx);
+    mark_dirty_paths_ready();
+    assert_eq!(tree.root.computed_size(&ctx).height, 30.0);
+
+    tree.sizer.resize(45.0);
+    rebuild_layout_root(tree.root.as_ref(), &ctx);
+
+    assert_eq!(tree.root.computed_size(&ctx).height, 65.0, "the root reads the new size");
+    assert_eq!(tree.root_measured.get(), 2);
+    assert_eq!(tree.changing_measured.get(), 2);
+    assert_eq!(tree.steady_measured.get(), 1, "the untouched sibling keeps its measurement");
+}
+
+#[test]
+fn a_layout_mark_retires_nothing_until_the_pass_reaches_its_owner() {
+    let ctx = context();
+    let tree = sizer_tree();
+    rebuild_layout_root(tree.root.as_ref(), &ctx);
+    assert_eq!(tree.root.computed_size(&ctx).height, 30.0);
+    let signal = layout_invalidation_generation();
+    let reset = layout_reset_generation();
+
+    tree.sizer.resize(45.0);
+
+    assert_ne!(layout_invalidation_generation(), signal, "layout changed");
+    assert_eq!(layout_reset_generation(), reset, "but not every measurement");
+}
+
+#[test]
+fn a_layout_mark_on_an_owner_no_pass_has_seen_still_reaches_its_ancestors() {
+    let ctx = context();
+    let tree = sizer_tree();
+    assert_eq!(tree.root.computed_size(&ctx).height, 30.0);
+
+    tree.sizer.resize(45.0);
+    rebuild_layout_root(tree.root.as_ref(), &ctx);
+
+    assert_eq!(tree.root.computed_size(&ctx).height, 65.0);
+}
+
+#[test]
+fn a_layout_mark_seen_outside_a_layout_root_pass_retires_every_scoped_measurement() {
+    let ctx = context();
+    let tree = sizer_tree();
+    rebuild_layout_root(tree.root.as_ref(), &ctx);
+    assert_eq!(tree.root.computed_size(&ctx).height, 30.0);
+
+    tree.sizer.resize(45.0);
+    tree.root.rebuild_if_dirty(&ctx);
+
+    assert_eq!(tree.root.computed_size(&ctx).height, 65.0);
+    assert_eq!(tree.steady_measured.get(), 2, "no chain is known to cover the change");
+}
+
+#[test]
+fn a_layout_mark_is_retired_once() {
+    let ctx = context();
+    let tree = sizer_tree();
+    rebuild_layout_root(tree.root.as_ref(), &ctx);
+    mark_dirty_paths_ready();
+    tree.root.computed_size(&ctx);
+
+    tree.sizer.resize(45.0);
+    rebuild_layout_root(tree.root.as_ref(), &ctx);
+    tree.root.computed_size(&ctx);
+    rebuild_layout_root(tree.root.as_ref(), &ctx);
+    tree.root.computed_size(&ctx);
+
+    assert_eq!(tree.changing_measured.get(), 2, "a later pass retired it again");
+}

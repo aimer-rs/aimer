@@ -5,7 +5,7 @@ use std::cell::Cell;
 use aimer_macro::{EventElement, Rebuildable};
 use aimer_widget::base::{BuildContext, ResolvedSize, Size};
 use aimer_widget::{
-    AnyElement, Drawable, Element, LayoutCache, LayoutElement, VisitorElement,
+    AnyElement, Drawable, Element, LayoutElement, VisitorElement,
 };
 
 #[cfg(test)]
@@ -19,7 +19,6 @@ use crate::source::{DecodeSize, ImageSource};
 pub(crate) struct ImageElement {
     pub(crate) core: ImageCore,
     pub(crate) size: Size,
-    pub(crate) layout: LayoutCache,
     pub(crate) loading_element: Option<AnyElement>,
     pub(crate) error_element: Option<AnyElement>,
     /// The core revision last recorded; `u32::MAX` before the first paint.
@@ -41,7 +40,6 @@ impl ImageElement {
         Self {
             core: ImageCore::new(source, fit, scale, decode_size, animation),
             size,
-            layout: LayoutCache::new(),
             loading_element: None,
             error_element: None,
             painted: Cell::new(u32::MAX),
@@ -113,23 +111,19 @@ impl Element for ImageElement {
 }
 
 impl LayoutElement for ImageElement {
+    // Resolving the size is a few multiplications, cheaper than a cache
+    // lookup, and it reads the parent size, which no cache key here held.
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let scale_bits = ctx.scale.to_bits();
-        if let Some(cached) = self.layout.get_computed(ctx.box_constraint, scale_bits) {
-            return cached;
-        }
-        let result = self.size.resolve(&ctx.parent_size, ctx.scale);
-        self.layout
-            .set_computed(ctx.box_constraint, scale_bits, result);
-        result
+        self.size.resolve(&ctx.parent_size, ctx.scale)
     }
 
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
         self.size.resolve(&ctx.parent_size, ctx.scale)
     }
 
-    fn invalidate_layout(&self) {
-        self.layout.invalidate();
+    /// The loading and error elements never enter the size.
+    fn is_relayout_boundary(&self) -> bool {
+        true
     }
 }
 

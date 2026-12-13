@@ -23,7 +23,7 @@ use aimer_decoration::Decoration;
 use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d};
 use aimer_widget::{
     AnyElement, AnyWidget, ChildBuilder, Drawable, Element, EventElement, EventTreeRole,
-    LayoutCache, LayoutElement, Rebuildable, State, StateUpdater, StateView, StatefulElement,
+    LayoutElement, Rebuildable, State, StateUpdater, StateView, StatefulElement,
     VisitorElement, Widget,
 };
 
@@ -360,7 +360,6 @@ impl Widget for Picture {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
         PictureElement {
             core: self.core,
-            layout: LayoutCache::new(),
             painted: Cell::new(u32::MAX),
         }
         .boxed()
@@ -375,7 +374,6 @@ impl Widget for Picture {
 /// as an [`Image`](crate::Image) with no size does.
 struct PictureElement {
     core: Rc<ImageCore>,
-    layout: LayoutCache,
     /// The core revision last recorded; `u32::MAX` before the first paint.
     painted: Cell<u32>,
 }
@@ -393,23 +391,14 @@ impl Element for PictureElement {
 }
 
 impl LayoutElement for PictureElement {
+    // As for `ImageElement`: resolving is cheaper than a lookup, and it reads
+    // the parent size.
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let scale_bits = ctx.scale.to_bits();
-        if let Some(cached) = self.layout.get_computed(ctx.box_constraint, scale_bits) {
-            return cached;
-        }
-        let result = Size::new(Dimension::Auto, Dimension::Auto).resolve(&ctx.parent_size, ctx.scale);
-        self.layout
-            .set_computed(ctx.box_constraint, scale_bits, result);
-        result
+        Size::new(Dimension::Auto, Dimension::Auto).resolve(&ctx.parent_size, ctx.scale)
     }
 
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
         Size::new(Dimension::Auto, Dimension::Auto).resolve(&ctx.parent_size, ctx.scale)
-    }
-
-    fn invalidate_layout(&self) {
-        self.layout.invalidate();
     }
 }
 

@@ -533,6 +533,11 @@ impl<E: Element> LayoutElement for RawScrollableContainer<E> {
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
         self.cached_content_size(ctx)
     }
+
+    fn invalidate_own_layout(&self) {
+        self.invalidate_layout_snapshot();
+        self.child.invalidate_own_layout();
+    }
 }
 
 #[cfg(test)]
