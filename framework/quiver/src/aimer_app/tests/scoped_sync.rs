@@ -244,13 +244,12 @@ fn a_repaint_only_rebuild_is_synchronized_in_place() {
 }
 
 #[test]
-fn a_rebuild_that_changes_size_falls_back_to_the_full_synchronization() {
-    // Mode 2 is wider, so everything beside it moves.
-    let (full, _) = compare(&[&[(1, 2)], &[(1, 0)]]);
-    assert!(
-        full >= 2,
-        "the layout change must be fully synchronized, saw {full}"
-    );
+fn a_rebuild_that_changes_size_climbs_to_what_it_moved_instead_of_synchronizing_the_window() {
+    // Mode 2 is wider, so everything beside it moves. `compare` checks that the
+    // scoped application still lays it out exactly as the full one does.
+    let (full, scoped) = compare(&[&[(1, 2)], &[(1, 0)]]);
+    assert_eq!(full, 0, "the layout change stays on the scoped path");
+    assert!(scoped >= 2, "each change is synchronized, saw {scoped}");
 }
 
 #[test]

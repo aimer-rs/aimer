@@ -1164,6 +1164,30 @@ impl RawFlex {
     }
 }
 
+/// The render bounds and clip of `child`, laid out at `offset` in
+/// `child_ctx`, local to the flex.
+fn retained_child_geometry(
+    ctx: &BuildContext,
+    child: &dyn Element,
+    offset: Vec2d,
+    child_ctx: &BuildContext,
+) -> (aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>) {
+    let size = child
+        .paint_bounds(child_ctx)
+        .unwrap_or_else(|| child.content_size(child_ctx));
+    let position = child.pos().unwrap_or_default();
+    let scale = ctx.scale;
+    (
+        aimer_cupid::draw_cmd::Rect::new(
+            (offset.x + position.x) / scale,
+            (offset.y + position.y) / scale,
+            size.width / scale,
+            size.height / scale,
+        ),
+        child.retained_clip(child_ctx),
+    )
+}
+
 impl Drawable for RawFlex {
     // What a flex walks is a function of the context, the retained window the
     // context key carries, and its own children and layout tables. A table that
@@ -1220,20 +1244,39 @@ impl Drawable for RawFlex {
         Option<aimer_cupid::draw_cmd::Rect>,
     )> {
         let (offset, child_ctx) = self.retained_child_layout(ctx, child, child_index)?;
-        let size = child
-            .paint_bounds(&child_ctx)
-            .unwrap_or_else(|| child.content_size(&child_ctx));
-        let position = child.pos().unwrap_or_default();
-        let scale = ctx.scale;
-        Some((
-            aimer_cupid::draw_cmd::Rect::new(
-                (offset.x + position.x) / scale,
-                (offset.y + position.y) / scale,
-                size.width / scale,
-                size.height / scale,
-            ),
-            child.retained_clip(&child_ctx),
-        ))
+        Some(retained_child_geometry(ctx, child, offset, &child_ctx))
+    }
+
+    /// The children of the painted window: [`Drawable::update`] draws no other.
+    #[doc(hidden)]
+    fn retained_children_painted(&self, ctx: &BuildContext) -> Option<Range<usize>> {
+        if self.overflow_behavior == OverflowBehavior::Wrap {
+            return None;
+        }
+        let layout = self.flex_layout(ctx);
+        let distribution = self.main_distribution(ctx, layout.total(), layout.present_len());
+        let painted = self.painted_range(ctx, &layout, distribution);
+        // Visit indices count from the first live child.
+        let start = self.children.live_start().unwrap_or(0);
+        Some(painted.start.saturating_sub(start)..painted.end.saturating_sub(start))
+    }
+
+    /// The context and the geometry come from the same slot layout; the
+    /// retained tree asks for both of every child, so they are answered at once.
+    #[doc(hidden)]
+    fn child_placement_at<'a>(
+        &self,
+        ctx: &BuildContext<'a>,
+        child: &dyn Element,
+        child_index: usize,
+    ) -> Option<aimer_widget::ChildPlacement<'a>> {
+        let (offset, child_ctx) = self.retained_child_layout(ctx, child, child_index)?;
+        let geometry = retained_child_geometry(ctx, child, offset, &child_ctx);
+        Some(aimer_widget::ChildPlacement {
+            context: child_ctx,
+            geometry: Some(geometry),
+            clip_radius: self.child_clip_radius(ctx, child),
+        })
     }
 
     #[doc(hidden)]

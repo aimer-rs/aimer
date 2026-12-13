@@ -363,27 +363,43 @@ impl DrawCommandList {
         let index = *self.indices.get(&id)?;
         let node = self.nodes.get(index)?;
         let parent = self.frame_below(node.parent)?;
-        let world = node.world(&parent);
-        if let ClipState::Clipped(clip) = world.frame.clip
+        self.subtree_damage_bounds_from::<true>(index, node, &parent)
+    }
+
+    /// The footprint of the subtree of `node`, found at `index`. With `SHORTCUT`
+    /// a node that covers the clip it is under, and has nothing below it that
+    /// escapes clipping, is answered by the clip, at any depth: everything it and
+    /// its descendants paint lies inside the clip, and it paints all of the clip.
+    fn subtree_damage_bounds_from<const SHORTCUT: bool>(
+        &self,
+        index: usize,
+        node: &RenderNode,
+        parent: &WorldFrame,
+    ) -> Option<Rect> {
+        let world = node.world(parent);
+        if SHORTCUT
+            && let ClipState::Clipped(clip) = world.frame.clip
             && let Some(bounds) = world.bounds
             && bounds.intersection(clip) == Some(clip)
             && !self.escapes_below(index)
         {
             return Some(clip);
         }
-        self.subtree_damage_bounds_from(node, &parent)
-    }
-
-    fn subtree_damage_bounds_from(&self, node: &RenderNode, parent: &WorldFrame) -> Option<Rect> {
-        let world = node.world(parent);
         let mut bounds = world
             .bounds
             .and_then(|bounds| world.frame.clip.intersect_bounds(bounds));
         for child in node.children.iter().copied() {
-            let Some(child) = self.node(child) else {
+            let Some(child_index) = self.index_of(child) else {
                 continue;
             };
-            if let Some(child_bounds) = self.subtree_damage_bounds_from(child, &world.frame) {
+            #[cfg(test)]
+            super::NODE_LOOKUPS.with(|count| count.set(count.get() + 1));
+            let Some(child) = self.nodes.get(child_index) else {
+                continue;
+            };
+            if let Some(child_bounds) =
+                self.subtree_damage_bounds_from::<SHORTCUT>(child_index, child, &world.frame)
+            {
                 bounds = Some(bounds.map_or(child_bounds, |bounds| bounds.union(child_bounds)));
             }
         }
@@ -402,9 +418,10 @@ impl DrawCommandList {
     /// [`Self::subtree_damage_bounds`] without the covered-clip shortcut.
     #[cfg(test)]
     pub(super) fn subtree_damage_bounds_walked(&self, id: RenderNodeId) -> Option<Rect> {
-        let node = self.node(id)?;
+        let index = self.index_of(id)?;
+        let node = self.nodes.get(index)?;
         let parent = self.frame_below(node.parent)?;
-        self.subtree_damage_bounds_from(node, &parent)
+        self.subtree_damage_bounds_from::<false>(index, node, &parent)
     }
 
     fn visible_subtree_bounds_from(&self, node: &RenderNode, parent: &WorldFrame) -> Option<Rect> {

@@ -38,6 +38,10 @@ static LAYOUT_TREE_GENERATION: AtomicU64 = AtomicU64::new(0);
 /// see [`layout_reset_generation`].
 static LAYOUT_RESET_GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// Advances with every layout change no single subtree describes; see
+/// [`unplaced_layout_generation`].
+static LAYOUT_UNPLACED_GENERATION: AtomicU64 = AtomicU64::new(0);
+
 aimer_tls::thread_local! {
     /// Set by a replacement the ancestor chain on the stack will retire; read
     /// and reset by each `ElementNode` as the rebuild pass returns through it.
@@ -55,6 +59,33 @@ aimer_tls::thread_local! {
 #[inline]
 pub fn layout_tree_generation() -> u64 {
     LAYOUT_TREE_GENERATION.load(Ordering::Acquire)
+}
+
+/// Returns a generation that advances with every layout change a render
+/// synchronization cannot attribute to one subtree.
+///
+/// It advances with every [reset](layout_reset_generation), and when the owner
+/// of a [`LayoutMark`] resizes outside a rebuild pass, where nothing locates
+/// it. A change confined to one subtree leaves it alone, even one that
+/// advances the [layout tree generation](layout_tree_generation): a
+/// replacement is logged as the subtree it replaced, a visited mark as its
+/// owner changed in place
+/// ([`notify_subtree_changed_in_place`](super::notify_subtree_changed_in_place)),
+/// and a synchronization that finds such a subtree's root moved continues from
+/// its parent.
+#[doc(hidden)]
+#[inline]
+pub fn unplaced_layout_generation() -> u64 {
+    LAYOUT_UNPLACED_GENERATION.load(Ordering::Acquire)
+}
+
+#[inline]
+fn advance_unplaced_layout_generation() {
+    LAYOUT_UNPLACED_GENERATION
+        .try_update(Ordering::Release, Ordering::Relaxed, |generation| {
+            generation.checked_add(1)
+        })
+        .expect("exhausted all unplaced layout generations");
 }
 
 /// Returns the layout tree generation a measurement taken now may be stored
@@ -101,6 +132,7 @@ pub(super) fn advance_layout_reset_generation() {
             generation.checked_add(1)
         })
         .expect("exhausted all layout reset generations");
+    advance_unplaced_layout_generation();
 }
 
 #[inline]
@@ -250,16 +282,26 @@ impl LayoutMark {
 
     /// Records where the owner is, and retires what its ancestors measured if
     /// its size changed. Call from the owner's `rebuild_if_dirty`.
+    ///
+    /// A visit that finds a change also logs the owner as a subtree changed in
+    /// place, so a render synchronization revisits it, and from there whatever
+    /// its new size moved, without collecting the rest of the window.
     pub fn visit(&self) {
-        REBUILD_PATH.with(|path| {
+        let owner = REBUILD_PATH.with(|path| {
             let path = path.borrow();
             if !path.is_empty() {
                 self.source.set_path(&path);
             }
+            path.last().copied()
         });
         if self.pending.get() {
             self.source.clear();
             note_layout_subtree_replaced();
+            match owner {
+                Some(owner) => super::notify_subtree_changed_in_place(owner),
+                // Not reached by a rebuild pass: nothing locates the owner.
+                None => advance_unplaced_layout_generation(),
+            }
         }
     }
 }

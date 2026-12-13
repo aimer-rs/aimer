@@ -281,3 +281,67 @@ fn a_half_visible_indicator_is_half_as_opaque() {
     let item = retained.drawn_child().expect("half visible is still drawn");
     assert!((item.opacity - 0.5).abs() < 0.05, "opacity {}", item.opacity);
 }
+
+/// A slot that remembers where the canvas put it when it was last updated, as
+/// an element that saves its hit area from the canvas does.
+struct Probe(std::rc::Rc<Cell<(f32, f32)>>);
+
+impl Widget for Probe {
+    fn to_element(self, _context: &BuildContext) -> AnyElement {
+        ProbeElement(self.0).boxed()
+    }
+}
+
+struct ProbeElement(std::rc::Rc<Cell<(f32, f32)>>);
+
+// Safety: the tests are single-threaded.
+unsafe impl Send for ProbeElement {}
+unsafe impl Sync for ProbeElement {}
+
+impl Drawable for ProbeElement {
+    fn update(&self, context: &BuildContext) {
+        self.0.set(context.canvas.get_transform_translation());
+    }
+}
+
+impl EventElement for ProbeElement {}
+
+impl LayoutElement for ProbeElement {
+    fn computed_size(&self, _context: &BuildContext) -> ResolvedSize {
+        ResolvedSize { width: SLOT, height: SLOT }
+    }
+}
+
+impl Rebuildable for ProbeElement {}
+
+impl VisitorElement for ProbeElement {}
+
+impl Element for ProbeElement {
+    fn name(&self) -> &'static str {
+        "ProbeElement"
+    }
+}
+
+#[test]
+fn the_child_is_updated_where_the_layer_presents_it() {
+    let context = context();
+    let controller = IndicatorController::new(2.0);
+    let seen = std::rc::Rc::new(Cell::new((f32::NAN, f32::NAN)));
+    let element = IndicatorLayerWidget {
+        controller: controller.clone(),
+        track: tracks::row(3, SLOT, SLOT).gap(90.0).into_any(),
+        style: indicator_styles::LIQUID_GLASS.into_any(),
+        layer: IndicatorLayer::Rest,
+        child: Probe(seen.clone()),
+    }
+    .to_element(&context);
+
+    // A child that saves where it is from the canvas, such as a hit area, must
+    // find the slot it is drawn on, not the layer's own corner.
+    element.update(&context);
+    assert_close(seen.get(), (200.0, 0.0));
+    element.update_retained(&context);
+    assert_close(seen.get(), (200.0, 0.0));
+    // The layer leaves the canvas as it found it.
+    assert_close(context.canvas.get_transform_translation(), (0.0, 0.0));
+}

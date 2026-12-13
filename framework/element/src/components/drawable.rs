@@ -380,6 +380,23 @@ pub trait Drawable {
         None
     }
 
+    /// The retained children, by the index [`VisitorElement::visit_retained_children`]
+    /// gives them, that may paint anything in `ctx`; `None` means every child may.
+    ///
+    /// A child outside the range is not updated by this element's
+    /// [`update`](Self::update) in `ctx`, so nothing it or anything below it
+    /// records reaches the screen. The retained tree uses this to leave such a
+    /// subtree as it was through a layout change, and brings it up to date when
+    /// it comes into view. The range may be wider than what paints, never
+    /// narrower.
+    ///
+    /// [`VisitorElement::visit_retained_children`]: crate::VisitorElement::visit_retained_children
+    #[doc(hidden)]
+    #[inline]
+    fn retained_children_painted(&self, _ctx: &BuildContext) -> Option<std::ops::Range<usize>> {
+        None
+    }
+
     /// Overrides one direct child's render bounds and clip during tree sync.
     ///
     /// The returned rectangle is local to `self`. This lets a viewport keep a
@@ -536,6 +553,11 @@ impl Drawable for Box<dyn Drawable> {
         child_index: usize,
     ) -> Option<ChildPlacement<'a>> {
         self.as_ref().child_placement_at(ctx, child, child_index)
+    }
+
+    #[inline]
+    fn retained_children_painted(&self, ctx: &BuildContext) -> Option<std::ops::Range<usize>> {
+        self.as_ref().retained_children_painted(ctx)
     }
 
     #[inline]

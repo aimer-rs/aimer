@@ -183,3 +183,35 @@ fn syncing_every_wrapped_child_measures_the_list_once() {
         measured.get()
     );
 }
+
+/// The retained tree asks a flex for each child's context and geometry. Both
+/// come from one slot layout, so the flex answers them together, and the answer
+/// is the one the separate hooks give.
+#[test]
+fn a_flex_places_each_child_in_one_answer_that_matches_the_separate_hooks() {
+    let ctx = dummy_build_context(100.0, 100.0, None);
+    for wrap in [false, true] {
+        let mut row = Row::new();
+        if wrap {
+            row = row.overflow(OverflowBehavior::Wrap);
+        }
+        let row = row
+            .children([Fixed(60.0, 10.0), Fixed(50.0, 20.0), Fixed(40.0, 15.0)])
+            .to_element(&ctx);
+        let mut children = Vec::new();
+        row.visit_retained_children(&mut |index, child| children.push((index, child)));
+        assert_eq!(children.len(), 3);
+        for (index, child) in children {
+            let placement = row
+                .child_placement_at(&ctx, child, index)
+                .unwrap_or_else(|| panic!("wrap {wrap}: child {index} has no placement"));
+            let context = row.child_context_at(&ctx, child, index).expect("a placed child has a context");
+            assert_eq!(placement.geometry, row.child_geometry_at(&ctx, child, index), "wrap {wrap}, child {index}");
+            assert_eq!(placement.clip_radius, row.child_clip_radius(&ctx, child), "wrap {wrap}, child {index}");
+            assert_eq!(placement.context.box_constraint, context.box_constraint, "wrap {wrap}, child {index}");
+            assert_eq!(placement.context.visible_rect(), context.visible_rect(), "wrap {wrap}, child {index}");
+        }
+        let stranger = Fixed(1.0, 1.0).to_element(&ctx);
+        assert!(row.child_placement_at(&ctx, stranger.as_ref(), 0).is_none(), "wrap {wrap}");
+    }
+}

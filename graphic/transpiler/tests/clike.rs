@@ -40,7 +40,7 @@ fn lacks(out: &str, needles: &[&str]) {
 }
 
 fn compile_file(name: &str, f: fn(&str, &str, &dyn aimer_transpiler::resolve::ModuleLoader) -> aimer_transpiler::error::Result<String>) -> String {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("shaders-src");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pipelines/effect/shaders-src");
     let src = std::fs::read_to_string(dir.join(format!("{name}.aimer"))).unwrap();
     f(&src, name, &FsLoader { root: dir.join("lib") }).unwrap_or_else(|e| panic!("{name}: {e}"))
 }

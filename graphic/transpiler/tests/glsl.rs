@@ -47,7 +47,7 @@ fn lacks(out: &str, needles: &[&str]) {
 }
 
 fn compile_file(name: &str, p: Profile) -> GlslOutput {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("shaders-src");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pipelines/effect/shaders-src");
     let src = std::fs::read_to_string(dir.join(format!("{name}.aimer"))).unwrap();
     compile(&src, name, p, &FsLoader { root: dir.join("lib") }).unwrap_or_else(|e| panic!("{name}: {e}"))
 }

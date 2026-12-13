@@ -1857,6 +1857,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     mod render_worker;
     mod resize_grab_area;
+    mod layout_sync;
+    mod offscreen_sync;
     mod resize_live;
     mod resize_sidebar;
     mod reverse_scroll;

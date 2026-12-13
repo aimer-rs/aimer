@@ -959,10 +959,19 @@ impl DrawCommandList {
 
     fn node_mut(&mut self, id: RenderNodeId) -> Option<&mut RenderNode> {
         let index = self.index_of(id)?;
+        Some(self.node_mut_at(index))
+    }
+
+    /// [`Self::node_mut`] for a node already found at `index`.
+    ///
+    /// # Panics
+    ///
+    /// When `index` is not a position in `nodes`.
+    fn node_mut_at(&mut self, index: usize) -> &mut RenderNode {
         self.geometry_revision = self.geometry_revision.wrapping_add(1);
         self.geometry_edits.get_mut().record(index);
         self.mark_extent_stale(index, true);
-        self.nodes.get_mut(index)
+        &mut self.nodes[index]
     }
 
     /// Hands out a node for an edit to its own `transform` or presentation only.
@@ -1042,6 +1051,13 @@ impl DrawCommandList {
                 own[position] = true;
             }
         }
+        self.outermost_marked(&own)
+    }
+
+    /// [`Self::outermost_changed`] for changed nodes given by position: `own[position]` is set for
+    /// each, and `own` has one entry per node.
+    fn outermost_marked(&self, own: &[bool]) -> Vec<RenderNodeId> {
+        debug_assert_eq!(own.len(), self.nodes.len());
         let topology = self.topology();
         // Whether a node is changed or has a changed node above it.
         let mut covered = vec![false; self.nodes.len()];
@@ -1224,29 +1240,33 @@ impl RenderTree {
             return Err(RenderTreeError::InvalidBounds);
         }
         let mut tree = self.draw_cmd.borrow_mut();
-        if let Some(missing) = updates
-            .iter()
-            .find(|update| tree.node(update.node).is_none())
-        {
-            return Err(RenderTreeError::UnknownNode(missing.node));
-        }
-        let changed: HashSet<RenderNodeId> = updates
-            .iter()
-            .filter(|update| {
-                let node = tree.node(update.node).expect("presence checked above");
-                node.bounds != update.bounds
-                    || node.clip != update.clip
-                    || node.clip_radius != update.clip_radius
-            })
-            .map(|update| update.node)
-            .collect();
-        let tops = tree.outermost_changed(&changed);
-        tree.damage_subtrees_around(&tops, |tree| {
-            for update in updates {
-                if !changed.contains(&update.node) {
-                    continue;
+        // Each update is looked up once: its position serves the presence check,
+        // the comparison, the outermost search and the edit.
+        let mut changed = Vec::with_capacity(updates.len());
+        let mut own = Vec::new();
+        for update in updates {
+            let Some(index) = tree.index_of(update.node) else {
+                return Err(RenderTreeError::UnknownNode(update.node));
+            };
+            let node = &tree.nodes[index];
+            if node.bounds != update.bounds
+                || node.clip != update.clip
+                || node.clip_radius != update.clip_radius
+            {
+                if own.is_empty() {
+                    own.resize(tree.nodes.len(), false);
                 }
-                let node = tree.node_mut(update.node).expect("presence checked above");
+                own[index] = true;
+                changed.push((index, update));
+            }
+        }
+        if changed.is_empty() {
+            return Ok(());
+        }
+        let tops = tree.outermost_marked(&own);
+        tree.damage_subtrees_around(&tops, |tree| {
+            for (index, update) in changed {
+                let node = tree.node_mut_at(index);
                 node.assign_bounds(update.bounds);
                 node.clip = update.clip;
                 node.clip_radius = update.clip_radius;
@@ -2036,6 +2056,14 @@ impl RenderTree {
     #[inline]
     pub fn topology_revision(&self) -> u64 {
         self.draw_cmd.borrow().topology_revision
+    }
+
+    /// Returns the part of an element's world-space bounds that every clip above
+    /// it, and its own, leaves showing; `None` when nothing does or the node is
+    /// unknown.
+    #[doc(hidden)]
+    pub fn visible_bounds(&self, element: RenderNodeId) -> Option<Rect> {
+        self.draw_cmd.borrow().visible_node_bounds(element)
     }
 
     /// Returns an element's current world-space layout bounds.

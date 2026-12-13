@@ -822,6 +822,30 @@ fn a_clip_escape_elsewhere_does_not_disable_the_covered_clip_shortcut() {
     );
 }
 
+#[test]
+fn the_damage_of_a_panel_answers_a_viewport_inside_it_from_its_clip() {
+    // A panel that moved or resized holding a scrolled list: the list's rows lie
+    // inside the viewport's clip, so the panel's damage needs none of them.
+    const ROWS: usize = 500;
+    let (tree, content) = viewport_with_rows(ROWS, 5000.0);
+    let viewport = tree.draw_cmd.borrow().node(content).unwrap().parent.unwrap();
+    let header = tree.add_child(viewport, Rect::new(0.0, 0.0, 100.0, 20.0)).unwrap();
+    tree.add_child(header, Rect::new(0.0, -10.0, 30.0, 10.0)).unwrap();
+    escaping_button(&tree);
+    let inner = tree.draw_cmd.borrow();
+
+    reset_node_lookups();
+    let damage = inner.subtree_damage_bounds(viewport);
+    let lookups = node_lookups();
+
+    assert_eq!(damage, inner.subtree_damage_bounds_walked(viewport));
+    assert_eq!(damage, Some(Rect::new(0.0, -10.0, 100.0, 110.0)));
+    assert!(
+        lookups < ROWS / 10,
+        "subtree_damage_bounds took {lookups} lookups for {ROWS} rows below a covered clip"
+    );
+}
+
 /// Timing probe: `cargo nextest run -p aimer_cupid --run-ignored only --no-capture`.
 ///
 /// With one escaping node elsewhere in the tree, a scrolled content node used to

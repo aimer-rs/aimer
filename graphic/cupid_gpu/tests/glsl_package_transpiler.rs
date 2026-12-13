@@ -21,7 +21,7 @@ const SHADERS: [(&str, &[u8]); 9] = [
 ];
 
 fn sources() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../transpiler/shaders-src")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pipelines/effect/shaders-src")
 }
 
 /// The slots a resource occupies, without the GLSL names (which differ between

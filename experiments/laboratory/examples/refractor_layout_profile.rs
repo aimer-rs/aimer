@@ -1202,7 +1202,8 @@ fn layout_frames(target: usize, frames: usize) {
     let drag_step = std::cell::Cell::new(0_u32);
     // Window events a scenario asks for, sent before its frame.
     let events = std::cell::RefCell::new(Vec::new());
-    let scenarios: [(&str, &dyn Fn()); 5] = [
+    let scroll_step = std::cell::Cell::new(0_u32);
+    let scenarios: [(&str, &dyn Fn()); 6] = [
         ("idle", &|| {}),
         ("hover one row", &|| {
             PROBES
@@ -1239,6 +1240,29 @@ fn layout_frames(target: usize, frames: usize) {
                 _ => events.push(cursor_to(if step % 2 == 0 { 273.0 } else { 253.0 })),
             }
         }),
+        // Wheel the sidebar's rows after the drag, which is where rows left out of view by a
+        // layout change are caught up as they come back.
+        ("scroll sidebar", &|| {
+            use aimer::quiver::winit::dpi::PhysicalPosition;
+            use aimer::quiver::winit::event::{MouseScrollDelta, TouchPhase};
+            let step = scroll_step.get();
+            let mut events = events.borrow_mut();
+            scroll_step.set(step + 1);
+            if step == 0 {
+                events.push(WindowEvent::MouseInput {
+                    device_id: DeviceId::dummy(),
+                    state: ElementState::Released,
+                    button: MouseButton::Left,
+                });
+                events.push(cursor_to(120.0));
+            }
+            let down = (step / 60) % 2 == 0;
+            events.push(WindowEvent::MouseWheel {
+                device_id: DeviceId::dummy(),
+                delta: MouseScrollDelta::PixelDelta(PhysicalPosition::new(0.0, if down { -40.0 } else { 40.0 })),
+                phase: TouchPhase::Moved,
+            });
+        }),
     ];
     for (label, trigger) in scenarios {
         if std::env::args().nth(4).is_some_and(|only| !label.contains(only.as_str())) {
@@ -1267,9 +1291,10 @@ fn layout_frames(target: usize, frames: usize) {
         samples.sort_by(f64::total_cmp);
         let per = frames as f64;
         println!(
-            "{label:<18} frame p50 {:>9.1} us  p95 {:>9.1} us   cache/frame: hits {:>8.1}  misses {:>8.1}  stores {:>8.1}",
+            "{label:<18} frame p50 {:>9.1} us  p95 {:>9.1} us  max {:>9.1} us   cache/frame: hits {:>8.1}  misses {:>8.1}  stores {:>8.1}",
             percentile(&samples, 0.50),
             percentile(&samples, 0.95),
+            samples.last().copied().unwrap_or(0.0),
             hits as f64 / per,
             misses as f64 / per,
             sets as f64 / per,

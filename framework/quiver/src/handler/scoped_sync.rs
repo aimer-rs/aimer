@@ -16,9 +16,16 @@
 //! shape — nodes added or removed below a root that stayed where it was — is
 //! spliced into what the last synchronization stored, and the render tree's
 //! structure is brought up to date from that, without collecting the rest of
-//! the window. Anything else — a root that grew or moved, an ancestor that
-//! cannot be walked — is reported as not handled, and the caller does the
-//! full synchronization.
+//! the window.
+//!
+//! A root that grew or moved has moved its neighbours too, so the
+//! synchronization climbs: walking down to the root it computes each
+//! ancestor's geometry, and collects the subtree of the nearest ancestor whose
+//! geometry stayed. Node bounds are relative to the parent, so nothing outside
+//! that subtree moved, and a layout change costs the subtree it actually moved.
+//! Only a change that moves the window's root, or an ancestor that cannot be
+//! walked, is reported as not handled, and the caller does the full
+//! synchronization.
 
 use std::collections::HashMap;
 
@@ -37,6 +44,80 @@ pub(super) struct SyncCache {
     render_ids: Vec<RenderNodeId>,
     /// Built the first time a scoped synchronization needs it.
     index: Option<SubtreeIndex>,
+}
+
+/// What a scoped synchronization may leave as it was: the subtrees below
+/// elements that lie outside what their parent paints, unless something in them
+/// was logged as changed.
+///
+/// Such a subtree is copied from what the last synchronization stored, and its
+/// root is remembered; [`WindowRenderTree`] synchronizes it again once any of it
+/// shows. Its root itself is always collected, so the root's own geometry, the
+/// only part that can bring it into view, is current.
+pub(super) struct Deferral<'c> {
+    cache: &'c SyncCache,
+    /// Positions in `cache` of the roots logged as changed, ascending.
+    logged: &'c [usize],
+    /// The elements whose subtrees were kept.
+    postponed: Vec<ElementId>,
+    /// The positions, in what was collected, of the nodes kept from the cache.
+    kept: Vec<std::ops::Range<usize>>,
+}
+
+impl Deferral<'_> {
+    /// Appends what the cache holds below `element`, collected at `at`, and
+    /// returns whether it could: `element` must be in the cache, have
+    /// something below it, and hold no logged change.
+    pub(super) fn keep_below(
+        &mut self,
+        element: ElementId,
+        at: usize,
+        specs: &mut Vec<RenderNodeSpec>,
+        element_ids: &mut Vec<ElementId>,
+        clips: &mut Vec<Option<RenderRect>>,
+        clip_radii: &mut Vec<[f32; 4]>,
+    ) -> bool {
+        let index = self.cache.index.as_ref().expect("built before collecting");
+        let Some(&position) = index.position.get(&element) else {
+            return false;
+        };
+        let end = index.end[position];
+        if end == position + 1 {
+            return false;
+        }
+        let first = self.logged.partition_point(|&logged| logged < position);
+        if self.logged.get(first).is_some_and(|&logged| logged < end) {
+            return false;
+        }
+        // Parents come before children, so every parent below `element` is
+        // already among what was collected, at the same offset from `at`.
+        let moved = |cached: usize| cached - position + at;
+        for cached in position + 1..end {
+            let spec = &self.cache.specs[cached];
+            specs.push(RenderNodeSpec {
+                existing_id: Some(self.cache.render_ids[cached]),
+                parent_index: spec.parent_index.map(moved),
+                bounds: spec.bounds,
+            });
+        }
+        element_ids.extend_from_slice(&self.cache.element_ids[position + 1..end]);
+        clips.extend_from_slice(&self.cache.clips[position + 1..end]);
+        clip_radii.extend_from_slice(&self.cache.clip_radii[position + 1..end]);
+        self.kept.push(moved(position + 1)..moved(end));
+        self.postponed.push(element);
+        true
+    }
+}
+
+/// How the synchronization of one subtree ended.
+enum Scoped {
+    /// The subtree is up to date.
+    Done,
+    /// The subtree's root occupies other geometry, and this ancestor of it is
+    /// the nearest that does not; nothing was changed.
+    Moved(usize),
+    /// The subtree cannot be synchronized on its own.
+    Failed,
 }
 
 /// Where each element is, and where its subtree ends.
@@ -119,6 +200,7 @@ impl WindowRenderTree {
         dirty: &[ElementId],
         added: &mut Vec<AddedRenderNode<'element, 'context>>,
     ) -> bool {
+        let logged;
         let targets = {
             let index = cache.index();
             let mut found = Vec::with_capacity(dirty.len());
@@ -131,6 +213,7 @@ impl WindowRenderTree {
             }
             found.sort_unstable();
             found.dedup();
+            logged = found.clone();
             // A replacement inside another replaced subtree is covered by it.
             let mut kept = Vec::with_capacity(found.len());
             let mut covered_until = 0;
@@ -145,9 +228,23 @@ impl WindowRenderTree {
 
         // Last first: splicing a subtree moves everything after it, never what
         // comes before.
-        for target in targets.into_iter().rev() {
-            if !self.sync_scoped_subtree(cache, root, ctx, scale, target, added) {
-                return false;
+        let mut pending = targets;
+        while let Some(mut target) = pending.pop() {
+            loop {
+                match self.sync_scoped_subtree(cache, root, ctx, scale, target, &logged, added) {
+                    Scoped::Done => break,
+                    Scoped::Failed => return false,
+                    Scoped::Moved(ancestor) => {
+                        // Targets still pending between the ancestor and this
+                        // one are inside the ancestor's subtree, which is
+                        // collected whole; the earlier ones keep their positions.
+                        while pending.last().is_some_and(|&node| node >= ancestor) {
+                            pending.pop();
+                        }
+                        target = ancestor;
+                        self.sync_counts.climbed += 1;
+                    }
+                }
             }
         }
         true
@@ -160,8 +257,9 @@ impl WindowRenderTree {
         ctx: &BuildContext<'context>,
         scale: f32,
         target: usize,
+        logged: &[usize],
         added: &mut Vec<AddedRenderNode<'element, 'context>>,
-    ) -> bool {
+    ) -> Scoped {
         let end = cache.index().end[target];
 
         // The ancestors of `target`, outermost first, ending with `target`.
@@ -181,14 +279,29 @@ impl WindowRenderTree {
         let mut clip_radius = [0.0; 4];
         let mut origin_shift = (0.0, 0.0);
         let mut element_path = Vec::with_capacity(chain.len());
+        // The deepest element of the chain whose node keeps its geometry. Bounds
+        // are relative to the parent, so below it only its own subtree moved;
+        // the subtree to collect is the one rooted there.
+        let mut settled = None;
         for (depth, &node) in chain.iter().enumerate() {
             if element.id() != cache.element_ids[node] {
-                return false;
+                return Scoped::Failed;
+            }
+            let frame = node_frame(element, &current_ctx, scale, geometry, origin_shift);
+            let node_clip_radius = if geometry.is_some() && frame.clip.is_some() {
+                clip_radius
+            } else {
+                [0.0; 4]
+            };
+            if frame.bounds == cache.specs[node].bounds
+                && frame.clip == cache.clips[node]
+                && node_clip_radius == cache.clip_radii[node]
+            {
+                settled = Some(node);
             }
             let Some(&next) = chain.get(depth + 1) else {
                 break;
             };
-            let frame = node_frame(element, &current_ctx, scale, geometry, origin_shift);
             let mut base = ChildBaseContext::new(element, &current_ctx, frame.size, frame.position);
             let wanted = cache.element_ids[next];
             let mut child = None;
@@ -198,7 +311,7 @@ impl WindowRenderTree {
                 }
             });
             let Some((index, child)) = child else {
-                return false;
+                return Scoped::Failed;
             };
             let input = child_input(element, &current_ctx, &mut base, child, index);
             element_path.push(element.id());
@@ -208,6 +321,13 @@ impl WindowRenderTree {
             origin_shift = frame.own_outset;
             element = child;
         }
+        match settled {
+            Some(node) if node == target => {}
+            // Checked before collecting anything, so moving up costs one walk
+            // down the chain, not a collection of each subtree on the way.
+            Some(node) => return Scoped::Moved(node),
+            None => return Scoped::Failed,
+        }
 
         let mut specs = Vec::with_capacity(end - target);
         let mut element_ids = Vec::with_capacity(end - target);
@@ -216,8 +336,17 @@ impl WindowRenderTree {
         let mut invalid_bounds = Vec::new();
         let mut new_elements = Vec::new();
         let mut interactive = Vec::new();
+        cache.index();
+        let mut deferral = Deferral {
+            cache,
+            logged,
+            postponed: Vec::new(),
+            kept: Vec::new(),
+        };
         collect_render_tree_nodes(
             element,
+            Some(&mut deferral),
+            false,
             None,
             &current_ctx,
             scale,
@@ -235,17 +364,18 @@ impl WindowRenderTree {
             &mut element_path,
         );
 
+        let Deferral { postponed, kept, .. } = deferral;
+
         if !invalid_bounds.is_empty() {
-            return false;
+            return Scoped::Failed;
         }
-        // Its root must occupy the same geometry. If it does not, the elements
-        // around it are laid out differently too.
-        if specs[0].bounds != cache.specs[target].bounds
-            || clips[0] != cache.clips[target]
-            || clip_radii[0] != cache.clip_radii[target]
-        {
-            return false;
-        }
+        // The walk down found the root's geometry unchanged, computed the same
+        // way the collector computes it.
+        debug_assert!(
+            specs[0].bounds == cache.specs[target].bounds
+                && clips[0] == cache.clips[target]
+                && clip_radii[0] == cache.clip_radii[target]
+        );
         // A replacement of another shape — elements added, removed or moved
         // within it — is spliced in.
         let range = target..end;
@@ -258,11 +388,26 @@ impl WindowRenderTree {
                         .map(|parent| parent - target)
             })
         {
+            // What was kept is what the cache stored, but the tree may hold
+            // newer geometry for it (a viewport moves its content during the
+            // walk), and a splice writes what it is given.
+            let mut specs = specs;
+            let (mut clips, mut clip_radii) = (clips, clip_radii);
+            for offset in kept.iter().cloned().flatten() {
+                let node = specs[offset].existing_id.expect("kept nodes exist");
+                let Ok(state) = self.tree.node_state(node) else {
+                    return Scoped::Failed;
+                };
+                specs[offset].bounds = state.bounds;
+                clips[offset] = state.clip;
+                clip_radii[offset] = state.clip_radius;
+            }
             let Some(render_ids) =
                 self.splice_subtree(cache, target, end, specs, element_ids, clips, clip_radii)
             else {
-                return false;
+                return Scoped::Failed;
             };
+            self.note_postponed(postponed);
             self.adopt_interaction_bounds(&interactive, &render_ids[target..], scale);
             added.extend(new_elements.into_iter().map(|(index, element, context, element_path)| {
                 AddedRenderNode {
@@ -272,7 +417,7 @@ impl WindowRenderTree {
                     element_path,
                 }
             }));
-            return true;
+            return Scoped::Done;
         }
 
         let updates = (0..specs.len())
@@ -290,12 +435,13 @@ impl WindowRenderTree {
             })
             .collect::<Vec<_>>();
         if self.tree.sync_geometry(&updates).is_err() {
-            return false;
+            return Scoped::Failed;
         }
 
         // Elements of the replacement are new instances, and each interactive
         // one must be handed its render node again.
         self.adopt_interaction_bounds(&interactive, &cache.render_ids[range], scale);
+        self.note_postponed(postponed);
 
         for (offset, spec) in specs.iter().enumerate() {
             let node = target + offset;
@@ -303,7 +449,19 @@ impl WindowRenderTree {
             cache.clips[node] = clips[offset];
             cache.clip_radii[node] = clip_radii[offset];
         }
-        true
+        Scoped::Done
+    }
+
+    /// Remembers the elements a synchronization left the subtrees of, to bring
+    /// them up to date when they show.
+    fn note_postponed(&mut self, postponed: Vec<ElementId>) {
+        if postponed.is_empty() {
+            return;
+        }
+        self.sync_counts.postponed += postponed.len() as u64;
+        self.postponed.extend(postponed);
+        // What is new has not been checked against the current geometry.
+        self.postponed_checked = None;
     }
 
     /// Replaces the stored subtree at `target..end` with one collected afresh,
@@ -392,3 +550,4 @@ impl WindowRenderTree {
         Some(render_ids)
     }
 }
+

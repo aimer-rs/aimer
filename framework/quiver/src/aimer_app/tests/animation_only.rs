@@ -582,7 +582,7 @@ fn an_animated_builder_that_changes_size_moves_its_neighbours() {
         },
     );
     app.pump_frames(4);
-    let (full_before, _) = app.sync_counts();
+    let before = app.app.render_tree.sync_counts;
 
     for frame in 0..10 {
         next_frame(&mut app);
@@ -601,10 +601,12 @@ fn an_animated_builder_that_changes_size_moves_its_neighbours() {
             "frame {frame}: the neighbour sits at x={probe_x} but the builder is {expected} wide"
         );
     }
+    let after = app.app.render_tree.sync_counts;
     assert!(
-        app.sync_counts().0 > full_before,
-        "a size change is a full synchronization"
+        after.climbed > before.climbed,
+        "a size change is synchronized from the parent it moved"
     );
+    assert_eq!(after.full, before.full, "and not by synchronizing the window");
 }
 
 #[test]

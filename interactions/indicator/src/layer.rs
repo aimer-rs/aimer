@@ -93,11 +93,43 @@ impl IndicatorLayerElement {
     }
 }
 
+impl IndicatorLayerElement {
+    /// Updates the child with the canvas moved to where the layer presents it.
+    ///
+    /// The presentation moves the child's render node, not its layout, so a
+    /// child that reads its place from the canvas, such as a saved hit area,
+    /// would otherwise record the layer's own corner instead of the slot it is
+    /// drawn on.
+    fn update_child_presented(&self, ctx: &BuildContext) {
+        let (x, y) = self.track.origin(self.controller.position());
+        let shown = self.style.present(self.layer, self.controller.lift());
+        let scale = if shown.scale.is_finite() && shown.scale > 0.0 { shown.scale } else { 1.0 };
+        if !x.is_finite() || !y.is_finite() {
+            self.child.update(ctx);
+            return;
+        }
+        let size = self.child.computed_size(ctx);
+        let (width, height) = (size.width / ctx.scale, size.height / ctx.scale);
+        ctx.canvas.save();
+        // The same move and growth about the layout box's center as
+        // `presentation`, in the canvas's logical units.
+        ctx.canvas.translate(Vec2d {
+            x: (x + width * 0.5 * (1.0 - scale)) * ctx.scale,
+            y: (y + height * 0.5 * (1.0 - scale)) * ctx.scale,
+        });
+        if scale != 1.0 {
+            ctx.canvas.scale(scale, scale);
+        }
+        self.child.update(ctx);
+        ctx.canvas.restore();
+    }
+}
+
 impl Drawable for IndicatorLayerElement {
     fn update(&self, ctx: &BuildContext) {
         self.controller.tick(AnimInstant::now());
         let animating = self.controller.is_animating();
-        self.child.update(ctx);
+        self.update_child_presented(ctx);
         if animating {
             aimer_events::window::request_animation_frame();
         }
@@ -154,7 +186,7 @@ impl Drawable for IndicatorLayerElement {
     #[inline]
     fn update_retained(&self, ctx: &BuildContext) {
         // `sync_paint_state` has already asked for the next frame.
-        self.child.update(ctx);
+        self.update_child_presented(ctx);
     }
 }
 

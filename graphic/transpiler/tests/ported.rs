@@ -8,7 +8,7 @@ use std::process::Command;
 use aimer_transpiler::resolve::FsLoader;
 
 fn shader_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("shaders-src")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pipelines/effect/shaders-src")
 }
 
 fn shaders() -> Vec<(String, String)> {

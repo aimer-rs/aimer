@@ -139,6 +139,13 @@ impl AnimationBaseline {
 pub(crate) struct SyncCounts {
     pub(crate) full: u64,
     pub(crate) scoped: u64,
+    /// Scoped synchronizations that found a subtree's root moved and went on
+    /// from its parent: the frame's layout reached beyond what was rebuilt.
+    pub(crate) climbed: u64,
+    /// Subtrees a scoped synchronization left as they were because they lie
+    /// outside what their parent paints; each is brought up to date when it
+    /// comes into view.
+    pub(crate) postponed: u64,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -147,6 +154,10 @@ struct RenderTreeSyncStamp {
     /// describes; the replacements themselves are synchronized separately.
     unscoped_element_generation: u64,
     render_structure_generation: u64,
+    /// Layout changes that no subtree describes
+    /// ([`aimer_widget::unplaced_layout_generation`]). One the layout pass
+    /// could place is logged as a subtree changed in place, and synchronized
+    /// like a replacement.
     layout_generation: u64,
     target_size: (u32, u32),
     scale_bits: u32,
@@ -195,6 +206,12 @@ pub(crate) struct WindowRenderTree {
     pub(crate) scoped_sync_disabled: bool,
     /// How many synchronizations took each path, for tests and diagnostics.
     pub(crate) sync_counts: SyncCounts,
+    /// Elements whose descendants a scoped synchronization left as they were,
+    /// because the element lay outside what its parent paints. Each is
+    /// synchronized again once any of it shows.
+    postponed: std::collections::HashSet<ElementId, aimer_cupid::utilities::IdBuildHasher>,
+    /// The geometry revision `postponed` was last checked against.
+    postponed_checked: Option<u64>,
     /// What the last frame was drawn from. A frame that finds any of it moved
     /// cannot be animation-only.
     animation_baseline: Option<AnimationBaseline>,
@@ -251,7 +268,7 @@ impl WindowRenderTree {
         RenderTreeSyncStamp {
             unscoped_element_generation: aimer_widget::unscoped_element_tree_generation(),
             render_structure_generation: aimer_widget::retained_render_structure_generation(),
-            layout_generation: aimer_widget::layout_invalidation_generation(),
+            layout_generation: aimer_widget::unplaced_layout_generation(),
             target_size,
             scale_bits: scale.to_bits(),
             root: root.map(Element::id),
@@ -280,6 +297,7 @@ impl WindowRenderTree {
             return Err(RenderTreeError::InvalidBounds);
         }
         let stamp = Self::sync_stamp(root, target_size, scale);
+        self.catch_up_postponed(target_size, scale);
         if self.synced == Some(stamp) {
             if !aimer_widget::has_scoped_rebuilds_since(self.scoped_cursor) {
                 return Ok(RenderTreeSyncResult::default());
@@ -305,6 +323,8 @@ impl WindowRenderTree {
         self.scoped_cursor = aimer_widget::scoped_rebuild_cursor();
         self.sync_cache = None;
         self.sync_counts.full += 1;
+        // A full synchronization leaves nothing for later.
+        self.postponed.clear();
 
         let mut specs = Vec::new();
         let mut element_ids = Vec::new();
@@ -317,6 +337,8 @@ impl WindowRenderTree {
             let mut element_path = Vec::new();
             collect_render_tree_nodes(
                 root.as_ref(),
+                None,
+                false,
                 None,
                 ctx,
                 scale,
@@ -379,6 +401,43 @@ impl WindowRenderTree {
     /// while the tree was collected (logical pixels). The element reads the
     /// node's world rectangle when it is hit-tested, so a scroll that moves the
     /// node without a new synchronization is followed.
+    /// Logs every postponed element any of which now shows, so the scoped
+    /// synchronization that follows brings what is below it up to date.
+    ///
+    /// Only geometry moves an element into view, so the check runs once per
+    /// geometry revision.
+    fn catch_up_postponed(&mut self, target_size: (u32, u32), scale: f32) {
+        if self.postponed.is_empty() {
+            return;
+        }
+        let revision = self.tree.geometry_revision();
+        if self.postponed_checked == Some(revision) {
+            return;
+        }
+        let (width, height) = (target_size.0 as f32 / scale, target_size.1 as f32 / scale);
+        let tree = &self.tree;
+        let element_nodes = &self.element_nodes;
+        self.postponed.retain(|element| {
+            let Some(node) = element_nodes.get(element) else {
+                // Gone from the tree: nothing to bring up to date.
+                return false;
+            };
+            let shows = tree.visible_bounds(node).is_some_and(|bounds| {
+                bounds.width > 0.0
+                    && bounds.height > 0.0
+                    && bounds.x < width
+                    && bounds.y < height
+                    && bounds.x + bounds.width > 0.0
+                    && bounds.y + bounds.height > 0.0
+            });
+            if shows {
+                aimer_widget::notify_subtree_changed_in_place(*element);
+            }
+            !shows
+        });
+        self.postponed_checked = Some(revision);
+    }
+
     fn adopt_interaction_bounds(
         &self,
         interactive: &[(usize, &dyn Element, ResolvedSize, (f32, f32))],
@@ -639,8 +698,16 @@ fn child_input<'c>(
     }
 }
 
+/// Collects `element` and its subtree, in preorder. Returns whether `element`
+/// had no render node yet.
 fn collect_render_tree_nodes<'element, 'context>(
     element: &'element dyn Element,
+    // Set while a scoped synchronization may leave subtrees out of view as
+    // they were; see [`scoped_sync::Deferral`].
+    mut deferral: Option<&mut scoped_sync::Deferral<'_>>,
+    // Whether this element lies outside what its parent paints, so that what
+    // is below it may be left as it was.
+    out_of_view: bool,
     parent_index: Option<usize>,
     ctx: &BuildContext<'context>,
     scale: f32,
@@ -659,7 +726,7 @@ fn collect_render_tree_nodes<'element, 'context>(
     // relative to the layout box, so they move back in by this much.
     origin_shift: (f32, f32),
     element_path: &mut Vec<ElementId>,
-) {
+) -> bool {
     let element_id = element.id();
     element_path.push(element_id);
     let NodeFrame {
@@ -709,11 +776,13 @@ fn collect_render_tree_nodes<'element, 'context>(
             (offset.0 + own_outset.0 * scale, offset.1 + own_outset.1 * scale),
         ));
     }
-    let is_new = !existing.contains(&element_id);
+    // One lookup: whether the element has a node, and which.
+    let existing_node = existing.get(&element_id);
+    let is_new = existing_node.is_none();
     if is_new {
         new_elements.push((node_index, element, ctx.clone(), element_path.clone()));
     }
-    specs.push(RenderNodeSpec::new(existing.get(&element_id), parent_index, bounds));
+    specs.push(RenderNodeSpec::new(existing_node, parent_index, bounds));
     element_ids.push(element_id);
     clips.push(clip);
     // The radius belongs to the clip the parent supplied with the geometry; an
@@ -725,18 +794,33 @@ fn collect_render_tree_nodes<'element, 'context>(
         [0.0; 4]
     });
 
+    if out_of_view
+        && !is_new
+        && let Some(deferral) = deferral.as_deref_mut()
+        && deferral.keep_below(element_id, node_index, specs, element_ids, clips, clip_radii)
+    {
+        element_path.pop();
+        return is_new;
+    }
+
     let mut child_base_ctx = ChildBaseContext::new(element, ctx, size, position);
 
+    // Only asked when something may be left, and only once per parent.
+    let painted = match deferral {
+        Some(_) => element.retained_children_painted(ctx),
+        None => None,
+    };
     let mut has_new_child = false;
     element.visit_retained_children(&mut |index, child| {
-        has_new_child |= !existing.contains(&child.id());
         let ChildInput {
             geometry: child_geometry,
             clip_radius: child_clip_radius,
             ctx: child_ctx,
         } = child_input(element, ctx, &mut child_base_ctx, child, index);
-        collect_render_tree_nodes(
+        has_new_child |= collect_render_tree_nodes(
             child,
+            deferral.as_deref_mut(),
+            painted.as_ref().is_some_and(|painted| !painted.contains(&index)),
             Some(node_index),
             &child_ctx,
             scale,
@@ -760,6 +844,7 @@ fn collect_render_tree_nodes<'element, 'context>(
         new_elements.push((node_index, element, ctx.clone(), element_path.clone()));
     }
     element_path.pop();
+    is_new
 }
 
 fn record_new_local_v2_paints<'element, 'context>(
@@ -1624,7 +1709,7 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
             rebuild_generation_before.wrapping_sub(aimer_widget::rebuild_keepalive_count());
         let net_rebuild_generation_before =
             keepalive_net_rebuild_generation_before.wrapping_sub(aimer_widget::rebuild_state_mark_count());
-        let layout_generation_before = aimer_widget::layout_invalidation_generation();
+        let layout_generation_before = aimer_widget::unplaced_layout_generation();
         let texture_epoch_before = canvas.texture_cache_epoch();
         let inner_canvas = canvas;
         let frame_canvas = aimer_canvas::FrameCanvas::new(canvas);
@@ -1713,7 +1798,7 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
             }
             None => false,
         };
-        let full_syncs_before = self.window_render_tree.sync_counts.full;
+        let syncs_before = self.window_render_tree.sync_counts;
 
         let mut render_tree_sync_incomplete = self
             .window_render_tree
@@ -1737,7 +1822,10 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
                 if animation_only_eligible
                     && rebuilt_known
                     && !render_tree_sync_incomplete
-                    && self.window_render_tree.sync_counts.full == full_syncs_before
+                    && self.window_render_tree.sync_counts.full == syncs_before.full
+                    // Elements a climb reached moved without being rebuilt, and
+                    // some (an `Svg`) learn where they are only by being walked.
+                    && self.window_render_tree.sync_counts.climbed == syncs_before.climbed
                     && invalidations.records().iter().all(|record| {
                         record.element_id.is_some_and(|owner| {
                             rebuilt_roots.iter().any(|rebuilt| {
@@ -1867,7 +1955,10 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
         // that advance must not turn the frame into a full repaint.
         let rebuild_changed = keepalive_net_rebuild_generation_before
             != aimer_widget::rebuild_invalidation_generation().wrapping_sub(aimer_widget::rebuild_keepalive_count());
-        let layout_or_texture_changed = layout_generation_before != aimer_widget::layout_invalidation_generation()
+        // A layout change the layout pass placed moved nodes the synchronization
+        // updated, and each damaged its old and new bounds; only one it could
+        // not place leaves the whole target in doubt.
+        let layout_or_texture_changed = layout_generation_before != aimer_widget::unplaced_layout_generation()
             || texture_epoch_before != build_ctx.canvas.texture_cache_epoch();
         // A rebuild that left damage in the retained tree has said what it
         // changed: each element that recorded something different, and each node

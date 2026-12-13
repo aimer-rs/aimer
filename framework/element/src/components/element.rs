@@ -92,6 +92,7 @@ pub use live_children::{
 };
 pub use layout_scope::{
     LayoutMark, layout_reset_generation, layout_tree_generation, layout_tree_generation_to_store,
+    unplaced_layout_generation,
     rebuild_layout_root,
 };
 use layout_scope::{
@@ -2492,17 +2493,21 @@ pub(crate) fn advance_layout_invalidation_generation() {
 }
 
 /// Advances the layout invalidation generation alone, retiring every cached
-/// measurement.
+/// measurement. Nobody can say which elements this moved, so every one of
+/// them is told.
 #[inline]
 fn advance_layout_generation_only() {
     layout_scope::advance_layout_reset_generation();
     advance_layout_change_signal();
+    queue_element_invalidation(None, ElementChangeKind::Layout);
 }
 
 /// Advances [`layout_invalidation_generation`] without the [layout reset
 /// generation](layout_reset_generation): consumers that only ask whether layout
 /// changed since they last looked see the change, and scoped measurements are
-/// left to the elements that retire them.
+/// left to the elements that retire them. Nothing is queued for the elements:
+/// the change is placed by the layout pass, and the render synchronization of
+/// the subtree it reports updates and damages what moved.
 #[inline]
 fn advance_layout_change_signal() {
     LAYOUT_INVALIDATION_GENERATION
@@ -2510,7 +2515,6 @@ fn advance_layout_change_signal() {
             generation.checked_add(1)
         })
         .expect("exhausted all layout invalidation generations");
-    queue_element_invalidation(None, ElementChangeKind::Layout);
 }
 
 /// How many times paint may have changed without an element being named for it; see

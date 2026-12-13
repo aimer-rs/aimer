@@ -24,7 +24,7 @@ fn err(src: &str) -> String {
 }
 
 fn shaders_src() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("shaders-src")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../pipelines/effect/shaders-src")
 }
 
 fn compile_file(name: &str) -> String {

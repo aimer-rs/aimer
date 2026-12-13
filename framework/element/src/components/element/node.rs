@@ -945,6 +945,11 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
     }
 
     #[inline]
+    fn retained_children_painted(&self, ctx: &BuildContext) -> Option<std::ops::Range<usize>> {
+        self.element.retained_children_painted(ctx)
+    }
+
+    #[inline]
     fn child_geometry(
         &self,
         ctx: &BuildContext,
@@ -1440,6 +1445,11 @@ impl Drawable for AnyElement {
     }
 
     #[inline]
+    fn retained_children_painted(&self, ctx: &BuildContext) -> Option<std::ops::Range<usize>> {
+        self.as_ref().retained_children_painted(ctx)
+    }
+
+    #[inline]
     fn child_geometry(
         &self,
         ctx: &BuildContext,
@@ -1836,6 +1846,11 @@ impl Drawable for Box<dyn Element> {
     ) -> Option<crate::components::drawable::ChildPlacement<'a>> {
         self.as_ref()
             .child_placement_at(ctx, child, child_index)
+    }
+
+    #[inline]
+    fn retained_children_painted(&self, ctx: &BuildContext) -> Option<std::ops::Range<usize>> {
+        self.as_ref().retained_children_painted(ctx)
     }
 
     #[inline]
