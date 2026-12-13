@@ -648,7 +648,7 @@ fn swipe_with_a_finger(
     let_settle_finish();
     navigator.update(ctx);
     navigator.rebuild_if_dirty(ctx);
-    let history = controller.clone();
+    let history = controller;
     (move || history.history_len(), controller, navigator)
 }
 

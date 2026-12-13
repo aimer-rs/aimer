@@ -4,7 +4,6 @@ use std::rc::Rc;
 
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, AnyWidget, Element, InheritedStates, Widget};
-use smallvec::SmallVec;
 
 use crate::transition_host::{NavigationRequest, RouteBoundary};
 
@@ -55,16 +54,14 @@ impl RouteChildContext {
             let type_id = TypeId::of::<T>();
             let old = ctx.inherited_states().borrow_mut().insert(type_id, state);
             let _guard = RouteChildContextGuard {
-                states: ctx.inherited_states().clone(), previous: smallvec::smallvec![(type_id, old)],
+                states: ctx.inherited_states().clone(), previous: vec![(type_id, old)],
             };
             callback(ctx)
         })
     }
 
     fn apply<'a, R>(&self, ctx: &BuildContext<'a>, page: bool, callback: impl FnOnce(&BuildContext<'a>) -> R) -> R {
-        // Most scopes restore only the page metadata and one or two providers.
-        // Keep that hot-path bookkeeping on the stack; larger scopes can spill.
-        let mut previous = SmallVec::new();
+        let mut previous = Vec::new();
         {
             let mut states = ctx.inherited_states().borrow_mut();
             for (type_id, state) in &self.states {
@@ -84,7 +81,7 @@ impl RouteChildContext {
     }
 }
 
-type SavedStates = SmallVec<[(TypeId, Option<Rc<dyn Any>>); 8]>;
+type SavedStates = Vec<(TypeId, Option<Rc<dyn Any>>)>;
 
 struct RouteChildContextGuard {
     states: Rc<RefCell<InheritedStates>>,
@@ -160,6 +157,43 @@ mod tests {
     use aimer_widget::base::{BuildContext, ResolvedSize, WindowHandle};
 
     use super::*;
+
+    #[derive(Debug, PartialEq)]
+    struct Outer(u8);
+    struct Inner(u8);
+    struct Shared(u8);
+
+    fn captured<T: 'static>(state: T) -> RouteChildContext {
+        context().with_state(state, RouteChildContext::capture)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn nested_scopes_each_restore_only_what_they_installed() {
+        let (outer, inner) = (captured(Outer(1)), captured(Inner(2)));
+        let ctx = context();
+        let seen = |ctx: &BuildContext| {
+            (
+                ctx.get_state::<Outer>().map(|state| state.0),
+                ctx.get_state::<Inner>().map(|state| state.0),
+                ctx.get_state::<Shared>().map(|state| state.0),
+            )
+        };
+
+        outer.with(&ctx, |ctx| {
+            inner.with_shared_state(ctx, Rc::new(Shared(3)), |ctx| {
+                assert_eq!(seen(ctx), (Some(1), Some(2), Some(3)));
+            });
+            assert_eq!(seen(ctx), (Some(1), None, None));
+
+            let unwound = catch_unwind(std::panic::AssertUnwindSafe(|| {
+                inner.with(ctx, |_| panic!("a build panicked"));
+            }));
+            assert!(unwound.is_err());
+            assert_eq!(seen(ctx), (Some(1), None, None));
+        });
+        assert_eq!(seen(&ctx), (None, None, None));
+    }
 
     #[cfg(not(target_arch = "wasm32"))]
     fn context() -> BuildContext<'static> {

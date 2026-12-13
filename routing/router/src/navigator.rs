@@ -267,7 +267,7 @@ impl<R: Route + Router> NavigatorState<R> {
     /// whether the outlet took it.
     fn begin_shell_swipe(&self, previous: &R, drive: &Rc<SwipeDrive>, controller: &NavigatorController<R>, ctx: &BuildContext) -> bool {
         let peek = ShellPeek::default();
-        ctx.with_state(controller.clone(), |ctx| {
+        ctx.with_state(*controller, |ctx| {
             ctx.with_state(peek.clone(), |ctx| {
                 // The shell reports its child instead of mounting; see `ShellPeek`.
                 let _ = Router::build(previous, ctx).to_element(ctx);
@@ -360,13 +360,13 @@ impl<R: Route + Router> State<Navigator<R>> for NavigatorState<R> {
 
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
         let controller = navigator_controller(this.updater());
-        ctx.insert_state(controller.clone());
+        ctx.insert_state(controller);
 
         let top = this.history
             .last()
             .expect("History should not be empty")
             .clone();
-        let effective = ctx.with_state(controller.clone(), |ctx| {
+        let effective = ctx.with_state(controller, |ctx| {
             resolve_redirect_chain(top.clone(), |route| route.redirect(ctx), MAX_REDIRECT_HOPS)
         });
 
@@ -381,7 +381,7 @@ impl<R: Route + Router> State<Navigator<R>> for NavigatorState<R> {
                 drive.cancel_if_unsettled();
                 return None;
             };
-            let previous = ctx.with_state(controller.clone(), |ctx| {
+            let previous = ctx.with_state(controller, |ctx| {
                 resolve_redirect_chain(previous, |route| route.redirect(ctx), MAX_REDIRECT_HOPS)
             });
             if effective.shell_key().is_some() && effective.shell_key() == previous.shell_key() {
@@ -451,32 +451,32 @@ impl BackGesture for SwipeBack {
     fn cancel(self: Box<Self>) { self.release(false); }
 }
 
-struct NavigatorElement<R> {
+struct NavigatorElement<R: Route> {
     controller: Rc<NavigatorController<R>>,
     route_context: RouteChildContext,
     child: AnyElement,
 }
 
-impl<R: 'static> NavigatorElement<R> {
+impl<R: Route> NavigatorElement<R> {
     fn scoped<T>(&self, ctx: &BuildContext, callback: impl FnOnce(&BuildContext) -> T) -> T {
         self.route_context
             .with_shared_state(ctx, self.controller.clone(), callback)
     }
 }
 
-impl<R: 'static> VisitorElement for NavigatorElement<R> {
+impl<R: Route> VisitorElement for NavigatorElement<R> {
     fn visit_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
         visitor(self.child.as_ref());
     }
 }
 
-impl<R: 'static> Element for NavigatorElement<R> {
+impl<R: Route> Element for NavigatorElement<R> {
     fn name(&self) -> &'static str {
         "NavigatorScope"
     }
 }
 
-impl<R: 'static> Drawable for NavigatorElement<R> {
+impl<R: Route> Drawable for NavigatorElement<R> {
     fn update(&self, ctx: &BuildContext) {
         self.scoped(ctx, |ctx| self.child.update(ctx));
     }
@@ -493,7 +493,7 @@ impl<R: 'static> Drawable for NavigatorElement<R> {
         _child: &dyn Element,
     ) -> Option<BuildContext<'a>> {
         self.route_context.with(ctx, |ctx| {
-            Some(ctx.fork_with_state(self.controller.as_ref().clone()))
+            Some(ctx.fork_with_state(*self.controller))
         })
     }
 
@@ -502,7 +502,7 @@ impl<R: 'static> Drawable for NavigatorElement<R> {
     }
 }
 
-impl<R: 'static> LayoutElement for NavigatorElement<R> {
+impl<R: Route> LayoutElement for NavigatorElement<R> {
     fn pos(&self) -> Option<Vec2d> {
         self.child.pos()
     }
@@ -544,9 +544,9 @@ impl<R: 'static> LayoutElement for NavigatorElement<R> {
     }
 }
 
-impl<R: 'static> EventElement for NavigatorElement<R> {}
+impl<R: Route> EventElement for NavigatorElement<R> {}
 
-impl<R: 'static> Rebuildable for NavigatorElement<R> {
+impl<R: Route> Rebuildable for NavigatorElement<R> {
     fn rebuild_if_dirty(&self, ctx: &BuildContext) {
         self.scoped(ctx, |ctx| self.child.rebuild_if_dirty(ctx));
     }
@@ -564,62 +564,52 @@ impl<R: 'static> Rebuildable for NavigatorElement<R> {
     }
 }
 
-pub struct NavigatorController<R> {
-    push_fn: Rc<dyn Fn(R)>,
-    pop_fn: Rc<dyn Fn()>,
-    can_pop_fn: Rc<dyn Fn() -> bool>,
-    history_len_fn: Rc<dyn Fn() -> usize>,
-    routes_fn: Rc<dyn Fn() -> Vec<R>>,
-    contains_route_fn: Rc<dyn Fn(&R) -> bool>,
-    current_route_fn: Rc<dyn Fn() -> R>,
-    clear_fn: Rc<dyn Fn()>,
-    set_route_fn: Rc<dyn Fn(R)>,
-    begin_swipe_back_fn: Rc<dyn Fn() -> Option<SwipeBack>>,
-    open_url_fn: Rc<dyn Fn(&str) -> bool>,
+/// Drives the route stack of an ancestor [`Navigator`].
+///
+/// The controller is a `Copy` handle to the navigator's state, so any number of
+/// `move` closures can capture it without cloning. It owns nothing: once its
+/// navigator has left the tree, calling it does what calling a gone state's
+/// [`StateUpdater`] does. Like that updater it is confined to the UI thread.
+///
+/// ```compile_fail
+/// # use aimer_router::{NavigatorController, Route};
+/// fn require_send<T: Send>() {}
+/// fn check<R: Route>() { require_send::<NavigatorController<R>>() }
+/// ```
+pub struct NavigatorController<R: Route> {
+    updater: StateUpdater<NavigatorState<R>>,
 }
 
-unsafe impl<R> Send for NavigatorController<R> {}
-unsafe impl<R> Sync for NavigatorController<R> {}
-impl<R> Clone for NavigatorController<R> {
+impl<R: Route> Copy for NavigatorController<R> {}
+
+impl<R: Route> Clone for NavigatorController<R> {
+    #[inline]
     fn clone(&self) -> Self {
-        NavigatorController {
-            push_fn: self.push_fn.clone(),
-            pop_fn: self.pop_fn.clone(),
-            can_pop_fn: self.can_pop_fn.clone(),
-            history_len_fn: self.history_len_fn.clone(),
-            routes_fn: self.routes_fn.clone(),
-            contains_route_fn: self.contains_route_fn.clone(),
-            current_route_fn: self.current_route_fn.clone(),
-            clear_fn: self.clear_fn.clone(),
-            set_route_fn: self.set_route_fn.clone(),
-            begin_swipe_back_fn: self.begin_swipe_back_fn.clone(),
-            open_url_fn: self.open_url_fn.clone(),
-        }
+        *self
     }
 }
 
 pub type NavigatorInstance<R> = NavigatorController<R>;
 
-impl<R: 'static> NavigatorController<R> {
+impl<R: Route> NavigatorController<R> {
     /// Flutter-style: `Navigator::of(ctx).push(route)`
     #[track_caller]
     pub fn of(ctx: &BuildContext) -> NavigatorInstance<R> {
-        (*ctx
+        *ctx
             .get_state::<NavigatorController<R>>()
-            .expect("No Navigator found in context. Make sure a Navigator widget is an ancestor."))
-        .clone()
+            .expect("No Navigator found in context. Make sure a Navigator widget is an ancestor.")
     }
 
     pub fn push(&self, route: R) {
-        (self.push_fn)(route);
+        self.updater.read(|state| state.push(route));
     }
 
     pub fn pop(&self) {
-        (self.pop_fn)();
+        self.updater.read(|state| state.pop());
     }
 
     pub fn can_pop(&self) -> bool {
-        (self.can_pop_fn)()
+        self.updater.read(|state| state.history.len() > 1)
     }
 
     /// Opens a link as a deep link: the first page with the linked page above
@@ -631,7 +621,9 @@ impl<R: 'static> NavigatorController<R> {
     /// `https://example.com/topic/42` both open `/topic/42`. The platform's own
     /// links arrive without any call: a [`Navigator`] opens them itself.
     pub fn open_url(&self, url: &str) -> bool {
-        (self.open_url_fn)(url)
+        let Some(route) = route_path(url).and_then(|path| R::parse(&path)) else { return false };
+        self.updater.read(|state| state.open_link(route));
+        true
     }
 
     /// Starts popping the current page under a finger's control.
@@ -646,11 +638,11 @@ impl<R: 'static> NavigatorController<R> {
     /// An edge swipe on a [`Navigator`] calls this itself; call it directly for
     /// a gesture of your own.
     pub fn begin_swipe_back(&self) -> Option<SwipeBack> {
-        (self.begin_swipe_back_fn)()
+        self.updater.read(|state| state.begin_swipe_back())
     }
 
     pub fn history_len(&self) -> usize {
-        (self.history_len_fn)()
+        self.updater.read(|state| state.history.len())
     }
 
     /// Returns a snapshot of the navigator's route history, from the initial
@@ -659,7 +651,7 @@ impl<R: 'static> NavigatorController<R> {
     /// The returned vector is independent of the navigator. Pushing, popping,
     /// or replacing routes after this method returns does not change it.
     pub fn routes(&self) -> Vec<R> {
-        (self.routes_fn)()
+        self.updater.read(|state| state.routes())
     }
 
     /// Returns whether `route` is present in the navigator's route history.
@@ -668,21 +660,15 @@ impl<R: 'static> NavigatorController<R> {
     /// every [`Route`] implementation to also implement [`PartialEq`]. This
     /// makes the query available to all existing route types while matching
     /// the identity used by browser navigation.
-    pub fn contains_route(&self, route: &R) -> bool
-    where
-        R: Route,
-    {
-        (self.contains_route_fn)(route)
+    pub fn contains_route(&self, route: &R) -> bool {
+        self.updater.read(|state| state.contains_route(route))
     }
 
     /// Iterates over a snapshot of the navigator's route history.
     ///
     /// The iterator does not keep the navigator borrowed and therefore remains
     /// valid if the navigator is used to change its history while iterating.
-    pub fn iter(&self) -> std::vec::IntoIter<R>
-    where
-        R: Route,
-    {
+    pub fn iter(&self) -> std::vec::IntoIter<R> {
         self.routes().into_iter()
     }
 
@@ -693,12 +679,12 @@ impl<R: 'static> NavigatorController<R> {
     /// Panics if the navigator history is empty. A [`Navigator`] always keeps
     /// at least one route, so this indicates a broken internal invariant.
     pub fn current_route(&self) -> R {
-        (self.current_route_fn)()
+        self.updater.read(|state| state.current_route())
     }
 
     /// Removes all pushed routes and returns the navigator to its initial route.
     pub fn clear(&self) {
-        (self.clear_fn)();
+        self.updater.read(|state| state.clear());
     }
 
     /// Replaces the complete navigation history with `route`.
@@ -706,7 +692,7 @@ impl<R: 'static> NavigatorController<R> {
     /// The supplied route becomes the only route in the history, so a later
     /// [`Self::pop`] does nothing until another route is pushed.
     pub fn set_route(&self, route: R) {
-        (self.set_route_fn)(route);
+        self.updater.read(|state| state.set_route(route));
     }
 }
 
@@ -717,7 +703,7 @@ impl<R: Route> NavigatorController<R> {
     pub fn push_named(&self, name: &str, params: &HashMap<String, String>) -> bool {
         match R::resolve_named(name, params) {
             Some(route) => {
-                (self.push_fn)(route);
+                self.push(route);
                 true
             }
             None => false,
@@ -759,50 +745,7 @@ impl<R: Route + Router> Widget for Navigator<R> {
 fn navigator_controller<R: Route>(
     updater: StateUpdater<NavigatorState<R>>,
 ) -> NavigatorController<R> {
-    NavigatorController {
-        push_fn: {
-            let updater = updater;
-            Rc::new(move |route: R| updater.read(|state| state.push(route)))
-        },
-        pop_fn: {
-            let updater = updater;
-            Rc::new(move || updater.read(|state| state.pop()))
-        },
-        can_pop_fn: {
-            let updater = updater;
-            Rc::new(move || updater.read(|state| state.history.len() > 1))
-        },
-        history_len_fn: {
-            let updater = updater;
-            Rc::new(move || updater.read(|state| state.history.len()))
-        },
-        routes_fn: {
-            let updater = updater;
-            Rc::new(move || updater.read(|state| state.routes()))
-        },
-        contains_route_fn: {
-            let updater = updater;
-            Rc::new(move |route| updater.read(|state| state.contains_route(route)))
-        },
-        current_route_fn: {
-            let updater = updater;
-            Rc::new(move || updater.read(|state| state.current_route()))
-        },
-        clear_fn: {
-            let updater = updater;
-            Rc::new(move || updater.read(|state| state.clear()))
-        },
-        begin_swipe_back_fn: {
-            let updater = updater;
-            Rc::new(move || updater.read(|state| state.begin_swipe_back()))
-        },
-        open_url_fn: Rc::new(move |url| {
-            let Some(route) = route_path(url).and_then(|path| R::parse(&path)) else { return false };
-            updater.read(|state| state.open_link(route));
-            true
-        }),
-        set_route_fn: Rc::new(move |route| updater.read(|state| state.set_route(route))),
-    }
+    NavigatorController { updater }
 }
 
 #[cfg(test)]

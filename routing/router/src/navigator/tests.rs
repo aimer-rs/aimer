@@ -285,3 +285,9 @@ fn redirect_loop_is_bounded_and_terminates() {
     let result = resolve_redirect_chain(0u32, |n| Some(n.wrapping_add(1)), 4);
     assert_eq!(result, 4);
 }
+
+#[test]
+fn navigator_controller_is_a_copy_handle() {
+    fn assert_copy<T: Copy>() {}
+    assert_copy::<NavigatorController<TestRoute>>();
+}
