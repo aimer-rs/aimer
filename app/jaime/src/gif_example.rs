@@ -10,10 +10,9 @@ use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, BoxFit, FontWeight, LayoutSpacing,
     TextAlign, TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    AnyWidget, Image, BuildContext, Column, Container, Dimension, GifController, GifLoops,
-    Row, SizedBox, State, StateView, StateUpdater, StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::image::{Image, GifController, GifLoops};
+use aimer::text::Text;
 
 use crate::{Assets, theme};
 

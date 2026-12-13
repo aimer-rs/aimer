@@ -9,6 +9,8 @@
 
 use std::time::Duration;
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::animation::{Animatable, ImplicitAnimatedBuilder, curves};
 use aimer::input::TextEditingController;
 use aimer::input::input::{InputType, TextField, TextFieldVisualState};

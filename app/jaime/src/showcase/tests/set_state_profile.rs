@@ -20,9 +20,10 @@ use super::*;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use aimer::quiver::AimerApp;
 use aimer_time::Instant;
 
-use aimer::HeadlessOptions;
+use aimer::quiver::HeadlessOptions;
 use aimer_cupid::draw_cmd::DrawCommand;
 use aimer::quiver::frame_stats::{frame_content_stats, reset_frame_content_stats};
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};

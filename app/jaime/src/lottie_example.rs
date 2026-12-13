@@ -12,10 +12,8 @@ use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing, TextAlign,
     TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    AnyWidget, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateView, StateUpdater,
-    StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::text::Text;
 
 use crate::theme;
 

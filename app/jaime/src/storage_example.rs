@@ -6,7 +6,9 @@
 
 use aimer::console::SyncFuture;
 use aimer::storage::{MemoryStorage, Storage, StorageResult};
-use aimer::{AimerApp, AnyElement, BuildContext, Column, Container, Text, Widget};
+use aimer::{AnyElement, BuildContext, Column, Container, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 /// Performs a namespaced memory round trip for the visible example and tests.
 pub fn memory_storage_round_trip() -> StorageResult<Option<Vec<u8>>> {

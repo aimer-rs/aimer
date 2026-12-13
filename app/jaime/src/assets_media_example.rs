@@ -5,10 +5,9 @@
 //! targets.
 
 use aimer::style::BoxFit;
-use aimer::{
-    AnyElement, BuildContext, Column, Container, Icon, IconContext, IconDirection, IconSource,
-    IconTheme, IconTint, Image, ImageCache, ImageSource, Text, Widget,
-};
+use aimer::{AnyElement, BuildContext, Column, Container, Icon, IconContext, IconDirection, IconSource, IconTheme, IconTint, Widget};
+use aimer::image::{Image, ImageCache, ImageSource};
+use aimer::text::Text;
 
 use aimer::media::{
     CapabilitySet, MediaElement as ModelMediaElement, MediaId as ModelMediaId,

@@ -7,6 +7,8 @@
 
 use std::time::Duration;
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::macros::{StatefulWidget, StatelessWidget};
 use aimer::style::*;

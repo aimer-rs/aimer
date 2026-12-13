@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use aimer_animation::{AnimInstant, AnimationController, AnyCurve, Curve};
-use aimer_provider::{Provider, ProviderHandle};
+use aimer_provider::{Provider, ProviderStore};
 use aimer_widget::base::{BuildContext, ResolvedSize, Size, Vec2d};
 use aimer_widget::{
     AnyElement, AnyWidget, Brightness, ChildBuilder, Drawable, Element, EventElement,
@@ -347,7 +347,7 @@ pub struct AnimatedThemeState<T: Theme> {
     child: ChildBuilder,
     controller: AnimationController,
     transition: Rc<RefCell<ThemeTransition<T>>>,
-    handle: ProviderHandle<T>,
+    store: ProviderStore<T>,
 }
 
 impl<T: Theme> State<ResolvedTheme<T>> for AnimatedThemeState<T> {
@@ -360,7 +360,7 @@ impl<T: Theme> State<ResolvedTheme<T>> for AnimatedThemeState<T> {
             curve: widget.curve,
             child: widget.child.clone(),
             transition: Rc::new(RefCell::new(ThemeTransition::new(widget.data.clone()))),
-            handle: ProviderHandle::new(widget.data.clone()),
+            store: ProviderStore::new(widget.data.clone()),
         }
     }
 
@@ -397,7 +397,7 @@ impl<T: Theme> State<ResolvedTheme<T>> for AnimatedThemeState<T> {
             child: this.child.clone(),
             controller: this.controller.clone(),
             transition: this.transition.clone(),
-            handle: this.handle.clone(),
+            store: this.store.clone(),
         }
     }
 }
@@ -406,7 +406,7 @@ impl<T: Theme> AnimatedThemeState<T> {
     fn publish(&self, value: T) {
         if *self.current.borrow() != value {
             *self.current.borrow_mut() = value.clone();
-            self.handle.update(|theme| *theme = value);
+            self.store.update(|theme| *theme = value);
         }
     }
 }
@@ -471,7 +471,7 @@ pub struct ThemeHostState<T: Theme> {
     curve: AnyCurve,
     child: ChildBuilder,
     controller: ThemeController,
-    provided: ProviderHandle<ThemeController>,
+    provided: ProviderStore<ThemeController>,
 }
 
 impl<T: Theme> State<ThemeHost<T>> for ThemeHostState<T> {
@@ -483,7 +483,7 @@ impl<T: Theme> State<ThemeHost<T>> for ThemeHostState<T> {
             duration: widget.duration,
             curve: widget.curve,
             child: widget.child,
-            provided: ProviderHandle::new(controller.clone()),
+            provided: ProviderStore::new(controller.clone()),
             controller,
         }
     }
@@ -510,7 +510,7 @@ impl<T: Theme> State<ThemeHost<T>> for ThemeHostState<T> {
         let mut selection = this.selection.clone();
         selection.mode = this.controller.mode();
         Provider::new()
-            .handle(this.provided.clone())
+            .store(this.provided.clone())
             .child(AdaptiveTheme {
                 selection,
                 duration: this.duration,
@@ -651,13 +651,13 @@ struct AnimatedThemeFrame<T: Theme> {
     child: ChildBuilder,
     controller: AnimationController,
     transition: Rc<RefCell<ThemeTransition<T>>>,
-    handle: ProviderHandle<T>,
+    store: ProviderStore<T>,
 }
 
 impl<T: Theme> Widget for AnimatedThemeFrame<T> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let child = Provider::new()
-            .handle(self.handle.clone())
+            .store(self.store.clone())
             .child(self.child.clone())
             .to_element(ctx);
         AnimatedThemeElement {
@@ -665,7 +665,7 @@ impl<T: Theme> Widget for AnimatedThemeFrame<T> {
             child,
             controller: self.controller.clone(),
             transition: self.transition.clone(),
-            handle: self.handle.clone(),
+            store: self.store.clone(),
         }
         .boxed()
     }
@@ -676,7 +676,7 @@ struct AnimatedThemeElement<T: Theme> {
     child: AnyElement,
     controller: AnimationController,
     transition: Rc<RefCell<ThemeTransition<T>>>,
-    handle: ProviderHandle<T>,
+    store: ProviderStore<T>,
 }
 
 impl<T: Theme> VisitorElement for AnimatedThemeElement<T> {
@@ -721,7 +721,7 @@ impl<T: Theme> Rebuildable for AnimatedThemeElement<T> {
         let value = self.transition.borrow().sample(progress);
         if *self.current.borrow() != value {
             *self.current.borrow_mut() = value.clone();
-            self.handle.update(|theme| *theme = value);
+            self.store.update(|theme| *theme = value);
         }
         if self.controller.is_animating() {
             // Nothing marks this element dirty while the transition runs, and a
@@ -999,7 +999,7 @@ mod tests {
             &mut state, new_state,
         );
 
-        assert_eq!(*state.handle.read(), theme(101));
+        assert_eq!(*state.store.read(), theme(101));
         assert_eq!(*state.current.borrow(), theme(101));
         assert!(!state.controller.is_animating());
     }
@@ -1014,7 +1014,7 @@ mod tests {
             &mut state, new_state,
         );
 
-        assert_eq!(*state.handle.read(), CustomTheme { value: 101.0 });
+        assert_eq!(*state.store.read(), CustomTheme { value: 101.0 });
         assert_eq!(*state.current.borrow(), CustomTheme { value: 101.0 });
         assert!(!state.controller.is_animating());
     }
@@ -1098,7 +1098,7 @@ mod tests {
             .to_element(&ctx),
             controller: AnimationController::new(Duration::ZERO, curves::LINEAR),
             transition: Rc::new(RefCell::new(ThemeTransition::new(value.clone()))),
-            handle: ProviderHandle::new(value),
+            store: ProviderStore::new(value),
         };
 
         assert_eq!(

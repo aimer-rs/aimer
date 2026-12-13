@@ -1,4 +1,5 @@
-use aimer::{Dimension, Svg, SvgDocument, SvgStyle};
+use aimer::Dimension;
+use aimer::svg::{Svg, SvgDocument, SvgStyle};
 
 const SVG_DEMO: &[u8] = br##"<svg viewBox="-10 -10 140 100" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
     <defs>

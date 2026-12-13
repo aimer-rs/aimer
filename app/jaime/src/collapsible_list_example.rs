@@ -2,10 +2,8 @@ use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
     TextStyle, ThemeData,
 };
-use aimer::{
-    AnyWidget, BoxAlignment, CollapsibleList, Color, Column, Container, Dimension, ListBody,
-    ListHeader, Row, SizedBox, Text, Widget,
-};
+use aimer::{AnyWidget, BoxAlignment, CollapsibleList, Color, Column, Container, Dimension, ListBody, ListHeader, Row, SizedBox, Widget};
+use aimer::text::Text;
 
 use crate::theme;
 

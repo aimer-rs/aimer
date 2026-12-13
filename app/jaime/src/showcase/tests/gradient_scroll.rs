@@ -2,7 +2,8 @@
 
 use super::*;
 
-use aimer::HeadlessOptions;
+use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
 use aimer_cupid::draw_cmd::RenderOp;
@@ -20,7 +21,7 @@ impl Widget for Page {
 }
 
 /// The top edge of the first row of gradient cards, `None` once they are gone.
-fn card_top(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> Option<f32> {
+fn card_top(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> Option<f32> {
     app.render_ops()
         .into_iter()
         .filter_map(|operation| match operation {

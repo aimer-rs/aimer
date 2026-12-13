@@ -4,10 +4,9 @@ use std::hint::black_box;
 use aimer_time::Instant;
 
 use aimer::quiver::winit::{dpi::PhysicalSize, event::WindowEvent};
-use aimer::{
-    AimerApp, AnyWidget, FontStyle, FontWeight, HeadlessOptions, RichText, SpanStyle, TextSpan,
-    Widget,
-};
+use aimer::{AnyWidget, FontStyle, FontWeight, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::text::{RichText, SpanStyle, TextSpan};
 
 const FRAME_WIDTH: u32 = 800;
 const FRAME_HEIGHT: u32 = 700;
@@ -52,8 +51,8 @@ fn main() {
         app.render_frame();
     }
 
-    aimer::frame_stats::reset_frame_content_stats();
-    aimer::frame_stats::reset_frame_breakdown();
+    aimer::quiver::frame_stats::reset_frame_content_stats();
+    aimer::quiver::frame_stats::reset_frame_breakdown();
 
     let mut times = Vec::with_capacity(MEASURED);
     for step in 0..MEASURED {
@@ -71,8 +70,8 @@ fn main() {
     times.sort_by(f64::total_cmp);
     let p50 = times[times.len() / 2];
     let p95 = times[(times.len() * 95 / 100).min(times.len() - 1)];
-    let breakdown = aimer::frame_stats::frame_breakdown();
-    let content = aimer::frame_stats::frame_content_stats();
+    let breakdown = aimer::quiver::frame_stats::frame_breakdown();
+    let content = aimer::quiver::frame_stats::frame_content_stats();
     println!(
         "rich multispan resize: p50={p50:.2}us p95={p95:.2}us build={:.2}ms \
          cmds/frame={:.1} text-hit/frame={:.1} text-miss/frame={:.1} paint/frame={:.1}",

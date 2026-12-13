@@ -1,168 +1,160 @@
 extern crate self as aimer;
 
-
 pub use aimer_accessibility as accessibility;
-pub use aimer_image::{
-    DecodeSize, GifController, GifLoops, GifOptions, Image, ImageCache, ImageCacheBudget,
-    ImageCacheStats, ImagePhase, ImageSource, ImageState, RequiredSource,
-};
-#[cfg(not(target_arch = "wasm32"))]
-pub use aimer_image::DiskCacheConfig;
-pub use aimer_assets::{
-    FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight, *,
-};
-pub use aimer_attribute::{BoxConstraint, DimensionRange};
+pub use aimer_assets::{FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight, *};
 pub use aimer_attribute::dimension::{Dimension, NumberExt};
 pub use aimer_attribute::position::Vec2d;
 pub use aimer_attribute::size::{ResolvedSize, Size};
 pub use aimer_attribute::units::UnitContext;
+pub use aimer_attribute::{BoxConstraint, DimensionRange};
 pub use aimer_canvas as canvas;
 pub use aimer_collapsible as collapsible;
 pub use aimer_collapsible::{CollapsibleList, ListBody, ListHeader};
-pub use aimer_pan_region as pan_region;
-pub use aimer_pan_region::{PanController, PanListener, PanRegion};
 pub use aimer_color::prelude::*;
 pub use aimer_container::*;
 pub use aimer_ctxmenu::{
-    ContextMenu, ContextMenuDismiss, ContextMenuItem, ContextMenuRows, ContextMenuShape,
-    ContextMenuStyle,
+    ContextMenu, ContextMenuDismiss, ContextMenuItem, ContextMenuRows, ContextMenuShape, ContextMenuStyle,
 };
+#[cfg(feature = "image")]
+pub mod image {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub use aimer_image::DiskCacheConfig;
+    pub use aimer_image::{
+        DecodeSize, GifController, GifLoops, GifOptions, Image, ImageCache, ImageCacheBudget, ImageCacheStats,
+        ImagePhase, ImageSource, ImageState, RequiredSource,
+    };
+}
 
-pub use aimer_grid as grid;
+pub use aimer_pan_region as pan_region;
+pub use aimer_pan_region::{PanController, PanListener, PanRegion};
+
 pub use aimer_arrlist::list;
+pub use aimer_grid as grid;
 
+#[cfg(feature = "audio")]
+pub use aimer_audio as audio;
 #[cfg(feature = "cupid")]
 pub use aimer_cupid as cupid;
 pub use aimer_data_view as data_view;
 pub use aimer_decoration as decoration;
+#[cfg(feature = "device")]
+pub use aimer_device as device;
 pub use aimer_dnd as dnd;
 pub use aimer_dnd::{
-    DragAxis, DragOverlay, DragOverlayBuilder, DragPayload, DragReturnAnimation, DragReturnFrame,
-    DragReturnStep, DragSession, DragStartMode, DragTarget, DragTargetState, Draggable, DropZone,
-    FileDrop, InsertionList, InsertionState, ListAxis, slot_after_removal,
+    DragAxis, DragOverlay, DragOverlayBuilder, DragPayload, DragReturnAnimation, DragReturnFrame, DragReturnStep,
+    DragSession, DragStartMode, DragTarget, DragTargetState, Draggable, DropZone, FileDrop, InsertionList,
+    InsertionState, ListAxis, slot_after_removal,
 };
 pub use aimer_events as events;
 pub use aimer_events::element::ElementEvent;
-#[cfg(feature = "device")]
-pub use aimer_device as device;
 pub use aimer_feedback as feedback;
+#[cfg(feature = "file-picker")]
+pub use aimer_file_picker as file_picker;
 pub use aimer_flex::*;
 pub use aimer_focus as focus;
 pub use aimer_focus::{
-    FocusBehavior, FocusCallback, FocusCandidate, FocusManager, FocusNode, FocusTransition,
-    FocusTrap, FocusTrapId, active_focus_trap,
+    FocusBehavior, FocusCallback, FocusCandidate, FocusManager, FocusNode, FocusTransition, FocusTrap, FocusTrapId,
+    active_focus_trap,
 };
 pub use aimer_form as form;
 #[cfg(feature = "haptics")]
 pub use aimer_haptics as haptics;
-#[cfg(feature = "file-picker")]
-pub use aimer_file_picker as file_picker;
+pub use aimer_i18n as i18n;
 #[cfg(feature = "image-picker")]
 pub use aimer_image_picker as image_picker;
-#[cfg(feature = "audio")]
-pub use aimer_audio as audio;
-#[cfg(feature = "video")]
-pub use aimer_video as video;
-pub use aimer_i18n as i18n;
 pub use aimer_indicator as indicator;
 pub use aimer_input as input;
-pub use aimer_macro::{
-    Router, StatefulWidget, StatelessWidget, Theme, assets, declare_assets, key, main,
-};
+pub use aimer_macro::{Router, StatefulWidget, StatelessWidget, Theme, assets, declare_assets, key, main};
+#[cfg(feature = "video")]
+pub use aimer_video as video;
 #[cfg(feature = "markdown")]
-pub use aimer_markdown::{
-    Alignment as MarkdownAlignment, Block as MarkdownBlock, BlockRule as MarkdownBlockRule,
-    BlockSyntax as MarkdownBlockSyntax, CustomBlock as MarkdownCustomBlock,
-    CustomBlockBuilder as MarkdownCustomBlockBuilder, CustomBlockData as MarkdownCustomBlockData,
-    CustomBlockInput as MarkdownCustomBlockInput, CustomInline as MarkdownCustomInline,
-    CustomInlineBuilder as MarkdownCustomInlineBuilder,
-    CustomInlineData as MarkdownCustomInlineData, Document as MarkdownDocument,
-    ImageResolver as MarkdownImageResolver, Inline as MarkdownInline,
-    InlineRule as MarkdownInlineRule, InlineSyntax as MarkdownInlineSyntax,
-    LinkHandler as MarkdownLinkHandler, LivePreview as MarkdownLivePreview, MarkdownError,
-    Footnote as MarkdownFootnote, FootnoteSide as MarkdownFootnoteSide, MarkdownImage, MarkdownTheme,
-    MarkdownViewer, footnote_tag as markdown_footnote_tag, live_preview as markdown_live_preview,
-    set_cache_budget as set_markdown_cache_budget, trim_cache as trim_markdown_cache,
-};
+pub mod markdown {
+    pub use aimer_markdown::{
+        Alignment as MarkdownAlignment, Block as MarkdownBlock, BlockRule as MarkdownBlockRule,
+        BlockSyntax as MarkdownBlockSyntax, CustomBlock as MarkdownCustomBlock,
+        CustomBlockBuilder as MarkdownCustomBlockBuilder, CustomBlockData as MarkdownCustomBlockData,
+        CustomBlockInput as MarkdownCustomBlockInput, CustomInline as MarkdownCustomInline,
+        CustomInlineBuilder as MarkdownCustomInlineBuilder, CustomInlineData as MarkdownCustomInlineData,
+        Document as MarkdownDocument, Footnote as MarkdownFootnote, FootnoteSide as MarkdownFootnoteSide,
+        ImageResolver as MarkdownImageResolver, Inline as MarkdownInline, InlineRule as MarkdownInlineRule,
+        InlineSyntax as MarkdownInlineSyntax, LinkHandler as MarkdownLinkHandler, LivePreview as MarkdownLivePreview,
+        MarkdownError, MarkdownImage, MarkdownTheme, MarkdownViewer, footnote_tag as markdown_footnote_tag,
+        live_preview as markdown_live_preview, set_cache_budget as set_markdown_cache_budget,
+        trim_cache as trim_markdown_cache,
+    };
+}
+#[cfg(feature = "media")]
 pub use aimer_media as media;
 pub use aimer_navigation as navigation;
+#[cfg(feature = "persist")]
 pub use aimer_persist as persist;
 pub use aimer_picker as picker;
 pub use aimer_range as range;
 pub use aimer_selection as selection;
 pub use aimer_shape as shape;
+#[cfg(feature = "storage")]
 pub use aimer_storage as storage;
 pub use aimer_time as time;
 pub mod modal {
     pub use aimer_modal::{
-        Anchor, AnchorHandle, Floating, FloatingAlign, FloatingPlacement, FloatingSide, Modal,
-        ModalAnimation, ModalController, ModalHandle, ModalHost, ModalId, ModalScope, OverflowPolicy,
-        OverlayLayer, OverlayLayerHandle, PlacementSpec, resolve_placement,
+        Anchor, AnchorHandle, Floating, FloatingAlign, FloatingPlacement, FloatingSide, Modal, ModalAnimation,
+        ModalController, ModalHandle, ModalHost, ModalId, ModalScope, OverflowPolicy, OverlayLayer, OverlayLayerHandle,
+        PlacementSpec, resolve_placement,
     };
 }
 #[cfg(feature = "provider")]
-pub use aimer_provider::{
-    NotifierProvider, Provider, ProviderContext, ProviderHandle, StoreProvider,
-};
+pub use aimer_provider::{NotifierProvider, Provider, ProviderContext, ProviderHandle, ProviderStore, StoreProvider};
 pub use aimer_quiver as quiver;
-pub use aimer_quiver::frame_stats;
-pub use aimer_quiver::{
-    self, AimerApp, ExitPolicy, FIRST_FRAME_RENDERED_EVENT, HeadlessAimerApp, HeadlessOptions,
-    Attention, NewWindow, RenderMode, Window, WindowAttr, WindowBackdrop, WindowId, WindowMaterial,
-    set_first_frame_rendered_callback,
-};
+pub use quiver::AimerApp;
 
-#[cfg(feature = "vault")]
-pub use aimer_vault as vault;
-#[cfg(feature = "lottie")]
-pub use aimer_lottie as lottie;
 #[cfg(feature = "capture")]
 pub use aimer_capture as capture;
-#[cfg(feature = "passkey")]
-pub use aimer_passkey as passkey;
 /// A lightweight background process: tray icon, timers, graceful quit and
 /// autostart, with no window or renderer; see [`daemon::Daemon`].
 #[cfg(feature = "daemon")]
 pub use aimer_daemon as daemon;
+#[cfg(feature = "lottie")]
+pub use aimer_lottie as lottie;
 #[cfg(feature = "icons")]
 pub use aimer_lucide as icons;
 #[cfg(feature = "icons")]
 pub use aimer_lucide::Icons;
+#[cfg(feature = "passkey")]
+pub use aimer_passkey as passkey;
+#[cfg(feature = "vault")]
+pub use aimer_vault as vault;
 
 pub mod screen {
     pub use aimer_quiver::RefreshRate;
     pub use aimer_screen::*;
 }
 
-
 #[cfg(feature = "simd")]
 pub use aimer_simd as simd;
 
-
 pub use aimer_tls as tls;
 
-
-/// A system tray icon with a menu; see [`tray::Tray`].
-pub use aimer_platform::tray;
-/// System notifications with a title, buttons, delay, permission and push
-/// registration; see [`notification::Notifier`]. In-window messages are the
-/// toasts in `feedback`.
-pub use aimer_platform::notification;
 /// A Live Update on Android and a Live Activity on iOS for something in
 /// progress, with an opt-in tray stand-in on the desktop; see
 /// [`live_activity::LiveActivities`].
 #[cfg(feature = "live-activity")]
 pub use aimer_live_activity as live_activity;
+/// System notifications with a title, buttons, delay, permission and push
+/// registration; see [`notification::Notifier`]. In-window messages are the
+/// toasts in `feedback`.
+pub use aimer_platform::notification;
+/// The user asking the application to quit, such as `Cmd+Q` on macOS, held back
+/// for as long as someone is subscribed; see [`quit_request::subscribe`].
+pub use aimer_platform::quit_request;
 /// The user asking a running application to show itself again, such as a click
 /// on its Dock icon on macOS; see [`reopen::subscribe`].
 pub use aimer_platform::reopen;
+/// A system tray icon with a menu; see [`tray::Tray`].
+pub use aimer_platform::tray;
 /// The user asking a single window to close (such as `Alt+F4` or taskbar close),
 /// held back for as long as someone is subscribed for that window; see
 /// [`close_request::subscribe`] and [`WindowId::on_close_request`].
 pub use aimer_quiver::{CloseRequestSubscription, close_request};
-/// The user asking the application to quit, such as `Cmd+Q` on macOS, held back
-/// for as long as someone is subscribed; see [`quit_request::subscribe`].
-pub use aimer_platform::quit_request;
 
 /// Draws a Lucide icon into a [`tray::TrayIcon`].
 ///
@@ -192,37 +184,33 @@ pub fn lucide_tray_icon(
     let raster = aimer_lucide::rasterize(icon, size, color);
     tray::TrayIcon::from_rgba(raster.width(), raster.height(), raster.into_rgba())
 }
+/// The framework's allocators, and what they count: `memory::report()` says what text holds now.
+pub use aimer_alloc as memory;
 #[cfg(feature = "custom-paint")]
 pub use aimer_custom_paint::{CanvasPainter, CustomPaint};
 /// Application-defined shader effects; see [`effects::ShaderEffect`].
 #[cfg(feature = "effects")]
 pub use aimer_effect_pipeline as effects;
 pub use aimer_scroll::*;
+pub use aimer_shortcut as shortcut;
 pub use aimer_space::*;
 #[cfg(feature = "svg")]
 pub use aimer_svg as svg;
-#[cfg(feature = "svg")]
-pub use aimer_svg::{
-    RawSvg, StaticSvg, Svg, SvgAspectAlign, SvgAspectMode, SvgCallback, SvgColor, SvgDiagnostic,
-    SvgDocument, SvgError, SvgFillRule, SvgFitError, SvgFitPolicy, SvgGradient, SvgGradientStop,
-    SvgGradientUnits, SvgHit, SvgLimits, SvgLoadState, SvgLoader, SvgNodeId, SvgNodeMetadata,
-    SvgNodePaint, SvgPaint, SvgPath, SvgPreserveAspectRatio, SvgSelector, SvgSource,
-    SvgSpreadMethod, SvgStyle, SvgTransform, SvgViewBox,
-};
-pub use aimer_text::{RichText, SelectionArea, SpanStyle, Text, TextButton, TextSpan, trigger_gc};
-/// The framework's allocators, and what they count: `memory::report()` says what text holds now.
-pub use aimer_alloc as memory;
-pub use aimer_text::{
-    TextAccessibilityCaret, TextAccessibilityCluster, TextAccessibilityLine,
-    TextAccessibilitySelectionRect, TextAccessibilitySnapshot,
-};
-pub use aimer_shortcut as shortcut;
+
+pub mod text {
+    pub use aimer_text::{RichText, SelectionArea, SpanStyle, Text, TextButton, TextSpan, trigger_gc};
+    pub use aimer_text::{
+        TextAccessibilityCaret, TextAccessibilityCluster, TextAccessibilityLine, TextAccessibilitySelectionRect,
+        TextAccessibilitySnapshot,
+    };
+}
 pub use aimer_venus as venus;
 pub use aimer_venus::{TaskScope, Venus, yield_if_over_budget, yield_now};
 pub use aimer_widget::base::BuildContext;
 pub use aimer_widget::{self, Key, State, StateView, StatelessWidget, Widget, *};
 
-pub use aimer_clipboard as native;
+#[cfg(feature = "clipboard")]
+pub use aimer_clipboard as clipboard;
 
 pub mod widget {
     pub use aimer_widget::base::BuildContext;
@@ -265,9 +253,7 @@ mod public_api_tests {
 
 // Macro re-export
 pub mod macros {
-    pub use aimer_macro::{
-        Router, StatefulWidget, StatelessWidget, Theme, assets, declare_assets, key, main, widget,
-    };
+    pub use aimer_macro::{Router, StatefulWidget, StatelessWidget, Theme, assets, declare_assets, key, main, widget};
 }
 
 // Styling re-export
@@ -316,8 +302,8 @@ mod tests {
         use std::time::Duration;
 
         use aimer::{
-            AnyWidget, AsyncBuilder, AsyncSnapshot, BoxAlignment, Column, Container, Key,
-            ScrollAxis, ScrollController, Scrollable, SizedBox, Widget,
+            AnyWidget, AsyncBuilder, AsyncSnapshot, BoxAlignment, Column, Container, Key, ScrollAxis, ScrollController,
+            Scrollable, SizedBox, Widget,
         };
         use aimer_quiver::AimerApp;
 
@@ -338,19 +324,11 @@ mod tests {
         /// detail screen: the `Scrollable` is part of what the request rebuilds, so the
         /// loading state and the post are measured by two different container elements
         /// standing in the same place.
-        fn detail_page(
-            snapshot: &AsyncSnapshot<u32, String>,
-            controller: &ScrollController,
-        ) -> AnyWidget {
+        fn detail_page(snapshot: &AsyncSnapshot<u32, String>, controller: &ScrollController) -> AnyWidget {
             let (content, key) = match snapshot {
-                AsyncSnapshot::Waiting => {
-                    (SizedBox::new().height(40).boxed(), Key::from("first-post"))
-                }
+                AsyncSnapshot::Waiting => (SizedBox::new().height(40).boxed(), Key::from("first-post")),
                 AsyncSnapshot::Error(_) => (SizedBox::new().height(40).boxed(), Key::unique()),
-                AsyncSnapshot::Data(height) => (
-                    SizedBox::new().height(*height).boxed(),
-                    Key::from("first-post"),
-                ),
+                AsyncSnapshot::Data(height) => (SizedBox::new().height(*height).boxed(), Key::from("first-post")),
             };
 
             Container::new()
@@ -361,19 +339,17 @@ mod tests {
                         .axis(ScrollAxis::Vertical)
                         .child(
                             Container::new().child(
-                                Column::new()
-                                    .horizontal_alignment(BoxAlignment::Start)
-                                    .children([
-                                        Column::new()
-                                            .horizontal_alignment(BoxAlignment::Start)
-                                            .children([
-                                                SizedBox::new().height(28).boxed(),
-                                                SizedBox::new().height(32).boxed(),
-                                                content,
-                                            ])
-                                            .boxed(),
-                                        SizedBox::new().height(48).boxed(),
-                                    ]),
+                                Column::new().horizontal_alignment(BoxAlignment::Start).children([
+                                    Column::new()
+                                        .horizontal_alignment(BoxAlignment::Start)
+                                        .children([
+                                            SizedBox::new().height(28).boxed(),
+                                            SizedBox::new().height(32).boxed(),
+                                            content,
+                                        ])
+                                        .boxed(),
+                                    SizedBox::new().height(48).boxed(),
+                                ]),
                             ),
                         ),
                 )
@@ -431,15 +407,11 @@ mod tests {
                     .controller(controller.clone())
                     .axis(ScrollAxis::Vertical)
                     .child(
-                        Container::new().child(
-                            Column::new()
-                                .horizontal_alignment(BoxAlignment::Start)
-                                .children([
-                                    SizedBox::new().height(28).boxed(),
-                                    content,
-                                    SizedBox::new().height(48).boxed(),
-                                ]),
-                        ),
+                        Container::new().child(Column::new().horizontal_alignment(BoxAlignment::Start).children([
+                            SizedBox::new().height(28).boxed(),
+                            content,
+                            SizedBox::new().height(48).boxed(),
+                        ])),
                     ),
             );
 
@@ -459,8 +431,8 @@ mod tests {
         use aimer::input::mouse_region::MouseRegion;
         use aimer::style::AnimatedTheme;
         use aimer::{
-            Align, AnyWidget, AspectRatio, Center, Container, Expanded, Opacity, Positioned,
-            Scrollable, SizedBox, ZeroSizedBox,
+            Align, AnyWidget, AspectRatio, Center, Container, Expanded, Opacity, Positioned, Scrollable, SizedBox,
+            ZeroSizedBox,
         };
 
         #[cfg(feature = "provider")]
@@ -500,15 +472,9 @@ mod tests {
         use std::any::TypeId;
 
         use aimer_container::{AspectRatio, Container, Opacity, SizedBox, ZeroSizedBox};
-        use aimer_flex::{
-            BoxAlignment, Column, Expanded, Flex, FlexDirection, OverflowBehavior, Row,
-        };
-        use aimer_grid::{
-            Grid, GridAlignment, GridError, GridItem, GridOverflow, GridPlacement, GridTrack,
-        };
-        use aimer_scroll::{
-            DragMode, ScrollAxis, ScrollBar, ScrollBehavior, ScrollController, Scrollable,
-        };
+        use aimer_flex::{BoxAlignment, Column, Expanded, Flex, FlexDirection, OverflowBehavior, Row};
+        use aimer_grid::{Grid, GridAlignment, GridError, GridItem, GridOverflow, GridPlacement, GridTrack};
+        use aimer_scroll::{DragMode, ScrollAxis, ScrollBar, ScrollBehavior, ScrollController, Scrollable};
         use aimer_space::{Align, Alignment, Positioned, Stack};
 
         #[test]
@@ -640,8 +606,7 @@ mod tests {
         #[test]
         fn a_card_dropped_on_a_target_is_accepted_once() {
             let accepted: Accepted = Rc::new(RefCell::new(Vec::new()));
-            let page = Container::new()
-                .child(Row::new().children([card(CardId(1)), column(accepted.clone())]));
+            let page = Container::new().child(Row::new().children([card(CardId(1)), column(accepted.clone())]));
 
             let mut app = AimerApp::start_headless(page);
             app.render_frame();
@@ -655,8 +620,7 @@ mod tests {
         #[test]
         fn a_press_that_does_not_travel_drops_nothing() {
             let accepted: Accepted = Rc::new(RefCell::new(Vec::new()));
-            let page = Container::new()
-                .child(Row::new().children([card(CardId(1)), column(accepted.clone())]));
+            let page = Container::new().child(Row::new().children([card(CardId(1)), column(accepted.clone())]));
 
             let mut app = AimerApp::start_headless(page);
             app.render_frame();
@@ -675,8 +639,7 @@ mod tests {
                 .feedback(|| tile(100))
                 .child(tile(100))
                 .boxed();
-            let page =
-                Container::new().child(Row::new().children([unrelated, column(accepted.clone())]));
+            let page = Container::new().child(Row::new().children([unrelated, column(accepted.clone())]));
 
             let mut app = AimerApp::start_headless(page);
             app.render_frame();
@@ -717,11 +680,7 @@ mod tests {
 
             let page = Container::new().child(
                 Stack::new().children([
-                    Positioned::new()
-                        .left(0.0)
-                        .top(0.0)
-                        .child(card(CardId(3)))
-                        .boxed(),
+                    Positioned::new().left(0.0).top(0.0).child(card(CardId(3))).boxed(),
                     Positioned::new()
                         .left(150.0)
                         .top(0.0)
@@ -759,9 +718,7 @@ mod tests {
 
         use aimer::quiver::winit::dpi::PhysicalPosition;
         use aimer::quiver::winit::event::{DeviceId, WindowEvent};
-        use aimer::{
-            AimerApp, AnyWidget, Container, DragTargetState, DropZone, Row, SizedBox, Widget,
-        };
+        use aimer::{AimerApp, AnyWidget, Container, DragTargetState, DropZone, Row, SizedBox, Widget};
 
         /// Every batch a zone received, in the order they arrived.
         type Batches = Rc<RefCell<Vec<Vec<PathBuf>>>>;
@@ -769,13 +726,8 @@ mod tests {
         /// Whether a zone is currently highlighted, sampled on its last build.
         type Highlighted = Rc<RefCell<bool>>;
 
-        fn zone(
-            batches: Batches,
-            highlighted: Highlighted,
-            extensions: Option<&[&str]>,
-        ) -> AnyWidget {
-            let zone = DropZone::new()
-                .on_drop(move |paths: Vec<PathBuf>| batches.borrow_mut().push(paths));
+        fn zone(batches: Batches, highlighted: Highlighted, extensions: Option<&[&str]>) -> AnyWidget {
+            let zone = DropZone::new().on_drop(move |paths: Vec<PathBuf>| batches.borrow_mut().push(paths));
             let zone = match extensions {
                 Some(extensions) => zone.extensions(extensions.to_vec()),
                 None => zone,
@@ -796,28 +748,18 @@ mod tests {
         }
 
         /// Puts the cursor at `x`, so the file events that follow are hit-tested there.
-        fn point_at<W: Widget + 'static>(
-            app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<W>,
-            x: f64,
-            y: f64,
-        ) {
+        fn point_at<W: Widget + 'static>(app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<W>, x: f64, y: f64) {
             app.send_window_event(WindowEvent::CursorMoved {
                 device_id: DeviceId::dummy(),
                 position: PhysicalPosition::new(x, y),
             });
         }
 
-        fn hover<W: Widget + 'static>(
-            app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<W>,
-            path: &str,
-        ) {
+        fn hover<W: Widget + 'static>(app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<W>, path: &str) {
             app.send_window_event(WindowEvent::HoveredFile(PathBuf::from(path)));
         }
 
-        fn drop_file<W: Widget + 'static>(
-            app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<W>,
-            path: &str,
-        ) {
+        fn drop_file<W: Widget + 'static>(app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<W>, path: &str) {
             app.send_window_event(WindowEvent::DroppedFile(PathBuf::from(path)));
         }
 
@@ -896,8 +838,7 @@ mod tests {
         fn a_zone_restricted_by_extension_ignores_everything_else() {
             let received = batches();
             let lit = highlighted();
-            let page =
-                Container::new().child(zone(received.clone(), lit.clone(), Some(&["png", "jpg"])));
+            let page = Container::new().child(zone(received.clone(), lit.clone(), Some(&["png", "jpg"])));
 
             let mut app = AimerApp::start_headless(page);
             app.render_frame();
@@ -943,10 +884,7 @@ mod tests {
             point_at(&mut app, 150.0, 50.0);
             app.render_frame();
             assert!(!*left_lit.borrow(), "the zone the file left stayed lit");
-            assert!(
-                *right_lit.borrow(),
-                "the zone the file moved onto never lit"
-            );
+            assert!(*right_lit.borrow(), "the zone the file moved onto never lit");
 
             // And off both of them, onto the background.
             point_at(&mut app, 150.0, 250.0);
@@ -974,10 +912,7 @@ mod tests {
             drop_file(&mut app, "/tmp/a.png");
             app.render_frame();
 
-            assert!(
-                left.borrow().is_empty(),
-                "the zone the file only passed over fired"
-            );
+            assert!(left.borrow().is_empty(), "the zone the file only passed over fired");
             assert_eq!(right.borrow().len(), 1);
             assert_eq!(right.borrow()[0], vec![PathBuf::from("/tmp/a.png")]);
         }
@@ -1018,13 +953,11 @@ mod tests {
         use std::cell::Cell;
         use std::rc::Rc;
 
-        use aimer::modal::{
-            Anchor, AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle,
-        };
+        use aimer::modal::{Anchor, AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle};
         use aimer::style::LayoutSpacing;
         use aimer::{
-            AnyElement, BuildContext, Container, Dimension, Drawable, Element, EventElement,
-            LayoutElement, Rebuildable, ResolvedSize, SizedBox, VisitorElement, Widget,
+            AnyElement, BuildContext, Container, Dimension, Drawable, Element, EventElement, LayoutElement,
+            Rebuildable, ResolvedSize, SizedBox, VisitorElement, Widget,
         };
 
         /// Records where its parent placed it during the paint pass.
@@ -1081,16 +1014,14 @@ mod tests {
         /// Builds a page whose only content is a 120x40 trigger inset by 20 logical
         /// pixels, so the tracked anchor rectangle is `(20, 20, 120, 40)`.
         fn anchored_page(handle: AnchorHandle) -> impl Widget {
-            Container::new()
-                .padding(LayoutSpacing::all(20))
-                .child(
-                    Anchor::new().handle(handle).child(
-                        Container::new()
-                            .width(Dimension::Px(120.0))
-                            .height(Dimension::Px(40.0))
-                            .child(SizedBox::new().width(120).height(40)),
-                    ),
-                )
+            Container::new().padding(LayoutSpacing::all(20)).child(
+                Anchor::new().handle(handle).child(
+                    Container::new()
+                        .width(Dimension::Px(120.0))
+                        .height(Dimension::Px(40.0))
+                        .child(SizedBox::new().width(120).height(40)),
+                ),
+            )
         }
 
         fn show_panel(
@@ -1164,9 +1095,7 @@ mod tests {
     mod font_registry {
         use aimer::style::TextStyle;
         use aimer::{Color, RichText, SpanStyle, TextSpan};
-        use aimer_assets::{
-            FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight,
-        };
+        use aimer_assets::{FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight};
 
         // Test-only fixture: production builds do not pull the optional
         // bundled-fonts feature merely to exercise registration validation.
@@ -1230,16 +1159,11 @@ mod tests {
             let base = TextStyle::new().font_family(family);
             let span = TextSpan::root([
                 TextSpan::new("let "),
-                TextSpan::new("answer")
-                    .style(SpanStyle::new().background_color(Color::Rgba(255, 240, 120, 255))),
+                TextSpan::new("answer").style(SpanStyle::new().background_color(Color::Rgba(255, 240, 120, 255))),
             ]);
             let flattened = span.flatten(&base);
 
-            assert!(
-                flattened
-                    .iter()
-                    .all(|span| span.style.font_family == family)
-            );
+            assert!(flattened.iter().all(|span| span.style.font_family == family));
             assert_eq!(flattened[0].style.background_color, None);
             assert_eq!(
                 flattened[1].style.background_color,
@@ -1255,10 +1179,10 @@ mod tests {
         use std::rc::Rc;
 
         use aimer::{
-            AimerApp, AnyElement, BuildContext, Drawable, Element, EventElement, LayoutElement,
-            Rebuildable, ResolvedSize, VisitorElement, Widget,
+            AimerApp, AnyElement, BuildContext, Drawable, Element, EventElement, LayoutElement, Rebuildable,
+            ResolvedSize, VisitorElement, Widget,
         };
-use aimer_grid::{Grid, GridItem, GridTrack};
+        use aimer_grid::{Grid, GridItem, GridTrack};
 
         #[derive(Clone)]
         struct SizeProbe {
@@ -1352,9 +1276,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use aimer::quiver::aimer_app::HeadlessAimerApp;
         use aimer::quiver::winit::dpi::PhysicalPosition;
         use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-        use aimer::{
-            AimerApp, MarkdownInlineRule, MarkdownInlineSyntax, MarkdownViewer, SizedBox, Widget,
-        };
+        use aimer::{AimerApp, MarkdownInlineRule, MarkdownInlineSyntax, MarkdownViewer, SizedBox, Widget};
 
         fn move_to<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, x: f64, y: f64) {
             app.send_window_event(WindowEvent::CursorMoved {
@@ -1423,12 +1345,10 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use std::cell::Cell;
         use std::rc::Rc;
 
-        use aimer::screen::MediaQuery;
         use aimer::quiver::winit::dpi::PhysicalSize;
         use aimer::quiver::winit::event::WindowEvent;
-        use aimer::{
-            AimerApp, AnyElement, BuildContext, Column, Element, SizedBox, StatelessElement, Widget,
-        };
+        use aimer::screen::MediaQuery;
+        use aimer::{AimerApp, AnyElement, BuildContext, Column, Element, SizedBox, StatelessElement, Widget};
 
         /// A widget that records every build and reports whether the window is narrow.
         ///
@@ -1509,10 +1429,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
             app.render_frame();
             assert_eq!(watching_builds.get(), 1);
             assert_eq!(indifferent_builds.get(), 1);
-            assert!(
-                !compact.get(),
-                "the window starts wider than the breakpoint"
-            );
+            assert!(!compact.get(), "the window starts wider than the breakpoint");
 
             app.send_window_event(WindowEvent::Resized(PhysicalSize::new(390, 844)));
             app.render_frame();
@@ -1521,10 +1438,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                 compact.get(),
                 "the window reader kept the answer it gave for the old window"
             );
-            assert!(
-                watching_builds.get() > 1,
-                "the window reader was never rebuilt"
-            );
+            assert!(watching_builds.get() > 1, "the window reader was never rebuilt");
             assert_eq!(
                 indifferent_builds.get(),
                 1,
@@ -1602,11 +1516,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use aimer::quiver::winit::window::CursorIcon;
         use aimer::{AimerApp, RichText, SelectionArea, Text, TextSpan};
 
-        fn hover(
-            app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<impl aimer::Widget + 'static>,
-            x: f64,
-            y: f64,
-        ) {
+        fn hover(app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<impl aimer::Widget + 'static>, x: f64, y: f64) {
             app.send_window_event(WindowEvent::CursorMoved {
                 device_id: DeviceId::dummy(),
                 position: PhysicalPosition::new(x, y),
@@ -1616,8 +1526,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
         #[test]
         fn hovering_a_rich_text_link_uses_the_pointer_cursor() {
-            let text =
-                RichText::new(TextSpan::new("Aimer").link("https://aimer.dev")).on_link(|_| {});
+            let text = RichText::new(TextSpan::new("Aimer").link("https://aimer.dev")).on_link(|_| {});
             let mut app = AimerApp::start_headless(text);
             app.render_frame();
 
@@ -1628,8 +1537,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
         #[test]
         fn hovering_selectable_text_inside_a_region_uses_the_text_cursor() {
-            let mut app =
-                AimerApp::start_headless(SelectionArea::new().child(Text::new("Selectable")));
+            let mut app = AimerApp::start_headless(SelectionArea::new().child(Text::new("Selectable")));
             app.render_frame();
 
             hover(&mut app, 1.0, 1.0);
@@ -1664,9 +1572,8 @@ use aimer_grid::{Grid, GridItem, GridTrack};
             DeviceId, ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent,
         };
         use aimer::{
-            AnyWidget, BoxAlignment, Column, Container, PointerKey, ScrollAxis, ScrollController,
-            Scrollable, SelectionArea, SizedBox, Text, Widget, is_pointer_claimed,
-            release_all_pointers,
+            AnyWidget, BoxAlignment, Column, Container, PointerKey, ScrollAxis, ScrollController, Scrollable,
+            SelectionArea, SizedBox, Text, Widget, is_pointer_claimed, release_all_pointers,
         };
         use aimer_quiver::AimerApp;
 
@@ -1702,11 +1609,8 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                     .controller(controller.clone())
                     .axis(ScrollAxis::Vertical)
                     .child(
-                        SelectionArea::new().child(
-                            Column::new()
-                                .horizontal_alignment(BoxAlignment::Start)
-                                .children(lines),
-                        ),
+                        SelectionArea::new()
+                            .child(Column::new().horizontal_alignment(BoxAlignment::Start).children(lines)),
                     ),
             )
         }
@@ -1718,10 +1622,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                 Scrollable::new()
                     .controller(controller.clone())
                     .axis(ScrollAxis::Vertical)
-                    .child(
-                        Container::new()
-                            .child(SizedBox::new().height(LINE_COUNT as u32 * 40).width(400)),
-                    ),
+                    .child(Container::new().child(SizedBox::new().height(LINE_COUNT as u32 * 40).width(400))),
             )
         }
 
@@ -1766,12 +1667,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
         /// Drags a finger from `(x, from)` to `(x, to)`, in the phases a touch screen
         /// reports.
-        fn touch_drag_up<W: Widget + 'static>(
-            app: &mut HeadlessApp<W>,
-            x: f64,
-            from: f64,
-            to: f64,
-        ) {
+        fn touch_drag_up<W: Widget + 'static>(app: &mut HeadlessApp<W>, x: f64, from: f64, to: f64) {
             let contact = |phase, y| {
                 WindowEvent::Touch(Touch {
                     device_id: DeviceId::dummy(),
@@ -1796,12 +1692,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         /// Drags a finger the way a thumb actually moves a page: far enough to hand the
         /// gesture to the scroll view, and for longer than the hold a touch selection
         /// waits for, so a press the view forgot to revoke has time to ripen.
-        fn touch_scroll_slowly<W: Widget + 'static>(
-            app: &mut HeadlessApp<W>,
-            x: f64,
-            from: f64,
-            to: f64,
-        ) {
+        fn touch_scroll_slowly<W: Widget + 'static>(app: &mut HeadlessApp<W>, x: f64, from: f64, to: f64) {
             let contact = |phase, y| {
                 WindowEvent::Touch(Touch {
                     device_id: DeviceId::dummy(),
@@ -1985,26 +1876,25 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                     .controller(controller.clone())
                     .axis(ScrollAxis::Vertical)
                     .child(
-                        Column::new()
-                            .horizontal_alignment(BoxAlignment::Start)
-                            .children([
-                                SizedBox::new().height(100).width(400).boxed(),
-                                Container::new().box_child(
-                                    Column::new()
-                                        .horizontal_alignment(BoxAlignment::Start)
-                                        .children([Container::new().box_child(
-                                            Scrollable::new()
-                                                .axis(ScrollAxis::Horizontal)
-                                                .vertical_scroll_bar(None)
-                                                .horizontal_scroll_bar(None)
-                                                .child(SizedBox::new().child(
-                                                    SelectionArea::new()
-                                                        .child(RichText::new(TextSpan::new(code))),
-                                                )),
-                                        )]),
-                                ),
-                                SizedBox::new().height(2000).width(400).boxed(),
-                            ]),
+                        Column::new().horizontal_alignment(BoxAlignment::Start).children([
+                            SizedBox::new().height(100).width(400).boxed(),
+                            Container::new().box_child(
+                                Column::new()
+                                    .horizontal_alignment(BoxAlignment::Start)
+                                    .children([Container::new().box_child(
+                                        Scrollable::new()
+                                            .axis(ScrollAxis::Horizontal)
+                                            .vertical_scroll_bar(None)
+                                            .horizontal_scroll_bar(None)
+                                            .child(
+                                                SizedBox::new().child(
+                                                    SelectionArea::new().child(RichText::new(TextSpan::new(code))),
+                                                ),
+                                            ),
+                                    )]),
+                            ),
+                            SizedBox::new().height(2000).width(400).boxed(),
+                        ]),
                     ),
             )
         }
@@ -2021,13 +1911,14 @@ use aimer_grid::{Grid, GridItem, GridTrack};
             let controller = ScrollController::new();
             let code = "# Headings\n\n# H1\n\n## H2\n\n### H3\n\n#### H4";
             let page = Container::new().box_child(
-                Scrollable::new().controller(controller.clone()).axis(ScrollAxis::Vertical).child(
-                    Column::new().horizontal_alignment(BoxAlignment::Start).children([
+                Scrollable::new()
+                    .controller(controller.clone())
+                    .axis(ScrollAxis::Vertical)
+                    .child(Column::new().horizontal_alignment(BoxAlignment::Start).children([
                         SizedBox::new().height(100).width(400).boxed(),
                         SelectionArea::new().child(RichText::new(TextSpan::new(code))).boxed(),
                         SizedBox::new().height(2000).width(400).boxed(),
-                    ]),
-                ),
+                    ])),
             );
             let mut app = AimerApp::start_headless(page);
             app.render_frame();
@@ -2045,10 +1936,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
         /// The heights, four pixels apart, at which a mouse press inside the code
         /// block's column of text starts no selection.
-        fn dead_rows<W: Widget + 'static>(
-            app: &mut HeadlessApp<W>,
-            rows: std::ops::Range<usize>,
-        ) -> Vec<usize> {
+        fn dead_rows<W: Widget + 'static>(app: &mut HeadlessApp<W>, rows: std::ops::Range<usize>) -> Vec<usize> {
             let mouse = PointerKey::new(PointerSource::Mouse, 0);
             let mut dead = Vec::new();
             for y in rows.step_by(4) {
@@ -2114,9 +2002,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                 "para\n\n".repeat(12),
                 "para\n\n".repeat(60),
             );
-            let mut app = AimerApp::start_headless(
-                Container::new().box_child(MarkdownViewer::new().markdown(source)),
-            );
+            let mut app = AimerApp::start_headless(Container::new().box_child(MarkdownViewer::new().markdown(source)));
             app.render_frame();
             app.render_frame();
 
@@ -2200,8 +2086,8 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
         use aimer::style::LayoutSpacing;
         use aimer::{
-            AimerApp, AnyElement, BuildContext, Container, Direction, Resizable, ResolvedSize,
-            SizedBox, State, StateView, StateUpdater, StatefulElement, StatefulWidget, Widget,
+            AimerApp, AnyElement, BuildContext, Container, Direction, Resizable, ResolvedSize, SizedBox, State,
+            StateUpdater, StateView, StatefulElement, StatefulWidget, Widget,
         };
 
         /// The side bar itself: an animated border that grows a stroke while the
@@ -2329,11 +2215,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
             // A click while the animation is running must still fire.
             click(&mut app, 50.0, 30.0);
-            assert_eq!(
-                presses.get(),
-                2,
-                "the click during the zone animation was swallowed"
-            );
+            assert_eq!(presses.get(), 2, "the click during the zone animation was swallowed");
 
             // Drag the handle while the animation is running, with a frame between
             // each step the way a real drag spans redraws.
@@ -2384,7 +2266,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use aimer::quiver::winit::window::Theme as SystemTheme;
         use aimer::style::{AnimatedTheme, Theme, ThemeData, ThemeMode};
         use aimer::{
-            AimerApp, AnyElement, BuildContext, Color, Element, SizedBox, State, StateView, StateUpdater,
+            AimerApp, AnyElement, BuildContext, Color, Element, SizedBox, State, StateUpdater, StateView,
             StatefulElement, StatefulWidget, StatelessElement, Widget,
         };
 
@@ -2422,10 +2304,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         }
 
         /// Announces the appearance the system switched to, the way the platform does.
-        fn switch_system_to<W: Widget + 'static>(
-            app: &mut HeadlessAimerApp<W>,
-            theme: SystemTheme,
-        ) {
+        fn switch_system_to<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, theme: SystemTheme) {
             app.send_window_event(WindowEvent::ThemeChanged(theme));
             app.render_frame();
         }
@@ -2501,10 +2380,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         }
 
         /// Starts an application whose mode a test can flip, settled on `initial`.
-        fn app_switching_mode_from(
-            initial: ThemeMode,
-            probe: &Probe,
-        ) -> HeadlessAimerApp<ModalHost<ThemeSwitch>> {
+        fn app_switching_mode_from(initial: ThemeMode, probe: &Probe) -> HeadlessAimerApp<ModalHost<ThemeSwitch>> {
             let mut app = AimerApp::start_headless(ThemeSwitch {
                 initial,
                 probe: probe.clone(),
@@ -2666,11 +2542,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use aimer_events::text_editing::{NativeTextRange, TextEditingDelta};
 
         /// Moves the pointer to `(x, y)` and taps there.
-        fn tap<W: Widget + 'static>(
-            app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<W>,
-            x: f64,
-            y: f64,
-        ) {
+        fn tap<W: Widget + 'static>(app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<W>, x: f64, y: f64) {
             let device_id = DeviceId::dummy();
             app.send_window_event(WindowEvent::CursorMoved {
                 device_id,
@@ -2711,16 +2583,14 @@ use aimer_grid::{Grid, GridItem, GridTrack};
             // offering the delta under every id a fresh application can have handed
             // out is fine, because only the owning session applies it.
             for session_id in 1..=8 {
-                app.send_user_event(AimerNativePlatformEvent::TextEditingDelta(
-                    TextEditingDelta {
-                        session_id,
-                        revision: controller.revision(),
-                        replacement: NativeTextRange::new(0, 0),
-                        replacement_text: "你好".into(),
-                        selection: NativeTextRange::new(2, 2),
-                        composing: None,
-                    },
-                ));
+                app.send_user_event(AimerNativePlatformEvent::TextEditingDelta(TextEditingDelta {
+                    session_id,
+                    revision: controller.revision(),
+                    replacement: NativeTextRange::new(0, 0),
+                    replacement_text: "你好".into(),
+                    selection: NativeTextRange::new(2, 2),
+                    composing: None,
+                }));
             }
 
             assert_eq!(controller.value().text(), "你好");
@@ -2751,23 +2621,14 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         #[test]
         fn named_theme_interpolates_fields_and_preserves_exact_endpoints() {
             assert_theme::<AppTheme>();
-            let begin = AppTheme {
-                opacity: 0.0,
-                inset: 2,
-            };
+            let begin = AppTheme { opacity: 0.0, inset: 2 };
             let end = AppTheme {
                 opacity: 1.0,
                 inset: 10,
             };
 
             assert_eq!(begin.lerp(&end, -1.0), begin);
-            assert_eq!(
-                begin.lerp(&end, 0.5),
-                AppTheme {
-                    opacity: 0.5,
-                    inset: 6
-                }
-            );
+            assert_eq!(begin.lerp(&end, 0.5), AppTheme { opacity: 0.5, inset: 6 });
             assert_eq!(begin.lerp(&end, 2.0), end);
         }
 
@@ -2794,10 +2655,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
             fn assert_widget<T: Widget>(_widget: &T) {}
 
             let widget = AnimatedTheme::new()
-                .data(AppTheme {
-                    opacity: 0.5,
-                    inset: 8,
-                })
+                .data(AppTheme { opacity: 0.5, inset: 8 })
                 .child(Text::new("child"));
 
             assert_widget(&widget);
@@ -2830,15 +2688,12 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use aimer::base::{ResolvedSize, Size, Vec2d};
         use aimer::modal::ModalHost;
         use aimer::quiver::aimer_app::HeadlessAimerApp;
-        use aimer::router::{
-            Navigator, NavigatorController, NavigatorInstance, Outlet, Route, Router, Shell,
-        };
+        use aimer::router::{Navigator, NavigatorController, NavigatorInstance, Outlet, Route, Router, Shell};
         use aimer::style::{AnimatedTheme, Theme, ThemeData};
         use aimer::{
-            AimerApp, AnyElement, AnyWidget, AsyncBuilder, AsyncSnapshot, BuildContext, Column,
-            Container, Drawable, Element, EventElement, Expanded, LayoutElement, Rebuildable,
-            ScrollAxis, Scrollable, SizedBox, State, StateView, StateUpdater, StatefulElement, StatefulWidget,
-            StatelessElement, VisitorElement, Widget,
+            AimerApp, AnyElement, AnyWidget, AsyncBuilder, AsyncSnapshot, BuildContext, Column, Container, Drawable,
+            Element, EventElement, Expanded, LayoutElement, Rebuildable, ScrollAxis, Scrollable, SizedBox, State,
+            StateUpdater, StateView, StatefulElement, StatefulWidget, StatelessElement, VisitorElement, Widget,
         };
 
         /// Height of the loaded content: taller than the headless viewport, so a frame
@@ -2903,14 +2758,12 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         impl Router for TestRoute {
             fn build(&self, _ctx: &BuildContext) -> AnyWidget {
                 match self {
-                    Self::Blog => Shell::new(AppShell, |_| {
-                        transitioned_page("blog", BlogListPage.boxed()).boxed()
-                    })
-                    .boxed(),
-                    Self::Learn => Shell::new(AppShell, |_| {
-                        transitioned_page("learn", LearnPage.boxed()).boxed()
-                    })
-                    .boxed(),
+                    Self::Blog => {
+                        Shell::new(AppShell, |_| transitioned_page("blog", BlogListPage.boxed()).boxed()).boxed()
+                    }
+                    Self::Learn => {
+                        Shell::new(AppShell, |_| transitioned_page("learn", LearnPage.boxed()).boxed()).boxed()
+                    }
                 }
             }
         }
@@ -2981,11 +2834,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                                 Column::new().children([
                                     SizedBox::new().height(40).boxed(),
                                     Expanded::new()
-                                        .child(
-                                            Container::new()
-                                                .color(theme.background_color)
-                                                .child(Outlet),
-                                        )
+                                        .child(Container::new().color(theme.background_color).child(Outlet))
                                         .boxed(),
                                 ]),
                             )
@@ -3028,13 +2877,15 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
                         Container::new()
                             .color(theme.background_color)
-                            .child(Scrollable::new().axis(ScrollAxis::Vertical).child(
-                                Container::new().child(Column::new().children([
-                                    SizedBox::new().height(32).boxed(),
-                                    content,
-                                    SizedBox::new().height(48).boxed(),
-                                ])),
-                            ))
+                            .child(
+                                Scrollable::new()
+                                    .axis(ScrollAxis::Vertical)
+                                    .child(Container::new().child(Column::new().children([
+                                        SizedBox::new().height(32).boxed(),
+                                        content,
+                                        SizedBox::new().height(48).boxed(),
+                                    ]))),
+                            )
                             .to_element(ctx)
                     },
                     None,
@@ -3078,13 +2929,15 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
                         Container::new()
                             .color(theme.background_color)
-                            .child(Scrollable::new().axis(ScrollAxis::Vertical).child(
-                                Container::new().child(Column::new().children([
-                                    SizedBox::new().height(32).boxed(),
-                                    content,
-                                    SizedBox::new().height(48).boxed(),
-                                ])),
-                            ))
+                            .child(
+                                Scrollable::new()
+                                    .axis(ScrollAxis::Vertical)
+                                    .child(Container::new().child(Column::new().children([
+                                        SizedBox::new().height(32).boxed(),
+                                        content,
+                                        SizedBox::new().height(48).boxed(),
+                                    ]))),
+                            )
                             .to_element(ctx)
                     },
                     None,
@@ -3217,10 +3070,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
         /// Starts the application on the blog route and draws until its request landed.
         fn app_on_the_loaded_blog_route() -> HeadlessAimerApp<ModalHost<Navigator<TestRoute>>> {
-            let mut app =
-                AimerApp::start_headless(Navigator::<TestRoute>::new(TestRoute::Blog, |route| {
-                    route.boxed()
-                }));
+            let mut app = AimerApp::start_headless(Navigator::<TestRoute>::new(TestRoute::Blog, |route| route.boxed()));
 
             app.render_frame();
             sleep(Duration::from_millis(100));
@@ -3321,10 +3171,9 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         use aimer::router::{Navigator, Outlet, Route, Router, Shell};
         use aimer::style::{AnimatedTheme, Theme, ThemeData};
         use aimer::{
-            AimerApp, AnyElement, AnyWidget, BuildContext, Column, Container, Drawable, Element,
-            EventElement, Expanded, Key, LayoutElement, Rebuildable, ScrollAxis, Scrollable,
-            SizedBox, State, StateView, StateUpdater, StatefulElement, StatefulWidget, StatelessElement,
-            VisitorElement, Widget,
+            AimerApp, AnyElement, AnyWidget, BuildContext, Column, Container, Drawable, Element, EventElement,
+            Expanded, Key, LayoutElement, Rebuildable, ScrollAxis, Scrollable, SizedBox, State, StateUpdater,
+            StateView, StatefulElement, StatefulWidget, StatelessElement, VisitorElement, Widget,
         };
 
         /// The identity the section keeps wherever the page rebuilds it, as in
@@ -3375,14 +3224,10 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         impl Router for HomeRoute {
             fn build(&self, _ctx: &BuildContext) -> AnyWidget {
                 Shell::new(AppShell, |_| {
-                    AnimatedSwitcher::new(
-                        Duration::from_millis(200),
-                        curves::FAST_OUT_SLOW_IN,
-                        HomePage.boxed(),
-                    )
-                    .child_key("home")
-                    .key(ROUTE_SWITCHER_KEY)
-                    .boxed()
+                    AnimatedSwitcher::new(Duration::from_millis(200), curves::FAST_OUT_SLOW_IN, HomePage.boxed())
+                        .child_key("home")
+                        .key(ROUTE_SWITCHER_KEY)
+                        .boxed()
                 })
                 .boxed()
             }
@@ -3454,11 +3299,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                                 Column::new().children([
                                     SizedBox::new().height(40).boxed(),
                                     Expanded::new()
-                                        .child(
-                                            Container::new()
-                                                .color(theme.background_color)
-                                                .child(Outlet),
-                                        )
+                                        .child(Container::new().color(theme.background_color).child(Outlet))
                                         .boxed(),
                                 ]),
                             )
@@ -3533,9 +3374,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
 
         impl State<SelectionSection> for SectionState {
             fn create(widget: SelectionSection) -> Self {
-                SectionState {
-                    current_index: 0,
-                }
+                SectionState { current_index: 0 }
             }
 
             fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
@@ -3708,10 +3547,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         }
 
         fn app_on_the_selected_section() -> HeadlessAimerApp<ModalHost<Navigator<HomeRoute>>> {
-            let mut app =
-                AimerApp::start_headless(Navigator::<HomeRoute>::new(HomeRoute, |route| {
-                    route.boxed()
-                }));
+            let mut app = AimerApp::start_headless(Navigator::<HomeRoute>::new(HomeRoute, |route| route.boxed()));
 
             app.render_frame();
             select(1);
@@ -3798,10 +3634,10 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         //! on the end of it; the timer here proves the same wiring without depending on
         //! a network.
 
+        use aimer_time::{Duration, Instant};
         use std::cell::Cell;
         use std::rc::Rc;
         use std::thread::sleep;
-        use aimer_time::{Duration, Instant};
 
         use aimer::modal::ModalHost;
         use aimer::quiver::aimer_app::HeadlessAimerApp;
@@ -3934,8 +3770,18 @@ use aimer_grid::{Grid, GridItem, GridTrack};
         fn stateful_attribute_supports_tuple_structs_and_enums() {
             assert_widget::<TupleAttributeStateful>();
             assert_widget::<EnumAttributeStateful>();
-            assert_eq!(TupleAttributeStateful(4).create_state::<TupleAttributeStatefulState>().0, 4);
-            assert_eq!(EnumAttributeStateful::Count(9).create_state::<EnumAttributeStatefulState>().0, 9);
+            assert_eq!(
+                TupleAttributeStateful(4)
+                    .create_state::<TupleAttributeStatefulState>()
+                    .0,
+                4
+            );
+            assert_eq!(
+                EnumAttributeStateful::Count(9)
+                    .create_state::<EnumAttributeStatefulState>()
+                    .0,
+                9
+            );
         }
     }
 
@@ -4202,10 +4048,7 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                 name: "aimer".to_string(),
             };
             assert_eq!(Widget::name(&greeter), "Greeter");
-            assert_eq!(
-                greeter.create_state::<GreeterState>().greeting,
-                "hello aimer"
-            );
+            assert_eq!(greeter.create_state::<GreeterState>().greeting, "hello aimer");
         }
 
         #[test]
@@ -4283,16 +4126,12 @@ use aimer_grid::{Grid, GridItem, GridTrack};
                 AppRoute::parse("/dashboard/reports"),
                 Some(AppRoute::Dashboard(DashRoute::Reports))
             );
-            assert_eq!(
-                AppRoute::Dashboard(DashRoute::Reports).format(),
-                "/dashboard/reports"
-            );
+            assert_eq!(AppRoute::Dashboard(DashRoute::Reports).format(), "/dashboard/reports");
         }
 
         #[test]
         fn the_router_derive_resolves_a_named_route() {
-            let params =
-                std::collections::HashMap::from([("name".to_string(), "john".to_string())]);
+            let params = std::collections::HashMap::from([("name".to_string(), "john".to_string())]);
 
             assert_eq!(
                 AppRoute::resolve_named("profile", &params),

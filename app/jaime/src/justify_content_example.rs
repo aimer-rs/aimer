@@ -2,7 +2,9 @@ use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
     TextAlign, TextStyle, ThemeData,
 };
-use aimer::{AimerApp, AnyWidget, Column, Container, JustifyContent, Row, Text, Widget};
+use aimer::{AnyWidget, Column, Container, JustifyContent, Row, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use crate::theme;
 

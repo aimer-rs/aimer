@@ -1,15 +1,17 @@
 use std::cell::Cell;
 use std::marker::PhantomData;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use aimer_animation::{AnimInstant, AnimationController, AnyCurve, Curve, RotationTransition, curves};
+use aimer_canvas::Canvas;
 use aimer_container::Container;
+use aimer_cupid::svg::{SvgColor, SvgNodeStyleOverride, SvgScene, parse_svg_document};
+use aimer_custom_paint::{CanvasPainter, CustomPaint};
 use aimer_events::element::ElementEvent;
 use aimer_events::window::request_animation_frame;
 use aimer_flex::{BoxAlignment, Column, Expanded, Row};
 use aimer_style::{LayoutSpacing, ThemeData};
-use aimer_svg::{Svg, SvgDocument, SvgStyle};
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::{BuildContext, ResolvedSize, Vec2d};
 use aimer_widget::{
@@ -25,15 +27,46 @@ use aimer_provider::ProviderContext;
 const CHEVRON_ICON: &str = include_str!("../icons/chevron-down-svgrepo-com.svg");
 const COLLAPSIBLE_ANIMATION_MILLIS: u64 = 180;
 
-fn chevron_document() -> SvgDocument {
-    static DOCUMENT: OnceLock<SvgDocument> = OnceLock::new();
+/// The chevron, parsed once and shared by every list.
+fn chevron_scene() -> Arc<SvgScene> {
+    static SCENE: OnceLock<Arc<SvgScene>> = OnceLock::new();
 
-    DOCUMENT
+    SCENE
         .get_or_init(|| {
-            SvgDocument::from_svg(CHEVRON_ICON.as_bytes())
-                .expect("the bundled collapsible-list chevron SVG should be valid")
+            let parsed = parse_svg_document(CHEVRON_ICON.as_bytes())
+                .expect("the bundled collapsible-list chevron SVG should be valid");
+            Arc::new(parsed.scene)
         })
         .clone()
+}
+
+/// Draws the chevron in one color. The renderer draws SVG scenes by itself, so
+/// this needs no SVG widget, and so not the framework's `svg` feature.
+struct ChevronPainter {
+    color: SvgColor,
+}
+
+impl CanvasPainter for ChevronPainter {
+    fn paint(&self, canvas: &Canvas, size: ResolvedSize) {
+        let scene = chevron_scene();
+        let overrides: Vec<_> = scene
+            .nodes
+            .iter()
+            .filter(|node| node.geometry.is_some())
+            .map(|node| SvgNodeStyleOverride {
+                node_id: node.node_id,
+                fill: None,
+                stroke: Some(Some(self.color)),
+                stroke_width: None,
+                stroke_dash_offset: None,
+                stroke_dash_offset_percent: None,
+                opacity: None,
+                transform: None,
+            })
+            .collect();
+        let destination = aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, size.width, size.height);
+        canvas.draw_svg(scene, destination, overrides.into());
+    }
 }
 
 fn chevron(theme: ThemeData, controller: AnimationController) -> AnyWidget {
@@ -42,13 +75,15 @@ fn chevron(theme: ThemeData, controller: AnimationController) -> AnyWidget {
         .width(24.0)
         .height(24.0)
         .box_child(
-            RotationTransition::new(
-                controller,
-                Svg::new(chevron_document())
-                    .style("#icon-path", SvgStyle::new().stroke(theme.primary_color)),
-            )
-            .turn_range(0.0, -0.25),
+            RotationTransition::new(controller, chevron_icon(theme)).turn_range(0.0, -0.25),
         )
+}
+
+fn chevron_icon(theme: ThemeData) -> impl Widget {
+    CustomPaint::new()
+        .width(24.0)
+        .height(24.0)
+        .painter(ChevronPainter { color: theme.primary_color.into() })
 }
 
 #[inline]
@@ -784,3 +819,79 @@ impl<H: Widget + 'static, B: Widget + 'static> State<CollapsibleList<H, B>>
         Column::new().children(children)
     }
 }
+
+#[cfg(test)]
+mod chevron_tests {
+    use aimer_canvas::{FrameCanvas, InnerCanvas};
+    use aimer_cupid::draw_cmd::{DrawCommand, Rect, RenderTree};
+    use aimer_cupid::svg::{SvgLineCap, SvgLineJoin, SvgPathCommand, SvgTransform};
+    use aimer_widget::base::WindowHandle;
+
+    use super::*;
+
+    fn context(scale: f32) -> BuildContext<'static> {
+        let inner = Box::leak(Box::new(InnerCanvas::new()));
+        let mut ctx = BuildContext::new(
+            FrameCanvas::new(inner),
+            ResolvedSize { width: 24.0 * scale, height: 24.0 * scale },
+            scale,
+            Vec2d::ZERO,
+            Vec2d::ZERO,
+            WindowHandle::headless(Default::default(), f64::from(scale)),
+            tokio::runtime::Handle::current(),
+        );
+        ctx.box_constraint.max_width = 24.0 * scale;
+        ctx.box_constraint.max_height = 24.0 * scale;
+        ctx
+    }
+
+    /// The chevron without its box and rotation, painted on its own.
+    #[tokio::test]
+    async fn the_chevron_is_a_round_stroke_in_the_primary_color() {
+        for scale in [1.0, 2.0] {
+            let ctx = context(scale);
+            let theme = ThemeData::default();
+            let element = chevron_icon(theme).to_element(&ctx);
+            let tree = RenderTree::new();
+            let node = tree.add_root(Rect::new(0.0, 0.0, 24.0, 24.0)).unwrap();
+            let nodes = std::rc::Rc::new([(element.id(), node)].into_iter().collect::<aimer_widget::ElementNodeMap>());
+            ctx.canvas.begin_frame();
+            aimer_widget::begin_paint_frame(100, 80);
+            aimer_widget::with_v2_render_tree_context(tree.clone(), nodes, Some(element.id()), || element.update(&ctx));
+
+            let list = tree.draw_list_snapshot(node).unwrap();
+            let svg = list
+                .commands
+                .iter()
+                .find_map(|command| match command {
+                    DrawCommand::Svg { scene, destination, overrides } => Some((scene, destination, overrides)),
+                    _ => None,
+                })
+                .expect("the chevron is drawn");
+            let (scene, destination, overrides) = svg;
+
+            assert_eq!(*destination, Rect::new(0.0, 0.0, 24.0, 24.0), "scale {scale}");
+            assert_eq!((scene.viewport.width, scene.viewport.height), (800.0, 800.0));
+            let path = scene.nodes.iter().find(|node| node.geometry.is_some()).unwrap();
+            let stroke = path.stroke.as_ref().unwrap();
+            assert_eq!(stroke.width, 2.0);
+            assert_eq!(stroke.line_cap, SvgLineCap::Round);
+            assert_eq!(stroke.line_join, SvgLineJoin::Round);
+            assert!(path.fill.is_none());
+            let painted = overrides.iter().find(|value| value.node_id == path.node_id).unwrap();
+            assert_eq!(painted.stroke, Some(Some(SvgColor::from(theme.primary_color))));
+            assert_eq!((painted.fill, painted.stroke_width, painted.opacity), (None, None, None));
+            assert_eq!(
+                format!("{:?}", scene.geometry(path).unwrap().commands),
+                format!("{:?}", [
+                    SvgPathCommand::MoveTo { x: 6.0, y: 9.0 },
+                    SvgPathCommand::LineTo { x: 12.0, y: 15.0 },
+                    SvgPathCommand::LineTo { x: 18.0, y: 9.0 },
+                ]),
+            );
+            let view_box = 800.0 / 24.0;
+            assert_eq!(path.transform, SvgTransform { sx: view_box, sy: view_box, ..SvgTransform::default() });
+        }
+    }
+}
+

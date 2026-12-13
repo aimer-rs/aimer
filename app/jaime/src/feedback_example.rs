@@ -17,10 +17,9 @@ use aimer::style::{
     AnimatedTheme, BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme,
     ThemeData,
 };
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable,
-    State, StateView, StateUpdater, StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 /// Builds the feedback showcase without starting an application.
 pub fn feedback_example() -> impl Widget {

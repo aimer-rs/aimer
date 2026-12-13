@@ -9,7 +9,8 @@ use aimer::accessibility::{
     SemanticTree, ValueRange,
 };
 
-use aimer::{AnyElement, BuildContext, Column, Container, Text, Widget};
+use aimer::{AnyElement, BuildContext, Column, Container, Widget};
+use aimer::text::Text;
 
 /// Builds a settings subtree with a merged label, a range value, and an
 /// actionable switch.

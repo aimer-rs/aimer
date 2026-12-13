@@ -1,6 +1,7 @@
 #![cfg(feature = "icons")]
 
-use aimer::{Icons, Svg, SvgColor, SvgStyle};
+use aimer::Icons;
+use aimer::svg::{Svg, SvgColor, SvgStyle};
 
 #[test]
 fn icons_feature_also_exports_svg_and_its_styling_api() {

@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use aimer::video::{CaptionTrack, Chapter, Chapters, Cue, VideoPlayer, VideoPlayerView, VideoSource};
-use aimer::AimerApp;
+use aimer::quiver::AimerApp;
 use aimer_cupid::draw_cmd::{DrawCommand, RenderOp};
 
 /// Every piece of text the render tree draws.

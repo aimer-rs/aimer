@@ -8,7 +8,8 @@
 //! cargo run -p aimer --example window_backdrop
 //! ```
 
-use aimer::{AimerApp, Text, WindowAttr, WindowBackdrop, WindowMaterial};
+use aimer::quiver::{AimerApp, WindowAttr, WindowBackdrop, WindowMaterial};
+use aimer::text::Text;
 
 fn main() {
     AimerApp::new()

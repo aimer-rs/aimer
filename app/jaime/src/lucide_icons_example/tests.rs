@@ -5,10 +5,8 @@ use std::sync::Arc;
 use aimer_cupid::draw_cmd::DrawCommand;
 use aimer_cupid::svg::SvgScene;
 use aimer::quiver::winit::dpi::PhysicalSize;
-use aimer::{
-    AimerApp, AnyElement, BuildContext, Drawable, Element, EventElement, HeadlessOptions,
-    LayoutElement, Rebuildable, ResolvedSize, Vec2d, VisitorElement,
-};
+use aimer::{AnyElement, BuildContext, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Vec2d, VisitorElement};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 
 use super::*;
 

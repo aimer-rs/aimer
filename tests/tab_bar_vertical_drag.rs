@@ -13,7 +13,7 @@ use aimer::modal::ModalHost;
 use aimer::quiver::aimer_app::HeadlessAimerApp;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-use aimer::{AimerApp, HeadlessOptions};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const ITEM: f64 = 56.0;
 /// The bar pads its items by this much on every side.

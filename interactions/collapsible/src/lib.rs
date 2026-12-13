@@ -286,4 +286,40 @@ mod tests {
 
         assert_eq!(updater.try_read(|state| state.is_expanded()), Some(true));
     }
+
+    #[tokio::test]
+    async fn a_tap_on_the_chevron_toggles_the_list() {
+        use aimer_events::pointer::{PointerButton, PointerInfo};
+        use aimer_widget::{Drawable, LayoutElement, StatefulElement, broadcast_event};
+
+        let widget = CollapsibleList::new()
+            .expanded(false)
+            .header(ListHeader::new().child(Text::new("Tags")))
+            .body(ListBody::new().child(Text::new("Red")));
+        let mut ctx = context();
+        ctx.parent_size = ResolvedSize {
+            width: 300.0,
+            height: 300.0,
+        };
+        ctx.box_constraint.max_width = 300.0;
+        ctx.box_constraint.max_height = 300.0;
+        let (element, updater) = StatefulElement::new_with_name::<CollapsibleList<_, _>, crate::widgets::CollapsibleListState<_, _>>(widget, &ctx, "TestList", None);
+        let root = element.boxed();
+        root.layout(&ctx);
+        ctx.canvas.begin_frame();
+        root.update(&ctx);
+
+        let pointer = PointerInfo::mouse(Vec2d { x: 280.0, y: 20.0 }, PointerButton::Primary);
+        let _ = broadcast_event(
+            root.as_ref(),
+            &aimer_events::element::ElementEvent::PointerDown(pointer),
+        );
+        let _ = broadcast_event(
+            root.as_ref(),
+            &aimer_events::element::ElementEvent::PointerUp(pointer),
+        );
+        root.rebuild_if_dirty(&ctx);
+
+        assert_eq!(updater.try_read(|state| state.is_expanded()), Some(true));
+    }
 }

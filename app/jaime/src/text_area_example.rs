@@ -1,5 +1,7 @@
 //! A focused showcase for Aimer's multiline text editor.
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::input::input::{SpanStyle, StyledRange, TextHighlighter};
 use aimer::input::{TextArea, TextEditingController};
 use aimer::style::*;

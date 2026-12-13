@@ -12,10 +12,8 @@ use aimer::style::{FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData};
 use aimer::video::{
     CaptionTrack, Chapters, VideoFit, VideoPlayer, VideoPlayerView, VideoSource,
 };
-use aimer::{
-    BuildContext, Column, Container, Row, ScrollAxis, Scrollable, SizedBox, State, StateView, StateUpdater,
-    StatefulWidget, Text, Widget,
-};
+use aimer::{BuildContext, Column, Container, Row, ScrollAxis, Scrollable, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::text::Text;
 
 use crate::audio_example::{control_button, gap};
 use crate::{Assets, theme};

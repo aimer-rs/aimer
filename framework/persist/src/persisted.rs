@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use aimer_provider::{Observation, ProviderHandle, Snapshot};
+use aimer_provider::{Observation, ProviderHandle, ProviderStore, Snapshot};
 
 use crate::document::Document;
 use crate::error::{PersistError, PersistFuture};
@@ -13,7 +13,7 @@ use crate::write_behind::WriteBehind;
 /// A provider value that is loaded from storage at startup and saved whenever
 /// it changes.
 ///
-/// It wraps a [`ProviderHandle`]: give that handle to a provider and the whole
+/// It wraps a [`ProviderStore`]: give that store to a provider and the whole
 /// widget tree reads and updates the value as usual, with no persistence code at
 /// the call sites.
 ///
@@ -28,8 +28,8 @@ use crate::write_behind::WriteBehind;
 /// let app = AppStorage::new("com.example.player")?;
 /// let settings = Persisted::load_or_default(app.document("settings"), || Settings { volume: 0.8 }).await?;
 ///
-/// // Give this to `Provider::new().handle(handle)`; widgets below it read and
-/// // update it through `ProviderHandle::<Settings>::of(context)`.
+/// // Give `settings.store()` to `Provider::new().store(..)`; widgets below it
+/// // read and update it through `ProviderHandle::<Settings>::of(context)`.
 /// let handle = settings.handle();
 /// handle.update(|settings| settings.volume = 0.5); // saved in the background
 ///
@@ -38,7 +38,7 @@ use crate::write_behind::WriteBehind;
 /// # }
 /// ```
 ///
-/// Every update, from any clone of the handle, marks the value dirty. Saves run
+/// Every update, from any store or handle, marks the value dirty. Saves run
 /// in the background at idle time, one at a time, and updates that arrive
 /// meanwhile collapse into the next save, so a slider dragged through a hundred
 /// values costs a handful of writes. The value is encoded when a save begins, so
@@ -50,7 +50,7 @@ use crate::write_behind::WriteBehind;
 /// [`flush_all_blocking`](crate::flush_all_blocking)), so [`flush`](Self::flush)
 /// is only needed to wait for a save.
 pub struct Persisted<T: 'static> {
-    handle: ProviderHandle<T>,
+    store: ProviderStore<T>,
     saver: WriteBehind,
     _observation: Observation,
 }
@@ -99,10 +99,10 @@ impl<T: StorageValue + Clone + 'static> Persisted<T> {
     /// Wraps `value` as the starting state, saving it to `document` from now on.
     /// The starting value is not saved until it changes.
     pub fn attach(document: Document<T>, value: T) -> Self {
-        let handle = ProviderHandle::new(value);
+        let store = ProviderStore::new(value);
         // The observer hands the newest snapshot to the saver rather than the
-        // saver reading the handle, which would be a reference cycle through the
-        // handle's own observer list.
+        // saver reading the store, which would be a reference cycle through the
+        // store's own observer list.
         let latest: Rc<RefCell<Option<Snapshot<T>>>> = Rc::new(RefCell::new(None));
 
         // Cloned, not taken: a save started by a panic handler needs the state to
@@ -115,21 +115,28 @@ impl<T: StorageValue + Clone + 'static> Persisted<T> {
         }));
 
         let marked = saver.clone();
-        let observation = handle.observe(move |snapshot| {
+        let observation = store.observe(move |snapshot| {
             *latest.borrow_mut() = Some(snapshot.clone());
             marked.mark_dirty();
         });
 
         Self {
-            handle,
+            store,
             saver,
             _observation: observation,
         }
     }
 
-    /// The handle to provide to the widget tree, or to update directly.
+    /// The store to give to a `Provider`. It keeps the value alive, but saving
+    /// stops when this `Persisted` is dropped.
+    pub fn store(&self) -> ProviderStore<T> {
+        self.store.clone()
+    }
+
+    /// A `Copy` handle for callbacks. It owns nothing, so it works only while
+    /// this `Persisted` or a clone of its store is alive.
     pub fn handle(&self) -> ProviderHandle<T> {
-        self.handle.clone()
+        self.store.handle()
     }
 
     /// Resolves when every update made so far has been saved.

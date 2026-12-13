@@ -7,6 +7,7 @@ pub mod profile;
 #[macro_use]
 pub mod setting;
 
+use aimer::quiver::AimerApp;
 use aimer::macros::Router;
 use aimer::router::{CrossFadeTransition, DynamicTransitions, NavigationContext,
     NavigationTransition, Navigator, Outlet, Router, Shell, StatefulShell,

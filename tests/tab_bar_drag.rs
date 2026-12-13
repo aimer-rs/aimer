@@ -16,7 +16,7 @@ use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{
     DeviceId, ElementState, MouseButton, Touch, TouchPhase, WindowEvent,
 };
-use aimer::{AimerApp, HeadlessOptions};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const ITEM_WIDTH: f64 = 96.0;
 /// The bar pads its items by this much on every side.

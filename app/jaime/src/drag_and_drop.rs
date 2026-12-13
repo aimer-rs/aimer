@@ -10,6 +10,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::style::*;
 use aimer::*;
 

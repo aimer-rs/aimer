@@ -2,10 +2,10 @@
 //! `Aimer.toml`, with the font loaded lazily on first use.
 
 use aimer::style::{BoxFit, LayoutSpacing, TextStyle, ThemeData};
-use aimer::{
-    AimerApp, AnyWidget, Image, BundleAsset, Column, Container, Dimension, FontWeight, Row,
-    SizedBox, SvgAsset, Text, Widget,
-};
+use aimer::{AnyWidget, BundleAsset, Column, Container, Dimension, FontWeight, Row, SizedBox, SvgAsset, Widget};
+use aimer::image::Image;
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use crate::{Assets, theme};
 

@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::style::BoxFit;
-use aimer::{
-    AimerApp, Image, Container, Dimension, HeadlessOptions, Row, SizedBox, SvgAsset, Widget,
-};
+use aimer::{Container, Dimension, Row, SizedBox, SvgAsset, Widget};
+use aimer::image::Image;
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer_cupid::draw_cmd::{DrawCommand, RenderOp};
 
 use crate::Assets;

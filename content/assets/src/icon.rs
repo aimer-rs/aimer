@@ -13,6 +13,7 @@ pub enum IconSource {
         glyph: char,
     },
     /// A vector asset delegated to the existing SVG asset loader.
+    #[cfg(feature = "svg")]
     Vector(AssetRef),
     /// A raster asset delegated to the existing image asset loader.
     Raster(AssetRef),
@@ -42,6 +43,7 @@ impl IconSource {
     }
 
     /// Creates a vector source backed by an asset reference.
+    #[cfg(feature = "svg")]
     pub fn vector(asset: AssetRef) -> Self {
         Self::Vector(asset)
     }

@@ -1,6 +1,6 @@
 //! Keeps Jaime alive after its last window closes.
 //!
-//! The app runs with [`ExitPolicy::Never`](aimer::ExitPolicy::Never), so closing
+//! The app runs with [`ExitPolicy::Never`](aimer::quiver::ExitPolicy::Never), so closing
 //! the window no longer ends the event loop. What replaces the window as the
 //! app's presence is a tray icon with two items:
 //!
@@ -23,6 +23,7 @@
 //! native application exists. The returned [`Background`] is kept by the app
 //! until shutdown; dropping it removes the icon.
 
+use aimer::quiver::{NewWindow, WindowAttr, WindowId};
 use aimer::reopen::{self, ReopenSubscription};
 use aimer::tray::{self, AppTray, Tray, TrayButton, TrayEvent, TrayItemId, TrayMenu};
 use aimer::style::AnimatedTheme;
@@ -93,7 +94,7 @@ fn on_reopen(has_visible_windows: bool) {
 fn on_tray_event(event: TrayEvent) {
     match action(event) {
         Action::OpenWindow => show_window(),
-        Action::Quit => aimer::aimer_quiver::windows::quit(),
+        Action::Quit => aimer::quiver::windows::quit(),
         Action::Nothing => {}
     }
 }

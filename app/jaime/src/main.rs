@@ -91,9 +91,12 @@ mod tray_example;
 mod tween_keyframe_example;
 mod window_example;
 
+use aimer::image::Image;
+use aimer::quiver::{AimerApp, ExitPolicy, WindowAttr};
+use aimer::text::Text;
 use aimer::input::TextEditingController;
 use aimer::input::input::{InputType, TextField};
-use aimer::native::macos_windowing::MacosWindowing;
+use aimer::clipboard::macos_windowing::MacosWindowing;
 use aimer::share::Shared;
 #[allow(unused_imports)]
 use aimer::style::*;
@@ -384,7 +387,7 @@ fn moew() {
 }
 
 /// Select the native profiler path without rebuilding the application.
-fn render_mode_from_args() -> aimer::RenderMode {
+fn render_mode_from_args() -> aimer::quiver::RenderMode {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let mut args = std::env::args().skip(1);
@@ -394,13 +397,13 @@ fn render_mode_from_args() -> aimer::RenderMode {
                     .next()
                     .as_deref()
                 {
-                    Some("inline") => aimer::RenderMode::Inline,
-                    Some("threaded") => aimer::RenderMode::Threaded,
+                    Some("inline") => aimer::quiver::RenderMode::Inline,
+                    Some("threaded") => aimer::quiver::RenderMode::Threaded,
                     _ => panic!("--render-mode requires inline or threaded"),
                 };
             }
         }
     }
-    aimer::RenderMode::default()
+    aimer::quiver::RenderMode::default()
 }
   

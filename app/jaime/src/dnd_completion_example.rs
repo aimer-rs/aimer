@@ -8,6 +8,8 @@
 
 use std::path::PathBuf;
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::Dimension;
 use aimer::style::{LayoutSpacing, TextStyle};
 use aimer::*;

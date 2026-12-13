@@ -5,10 +5,8 @@ use aimer::canvas::{FrameCanvas, InnerCanvas};
 use aimer::style::LayoutSpacing;
 use aimer::widget::base::WindowHandle;
 use aimer::widget::layout_cache::probe;
-use aimer::{
-    AnyWidget, BoxAlignment, BuildContext, Color, Column, Container, Drawable, LayoutElement,
-    ResolvedSize, Text, Vec2d, Widget,
-};
+use aimer::{AnyWidget, BoxAlignment, BuildContext, Color, Column, Container, Drawable, LayoutElement, ResolvedSize, Vec2d, Widget};
+use aimer::text::Text;
 use aimer::{ScrollAxis, ScrollController, Scrollable};
 use aimer_attribute::BoxConstraint;
 

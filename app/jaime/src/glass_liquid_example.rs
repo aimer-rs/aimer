@@ -7,11 +7,9 @@
 use aimer::input::button::Button;
 use aimer::shape::{FillStyle, ShapeColor, ShapeFit, ShapePath, ShapePathBuilder};
 use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle};
-use aimer::{
-    AimerApp, AnyWidget, BoxAlignment, BuildContext, Colors, Column, Container, CustomShape,
-    Dimension, Glass, Liquid, MaterialMotionPolicy, Positioned, Row, Stack, State, StateView, StateUpdater,
-    StatefulWidget, Text, Widget, ZeroSizedBox,
-};
+use aimer::{AnyWidget, BoxAlignment, BuildContext, Colors, Column, Container, CustomShape, Dimension, Glass, Liquid, MaterialMotionPolicy, Positioned, Row, Stack, State, StateView, StateUpdater, StatefulWidget, Widget, ZeroSizedBox};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 const SURFACE_WIDTH: f32 = 720.0;
 const SURFACE_HEIGHT: f32 = 660.0;

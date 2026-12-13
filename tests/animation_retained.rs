@@ -17,10 +17,8 @@ use aimer::animation::{
 };
 use aimer::canvas::Canvas;
 use aimer_cupid::utilities::{Color as V2Color, Rect};
-use aimer::{
-    AimerApp, AnyElement, BuildContext, Color, Drawable, Element, EventElement, LayoutElement,
-    Rebuildable, ResolvedSize, Size, State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget,
-};
+use aimer::{AnyElement, BuildContext, Color, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Size, State, StateView, StateUpdater, StatefulElement, VisitorElement, Widget};
+use aimer::quiver::AimerApp;
 
 /// Renders `frames` direct frames, checking after each one that nothing in the
 /// tree fell back to the legacy paint path. A fallback can last a single frame

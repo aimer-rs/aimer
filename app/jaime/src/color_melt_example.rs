@@ -17,10 +17,9 @@ use aimer::range::{Slider, SliderThumb, SliderTrail};
 use aimer::style::{
     BoxDecoration, FontWeight, LayoutSpacing, TextDecoration, TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, CanvasPainter, Column, Container, CustomPaint, Row,
-    ScrollAxis, Scrollable, State, StateView, StateUpdater, StatefulWidget, Text, TextButton, Widget,
-};
+use aimer::{AnyWidget, BuildContext, CanvasPainter, Column, Container, CustomPaint, Row, ScrollAxis, Scrollable, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::{Text, TextButton};
 use aimer::ResolvedSize;
 use aimer::canvas::Canvas;
 use aimer_time::Instant;

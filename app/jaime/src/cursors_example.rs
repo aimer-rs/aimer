@@ -11,10 +11,13 @@
 //! The tiles are the cursors a driven app's virtual mouse can draw as well (see
 //! `aimer_prendre`), which makes this page the place to see them change.
 
+use aimer::quiver::HeadlessOptions;
+use aimer::text::Text;
 use aimer::input::mouse_region::MouseRegion;
 use aimer::quiver::winit::window::CursorIcon;
 use aimer::style::*;
-use aimer::{AimerApp, *};
+use aimer::*;
+use aimer::quiver::AimerApp;
 
 /// How wide a tile is drawn, in logical pixels.
 const TILE_WIDTH: f32 = 150.0;

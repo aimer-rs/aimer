@@ -6,7 +6,8 @@ use super::*;
 
 use std::rc::Rc;
 
-use aimer::HeadlessOptions;
+use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::modal::ModalHost;
 use aimer::quiver::winit::dpi::PhysicalSize;
 

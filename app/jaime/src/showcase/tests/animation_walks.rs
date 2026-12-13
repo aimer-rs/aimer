@@ -8,8 +8,10 @@ use super::*;
 
 use std::time::Duration;
 
+use aimer::quiver::AimerApp;
 use aimer::quiver::winit::dpi::PhysicalSize;
-use aimer::{AnyElement, HeadlessOptions};
+use aimer::AnyElement;
+use aimer::quiver::HeadlessOptions;
 
 struct Page(ExampleId);
 

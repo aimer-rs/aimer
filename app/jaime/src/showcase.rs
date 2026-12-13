@@ -81,6 +81,9 @@ use crate::theme;
 use crate::tween_keyframe_example::tween_keyframe_example;
 use crate::video_example::video_example;
 use crate::window_example::WindowShowcase;
+use aimer::image::Image;
+use aimer::quiver::{WindowBackdrop, WindowMaterial};
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::macros::{Router, StatefulWidget, StatelessWidget};
 use aimer::router::{Navigator, NavigatorController, Router, SlideTransition};
@@ -194,14 +197,14 @@ struct Selection {
 }
 
 pub struct ExampleShowcaseState {
-    selection: ProviderHandle<Selection>,
+    selection: ProviderStore<Selection>,
 }
 
 impl ExampleShowcaseState {
     /// Creates the state with `selected` already chosen.
     fn with_selected(selected: ExampleId) -> Self {
         Self {
-            selection: ProviderHandle::new(Selection { selected }),
+            selection: ProviderStore::new(Selection { selected }),
         }
     }
 }
@@ -225,7 +228,7 @@ impl State<ExampleShowcase> for ExampleShowcaseState {
         });
 
         let shell = Provider::new()
-            .handle(
+            .store(
                 this.selection
                     .clone(),
             )
@@ -522,7 +525,7 @@ impl StatelessWidget for ExampleButton {
         // Only the compact layout has a navigator; the wide one shows both panes.
         let navigator = ctx
             .get_state::<NavigatorController<CompactRoute>>()
-            .map(|navigator| (*navigator).clone());
+            .map(|navigator| *navigator);
         let background = if selected {
             app_theme.primary_color
         } else {

@@ -6,11 +6,9 @@ use aimer::screen::MediaQuery;
 use aimer::style::{
     FontWeight, LayoutSpacing, TextDecoration, TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    AnyWidget, BoxAlignment, BuildContext, Column, Container, Dimension, Image, ImageSource, Row,
-    SizedBox,
-    State, StateView, StateUpdater, StatefulWidget, Text, TextButton, Widget,
-};
+use aimer::{AnyWidget, BoxAlignment, BuildContext, Column, Container, Dimension, Row, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::image::{Image, ImageSource};
+use aimer::text::{Text, TextButton};
 
 #[derive(StatefulWidget)]
 #[state(SameLookingSectionState)]

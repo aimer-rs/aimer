@@ -18,7 +18,8 @@ use super::*;
 
 use std::rc::Rc;
 
-use aimer::HeadlessOptions;
+use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer_widget::geometry_walk_probe::{GeometryWalkReport, take_geometry_walk_report};
 

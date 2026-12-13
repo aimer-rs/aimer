@@ -1,10 +1,12 @@
 use std::time::Duration;
 
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::input::callback::VoidCallback;
 use aimer::modal::*;
 use aimer::style::*;
-use aimer::{AimerApp, *};
+use aimer::*;
+use aimer::quiver::AimerApp;
 
 /// Entries of the anchored menu opened by the first trigger.
 const MENU_ITEMS: [&str; 4] = ["Profile", "Settings", "Shortcuts", "Sign out"];

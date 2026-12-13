@@ -1,10 +1,12 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use aimer::quiver::AimerApp;
 use aimer::canvas::Canvas;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::decoration::{BoxDecoration, Decoration, DecorationBox, LightEdge};
-use aimer::{HeadlessOptions, SizedBox};
+use aimer::SizedBox;
+use aimer::quiver::HeadlessOptions;
 
 use super::*;
 

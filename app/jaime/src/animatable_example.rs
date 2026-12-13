@@ -1,9 +1,8 @@
 use aimer::animation::Animatable;
 use aimer::style::{AnimatedTheme, TextStyle, Theme, ThemeData};
-use aimer::{
-    AimerApp, BoxAlignment, BuildContext, Color, Column, Container, Dimension, SizedBox,
-    StatelessWidget, Text, Widget,
-};
+use aimer::{BoxAlignment, BuildContext, Color, Column, Container, Dimension, SizedBox, StatelessWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 #[derive(Clone, Debug, PartialEq, Animatable)]
 struct PanelStyle {

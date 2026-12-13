@@ -30,12 +30,8 @@ use aimer::quiver::winit::{
     dpi::{PhysicalPosition, PhysicalSize},
     event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent},
 };
-use aimer::{
-    AimerApp, Align, AnyElement, AnyWidget, BuildContext, Color, Column, Container, Drawable,
-    Element, EventDispatcher, EventElement, Expanded, FocusBehavior, FocusNode, Focusable,
-    HeadlessOptions, LayoutElement, OverflowBehavior, Positioned, Rebuildable, Scrollable,
-    SizedBox, Stack, Vec2d, VisitorElement, Widget,
-};
+use aimer::{Align, AnyElement, AnyWidget, BuildContext, Color, Column, Container, Drawable, Element, EventDispatcher, EventElement, Expanded, FocusBehavior, FocusNode, Focusable, LayoutElement, OverflowBehavior, Positioned, Rebuildable, Scrollable, SizedBox, Stack, Vec2d, VisitorElement, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const ROUNDS: usize = 7;
 const WARMUP_FRAMES: usize = 8;
@@ -429,7 +425,7 @@ fn print_measurement(name: &str, samples: &mut [f64], allocations_per_frame: f64
 
 fn start_headless(
     build: impl FnOnce() -> AnyWidget,
-) -> aimer::HeadlessAimerApp<ModalHost<AnyWidget>> {
+) -> aimer::quiver::HeadlessAimerApp<ModalHost<AnyWidget>> {
     AimerApp::start_headless_with(
         build(),
         HeadlessOptions {

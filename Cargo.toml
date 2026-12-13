@@ -34,7 +34,6 @@ workspace = true
 [lib]
 path = "lib.rs"
 
-
 [workspace.package]
 version = "26.0.0-alpha"
 edition = "2024"
@@ -43,7 +42,6 @@ repository = "https://github.com/aimer-rs/aimer"
 authors = ["cottons29", "lycuttons@gmail.com"]
 keywords = ["gui", "rust"]
 categories = ["development-tools", "gui"]
-
 
 [dependencies]
 aimer_attribute.workspace = true
@@ -74,7 +72,7 @@ aimer_animation.workspace = true
 aimer_utils.workspace = true
 aimer_router.workspace = true
 aimer_assets.workspace = true
-aimer_image.workspace = true
+aimer_image = { workspace = true, optional = true }
 aimer_style.workspace = true
 aimer_alloc.workspace = true
 aimer_text.workspace = true
@@ -90,11 +88,11 @@ aimer_capture = { workspace = true, optional = true }
 aimer_passkey = { workspace = true, optional = true }
 aimer_daemon = { workspace = true, optional = true }
 aimer_live_activity = { workspace = true, optional = true }
-aimer_markdown.workspace = true
+aimer_markdown = { workspace = true, optional = true }
 aimer_modal.workspace = true
 aimer_dnd.workspace = true
 aimer_shortcut.workspace = true
-aimer_clipboard.workspace = true
+aimer_clipboard = { workspace = true, optional = true }
 aimer_ctxmenu.workspace = true
 aimer_accessibility.workspace = true
 aimer_selection.workspace = true
@@ -106,9 +104,9 @@ aimer_feedback.workspace = true
 aimer_navigation.workspace = true
 aimer_data_view.workspace = true
 aimer_i18n.workspace = true
-aimer_media.workspace = true
-aimer_storage.workspace = true
-aimer_persist.workspace = true
+aimer_media = { workspace = true, optional = true }
+aimer_storage = { workspace = true, optional = true }
+aimer_persist = { workspace = true, optional = true }
 aimer_shape.workspace = true
 aimer_collapsible.workspace = true
 aimer_pan_region.workspace = true
@@ -132,8 +130,8 @@ winit.workspace = true
 
 [features]
 default = ["native", "web"]
-
-
+clipboard = ["dep:aimer_clipboard"]
+image = ["dep:aimer_image"]
 simd = ["dep:aimer_simd"]
 # Enables the platform's native backend dependencies. Backend selection is
 # determined by target cfgs, not by this feature.
@@ -150,7 +148,7 @@ web = ["aimer_quiver/web", "aimer_cupid/web"]
 metal = ["native"]
 dx12 = ["native"]
 webgl = ["web"]
-markdown = []
+markdown = ["dep:aimer_markdown"]
 # Forward opt-in Venus microtask diagnostics through the umbrella crate.
 venus-debug = ["aimer_venus/venus-debug"]
 # Opt-in modules. The default feature set keeps only the core UI, the router and
@@ -158,8 +156,15 @@ venus-debug = ["aimer_venus/venus-debug"]
 # through `full`).
 # State providers behind `aimer::provider`.
 provider = ["dep:aimer_provider"]
+# Media contracts behind `aimer::media`.
+media = ["dep:aimer_media"]
+# Durable application storage behind `aimer::storage`.
+storage = ["dep:aimer_storage"]
+# State that survives restarts behind `aimer::persist`. It is saved to storage
+# and published through a provider, so both come with it.
+persist = ["dep:aimer_persist", "storage", "provider"]
 # SVG documents and widgets behind `aimer::svg`.
-svg = ["dep:aimer_svg"]
+svg = ["dep:aimer_svg", "aimer_assets/svg"]
 icons = ["dep:aimer_lucide", "svg"]
 # Application-drawn canvases (`CustomPaint`, `CanvasPainter`).
 custom-paint = ["dep:aimer_custom_paint"]
@@ -242,6 +247,11 @@ full = [
     "markdown",
     "markdown-syntect",
     "provider",
+    "media",
+    "storage",
+    "persist",
+    "image",
+    "clipboard",
     "svg",
     "icons",
     "custom-paint",
@@ -528,7 +538,6 @@ hashbrown = "0.17.1"
 crossbeam = "0.8.4"
 tokio = "1.52.3"
 smallvec = { version = "1.13.2", features = ["const_new"] }
-url = "2.5.8"
 # WebAuthn JSON for `aimer_passkey` on Android, where Credential Manager takes and
 # returns JSON. Default features are enough; nothing derives.
 serde_json = "1.0.157"

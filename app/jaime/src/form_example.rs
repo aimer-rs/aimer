@@ -17,10 +17,9 @@ use aimer::style::{
     BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
     TextAlign, TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, Color, Column, Container, Dimension, FocusNode, Row, State, StateView,
-    StateUpdater, StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Color, Column, Container, Dimension, FocusNode, Row, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use aimer::form::{Form, FormField, InputHint, SubmitResult, email, min_length, number, required};
 

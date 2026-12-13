@@ -3,7 +3,7 @@ use std::time::Duration;
 use aimer::effects::{self, EffectCommand, ShaderEffect};
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
-use aimer::{AimerApp, HeadlessOptions};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer_cupid::draw_cmd::{DrawCommand, RenderOp};
 use aimer_time::{Duration as TimeDuration, Instant};
 
@@ -113,7 +113,7 @@ fn every_palette_is_four_opaque_srgb_colors() {
     }
 }
 
-fn melt_payloads(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> Vec<Vec<u8>> {
+fn melt_payloads(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> Vec<Vec<u8>> {
     app.render_ops()
         .iter()
         .filter_map(|op| match op {
@@ -164,7 +164,7 @@ fn the_page_draws_the_effect_and_its_time_advances() {
 }
 
 /// The top edge of the box the effect is drawn in, `None` when it is off screen.
-fn picture_top(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> Option<f32> {
+fn picture_top(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> Option<f32> {
     app.render_ops().into_iter().find_map(|op| match op {
         RenderOp::Draw(item)
             if item.snapshot().commands.iter().any(|command| {

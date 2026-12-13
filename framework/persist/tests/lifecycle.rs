@@ -247,7 +247,6 @@ fn persisted_state_changed_just_before_it_is_dropped_is_still_saved() {
     handle.update(|count| *count = 41);
     handle.update(|count| *count += 1);
     drop(persisted);
-    drop(handle);
 
     notify_lifecycle(Lifecycle::Exit);
 

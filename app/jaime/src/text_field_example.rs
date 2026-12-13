@@ -1,6 +1,8 @@
 
 //! A focused showcase for Aimer's single-line text editor.
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::input::TextEditingController;
 use aimer::input::input::{InputType, TextField};
 use aimer::style::*;

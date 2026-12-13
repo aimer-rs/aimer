@@ -4,10 +4,8 @@
 //! `paint` has nothing to show and stays unresolved, so the frame
 //! asks it again next time.
 
-use aimer::{
-    AimerApp, AnyElement, BuildContext, Drawable, Element, EventElement, LayoutElement,
-    Rebuildable, ResolvedSize, Size, VisitorElement, Widget,
-};
+use aimer::{AnyElement, BuildContext, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Size, VisitorElement, Widget};
+use aimer::quiver::AimerApp;
 
 struct LegacyPainter;
 

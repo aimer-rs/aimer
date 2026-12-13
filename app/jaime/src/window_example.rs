@@ -1,6 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use aimer::quiver::{AimerApp, ExitPolicy, NewWindow, Window, WindowAttr, WindowId};
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::macros::StatefulWidget;
 use aimer::style::*;
@@ -1156,7 +1158,8 @@ mod tests {
     use aimer::quiver::windows::host::{OpenRequest, Request, WindowCommand, drain, mark_closed, mark_open};
     use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
     use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-    use aimer::{AimerApp, HeadlessAimerApp, HeadlessOptions, Widget, WindowAttr, WindowId};
+    use aimer::Widget;
+    use aimer::quiver::{AimerApp, HeadlessAimerApp, HeadlessOptions, WindowAttr, WindowId};
 
     use super::{MusicMainMenu, Playback, TRACKS, WindowShowcase};
 

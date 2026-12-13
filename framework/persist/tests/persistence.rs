@@ -666,10 +666,10 @@ fn dropping_persisted_stops_saving_further_updates() {
     let storage = Counting::new();
     let document = Document::<u32>::new(Rc::new(storage.clone()), "counter");
     let persisted = run(Some(&runtime.0), Persisted::load(document, || 0)).unwrap();
-    let handle = persisted.handle();
+    let store = persisted.store();
     drop(persisted);
 
-    handle.update(|count| *count = 5);
+    store.update(|count| *count = 5);
     pump(Some(&runtime.0));
     assert_eq!(storage.writes(), 0);
 }

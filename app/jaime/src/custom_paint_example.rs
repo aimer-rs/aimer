@@ -1,5 +1,6 @@
 //! A showcase of `CustomPaint` and `CanvasPainter`.
 
+use aimer::text::Text;
 use aimer::canvas::{Canvas, RenderColor};
 use aimer::style::*;
 use aimer::*;

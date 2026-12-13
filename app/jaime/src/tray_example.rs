@@ -22,6 +22,7 @@
 
 use std::cell::{Cell, RefCell};
 
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::style::*;
 use aimer::svg::SvgColor;

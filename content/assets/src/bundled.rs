@@ -9,7 +9,7 @@ use crate::font::{FontError, FontFamily, FontRegistration, FontRegistry, FontSty
 /// A file registered under `[assets]` or `[fonts]` in `Aimer.toml`.
 ///
 /// The `aimer::assets` macro generates one value of a `Bundle*` type per entry,
-/// chosen from the file's extension: [`BundleSvg`], [`BundleImage`],
+/// chosen from the file's extension: `BundleSvg` (`svg` feature), [`BundleImage`],
 /// [`BundleFont`], [`BundleDocuments`] or [`BundleOther`]. Each widget accepts
 /// the kind it can show, so an SVG handed to an image widget does not compile.
 /// This trait is what they share, for code that works with any bundled file.
@@ -65,6 +65,7 @@ macro_rules! bundle_type {
     };
 }
 
+#[cfg(feature = "svg")]
 bundle_type! {
     /// An SVG registered under `[assets]`: `svg`.
     ///
@@ -107,6 +108,7 @@ impl AsRef<str> for BundleImage {
 }
 
 /// The form `SvgAsset::new` takes its key in.
+#[cfg(feature = "svg")]
 impl From<BundleSvg> for Arc<str> {
     #[inline]
     fn from(svg: BundleSvg) -> Self {
@@ -378,6 +380,7 @@ mod tests {
             (asset.name(), asset.path())
         }
         assert_eq!(describe(IMAGE), ("logo", "assets/logo.png"));
+        #[cfg(feature = "svg")]
         assert_eq!(describe(BundleSvg::new("icon", "a.svg")), ("icon", "a.svg"));
         assert_eq!(describe(BundleDocuments::new("doc", "a.md")), ("doc", "a.md"));
         assert_eq!(describe(BundleOther::new("blob", "a.bin")), ("blob", "a.bin"));
@@ -392,6 +395,7 @@ mod tests {
         assert_eq!(IMAGE.as_ref(), "assets/logo.png");
     }
 
+    #[cfg(feature = "svg")]
     #[test]
     fn an_svg_converts_into_the_key_svg_asset_takes() {
         const SVG: BundleSvg = BundleSvg::new("icon", "assets/icon.svg");

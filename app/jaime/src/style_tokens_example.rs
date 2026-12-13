@@ -6,10 +6,9 @@
 use aimer::style::{
     AnimatedTheme, TextStyle, Theme, ThemeTokenVariants, ThemeTokens, ThemeVariant,
 };
-use aimer::{
-    AimerApp, AnyElement, BoxAlignment, BuildContext, Column, Container, Dimension, SizedBox, Text,
-    Widget,
-};
+use aimer::{AnyElement, BoxAlignment, BuildContext, Column, Container, Dimension, SizedBox, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 /// Starts the semantic token example as a standalone application.
 pub fn start_style_tokens_example() {

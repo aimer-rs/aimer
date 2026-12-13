@@ -8,10 +8,9 @@
 use aimer::style::{
     BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, Column, Container, State, StateView, StateUpdater, StatefulWidget,
-    Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Column, Container, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use aimer::range::{RangeSlider, Slider, SliderKey, SliderThumb, SliderTrail};
 

@@ -8,7 +8,9 @@ use aimer::data_view::{
     SortState, TableRow, TreeKey, TreeNodeSpec, TreeView, WindowSpec,
 };
 use aimer::style::LayoutSpacing;
-use aimer::{AimerApp, AnyElement, BuildContext, Column, Container, Text, Widget};
+use aimer::{AnyElement, BuildContext, Column, Container, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 struct ExampleRow {
     id: u64,

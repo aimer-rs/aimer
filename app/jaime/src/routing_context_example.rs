@@ -10,10 +10,9 @@ use aimer::animation::{AnimatedSwitcher, curves};
 use aimer::macros::Router;
 use aimer::router::{Navigator, Outlet, Router, Shell};
 use aimer::style::{AnimatedTheme, Theme, ThemeData};
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, Container, Provider, ProviderContext, StatelessWidget, Text,
-    Widget, router,
-};
+use aimer::{AnyWidget, BuildContext, Container, Provider, ProviderContext, StatelessWidget, Widget, router};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 #[derive(Clone, Copy)]
 struct RoutingContextValue;

@@ -2,10 +2,9 @@ use aimer::style::{
     FontWeight, LayoutSpacing, LineHeight, TextAlign, TextDecoration, TextDecorationLine,
     TextOverflow, TextShadow, TextStyle, TextTransform,
 };
-use aimer::{
-    AimerApp, AnyWidget, Column, Container, RichText, ScrollAxis, Scrollable, SpanStyle, Text,
-    TextSpan, Widget,
-};
+use aimer::{AnyWidget, Column, Container, ScrollAxis, Scrollable, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::{RichText, SpanStyle, Text, TextSpan};
 
 use crate::theme;
 

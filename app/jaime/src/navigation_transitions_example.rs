@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::macros::StatelessWidget;
 use aimer::router::{
@@ -77,14 +79,13 @@ impl StatelessWidget for PreviewPage {
     fn build(&self, ctx: &BuildContext) -> impl Widget {
         let navigator = NavigatorController::<PreviewRoute>::of(ctx);
         let can_pop = navigator.can_pop();
-        let reset = navigator.clone();
-        let back = navigator.clone();
+        let reset = navigator;
+        let back = navigator;
         let destinations = [
             ("Details", PreviewRoute::Details),
             ("Inspect", PreviewRoute::Inspect),
             ("Instant", PreviewRoute::Instant),
         ].map(|(label, route)| {
-            let navigator = navigator.clone();
             action_button(label, route == self.route, move || navigator.push(route), ctx)
         });
         page_surface(self.route.color(), Column::new()
@@ -165,10 +166,9 @@ impl TransitionShellFrame {
 impl StatelessWidget for TransitionShellFrame {
     fn build(&self, ctx: &BuildContext) -> impl Widget {
         let navigator = NavigatorController::<ShellRoute>::of(ctx);
-        let back = navigator.clone();
+        let back = navigator;
         let [overview, reports] = [("Overview", ShellChildRoute::Overview), ("Reports", ShellChildRoute::Reports)]
             .map(|(label, child)| {
-                let navigator = navigator.clone();
                 action_button(label, false, move || {
                     let next = ShellRoute::Dashboard(child);
                     if navigator.current_route() != next { navigator.push(next); }

@@ -12,10 +12,9 @@ use aimer::picker::{
 use aimer::style::{
     BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, Column, Container, Dimension, ScrollAxis, Scrollable,
-    StatelessWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, ScrollAxis, Scrollable, StatelessWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use crate::theme;
 

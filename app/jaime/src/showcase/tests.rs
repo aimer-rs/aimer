@@ -1,3 +1,4 @@
+use aimer::quiver::AimerApp;
 use std::collections::HashSet;
 
 use super::*;
@@ -110,7 +111,7 @@ const LEGACY_PAGE_BACKLOG: &[&str] = &[];
 /// `Drawable::update` path; pages in [`LEGACY_PAGE_BACKLOG`] are the known work.
 #[test]
 fn every_page_renders_without_legacy_paint() {
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::PhysicalSize;
 
     let mut regressions = Vec::new();
@@ -234,7 +235,7 @@ const RENDER_TREE_HIT_AREAS: &[&str] = &[
 /// somewhere new.
 #[test]
 fn render_tree_hit_areas_agree_with_the_canvas_on_every_page() {
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::PhysicalSize;
 
     let mut adopted = 0;
@@ -311,7 +312,7 @@ fn render_tree_hit_areas_agree_with_the_canvas_on_every_page() {
 /// drawn: nothing asks for a second one.
 #[test]
 fn slider_visuals_are_placed_by_the_first_frame() {
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::PhysicalSize;
 
     let mut app = AimerApp::start_headless_with(
@@ -340,7 +341,7 @@ fn slider_visuals_are_placed_by_the_first_frame() {
 /// render tree must carry the hit areas along with the canvas.
 #[test]
 fn render_tree_hit_areas_follow_a_scrolled_sidebar() {
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
     use aimer::quiver::winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
 
@@ -393,7 +394,7 @@ fn render_tree_hit_areas_follow_a_scrolled_sidebar() {
 #[test]
 #[ignore = "diagnostic: prints a per-page report and asserts nothing"]
 fn report_cached_bounds_against_the_render_tree() {
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::PhysicalSize;
 
     let mut by_type: std::collections::BTreeMap<&'static str, (usize, usize)> = Default::default();
@@ -479,7 +480,7 @@ fn showcase_mounts_with_the_first_example_visible() {
 fn profile_sidebar_hover_frames() {
     use aimer_time::Instant;
 
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
     use aimer::quiver::winit::event::{DeviceId, WindowEvent};
 
@@ -542,7 +543,7 @@ fn profile_sidebar_hover_frames() {
 fn profile_resize_frames() {
     use aimer_time::Instant;
 
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::PhysicalSize;
     use aimer::quiver::winit::event::WindowEvent;
 
@@ -561,7 +562,7 @@ fn profile_resize_frames() {
         .unwrap_or(400);
     let mut resize_us = Vec::with_capacity(frames);
     let mut follow_up_us = Vec::with_capacity(frames);
-    let requests = |app: &aimer::HeadlessAimerApp<_>| {
+    let requests = |app: &aimer::quiver::HeadlessAimerApp<_>| {
         app.frame_request_stats()
             .accepted
     };
@@ -612,7 +613,7 @@ fn profile_resize_frames() {
 #[test]
 #[ignore = "profiling harness: prints counts and asserts nothing"]
 fn profile_paint_owner_census() {
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::PhysicalSize;
 
     let mut app = AimerApp::start_headless_with(
@@ -706,7 +707,7 @@ fn print_geometry_walk(
 fn profile_content_scroll_frames() {
     use aimer_time::Instant;
 
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
     use aimer::quiver::winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
 
@@ -796,7 +797,7 @@ fn profile_content_scroll_frames() {
 fn profile_sidebar_scroll_frames() {
     use aimer_time::Instant;
 
-    use aimer::HeadlessOptions;
+    use aimer::quiver::HeadlessOptions;
     use aimer::quiver::frame_stats::{
         frame_breakdown, frame_content_stats, reset_frame_breakdown, reset_frame_content_stats,
     };

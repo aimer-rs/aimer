@@ -8,6 +8,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer::dnd::{DragSession, DragTarget, DragTargetState, Draggable};
 use aimer::quiver::aimer_app::HeadlessAimerApp;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
@@ -642,14 +643,14 @@ impl StatelessWidget for Banner {
 fn the_feedback_of_a_drag_reads_and_follows_the_providers_of_its_card() {
     DragSession::cancel_any();
     BANNER_SAW.with(|saw| saw.borrow_mut().clear());
-    let greeting = ProviderHandle::new(Greeting("hello"));
+    let greeting = ProviderStore::new(Greeting("hello"));
     let card = Draggable::new()
         .data(CardId(7))
         .feedback(|| Banner)
         .child(Container::new().width(100).height(100).child(ZeroSizedBox));
     let mut app = AimerApp::start_headless_with(
         Provider::new()
-            .handle(greeting.clone())
+            .store(greeting.clone())
             .child(Row::new().children(vec![card.boxed()])),
         HeadlessOptions {
             size: PhysicalSize::new(400, 200),

@@ -1,5 +1,7 @@
 use aimer::style::{LayoutSpacing, TextStyle};
-use aimer::{AimerApp, AsyncBuilder, AsyncSnapshot, Container, Text, Widget};
+use aimer::{AsyncBuilder, AsyncSnapshot, Container, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use crate::theme;
 

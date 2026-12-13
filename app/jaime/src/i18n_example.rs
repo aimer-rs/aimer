@@ -7,7 +7,8 @@ use aimer::i18n::{
     DateFormatStyle, DateTimeFormatOptions, Locale, MissingTranslationPolicy, NumberFormatOptions,
     TimeFormatStyle, TranslationCatalog, Translator, UtcOffset, format_datetime, format_number,
 };
-use aimer::{AnyElement, BuildContext, Column, Container, Text, Widget};
+use aimer::{AnyElement, BuildContext, Column, Container, Widget};
+use aimer::text::Text;
 
 /// A small localization page showing translated, pluralized, formatted, and
 /// direction-aware values.

@@ -22,6 +22,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, SystemTime};
 
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::live_activity as island;
 use aimer::live_activity::{

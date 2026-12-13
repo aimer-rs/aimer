@@ -1,5 +1,6 @@
 use aimer::style::{BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, ThemeData};
-use aimer::{AnyWidget, Column, Container, Dimension, Positioned, ScrollAxis, Scrollable, Stack, Text, Widget};
+use aimer::{AnyWidget, Column, Container, Dimension, Positioned, ScrollAxis, Scrollable, Stack, Widget};
+use aimer::text::Text;
 
 use crate::theme;
 

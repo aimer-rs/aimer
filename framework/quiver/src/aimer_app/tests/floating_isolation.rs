@@ -12,12 +12,12 @@ use super::*;
 use aimer_attribute::Dimension;
 use aimer_container::{Container, SizedBox};
 use aimer_modal::{Floating, ModalScope, OverlayLayer};
-use aimer_provider::{Provider, ProviderHandle};
+use aimer_provider::{Provider, ProviderStore};
 
 /// A tree under a provider, as the dialog of an application is, whose root is a
 /// container sized as half of what it is given.
 fn half_of_the_window() -> impl Widget + 'static {
-    Provider::new().handle(ProviderHandle::new(0_u8)).child(
+    Provider::new().store(ProviderStore::new(0_u8)).child(
         Container::new()
             .width(Dimension::Percent(50.0))
             .height(Dimension::Percent(50.0))
@@ -83,11 +83,11 @@ fn assert_half_of_the_window(size: (f32, f32)) {
     );
 }
 
-fn started_with_scope() -> (HeadlessAimerApp<impl Widget + 'static>, ProviderHandle<Greeting>, ModalScope) {
+fn started_with_scope() -> (HeadlessAimerApp<impl Widget + 'static>, ProviderStore<Greeting>, ModalScope) {
     SEEN.with(|seen| seen.borrow_mut().clear());
-    let greeting = ProviderHandle::new(Greeting("hello"));
+    let greeting = ProviderStore::new(Greeting("hello"));
     let mut app = AimerApp::start_headless_with(
-        Provider::new().handle(greeting.clone()).child(Page),
+        Provider::new().store(greeting.clone()).child(Page),
         options(),
     );
     app.pump_frames(2);
@@ -226,9 +226,9 @@ fn an_element_hosted_with_the_scope_follows_what_the_application_provides() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     SEEN.with(|seen| seen.borrow_mut().clear());
-    let greeting = ProviderHandle::new(Greeting("hello"));
+    let greeting = ProviderStore::new(Greeting("hello"));
     let mut app = AimerApp::start_headless_with(
-        Provider::new().handle(greeting.clone()).child(Hoster {
+        Provider::new().store(greeting.clone()).child(Hoster {
             make: |ctx| Reader.to_element(ctx),
             scope: true,
             hosted: Rc::new(Cell::new(false)),

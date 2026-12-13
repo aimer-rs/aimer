@@ -1,10 +1,10 @@
 use super::*;
 
+use aimer::quiver::AimerApp;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-use aimer::{
-    Drawable, Element, EventElement, HeadlessOptions, LayoutElement, Rebuildable, VisitorElement,
-};
+use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
+use aimer::quiver::HeadlessOptions;
 use aimer_cupid::draw_cmd::{DrawCommand, Rect};
 use aimer_cupid::material::{MaterialKind, MaterialRequest};
 use aimer_widget::testing::RecordedPaint;
@@ -127,7 +127,7 @@ fn foreground_kinds(snapshot: &Snapshot) -> Vec<MaterialKind> {
 }
 
 fn click(
-    app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>,
+    app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>,
     bounds: Rect,
     fraction: f32,
     scale: f64,

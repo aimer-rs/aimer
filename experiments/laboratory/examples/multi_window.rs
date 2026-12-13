@@ -32,10 +32,9 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use aimer::{
-    AimerApp, AnyElement, BuildContext, Column, ExitPolicy, NewWindow, State, StateView, StateUpdater,
-    StatefulElement, Text, TextButton, Widget, Window, WindowAttr, WindowId,
-};
+use aimer::{AnyElement, BuildContext, Column, State, StateView, StateUpdater, StatefulElement, Widget};
+use aimer::quiver::{AimerApp, ExitPolicy, NewWindow, Window, WindowAttr, WindowId};
+use aimer::text::{Text, TextButton};
 
 /// What every window shares: how many have been opened, for their titles.
 #[derive(Clone, Default)]

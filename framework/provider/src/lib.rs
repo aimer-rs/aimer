@@ -1,7 +1,5 @@
+mod handle;
 mod provider;
 
-pub use provider::{
-    NotifierProvider, Observation, Provider, ProviderContext, ProviderHandle, Snapshot,
-    StoreProvider,
-};
-
+pub use handle::{Observation, ProviderHandle, ProviderStore, Snapshot};
+pub use provider::{NotifierProvider, Provider, ProviderContext, StoreProvider};

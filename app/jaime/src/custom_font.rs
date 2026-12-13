@@ -1,8 +1,7 @@
 use aimer::style::{LayoutSpacing, TextStyle};
-use aimer::{
-    AimerApp, BoxAlignment, Container, Dimension, Flex, FlexDirection, FontError, FontFamily,
-    FontRegistration, FontRegistry, FontStyle, FontWeight, SizedBox, Text, Widget,
-};
+use aimer::{BoxAlignment, Container, Dimension, Flex, FlexDirection, FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight, SizedBox, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use crate::theme;
 

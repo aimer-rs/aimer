@@ -28,9 +28,10 @@
 
 use super::*;
 
+use aimer::quiver::AimerApp;
 use aimer_time::Instant;
 
-use aimer::HeadlessOptions;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{
     DeviceId, ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,

@@ -10,7 +10,7 @@ use aimer_container::{Container, SizedBox, ZeroSizedBox};
 use aimer_input::button::Button;
 use aimer_input::mouse_region::MouseRegion;
 use aimer_modal::{Modal, ModalScope};
-use aimer_provider::{Provider, ProviderContext, ProviderHandle};
+use aimer_provider::{Provider, ProviderContext, ProviderStore};
 use winit::event::{ElementState, MouseButton};
 
 pub(super) fn options() -> HeadlessOptions {
@@ -53,7 +53,7 @@ fn a_modal_sized_as_a_share_of_the_window_takes_that_share_once() {
 
     let _handle = Modal::new()
         .child(
-            Provider::new().handle(ProviderHandle::new(0_u8)).child(
+            Provider::new().store(ProviderStore::new(0_u8)).child(
             Container::new()
                 .width(Dimension::Percent(50.0))
                 .height(Dimension::Percent(50.0))
@@ -151,9 +151,9 @@ fn a_modal_given_the_scope_reads_what_the_application_provides() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     SEEN.with(|seen| seen.borrow_mut().clear());
-    let greeting = ProviderHandle::new(Greeting("hello"));
+    let greeting = ProviderStore::new(Greeting("hello"));
     let mut app = AimerApp::start_headless_with(
-        Provider::new().handle(greeting.clone()).child(Page),
+        Provider::new().store(greeting.clone()).child(Page),
         options(),
     );
     app.pump_frames(2);
@@ -176,9 +176,9 @@ fn a_modal_given_the_scope_follows_the_provider_it_reads() {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     SEEN.with(|seen| seen.borrow_mut().clear());
-    let greeting = ProviderHandle::new(Greeting("hello"));
+    let greeting = ProviderStore::new(Greeting("hello"));
     let mut app = AimerApp::start_headless_with(
-        Provider::new().handle(greeting.clone()).child(Page),
+        Provider::new().store(greeting.clone()).child(Page),
         options(),
     );
     app.pump_frames(2);

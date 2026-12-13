@@ -1,11 +1,11 @@
 use super::*;
 
+use aimer::quiver::AimerApp;
 use aimer_cupid::draw_cmd::{COVERAGE_MASK_PIPELINE_NAME, DrawCommand};
 use aimer_cupid::material::{GradientShape, MaterialKind, MaterialRequest};
 use aimer::quiver::winit::dpi::PhysicalSize;
-use aimer::{
-    Drawable, Element, EventElement, HeadlessOptions, LayoutElement, Rebuildable, VisitorElement,
-};
+use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
+use aimer::quiver::HeadlessOptions;
 use aimer_widget::testing::RecordedPaint;
 use std::cell::RefCell;
 use std::rc::Rc;

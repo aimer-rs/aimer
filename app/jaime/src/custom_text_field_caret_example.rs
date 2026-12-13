@@ -2,6 +2,8 @@
 
 use std::cell::Cell;
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::input::TextEditingController;
 use aimer::input::input::{CaretContext, InputType, TextField};
 use aimer::style::*;

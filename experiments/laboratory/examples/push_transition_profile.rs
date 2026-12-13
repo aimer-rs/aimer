@@ -37,10 +37,9 @@ use aimer::router::{
     ZoomTransition,
 };
 use aimer::style::LayoutSpacing;
-use aimer::{
-    AimerApp, AnyElement, AnyWidget, BuildContext, Color, Column, Container, HeadlessOptions,
-    Scrollable, Text, Widget,
-};
+use aimer::{AnyElement, AnyWidget, BuildContext, Color, Column, Container, Scrollable, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::text::Text;
 
 const FRAME_WIDTH: u32 = 800;
 const FRAME_HEIGHT: u32 = 700;
@@ -158,10 +157,10 @@ struct Round {
     idle_us: Vec<f64>,
     first_us: f64,
     first_builds: usize,
-    first_content: aimer::frame_stats::FrameContentStats,
+    first_content: aimer::quiver::frame_stats::FrameContentStats,
     animation_us: Vec<f64>,
     animation_builds: usize,
-    animation_content: aimer::frame_stats::FrameContentStats,
+    animation_content: aimer::quiver::frame_stats::FrameContentStats,
     wall: Duration,
 }
 
@@ -189,8 +188,8 @@ fn measure_round(duration: Duration, frames: usize) -> Round {
         idle_us.push(start.elapsed().as_secs_f64() * 1e6);
     }
 
-    aimer::frame_stats::reset_frame_content_stats();
-    aimer::frame_stats::reset_frame_breakdown();
+    aimer::quiver::frame_stats::reset_frame_content_stats();
+    aimer::quiver::frame_stats::reset_frame_breakdown();
     let wall_start = Instant::now();
 
     let builds_before = page_builds();
@@ -200,9 +199,9 @@ fn measure_round(duration: Duration, frames: usize) -> Round {
     app.render_frame();
     let first_us = start.elapsed().as_secs_f64() * 1e6;
     let first_builds = page_builds() - builds_before;
-    let first_content = aimer::frame_stats::frame_content_stats();
+    let first_content = aimer::quiver::frame_stats::frame_content_stats();
 
-    aimer::frame_stats::reset_frame_content_stats();
+    aimer::quiver::frame_stats::reset_frame_content_stats();
     let builds_before = page_builds();
     let mut animation_us = Vec::with_capacity(frames);
     for _ in 0..frames {
@@ -223,7 +222,7 @@ fn measure_round(duration: Duration, frames: usize) -> Round {
         first_content,
         animation_us,
         animation_builds: page_builds() - builds_before,
-        animation_content: aimer::frame_stats::frame_content_stats(),
+        animation_content: aimer::quiver::frame_stats::frame_content_stats(),
         wall: wall_start.elapsed(),
     }
 }

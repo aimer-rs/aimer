@@ -10,10 +10,9 @@ use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, Color, FontWeight, LayoutSpacing,
     Stroke, TextStyle,
 };
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, ChildBuilder, Column, Container, Positioned, Row, Stack,
-    State, StateView, StateUpdater, StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, ChildBuilder, Column, Container, Positioned, Row, Stack, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 /// Starts the standalone magnification example.
 pub fn start_magnification_example() {

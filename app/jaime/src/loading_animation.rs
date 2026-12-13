@@ -2,10 +2,10 @@ use std::time::Duration;
 
 use aimer::animation::{AnimationController, curves, RotationTransition};
 use aimer::style::{FontWeight, TextAlign, TextStyle};
-use aimer::{
-    AimerApp, BoxAlignment, Column, Container, Dimension, SizedBox, Svg, SvgDocument, SvgError,
-    Text, Widget,
-};
+use aimer::{BoxAlignment, Column, Container, Dimension, SizedBox, Widget};
+use aimer::quiver::AimerApp;
+use aimer::svg::{Svg, SvgDocument, SvgError};
+use aimer::text::Text;
 
 use crate::theme;
 

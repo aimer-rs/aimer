@@ -16,10 +16,9 @@ use aimer::range::Slider;
 use aimer::style::{
     BoxDecoration, Color, FontWeight, LayoutSpacing, TextAlign, TextStyle,
 };
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater,
-    StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use crate::theme;
 

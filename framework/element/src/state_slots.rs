@@ -274,13 +274,12 @@ impl StateSlotArena {
     }
 
     #[inline]
-    fn release(&mut self, key: StateSlotKey) {
+    #[must_use = "drop the value after the arena borrow ends: its destructor may use the arena"]
+    fn release(&mut self, key: StateSlotKey) -> Option<Box<dyn Any>> {
         let (value, reusable) = {
-            let Some(slot) = self.slots.get_mut(key.index as usize) else {
-                return;
-            };
+            let slot = self.slots.get_mut(key.index as usize)?;
             if slot.generation != key.generation || slot.owner_released || slot.value.is_none() {
-                return;
+                return None;
             }
 
             slot.owner_released = true;
@@ -292,7 +291,7 @@ impl StateSlotArena {
                 true
             };
             if slot.readers != 0 {
-                return;
+                return None;
             }
             let value = slot
                 .value
@@ -304,7 +303,7 @@ impl StateSlotArena {
         if reusable {
             self.free_indices.push(key.index);
         }
-        drop(value);
+        Some(value)
     }
 
     #[inline]
@@ -353,23 +352,22 @@ impl StateSlotArena {
     }
 
     #[inline]
-    fn release_reader(&mut self, index: u32) {
-        let Some(slot) = self.slots.get_mut(index as usize) else {
-            return;
-        };
+    #[must_use = "drop the value after the arena borrow ends: its destructor may use the arena"]
+    fn release_reader(&mut self, index: u32) -> Option<Box<dyn Any>> {
+        let slot = self.slots.get_mut(index as usize)?;
         if slot.readers == 0 {
-            return;
+            return None;
         }
         slot.readers -= 1;
         if slot.readers != 0 || !slot.owner_released {
-            return;
+            return None;
         }
 
         let value = slot.value.take();
         if !slot.retired {
             self.free_indices.push(index);
         }
-        drop(value);
+        value
     }
 }
 
@@ -460,26 +458,22 @@ fn with_arena_mut<R>(callback: impl FnOnce(&mut StateSlotArena) -> R) -> R {
 
 fn release_slot(key: StateSlotKey) {
     let released = STATE_SLOT_ARENA.try_with(|arena| {
-        let Ok(mut arena) = arena.try_borrow_mut() else {
-            return false;
-        };
-        arena.release(key);
-        true
+        let value = arena.try_borrow_mut().ok()?.release(key);
+        drop(value);
+        Some(())
     });
-    if let Ok(false) = released {
+    if let Ok(None) = released {
         let _ = PENDING_SLOT_RELEASES.try_with(|pending| pending.borrow_mut().push(key));
     }
 }
 
 fn release_reader(index: u32) {
     let released = STATE_SLOT_ARENA.try_with(|arena| {
-        let Ok(mut arena) = arena.try_borrow_mut() else {
-            return false;
-        };
-        arena.release_reader(index);
-        true
+        let value = arena.try_borrow_mut().ok()?.release_reader(index);
+        drop(value);
+        Some(())
     });
-    if let Ok(false) = released {
+    if let Ok(None) = released {
         // A reader can only be dropped while another arena operation is active
         // on this thread. Releasing it after that operation preserves the slot
         // until the guard's actual lifetime ends.
@@ -501,12 +495,12 @@ fn flush_pending_releases() {
         }
 
         let released = STATE_SLOT_ARENA.try_with(|arena| {
-            let Ok(mut arena) = arena.try_borrow_mut() else {
+            let Ok(mut borrowed) = arena.try_borrow_mut() else {
                 return false;
             };
-            for key in pending.drain(..) {
-                arena.release(key);
-            }
+            let values: Vec<_> = pending.drain(..).filter_map(|key| borrowed.release(key)).collect();
+            drop(borrowed);
+            drop(values);
             true
         });
         match released {
@@ -536,12 +530,13 @@ fn flush_pending_readers() {
             return;
         }
         let released = STATE_SLOT_ARENA.try_with(|arena| {
-            let Ok(mut arena) = arena.try_borrow_mut() else {
+            let Ok(mut borrowed) = arena.try_borrow_mut() else {
                 return false;
             };
-            for index in pending.drain(..) {
-                arena.release_reader(index);
-            }
+            let values: Vec<_> =
+                pending.drain(..).filter_map(|index| borrowed.release_reader(index)).collect();
+            drop(borrowed);
+            drop(values);
             true
         });
         match released {
@@ -584,6 +579,34 @@ mod tests {
     }
 
     fn assert_copy<T: Copy>() {}
+
+    #[test]
+    fn a_destructor_may_use_the_arena_while_its_slot_is_released() {
+        struct ResolvesOnDrop {
+            other: StateUpdaterGeneration<u32>,
+            seen: Rc<Cell<u32>>,
+        }
+        impl Drop for ResolvesOnDrop {
+            fn drop(&mut self) {
+                let value = self.other.try_resolve_unflushed(|value| *value);
+                self.seen.set(value.expect("the other slot is still owned"));
+            }
+        }
+        let (_kept, other) = StateStorage::insert(7_u32);
+        let seen = Rc::new(Cell::new(0));
+
+        let (storage, _) = StateStorage::insert(ResolvesOnDrop { other, seen: seen.clone() });
+        drop(storage);
+        assert_eq!(seen.get(), 7, "released by its owner");
+
+        seen.set(0);
+        let (storage, generation) =
+            StateStorage::insert(ResolvesOnDrop { other, seen: seen.clone() });
+        let guard = generation.try_read_guard().expect("the slot is live");
+        drop(storage);
+        drop(guard);
+        assert_eq!(seen.get(), 7, "released by its last reader");
+    }
 
     #[test]
     fn generation_is_copy_without_copying_the_state_value() {
@@ -678,7 +701,7 @@ mod tests {
         let key = arena.insert(Box::new(1_u32));
         arena.slots[key.index as usize].generation = u64::MAX;
 
-        arena.release(key);
+        drop(arena.release(key));
         assert!(arena.free_indices.is_empty());
 
         let replacement = arena.insert(Box::new(2_u32));

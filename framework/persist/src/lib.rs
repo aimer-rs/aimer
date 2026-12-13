@@ -41,8 +41,8 @@
 //!     name: String::new(),
 //! })
 //! .await?;
-//! let handle = settings.handle();          // give this to a `Provider`
-//! # let _ = handle;
+//! let store = settings.store();            // give this to a `Provider`
+//! # let _ = store;
 //!
 //! // Optional: wait until everything is on disk. Background, quit and
 //! // terminate are handled for you.

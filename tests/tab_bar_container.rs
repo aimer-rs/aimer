@@ -18,7 +18,7 @@ use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEve
 use aimer::Alignment;
 use aimer::style::LayoutSpacing;
 use aimer::widget::base::Color;
-use aimer::{AimerApp, HeadlessOptions};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const ITEM_WIDTH: f64 = 96.0;
 const ITEM_HEIGHT: f64 = 56.0;

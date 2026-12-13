@@ -13,7 +13,9 @@
 
 use aimer::shortcut::global::GlobalShortcut;
 use aimer::shortcut::menu::{AppMenu, Menu, set_app_menu};
-use aimer::{AimerApp, Shortcuts, Text};
+use aimer::Shortcuts;
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 fn main() {
     set_app_menu(AppMenu::new().menu(

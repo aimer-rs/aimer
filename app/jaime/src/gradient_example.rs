@@ -8,10 +8,9 @@ use std::rc::Rc;
 
 use aimer::range::{RangeChangeCallback, Slider};
 use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextStyle};
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, BuildContextRetain, Column, Container, Row, ScrollAxis,
-    Scrollable, SizedBox, State, StateView, StateUpdater, StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, BuildContextRetain, Column, Container, Row, ScrollAxis, Scrollable, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use crate::theme;
 

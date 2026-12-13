@@ -5,9 +5,9 @@ use aimer::shape::{
 };
 use aimer::animation::{AnimatedBuilder, AnimationController, curves};
 use aimer::style::{LayoutSpacing, TextStyle};
-use aimer::{
-    AimerApp, Colors, Column, Container, CustomShape, Text, Widget,
-};
+use aimer::{Colors, Column, Container, CustomShape, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 /// Builds a finite path with lines, a quadratic curve, a cubic curve, and a
 /// closed contour. The pure geometry builder performs all finite and bounded

@@ -16,6 +16,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
+use aimer::text::Text;
 use aimer::animation::{curves, SharedElement};
 use aimer::input::button::Button;
 use aimer::router::{ContainerTransform, ContainerTransition, Navigator, NavigatorController, Router};
@@ -324,7 +325,6 @@ impl StatelessWidget for RoutedFeed {
                 Column::new()
                     .gaps(LayoutSpacing::new().bottom(12))
                     .children([0u32, 1, 2, 3].map(|id| {
-                        let navigator = navigator.clone();
                         feed_row(id, move || navigator.push(RowRoute::Row(id)), white)
                     })),
             )
@@ -353,7 +353,6 @@ impl StatelessWidget for RoutedGrid {
         let navigator = NavigatorController::<AlbumRoute>::of(ctx);
         let white = theme.on_primary_color;
         grid(move |id| {
-            let navigator = navigator.clone();
             let route = AlbumRoute::Album(id);
             tile(id, routed_tag(&route).expect("albums have tags"), move || navigator.push(route), white)
         })
@@ -378,13 +377,13 @@ mod tests {
     use aimer::animation::{ElementBounds, last_shared_element_bounds, shared_element_bounds};
     use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
     use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-    use aimer::{AimerApp, HeadlessOptions};
+    use aimer::quiver::{AimerApp, HeadlessOptions};
 
     use super::*;
 
     const WINDOW: (u32, u32) = (1500, 700);
 
-    fn click(app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>, at: (f32, f32)) {
+    fn click(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>, at: (f32, f32)) {
         app.send_window_event(WindowEvent::CursorMoved {
             device_id: DeviceId::dummy(),
             position: PhysicalPosition::new(at.0 as f64, at.1 as f64),
@@ -400,7 +399,7 @@ mod tests {
 
     /// Pumps frames until the app stops asking for more, returning how many it
     /// rendered. An animation shows up as a run of frames.
-    fn settle(app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>) -> usize {
+    fn settle(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> usize {
         let mut frames = 0;
         for _ in 0..200 {
             std::thread::sleep(Duration::from_millis(10));
@@ -412,7 +411,7 @@ mod tests {
         frames
     }
 
-    fn app() -> aimer::HeadlessAimerApp<impl Widget + 'static> {
+    fn app() -> aimer::quiver::HeadlessAimerApp<impl Widget + 'static> {
         let mut app = AimerApp::start_headless_with(
             theme::provide(container_transform_example()),
             HeadlessOptions { size: PhysicalSize::new(WINDOW.0, WINDOW.1), scale_factor: 1.0 },
@@ -424,7 +423,7 @@ mod tests {
     /// Every element paints through the retained path and the render tree syncs:
     /// the same rule the showcase holds every page to, here for a frame taken
     /// while the copy of the item is on screen.
-    fn assert_retained_paint(app: &aimer::HeadlessAimerApp<impl Widget + 'static>, when: &str) {
+    fn assert_retained_paint(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>, when: &str) {
         let census = app.paint_source_census().expect("a mounted page has a root");
         assert!(census.declined_paint.is_empty(), "{when}: declined {:?}", census.declined_paint.iter().map(|e| e.debug_name).collect::<Vec<_>>());
         assert!(census.drawn_unmapped.is_empty(), "{when}: unmapped {:?}", census.drawn_unmapped.iter().map(|e| e.debug_name).collect::<Vec<_>>());

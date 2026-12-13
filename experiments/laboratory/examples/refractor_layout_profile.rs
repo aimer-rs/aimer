@@ -47,11 +47,8 @@ use aimer::input::gesture::gesture_detector::GestureDetector;
 use aimer::input::mouse_region::MouseRegion;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::style::LayoutSpacing;
-use aimer::{
-    AnyElement, AnyWidget, BuildContext, Color, Column, Container, Dimension, Direction, Element,
-    Expanded, Key, Opacity, Rebuildable, Resizable, Row, ScrollAxis, ScrollController, Scrollable, SizedBox,
-    Stack, State, StateUpdater, StateView, StatefulElement, StatelessElement, Text, Vec2d, Widget,
-};
+use aimer::{AnyElement, AnyWidget, BuildContext, Color, Column, Container, Dimension, Direction, Element, Expanded, Key, Opacity, Rebuildable, Resizable, Row, ScrollAxis, ScrollController, Scrollable, SizedBox, Stack, State, StateUpdater, StateView, StatefulElement, StatelessElement, Vec2d, Widget};
+use aimer::text::Text;
 use aimer::{Drawable, EventElement, LayoutElement, VisitorElement};
 use aimer_canvas::{FrameCanvas, InnerCanvas};
 use aimer_widget::base::WindowHandle;
@@ -1082,7 +1079,7 @@ fn creation_costs(runtime: &tokio::runtime::Runtime) {
 fn hover_frames(target: usize, passes: usize) {
     use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
     use aimer::quiver::winit::event::{DeviceId, WindowEvent};
-    use aimer::{AimerApp, HeadlessOptions};
+    use aimer::quiver::{AimerApp, HeadlessOptions};
 
     let content = content(target, 4);
     let mut app = AimerApp::start_headless_with(
@@ -1098,8 +1095,8 @@ fn hover_frames(target: usize, passes: usize) {
     let device_id = DeviceId::dummy();
     let mut frames = Vec::new();
     let mut events = Vec::new();
-    aimer::frame_stats::reset_frame_content_stats();
-    aimer::frame_stats::reset_frame_breakdown();
+    aimer::quiver::frame_stats::reset_frame_content_stats();
+    aimer::quiver::frame_stats::reset_frame_breakdown();
     // Which subtrees a frame walks and why they could not be left alone.
     aimer_widget::set_clean_skip_blocker_probe(true);
     aimer_widget::reset_clean_subtree_skip_stats();
@@ -1157,7 +1154,7 @@ fn hover_frames(target: usize, passes: usize) {
     for (name, count) in aimer_widget::clean_skip_blockers().into_iter().take(14) {
         println!("  per frame {:>8.1}  {name}", count as f64 / steps);
     }
-    let content = aimer::frame_stats::frame_content_stats();
+    let content = aimer::quiver::frame_stats::frame_content_stats();
     println!(
         "per frame: draw-commands {:.1}  drawn-nodes {:.1}  retained-layers {:.1}  text-commands {:.1}",
         content.average_draw_commands(),

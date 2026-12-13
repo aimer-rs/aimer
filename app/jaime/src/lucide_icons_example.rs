@@ -1,10 +1,10 @@
 //! The complete Lucide collection, with labeled, windowed preview rows.
 use aimer::style::{BoxDecoration, LayoutSpacing, TextAlign, TextStyle, ThemeData};
-use aimer::{
-    Align, Alignment, AnyWidget, Column, Container, Dimension, Expanded, Icons, ListItems, Row,
-    ScrollAxis, ScrollController, Scrollable, SizedBox, StaticSvg, Svg, Text, Widget,
-};
-use aimer::{JustifyContent, SvgStyle};
+use aimer::{Align, Alignment, AnyWidget, Column, Container, Dimension, Expanded, Icons, ListItems, Row, ScrollAxis, ScrollController, Scrollable, SizedBox, Widget};
+use aimer::svg::{StaticSvg, Svg};
+use aimer::text::Text;
+use aimer::JustifyContent;
+use aimer::svg::SvgStyle;
 
 use crate::theme;
 

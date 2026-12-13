@@ -14,10 +14,9 @@ use aimer::style::{
     BorderSlice, BorderStyle, BoxBorder, BoxDecoration, FontWeight, LayoutSpacing,
     TextAlign, TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable,
-    State, StateView, StateUpdater, StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Column, Container, Dimension, Row, ScrollAxis, Scrollable, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 pub use aimer::selection::CheckboxValue;
 use aimer::selection::{Autocomplete, Checkbox, ChoiceOption, RadioGroup, Select, Switch};

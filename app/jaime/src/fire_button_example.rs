@@ -21,10 +21,9 @@ use aimer::style::{
     BoxDecoration, Color, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme,
     ThemeData,
 };
-use aimer::{
-    AimerApp, Center, Column, Container, Positioned, ScrollAxis, Scrollable, Stack, State, StateView, StateUpdater,
-    StatefulWidget, Text, Widget,
-};
+use aimer::{Center, Column, Container, Positioned, ScrollAxis, Scrollable, Stack, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer_time::Instant;
 
 use crate::theme;

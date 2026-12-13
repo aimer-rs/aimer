@@ -8,10 +8,8 @@ use aimer::input::button::Button;
 use aimer::style::{
     BoxDecoration, FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData,
 };
-use aimer::{
-    BuildContext, Column, Container, Dimension, SizedBox, State, StateView, StateUpdater, StatefulWidget,
-    Text, Widget, ZeroSizedBox,
-};
+use aimer::{BuildContext, Column, Container, Dimension, SizedBox, State, StateView, StateUpdater, StatefulWidget, Widget, ZeroSizedBox};
+use aimer::text::Text;
 
 use crate::theme;
 

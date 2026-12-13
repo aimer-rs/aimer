@@ -13,10 +13,8 @@ use aimer::canvas::{FrameCanvas, InnerCanvas};
 use aimer::style::LayoutSpacing;
 use aimer::widget::base::WindowHandle;
 use aimer::widget::layout_cache::probe;
-use aimer::{
-    AnyWidget, BoxAlignment, BuildContext, Color, Column, Container, Expanded, LayoutElement,
-    ResolvedSize, Text, Vec2d, Widget,
-};
+use aimer::{AnyWidget, BoxAlignment, BuildContext, Color, Column, Container, Expanded, LayoutElement, ResolvedSize, Vec2d, Widget};
+use aimer::text::Text;
 use aimer::{ScrollAxis, Scrollable};
 use aimer_attribute::BoxConstraint;
 use aimer_time::Instant;
@@ -128,7 +126,7 @@ fn markdown_doc(blocks: usize) -> AnyWidget {
             )
         })
         .collect();
-    aimer::MarkdownViewer::new().markdown(source).boxed()
+    aimer::markdown::MarkdownViewer::new().markdown(source).boxed()
 }
 
 /// `depth` nested padded containers around one text.

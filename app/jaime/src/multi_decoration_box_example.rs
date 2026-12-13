@@ -3,10 +3,9 @@
 use aimer::decoration::{Decoration, LightEdge, MultiDecorationBox};
 use aimer::selection::{Checkbox, CheckboxValue};
 use aimer::style::{BoxDecoration, Color, FontWeight, LayoutSpacing, TextStyle};
-use aimer::{
-    AimerApp, BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater,
-    StatefulWidget, Text, Widget,
-};
+use aimer::{BuildContext, ChildBuilder, Column, Container, Row, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 
 use crate::theme;
 

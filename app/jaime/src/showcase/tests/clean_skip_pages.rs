@@ -17,7 +17,8 @@ use super::*;
 
 use std::rc::Rc;
 
-use aimer::HeadlessOptions;
+use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
 

@@ -20,17 +20,14 @@ use std::process::Command;
 use std::rc::Rc;
 use aimer_time::Instant;
 
-use aimer::frame_stats::{FrameBreakdown, FrameContentStats, FrameRequestStats};
+use aimer::quiver::frame_stats::{FrameBreakdown, FrameContentStats, FrameRequestStats};
 use aimer::modal::ModalHost;
 use aimer::quiver::winit::{
     dpi::{PhysicalPosition, PhysicalSize},
     event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent},
 };
-use aimer::{
-    AimerApp, AnyElement, AnyWidget, BuildContext, Color, Column, Dimension, Drawable, Element,
-    EventElement, HeadlessOptions, LayoutElement, Rebuildable, ResolvedSize, Size, Vec2d,
-    VisitorElement, Widget,
-};
+use aimer::{AnyElement, AnyWidget, BuildContext, Color, Column, Dimension, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Size, Vec2d, VisitorElement, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const FRAME_WIDTH: u32 = 1_150;
 const FRAME_HEIGHT: u32 = 800;
@@ -245,7 +242,7 @@ fn scrollable_page(child: AnyWidget) -> AnyWidget {
         .boxed()
 }
 
-fn headless(child: AnyWidget) -> aimer::HeadlessAimerApp<ModalHost<AnyWidget>> {
+fn headless(child: AnyWidget) -> aimer::quiver::HeadlessAimerApp<ModalHost<AnyWidget>> {
     AimerApp::start_headless_with(
         scrollable_page(child),
         HeadlessOptions {
@@ -323,9 +320,9 @@ fn measure_workload(name: &str, build: impl Fn() -> AnyWidget) {
         app.render_frame();
     }
 
-    aimer::frame_stats::reset_frame_breakdown();
-    aimer::frame_stats::reset_frame_content_stats();
-    aimer::frame_stats::reset_frame_request_stats();
+    aimer::quiver::frame_stats::reset_frame_breakdown();
+    aimer::quiver::frame_stats::reset_frame_content_stats();
+    aimer::quiver::frame_stats::reset_frame_request_stats();
     let request_start = app.frame_request_stats();
     let mut active = PassMeasurement {
         start_rss_kib: resident_memory_kib(),
@@ -368,13 +365,13 @@ fn measure_workload(name: &str, build: impl Fn() -> AnyWidget) {
     }
 
     active.allocations = allocations();
-    active.breakdown = aimer::frame_stats::frame_breakdown();
-    active.content = aimer::frame_stats::frame_content_stats();
+    active.breakdown = aimer::quiver::frame_stats::frame_breakdown();
+    active.content = aimer::quiver::frame_stats::frame_content_stats();
     active.requests = diff_requests(app.frame_request_stats(), request_start);
     active.end_rss_kib = resident_memory_kib();
 
-    aimer::frame_stats::reset_frame_breakdown();
-    aimer::frame_stats::reset_frame_content_stats();
+    aimer::quiver::frame_stats::reset_frame_breakdown();
+    aimer::quiver::frame_stats::reset_frame_content_stats();
     reset_allocations();
     let mut settled = PassMeasurement {
         start_rss_kib: resident_memory_kib(),
@@ -392,8 +389,8 @@ fn measure_workload(name: &str, build: impl Fn() -> AnyWidget) {
     }
     settled.pending_after_limit = app.take_redraw_request();
     settled.allocations = allocations();
-    settled.breakdown = aimer::frame_stats::frame_breakdown();
-    settled.content = aimer::frame_stats::frame_content_stats();
+    settled.breakdown = aimer::quiver::frame_stats::frame_breakdown();
+    settled.content = aimer::quiver::frame_stats::frame_content_stats();
     settled.end_rss_kib = resident_memory_kib();
 
     print_measurement(name, "active", &active);

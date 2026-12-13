@@ -1,7 +1,7 @@
 use aimer::effects::{self, EffectCommand};
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-use aimer::{AimerApp, HeadlessOptions};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 use aimer_cupid::draw_cmd::{DrawCommand, RenderOp};
 use aimer_time::Duration as TimeDuration;
 
@@ -146,7 +146,7 @@ fn the_animation_stops_when_the_fire_goes_out_and_a_press_restarts_it() {
     assert_eq!(fuel.stage(), Stage::Burning);
 }
 
-fn levels(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> Vec<(f32, [f32; 4], f32)> {
+fn levels(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> Vec<(f32, [f32; 4], f32)> {
     app.render_ops()
         .iter()
         .filter_map(|op| match op {
@@ -166,7 +166,7 @@ fn levels(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> Vec<(f32, [f3
 }
 
 /// The top-left corner of the box the fire is drawn in, on screen.
-fn box_origin(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> (f32, f32) {
+fn box_origin(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> (f32, f32) {
     app.render_ops()
         .into_iter()
         .find_map(|op| match op {
@@ -183,7 +183,7 @@ fn box_origin(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> (f32, f32
         .expect("the fire is on screen")
 }
 
-fn mouse(app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64) {
+fn mouse(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f64) {
     app.send_window_event(WindowEvent::CursorMoved {
         device_id: DeviceId::dummy(),
         position: PhysicalPosition::new(x, y),
@@ -199,7 +199,7 @@ fn mouse(app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>, x: f64, y: f6
     }
 }
 
-fn run(app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>, frames: usize) {
+fn run(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>, frames: usize) {
     for _ in 0..frames {
         std::thread::sleep(Duration::from_millis(20));
         aimer::events::window::request_scoped_frame();

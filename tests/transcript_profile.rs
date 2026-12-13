@@ -31,10 +31,9 @@
 use aimer::canvas::{FrameCanvas, InnerCanvas};
 use aimer::style::{LayoutSpacing, TextOverflow, TextStyle};
 use aimer::widget::base::WindowHandle;
-use aimer::{
-    AnyWidget, BuildContext, Color, Column, Container, MarkdownViewer, ResolvedSize, ScrollAxis,
-    Scrollable, SizedBox, Text, Vec2d, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Color, Column, Container, ResolvedSize, ScrollAxis, Scrollable, SizedBox, Vec2d, Widget};
+use aimer::markdown::MarkdownViewer;
+use aimer::text::Text;
 use aimer_attribute::BoxConstraint;
 use aimer_time::Instant;
 

@@ -6,6 +6,8 @@
 
 use std::time::Duration;
 
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::animation::curves;
 use aimer::animation::layout::AnimatedLayout;
 use aimer::style::*;

@@ -5,7 +5,8 @@
 
 use super::*;
 
-use aimer::HeadlessOptions;
+use aimer::quiver::AimerApp;
+use aimer::quiver::HeadlessOptions;
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::quiver::winit::event::WindowEvent;
 use aimer_cupid::draw_cmd::RenderOp;
@@ -23,7 +24,7 @@ impl Widget for Page {
 }
 
 /// The widest node the retained plan draws, in logical pixels.
-fn widest(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> f32 {
+fn widest(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> f32 {
     app.render_ops()
         .into_iter()
         .filter_map(|operation| match operation {

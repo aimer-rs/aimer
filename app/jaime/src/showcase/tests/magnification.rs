@@ -1,11 +1,11 @@
 use super::*;
 
+use aimer::quiver::AimerApp;
 use aimer_cupid::draw_cmd::{DrawCommand, Rect};
 use aimer_cupid::material::{MagnificationStyle as Style, MaterialKind, MaterialRequest};
 use aimer::quiver::winit::dpi::PhysicalSize;
-use aimer::{
-    Drawable, Element, EventElement, HeadlessOptions, LayoutElement, Rebuildable, VisitorElement,
-};
+use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
+use aimer::quiver::HeadlessOptions;
 use std::cell::RefCell;
 use std::rc::Rc;
 

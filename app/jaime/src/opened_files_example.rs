@@ -10,6 +10,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
+use aimer::text::Text;
 use aimer::events::file_open;
 use aimer::style::{FontWeight, LayoutSpacing, TextStyle, Theme, ThemeData};
 use aimer::*;

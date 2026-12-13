@@ -14,9 +14,8 @@ use aimer::quiver::winit::event::{
     DeviceId, ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent,
 };
 use aimer::input::button::Button;
-use aimer::{
-    AimerApp, Column, HeadlessOptions, ScrollController, Scrollable, SizedBox, Widget,
-};
+use aimer::{Column, ScrollController, Scrollable, SizedBox, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const WIDTH: f64 = 400.0;
 const HEIGHT: f64 = 600.0;
@@ -29,7 +28,7 @@ const THUMB_HOLD_REST_MS: u64 = 300;
 const CONTENT_PER_THUMB_PIXEL: f32 = 5.0;
 
 struct Page<W: Widget + 'static> {
-    app: aimer::HeadlessAimerApp<W>,
+    app: aimer::quiver::HeadlessAimerApp<W>,
     controller: ScrollController,
     /// Device pixels per logical pixel.
     scale: f64,

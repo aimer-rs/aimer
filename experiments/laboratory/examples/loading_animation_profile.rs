@@ -18,10 +18,10 @@ use aimer_time::{Duration, Instant};
 use aimer::animation::{AnimatedBuilder, AnimationController, curves, RotationTransition};
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::style::{FontWeight, TextAlign, TextStyle};
-use aimer::{
-    AimerApp, BoxAlignment, Color, Column, Container, Dimension, HeadlessOptions, SizedBox, Svg,
-    SvgDocument, Text, Widget,
-};
+use aimer::{BoxAlignment, Color, Column, Container, Dimension, SizedBox, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::svg::{Svg, SvgDocument};
+use aimer::text::Text;
 use aimer::{AnyElement, BuildContext, State, StateView, StateUpdater, StatefulElement};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -246,7 +246,7 @@ fn main() {
         app.render_frame();
     }
 
-    aimer::frame_stats::reset_frame_content_stats();
+    aimer::quiver::frame_stats::reset_frame_content_stats();
     let mut times = Vec::with_capacity(measured_frames());
     for _ in 0..measured_frames() {
         let start = Instant::now();
@@ -258,7 +258,7 @@ fn main() {
     times.sort_by(f64::total_cmp);
     let p50 = times[times.len() / 2];
     let p95 = times[(times.len() * 95 / 100).min(times.len() - 1)];
-    let s = aimer::frame_stats::frame_content_stats();
+    let s = aimer::quiver::frame_stats::frame_content_stats();
     let per = |value: u64| value as f64 / s.frames.max(1) as f64;
     println!(
         "loading: p50={p50:.1}us p95={p95:.1}us  (60 Hz budget share p50={:.1}%)",

@@ -1889,7 +1889,7 @@ impl StatefulElement {
         }
         // A name and a key say which element a state *was*, not what it holds.
         // Generic widgets share one name across their type parameters (every
-        // `Provider<T, W>` is "Provider"), so a replaced subtree can pair an
+        // `Provider<W>` is "Provider"), so a replaced subtree can pair an
         // element with one whose state is another type entirely. Taking over
         // that rebuild closure would make this element build from a state that
         // is not its own — here, with the old provider's handle under the new

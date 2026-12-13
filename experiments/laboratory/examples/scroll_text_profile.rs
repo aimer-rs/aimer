@@ -12,10 +12,9 @@ use aimer::quiver::winit::{
     event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent},
 };
 use aimer::style::LayoutSpacing;
-use aimer::{
-    AimerApp, AnyWidget, Color, Column, Container, HeadlessOptions, ScrollController, Scrollable,
-    Text, Widget,
-};
+use aimer::{AnyWidget, Color, Column, Container, ScrollController, Scrollable, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::text::Text;
 
 const FRAME_WIDTH: u32 = 800;
 const FRAME_HEIGHT: u32 = 700;
@@ -86,8 +85,8 @@ fn main() {
     });
     app.render_frame();
 
-    aimer::frame_stats::reset_frame_content_stats();
-    aimer::frame_stats::reset_frame_breakdown();
+    aimer::quiver::frame_stats::reset_frame_content_stats();
+    aimer::quiver::frame_stats::reset_frame_breakdown();
 
     let mut times = Vec::with_capacity(measured_frames());
     let start_offset = controller.offset().y;
@@ -115,7 +114,7 @@ fn main() {
     times.sort_by(f64::total_cmp);
     let p50 = times[times.len() / 2];
     let p95 = times[(times.len() * 95 / 100).min(times.len() - 1)];
-    let content = aimer::frame_stats::frame_content_stats();
+    let content = aimer::quiver::frame_stats::frame_content_stats();
     println!(
         "text scroll: p50={p50:.2}us p95={p95:.2}us  travelled={travelled:.0}px \
          cmds/frame={:.1} nodes/frame={:.1} retained/frame={:.1} text-cmds/frame={:.1} \

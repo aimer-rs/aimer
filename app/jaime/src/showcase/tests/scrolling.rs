@@ -2,12 +2,11 @@ use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use aimer::quiver::AimerApp;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, MouseScrollDelta, TouchPhase, WindowEvent};
-use aimer::{
-    AnyElement, Drawable, Element, EventElement, HeadlessOptions, LayoutElement, Rebuildable,
-    ResolvedSize, Vec2d, VisitorElement,
-};
+use aimer::{AnyElement, Drawable, Element, EventElement, LayoutElement, Rebuildable, ResolvedSize, Vec2d, VisitorElement};
+use aimer::quiver::HeadlessOptions;
 
 struct CapturedShowcase {
     selected: ExampleId,

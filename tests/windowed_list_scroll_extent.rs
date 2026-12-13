@@ -7,10 +7,8 @@
 
 use aimer::quiver::winit::dpi::PhysicalSize;
 use aimer::style::LayoutSpacing;
-use aimer::{
-    AimerApp, Column, Container, HeadlessOptions, ScrollController, Scrollable, SizedBox, Vec2d,
-    Widget,
-};
+use aimer::{Column, Container, ScrollController, Scrollable, SizedBox, Vec2d, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
 
 const VIEWPORT: f32 = 600.0;
 /// Two tall rows first, so the probe row overstates the rest.

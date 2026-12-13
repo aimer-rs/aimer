@@ -1,5 +1,8 @@
 use std::rc::Rc;
 
+use aimer::markdown::{MarkdownBlockRule, MarkdownBlockSyntax, MarkdownCustomBlock, MarkdownCustomBlockInput, MarkdownCustomInline, MarkdownDocument, MarkdownError, MarkdownInlineRule, MarkdownInlineSyntax, MarkdownViewer};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::style::{
     BoxDecoration, FontWeight, LayoutSpacing, TextAlign, TextStyle, Theme, ThemeData,
@@ -299,7 +302,8 @@ pub fn start_markdown_example() {
 
 #[cfg(test)]
 mod tests {
-    use aimer::{MarkdownDocument, Widget};
+    use aimer::Widget;
+    use aimer::markdown::MarkdownDocument;
 
     use super::{
         CUSTOM_MARKDOWN, TYPED_CUSTOM_MARKDOWN, custom_markdown_content, jaime_markdown_content,

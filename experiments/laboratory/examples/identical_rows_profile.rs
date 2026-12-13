@@ -28,10 +28,9 @@ use aimer::quiver::winit::{
 };
 use aimer::style::LayoutSpacing;
 use aimer::widget::layout_cache::probe;
-use aimer::{
-    AimerApp, AnyWidget, Color, Column, Container, Dimension, Expanded, HeadlessOptions, Row,
-    Scrollable, SizedBox, Text, Widget,
-};
+use aimer::{AnyWidget, Color, Column, Container, Dimension, Expanded, Row, Scrollable, SizedBox, Widget};
+use aimer::quiver::{AimerApp, HeadlessOptions};
+use aimer::text::Text;
 
 const ROWS: usize = 100_000;
 const ROW_HEIGHT: u32 = 56;

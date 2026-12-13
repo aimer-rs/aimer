@@ -9,7 +9,8 @@ use aimer::navigation::{
     RouteTab, RouteTabBarWidget, Step, StepStatus, StepperWidget, Tab, TabBarWidget, TabViewWidget,
 };
 use aimer::router::{Navigator, NavigatorController, Router};
-use aimer::{AnyWidget, BuildContext, Column, StatelessWidget, Text, Widget};
+use aimer::{AnyWidget, BuildContext, Column, StatelessWidget, Widget};
+use aimer::text::Text;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum NavigationRoute {
@@ -148,5 +149,5 @@ pub fn navigation_example() -> impl Widget {
 
 /// Starts the standalone navigation example.
 pub fn start_navigation_example() {
-    aimer::AimerApp::start(navigation_example());
+    aimer::quiver::AimerApp::start(navigation_example());
 }

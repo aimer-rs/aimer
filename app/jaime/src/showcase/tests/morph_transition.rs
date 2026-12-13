@@ -7,11 +7,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use aimer::quiver::AimerApp;
 use aimer::quiver::winit::dpi::{PhysicalPosition, PhysicalSize};
 use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-use aimer::{
-    Drawable, Element, EventElement, HeadlessOptions, LayoutElement, Rebuildable, VisitorElement,
-};
+use aimer::{Drawable, Element, EventElement, LayoutElement, Rebuildable, VisitorElement};
+use aimer::quiver::HeadlessOptions;
 use aimer_cupid::draw_cmd::{MorphGroup, MorphParams, MorphStyle, Rect, RenderOp};
 
 #[derive(Default)]
@@ -96,7 +96,7 @@ fn collect_buttons(element: &dyn Element, buttons: &mut Vec<Rect>) {
     element.visit_children(&mut |child| collect_buttons(child, buttons));
 }
 
-fn click(app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>, bounds: Rect) {
+fn click(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>, bounds: Rect) {
     app.send_window_event(WindowEvent::CursorMoved {
         device_id: DeviceId::dummy(),
         position: PhysicalPosition::new(
@@ -116,7 +116,7 @@ fn click(app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>, bounds: Rect)
 }
 
 /// The morph hosts in the frame's plan, with the source groups inside them.
-fn morphs(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> Vec<(MorphParams, usize)> {
+fn morphs(app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) -> Vec<(MorphParams, usize)> {
     let mut hosts: Vec<(MorphParams, usize)> = Vec::new();
     for operation in app.render_ops() {
         if let RenderOp::BeginOpacityGroup { morph, .. } = operation {
@@ -133,7 +133,7 @@ fn morphs(app: &aimer::HeadlessAimerApp<impl Widget + 'static>) -> Vec<(MorphPar
 }
 
 fn start() -> (
-    aimer::HeadlessAimerApp<impl Widget + 'static>,
+    aimer::quiver::HeadlessAimerApp<impl Widget + 'static>,
     Rc<RefCell<Snapshot>>,
 ) {
     let snapshot: Rc<RefCell<Snapshot>> = Rc::default();
@@ -149,7 +149,7 @@ fn start() -> (
 }
 
 /// Waits out the page's morph and lets the tree settle.
-fn finish_morph(app: &mut aimer::HeadlessAimerApp<impl Widget + 'static>) {
+fn finish_morph(app: &mut aimer::quiver::HeadlessAimerApp<impl Widget + 'static>) {
     std::thread::sleep(Duration::from_millis(crate::morph_transition_example::MORPH_MS + 200));
     app.pump_frames(6);
 }
@@ -254,7 +254,7 @@ fn the_navigation_bar_pushes_its_title_and_divides_its_controls() {
 /// binary PPM, so a transition can be looked at without a window.
 #[cfg(target_os = "macos")]
 fn capture(
-    app: &aimer::HeadlessAimerApp<impl Widget + 'static>,
+    app: &aimer::quiver::HeadlessAimerApp<impl Widget + 'static>,
     renderer: &mut aimer_cupid::renderer::RendererImpl<aimer_cupid::backend::metal::MetalBackend>,
     backend: &aimer_cupid::backend::metal::MetalBackend,
     path: &std::path::Path,

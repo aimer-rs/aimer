@@ -14,9 +14,9 @@ use aimer::animation::{Motion, motions};
 use aimer::indicator::{IndicatorStyle, TabBar, TabItem, indicator_styles};
 use aimer::style::{Color, FontWeight, LayoutSpacing, TextStyle};
 use aimer::svg::{Svg, SvgColor, SvgDocument, SvgStyle};
-use aimer::{
-    AimerApp, AnyWidget, BuildContext, Column, State, StateView, StateUpdater, StatefulWidget, Text, Widget,
-};
+use aimer::{AnyWidget, BuildContext, Column, State, StateView, StateUpdater, StatefulWidget, Widget};
+use aimer::quiver::AimerApp;
+use aimer::text::Text;
 use std::time::Duration;
 
 use crate::theme;

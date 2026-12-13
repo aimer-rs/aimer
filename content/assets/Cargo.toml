@@ -12,9 +12,12 @@ workspace = true
 
 [features]
 bundled-fonts = ["aimer_cupid/bundled-fonts"]
+# SVG assets: `SvgAsset`, `BundleSvg` and vector icon sources.
+svg = ["dep:aimer_svg"]
+
 [dependencies]
 aimer_cupid.workspace = true
-aimer_svg.workspace = true
+aimer_svg = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 aimer_events.workspace = true

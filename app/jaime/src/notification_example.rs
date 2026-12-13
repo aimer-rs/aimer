@@ -20,6 +20,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
+use aimer::text::Text;
 use aimer::input::button::Button;
 use aimer::notification::{
     self, AppNotifier, Notification, NotificationAction, NotificationActionId, NotificationEvent,
