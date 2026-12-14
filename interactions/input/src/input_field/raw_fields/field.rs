@@ -501,7 +501,7 @@ pub(super) fn with_embed_boxes(
         merged.push(aimer_text::StyledRange::new(
             embed.range.clone(),
             aimer_text::SpanStyle::new()
-                .inline_box(aimer_text::InlineBox::new(width, embed.height / scale)),
+                .inline_box(aimer_text::InlineBox::new(width, embed.height / scale).baseline((embed.height - embed.descent) / scale)),
         ));
     }
     Some(merged.into())
@@ -2518,6 +2518,7 @@ impl RawTextField {
         let embeds = self.current_embeds(display, context);
         let display = display();
         let mut boxes: Vec<EmbedBox> = Vec::with_capacity(embeds.len());
+        let descent = if embeds.is_empty() { 0.0 } else { self.text_descent(ctx) };
         let mut sorted: Vec<&TextEmbed> = embeds.iter().collect();
         sorted.sort_by_key(|embed| embed.range().start);
         let mut end = 0;
@@ -2532,14 +2533,31 @@ impl RawTextField {
                 continue;
             }
             end = range.end;
+            let height = self.embeds.height(embed, content_width, ctx);
             boxes.push(EmbedBox {
                 key: embed.key(),
                 range,
                 width: content_width,
-                height: self.embeds.height(embed, content_width, ctx),
+                height,
+                descent: descent.min(height),
             });
         }
         boxes
+    }
+
+    /// How far the field's own text reaches below its baseline, in physical pixels.
+    pub(super) fn text_descent(&self, ctx: &BuildContext) -> f32 {
+        let font_size = self.scaled_font_size(&self.text_style, ctx.scale);
+        let style = self.field_text_style();
+        let metrics = ctx.canvas.measure_text_metrics_styled(
+            "",
+            font_size,
+            0.0,
+            style.font_family,
+            style.font_style,
+            style.font_weight.numeric(),
+        );
+        (-metrics.descent).max(0.0)
     }
 
     /// Count the number of lines in the text (newlines + 1).

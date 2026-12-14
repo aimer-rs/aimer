@@ -460,7 +460,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
             let line_offset = line_offsets
                 .as_ref()
                 .map_or(0.0, |offsets| offsets[pg.line_index]);
-            let local_position = [pg.x + line_offset, pg.y];
+            let local_position = glyph_place([pg.x, pg.y], line_offset);
             let skew = if italic { 0.25 } else { 0.0 };
 
             if let Some(shadow) = shadow {
@@ -901,8 +901,8 @@ impl<B: GpuBackend> TextPipelineV2<B> {
             };
             let span_key_range = self.visible_span_ranges[index].clone();
 
-            let mut cursor_x = req.x;
-            let mut cursor_y = req.y;
+            // How far the spans drawn so far reach from the request's origin.
+            let mut pen = [0.0_f32; 2];
 
             for (span_index, span) in spans.iter().enumerate() {
                 let key_index = span_key_range.start + span_index;
@@ -974,6 +974,9 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 };
 
                 let span_coverage_exponent = coverage_exponent(color.to_unorm_array());
+                // Added here rather than to the template, so scrolling moves the
+                // text without rebuilding it.
+                let origin = span_origin([req.x, req.y], pen);
                 let shadow = cached.shadow;
                 let mut cull_key = None;
                 let mut foreground_visible = false;
@@ -983,14 +986,10 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                         continue;
                     }
 
-                    // The cached position is relative to the span origin. It
-                    // must be snapped after the current request translation is
-                    // added so scrolling preserves the original pixel-grid
-                    // behavior without rebuilding the template.
-                    let position = snap_to_pixel_grid([
-                        paint_glyph.local_position[0] + cursor_x,
-                        paint_glyph.local_position[1] + cursor_y,
-                    ]);
+                    let position = [
+                        origin[0] + paint_glyph.local_position[0],
+                        origin[1] + paint_glyph.local_position[1],
+                    ];
                     let next_cull_key = (position, paint_glyph.size);
                     if cull_key != Some(next_cull_key) {
                         foreground_visible =
@@ -1060,8 +1059,8 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     }
                 }
 
-                cursor_x += cached.advance_x;
-                cursor_y += cached.advance_y;
+                pen[0] += cached.advance_x;
+                pen[1] += cached.advance_y;
             }
 
             self.request_ranges.push(TextRequestRange {

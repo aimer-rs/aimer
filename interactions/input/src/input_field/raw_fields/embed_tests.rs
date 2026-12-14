@@ -409,7 +409,7 @@ fn a_highlighted_range_under_an_embed_is_dropped_and_the_embed_wins() {
         StyledRange::new(5..9, SpanStyle::new()),
         StyledRange::new(12..14, SpanStyle::new()),
     ]);
-    let boxes = [EmbedBox { key: 1, range: 4..10, width: 100.0, height: 40.0 }];
+    let boxes = [EmbedBox { key: 1, range: 4..10, width: 100.0, height: 40.0, descent: 0.0 }];
 
     let merged = with_embed_boxes(Some(ranges), &boxes, 1.0).unwrap();
 
@@ -436,9 +436,9 @@ fn a_highlighted_range_that_reaches_into_an_embed_keeps_the_parts_outside_it() {
         StyledRange::new(40..60, style(5)),
     ]);
     let boxes = [
-        EmbedBox { key: 1, range: 4..10, width: 100.0, height: 40.0 },
-        EmbedBox { key: 2, range: 20..25, width: 100.0, height: 40.0 },
-        EmbedBox { key: 3, range: 50..55, width: 100.0, height: 40.0 },
+        EmbedBox { key: 1, range: 4..10, width: 100.0, height: 40.0, descent: 0.0 },
+        EmbedBox { key: 2, range: 20..25, width: 100.0, height: 40.0, descent: 0.0 },
+        EmbedBox { key: 3, range: 50..55, width: 100.0, height: 40.0, descent: 0.0 },
     ];
 
     let merged = with_embed_boxes(Some(ranges), &boxes, 1.0).unwrap();
@@ -1026,9 +1026,40 @@ fn the_boxes_of_many_embeds_are_where_a_search_for_the_cluster_of_each_puts_them
         let cluster = layout.clusters.iter().find(|cluster| cluster.text_range.start == range.start).expect("a cluster starts the block");
         let rect = rects.iter().find(|rect| rect.key == index as u64 + 1).expect("the embed has a box");
         assert_eq!(rect.x, cluster.start_x.min(cluster.end_x), "block {index}");
-        assert_eq!(rect.top, cluster.start_y - rect.height + y_base, "block {index}");
+        // The row it stands on: the embeds above make each a row of their lines, so it is found by its baseline.
+        let line = layout.lines.iter().find(|line| (line.baseline - cluster.start_y).abs() < 0.01).expect("the row of the box");
+        assert!((rect.top + rect.height - (cluster.start_y - line.descent + y_base)).abs() < 0.01, "block {index}");
     }
     assert!(rects.windows(2).all(|pair| pair[0].top < pair[1].top), "boxes go down the text in the order of the embeds");
+}
+
+/// A widget stands for whole rows, so what is drawn beside a row (a bar, a background of the field) and the
+/// widget's own background must end where one another do: the row is as tall as the widget, with no room left
+/// under it for the descent of the text the box stands among.
+#[test]
+fn the_row_of_an_embed_is_as_tall_as_its_widget() {
+    // Followed by a line, at the end of the text, and at the start of it.
+    for (text, range) in [("title\nblock\nafter", 6..11), ("title\nblock", 6..11), ("block\nafter", 0..5)] {
+        let embedded = range.clone();
+        let embedder = TextEmbedder::new(move |_, _| {
+            let probe = Probe::new(60.0, Rc::default());
+            vec![TextEmbed::new(embedded.clone(), 7, move || probe.clone())]
+        });
+        let (host, context) = host(Some(embedder), TextEditingController::with_text(text));
+        let context = unbounded(context);
+        host.sync_paint_state(&context);
+        host.update(&context);
+
+        let geometry = host.field.geometry_cache.latest().expect("the field laid its text out");
+        let rect = geometry.embed_rects()[0];
+        let layout = geometry.interaction.as_ref().expect("an interaction layout");
+        let line = &layout.lines[text[..range.start].matches('\n').count()];
+        let top = line.baseline - line.ascent - line.line_gap * 0.5;
+        let height = line.ascent - line.descent + line.line_gap;
+
+        assert!((rect.top - top).abs() < 0.01, "{text:?}: the widget starts its row: {rect:?}, {top}");
+        assert!((rect.height - height).abs() < 0.01, "{text:?}: the row is {height} tall, the widget {rect:?}");
+    }
 }
 
 /// What moves when a field scrolls under its embedded widgets, or its caret moves, is where its own children

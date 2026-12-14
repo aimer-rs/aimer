@@ -36,6 +36,8 @@ struct ControllerCore {
     input_language: Cell<Option<TextLanguage>>,
     /// What a text area is to show, asked by [`TextEditingController::locate`] and taken once.
     locate: RefCell<Option<Range<usize>>>,
+    /// What a text area is to mark where it is, asked by [`TextEditingController::pulse`] and taken once.
+    pulse: RefCell<Option<Range<usize>>>,
     /// How far the text is scrolled, as a view of it last left it: see [`TextEditingController::scroll_offset`].
     scroll: Cell<(f32, f32)>,
     /// The time the controller is to take as now, for a test that says when each edit is made.
@@ -102,6 +104,7 @@ impl TextEditingController {
                 next_attachment: Cell::new(0),
                 input_language: Cell::new(None),
                 locate: RefCell::new(None),
+                pulse: RefCell::new(None),
                 scroll: Cell::new((0.0, 0.0)),
                 #[cfg(test)]
                 test_now: Cell::new(None),
@@ -670,6 +673,34 @@ impl TextEditingController {
         let end = value.ceil_to_boundary(range.end.min(value.len())).max(start);
         self.select_bytes(start, start);
         *self.core.locate.borrow_mut() = Some(start..end);
+    }
+
+    /// Marks the bytes `range` of the text for a moment where they are, with the mark that [`locate`](Self::locate) shows,
+    /// and moves neither the caret nor the view: for what is pointed at that the eye is already on, such as what a button
+    /// beside a line stands for. A range that is out of view is marked unseen.
+    ///
+    /// The ends are brought to whole characters and cut to the text. It is not an edit. The request is for the next frame
+    /// of the text area, which the caller asks for if nothing else does.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use aimer_input::TextEditingController;
+    ///
+    /// let controller = TextEditingController::with_text("fn main() {}");
+    /// controller.pulse(3..7);
+    /// assert_eq!(controller.value().selection().focus(), 12, "the caret stays");
+    /// ```
+    pub fn pulse(&self, range: Range<usize>) {
+        let value = self.value();
+        let start = value.floor_to_boundary(range.start.min(value.len()));
+        let end = value.ceil_to_boundary(range.end.min(value.len())).max(start);
+        *self.core.pulse.borrow_mut() = Some(start..end);
+    }
+
+    /// The range that [`pulse`](Self::pulse) asked to mark, if one is waiting, and forgets it.
+    pub(crate) fn take_pulse(&self) -> Option<Range<usize>> {
+        self.core.pulse.borrow_mut().take()
     }
 
     /// How far the text is scrolled, `(sideways, down)` in physical pixels, as the view of it that was last drawn left it. A text area

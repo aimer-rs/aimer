@@ -16,6 +16,7 @@ mod alpha_ramp;
 mod cache_key;
 mod deferred_preparation;
 pub mod glyph_atlas;
+mod glyph_placement;
 mod layout_cache;
 mod paint_cache;
 mod preparation_batch;
@@ -47,6 +48,7 @@ use crate::deferred_preparation::{
 };
 use crate::font_resolver::warm_fallbacks_in_background;
 use crate::glyph_atlas::{BatchCapacityPlan, ColorGlyphAtlas, GlyphAtlas};
+use crate::glyph_placement::{glyph_place, span_origin};
 use crate::glyph_rasterizer::{
     GlyphKey, GlyphPreparationContext, GlyphRasterizer, glyph_runs,
 };
@@ -144,24 +146,6 @@ fn coverage_exponent(color: [f32; 4]) -> f32 {
 #[inline]
 fn glyph_quad_size(region_size: (u32, u32)) -> [f32; 2] {
     [region_size.0 as f32, region_size.1 as f32]
-}
-
-/// Snaps a glyph quad's top-left corner onto the device pixel grid.
-///
-/// Glyphs are rasterized at a single phase — [`GlyphKey`]'s `subpixel_x` and
-/// `subpixel_y` are always `0` — so the bitmap in the atlas is drawn as if its
-/// origin were a whole pixel. The quad's size already equals the bitmap's, so
-/// placing that quad on a whole pixel makes every texel land on exactly one
-/// pixel; placing it anywhere else makes the linear atlas sampler blend each
-/// texel across two, which costs contrast and stroke weight.
-///
-/// Layout positions are fractional (advances, glyph bearings and a centred
-/// line's alignment offset all are), so without this a piece of text renders
-/// differently depending on where it happens to sit — most visibly for a label
-/// centred in a box too narrow for it, which lands on a half pixel.
-#[inline]
-fn snap_to_pixel_grid(position: [f32; 2]) -> [f32; 2] {
-    [position[0].round(), position[1].round()]
 }
 
 fn glyph_intersects_clip(position: [f32; 2], size: [f32; 2], clip: [f32; 4]) -> bool {
@@ -1406,7 +1390,7 @@ mod tests {
         DecorationInstance, GlyphInstance, PreparedFrameCache, Rgba8, TextDecorationDraw,
         TextDrawRequest, TextHorizontalAlign, TextOverflowMode, TextShadowRequest, TextWritingMode,
         coverage_exponent, glyph_intersects_clip, glyph_quad_size, normalize_pixel_uv_rect,
-        shadow_intersects_clip, shadow_is_visible, shadow_padding, snap_to_pixel_grid,
+        shadow_intersects_clip, shadow_is_visible, shadow_padding,
     };
 
     fn cache_request(text: &str, x: f32) -> TextDrawRequest {
@@ -1682,44 +1666,6 @@ mod tests {
     #[test]
     fn an_empty_region_has_no_scale() {
         assert_eq!(texel_scale(glyph_quad_size((0, 0)), (0, 0)), [0.0, 0.0]);
-    }
-
-    #[test]
-    fn a_glyph_quad_is_placed_on_a_whole_pixel() {
-        assert_eq!(snap_to_pixel_grid([10.4, 20.6]), [10.0, 21.0]);
-        assert_eq!(snap_to_pixel_grid([-3.4, -0.2]), [-3.0, -0.0]);
-        assert_eq!(snap_to_pixel_grid([7.0, 9.0]), [7.0, 9.0]);
-    }
-
-    // The defect this guards: the same label rendered twice, once at an integer
-    // origin and once shifted by half a pixel — as a line centred in a box too
-    // narrow for it is — must produce the same quads, or the linear atlas
-    // sampler blurs one of them and its strokes lose weight.
-    #[test]
-    fn the_same_text_lands_on_the_same_pixels_wherever_its_line_starts() {
-        let glyph_offsets = [0.0_f32, 6.34, 12.68, 19.02];
-        let crisp: Vec<[f32; 2]> = glyph_offsets
-            .iter()
-            .map(|offset| snap_to_pixel_grid([40.0 + offset, 12.0]))
-            .collect();
-        let shifted: Vec<[f32; 2]> = glyph_offsets
-            .iter()
-            .map(|offset| snap_to_pixel_grid([40.5 + offset, 12.0]))
-            .collect();
-
-        for position in crisp.iter().chain(&shifted) {
-            assert_eq!(position[0], position[0].round());
-            assert_eq!(position[1], position[1].round());
-        }
-        let phases: Vec<f32> = shifted
-            .iter()
-            .zip(&crisp)
-            .map(|(shifted, crisp)| shifted[0] - crisp[0])
-            .collect();
-        assert!(
-            phases.iter().all(|phase| phase.abs() <= 1.0),
-            "snapping moved a glyph by more than a pixel: {phases:?}"
-        );
     }
 
     // Guards the CPU->GPU packing of a decoration line: `params` must be

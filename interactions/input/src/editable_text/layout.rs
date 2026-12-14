@@ -57,6 +57,9 @@ pub(crate) struct EmbedBox {
     pub range: Range<usize>,
     pub width: f32,
     pub height: f32,
+    /// How far the box hangs below the baseline of its row: the descent of the field's text, which the row has
+    /// under its baseline whatever stands on it. So the row is as tall as the box, with nothing left under it.
+    pub descent: f32,
 }
 
 /// Where an embed's box sits in the laid-out text, in physical pixels from the
@@ -364,7 +367,7 @@ impl EditableGeometry {
     }
 
     /// Where each embed's box was laid out, from the cluster that stands for its
-    /// range: the box sits on the baseline of its line, `height` above it.
+    /// range: the box ends `descent` below the baseline of its line, which is where its row ends.
     pub(crate) fn embed_rects(&self) -> Vec<EmbedRect> {
         let Some(layout) = self.interaction.as_ref() else {
             return Vec::new();
@@ -378,7 +381,7 @@ impl EditableGeometry {
                 Some(EmbedRect {
                     key: embed.key,
                     x: cluster.start_x.min(cluster.end_x),
-                    top: cluster.start_y - embed.height + self.window.as_ref().map_or(0.0, |window| window.y_base),
+                    top: cluster.start_y + embed.descent - embed.height + self.window.as_ref().map_or(0.0, |window| window.y_base),
                     width: embed.width,
                     height: embed.height,
                 })

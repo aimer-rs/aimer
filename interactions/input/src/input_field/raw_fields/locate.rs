@@ -83,6 +83,11 @@ impl RawTextField {
     /// by the layout of a frame, when what is scrolled to can be measured.
     pub(super) fn resolve_locate(&self, geometry: &EditableGeometry, line_height: f32, content_height: f32, is_multiline: bool) {
         self.begin_locate();
+        // A mark asked for where the text is is no jump: the press, the caret and the scroll are left as they are.
+        if let Some(range) = self.controller.take_pulse() {
+            self.pulse.set(Some((range.start, range.end, self.now())));
+            aimer_events::window::request_animation_frame();
+        }
         let Some((start, end)) = self.locating.take() else {
             return;
         };
@@ -133,6 +138,16 @@ impl RawTextField {
         let Some(bounds) = self.range_box(geometry, start, end) else {
             return;
         };
+        // A range that is out of view, as one pulsed in place may be, has no mark: kept inside the view it would be a
+        // sliver at the edge.
+        let (left, top, right, bottom) = bounds;
+        if text_origin.x + right / scale <= content.x
+            || text_origin.x + left / scale >= content.x + content.width
+            || text_origin.y + bottom / scale <= content.y
+            || text_origin.y + top / scale >= content.y + content.height
+        {
+            return;
+        }
         let byte_base = geometry.window.as_ref().map_or(0, |window| window.byte_base);
         let text_color = start.checked_sub(byte_base).and_then(|local_start| {
             geometry

@@ -123,8 +123,7 @@ pub(super) enum CachedPaintKind {
 /// applied.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct CachedPaintGlyph {
-    /// The unsnapped origin-relative glyph position before the current request
-    /// offset is applied.
+    /// The glyph's place within its span, in whole pixels from the span's origin.
     pub local_position: [f32; 2],
     /// Shadow-sample or synthetic-weight offset applied after snapping.
     pub offset: [f32; 2],

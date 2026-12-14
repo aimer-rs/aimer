@@ -1094,6 +1094,23 @@ mod locate {
     }
 
     #[test]
+    fn a_pulsed_range_is_marked_where_it_is_and_neither_the_caret_nor_the_view_moves() {
+        let (field, controller, ctx) = tall_field();
+        frame(&field, &ctx);
+        let (caret, scroll) = (controller.value().selection().range(), field.scroll_y.get());
+        // In view, and far below it.
+        for line in [3, 150] {
+            let at = byte_of_line(&controller, line);
+            controller.pulse(at..at + 6);
+            let drawn = frame(&field, &ctx);
+            assert!(field.pulse_phase().is_some(), "line {line}: the mark has begun");
+            assert_eq!(mark_of(&drawn).is_some(), line == 3, "line {line}: drawn where it is seen");
+            assert_eq!(controller.value().selection().range(), caret, "line {line}");
+            assert_eq!(field.scroll_y.get(), scroll, "line {line}");
+        }
+    }
+
+    #[test]
     fn a_mark_with_no_color_given_is_in_the_color_of_the_caret_or_else_of_the_text() {
         let (field, controller, ctx) = tall_field();
         let at = byte_of_line(&controller, 20);

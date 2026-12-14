@@ -225,6 +225,7 @@ impl RawTextField {
             .collect();
         inside.sort_by_key(|embed| embed.range().start);
         let mut boxes: Vec<EmbedBox> = Vec::with_capacity(inside.len());
+        let descent = if inside.is_empty() { 0.0 } else { self.text_descent(ctx) };
         let mut end = 0;
         for embed in inside {
             let range = embed.range();
@@ -237,11 +238,13 @@ impl RawTextField {
                 continue;
             }
             end = range.end;
+            let height = self.embeds.height(embed, content_width, ctx);
             boxes.push(EmbedBox {
                 key: embed.key(),
                 range: range.start - bytes.start..range.end - bytes.start,
                 width: content_width,
-                height: self.embeds.height(embed, content_width, ctx),
+                height,
+                descent: descent.min(height),
             });
         }
         boxes
