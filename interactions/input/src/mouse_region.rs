@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -75,9 +76,12 @@ pub struct MouseRegion<W = RequiredChild> {
     pub current_state: SharedPointerState,
     pub cached_bounds: CacheBounds,
     pub child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for MouseRegion {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -86,8 +90,10 @@ impl Default for MouseRegion {
 impl MouseRegion {
     /// Creates a region with no-op callbacks, no cursor override, and outside
     /// pointer state.
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             on_hover_enter: VoidCallback::default(),
             on_hover_exit: VoidCallback::default(),
             on_pointer_activity: None,
@@ -160,6 +166,7 @@ impl<W> MouseRegion<W> {
     /// implement [`Widget`].
     pub fn child<C: Widget>(self, child: C) -> MouseRegion<C> {
         MouseRegion {
+            created_at: self.created_at,
             on_hover_enter: self.on_hover_enter,
             on_hover_exit: self.on_hover_exit,
             on_pointer_activity: self.on_pointer_activity,
@@ -199,6 +206,7 @@ impl<W: Widget + 'static> Widget for MouseRegion<W> {
             child,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

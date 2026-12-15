@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use crate::control::AnimationController;
 use crate::primitives::{AnimInstant, AnyCurve, Curve, curves};
 use aimer_events::window::request_animation_frame;
@@ -881,13 +882,17 @@ fn stable_items<K: Clone>(snapshot: &KeyedLayoutSnapshot<K>) -> Vec<LayoutTransi
 pub struct AnimatedLayout<T = aimer_widget::RequiredChild> {
     config: LayoutTransitionConfig,
     child: T,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl AnimatedLayout<aimer_widget::RequiredChild> {
     /// Creates an empty animated-layout builder.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             config: LayoutTransitionConfig::default(),
             child: aimer_widget::RequiredChild,
         }
@@ -895,6 +900,7 @@ impl AnimatedLayout<aimer_widget::RequiredChild> {
 }
 
 impl Default for AnimatedLayout<aimer_widget::RequiredChild> {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -933,6 +939,7 @@ impl<T> AnimatedLayout<T> {
     #[inline]
     pub fn child<W>(self, child: W) -> AnimatedLayout<W> {
         AnimatedLayout {
+            created_at: self.created_at,
             config: self.config,
             child,
         }
@@ -959,6 +966,7 @@ impl<T: aimer_widget::Widget + 'static> aimer_widget::Widget for AnimatedLayout<
             last_geometry: std::cell::Cell::new(None),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

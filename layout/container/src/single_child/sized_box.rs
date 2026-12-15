@@ -12,6 +12,7 @@ use aimer_widget::{
 };
 
 use crate::ZeroSizedBox;
+use aimer_widget::CreatedAt;
 
 /// A single-child box with optional explicit dimensions and background color.
 ///
@@ -22,9 +23,12 @@ pub struct SizedBox<W: Widget + 'static = ZeroSizedBox> {
     height: Dimension,
     color: Color,
     child: Option<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for SizedBox {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -36,8 +40,10 @@ impl SizedBox {
     /// The box is already a valid widget; use [`SizedBox::child`] or
     /// [`SizedBox::box_child`] to attach content.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             width: Dimension::Auto,
             height: Dimension::Auto,
             color: Color::Transparent,
@@ -87,6 +93,7 @@ impl SizedBox {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> SizedBox<W> {
         SizedBox {
+            created_at: self.created_at,
             width: self.width,
             height: self.height,
             color: self.color,
@@ -139,6 +146,7 @@ impl<W: Widget + 'static> Widget for SizedBox<W> {
             debug_name: "SizedBox",
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

@@ -1,5 +1,6 @@
 //! A tab bar with a sliding indicator.
 
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -173,6 +174,8 @@ pub struct TabBar {
     lift_motion: AnyMotion,
     reduced_motion: bool,
     controller: Option<IndicatorController>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl TabBar {
@@ -180,8 +183,10 @@ impl TabBar {
     /// a bouncy spring. Pressing an item lifts the indicator, and it can be
     /// dragged along the bar.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             orientation: Orientation::Horizontal,
             items: Vec::new(),
             selection: Some(0),
@@ -455,6 +460,7 @@ impl TabBar {
 }
 
 impl Default for TabBar {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -673,7 +679,9 @@ impl Widget for TabBar {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, TabBarState>(self, ctx, "TabBar", None).0.boxed()
+        .created_at(created_at)
     }
 }
 

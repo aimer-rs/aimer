@@ -1,6 +1,7 @@
 mod decoration;
 mod visual;
 
+use aimer_widget::CreatedAt;
 pub use visual::ButtonVisualState;
 
 use std::cell::Cell;
@@ -79,6 +80,8 @@ pub struct Button<W = RequiredChild> {
     /// survive so that a button without a child stays
     /// `Button<RequiredChild>` — a type that is deliberately not a [`Widget`].
     marker: PhantomData<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 /// Mounted state used internally by [`Button`].
@@ -113,6 +116,7 @@ pub struct ButtonState<W: Widget + 'static> {
 }
 
 impl Default for Button {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -120,8 +124,10 @@ impl Default for Button {
 
 impl Button {
     /// Creates an enabled button with default decoration and no-op callbacks.
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             on_press: VoidCallback::default(),
             on_long_press: VoidCallback::default(),
             on_double_press: VoidCallback::default(),
@@ -339,6 +345,7 @@ impl<W> Button<W> {
     /// [`Widget`].
     pub fn child<C: Widget + 'static>(self, child: C) -> Button<C> {
         Button {
+            created_at: self.created_at,
             on_press: self.on_press,
             on_long_press: self.on_long_press,
             on_double_press: self.on_double_press,
@@ -386,6 +393,7 @@ impl<W> Button<W> {
     ///     .build(|state| Text::new(if state.is_pressed { "Saving" } else { "Save" }));
     /// ```
     #[inline]
+    #[track_caller]
     pub fn build<C: Widget + 'static>(
         self, build: impl Fn(ButtonVisualState) -> C + 'static,
     ) -> Button<ChildBuilder> {
@@ -402,10 +410,12 @@ impl<W: Widget + 'static> Widget for Button<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let __key = Widget::key(&self);
         StatefulElement::new_with_name::<Self, ButtonState<W>>(self, ctx, "Button", __key)
             .0
             .boxed()
+            .created_at(created_at)
     }
 }
 

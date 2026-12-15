@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_cupid::utilities::{clamp_radius, clamp_radius_to_box};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
@@ -474,13 +475,17 @@ pub struct Glass<W = RequiredChild> {
     child: W,
     material: GlassMaterial,
     decoration: Option<AnyDecor>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Glass {
     /// Creates a default glass builder without a child.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             material: GlassMaterial::new(),
             decoration: None,
@@ -640,6 +645,7 @@ impl Glass {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Glass<W> {
         Glass {
+            created_at: self.created_at,
             child,
             material: self.material.normalized(),
             decoration: self.decoration,
@@ -654,6 +660,7 @@ impl Glass {
 }
 
 impl Default for Glass {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -698,6 +705,7 @@ impl<W: Widget + 'static> Widget for Glass<W> {
             recorded: Cell::new(None),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

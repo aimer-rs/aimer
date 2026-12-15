@@ -1,5 +1,6 @@
 //! [`MaskedDecorationBox`], which shows a decoration only where its child has coverage.
 
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use crate::decoration_box::{ChildMask, decoration_element_with};
 use crate::{BoxDecoration, Decoration};
@@ -53,9 +54,12 @@ use aimer_widget::{AnyElement, AnyWidget, RequiredChild, Widget};
 pub struct MaskedDecorationBox<D = BoxDecoration, W = RequiredChild> {
     decoration: D,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for MaskedDecorationBox {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -67,8 +71,10 @@ impl MaskedDecorationBox {
     /// Finish with [`MaskedDecorationBox::child`] or
     /// [`MaskedDecorationBox::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             decoration: BoxDecoration::new(),
             child: RequiredChild,
         }
@@ -80,6 +86,7 @@ impl<D: Decoration> MaskedDecorationBox<D> {
     #[inline]
     pub fn decoration<E: Decoration>(self, decoration: E) -> MaskedDecorationBox<E> {
         MaskedDecorationBox {
+            created_at: self.created_at,
             decoration,
             child: self.child,
         }
@@ -89,6 +96,7 @@ impl<D: Decoration> MaskedDecorationBox<D> {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> MaskedDecorationBox<D, W> {
         MaskedDecorationBox {
+            created_at: self.created_at,
             decoration: self.decoration,
             child,
         }
@@ -120,6 +128,7 @@ impl<D: Decoration + 'static, W: Widget> Widget for MaskedDecorationBox<D, W> {
             "MaskedDecorationBox",
             ChildMask::DecorationByChild,
         )
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

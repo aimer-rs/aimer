@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use crate::handle::{Provided, ProviderStore, Snapshot};
 use aimer_widget::base::{BuildContext, ResolvedSize, Size, Vec2d};
 use aimer_widget::{
@@ -200,6 +201,8 @@ pub struct Provider<W = RequiredChild> {
     entries: Vec<Entry>,
     child: ChildBuilder,
     marker: PhantomData<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 /// An alias for [`Provider`] used when the provided value is updated directly.
@@ -224,8 +227,10 @@ type Slot = (TypeId, Rc<dyn Any>);
 impl Provider {
     /// Creates a provider with no stores.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             entries: Vec::new(),
             child: ChildBuilder::required(),
             marker: PhantomData,
@@ -234,6 +239,7 @@ impl Provider {
 }
 
 impl Default for Provider {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -282,6 +288,7 @@ impl<W> Provider<W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> Provider<C> {
         Provider {
+            created_at: self.created_at,
             entries: self.entries,
             child: ChildBuilder::from_widget(child),
             marker: PhantomData,
@@ -381,9 +388,11 @@ impl<W: Widget + 'static> State<Provider<W>> for ProviderState<W> {
 
 impl<W: Widget + 'static> Widget for Provider<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, ProviderState<W>>(self, ctx, type_name::<Provider>(), None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -572,13 +581,17 @@ pub struct StoreProvider<T, A, W = RequiredChild> {
     // the allocation-free [`ChildBuilder::required`] placeholder.
     child: ChildBuilder,
     marker: PhantomData<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T, A> StoreProvider<T, A> {
     /// Creates an unconfigured store provider.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             create: None,
             reducer: None,
             child: ChildBuilder::required(),
@@ -588,6 +601,7 @@ impl<T, A> StoreProvider<T, A> {
 }
 
 impl<T, A> Default for StoreProvider<T, A> {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -613,6 +627,7 @@ impl<T, A, W> StoreProvider<T, A, W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> StoreProvider<T, A, C> {
         StoreProvider {
+            created_at: self.created_at,
             create: self.create,
             reducer: self.reducer,
             child: ChildBuilder::from_widget(child),
@@ -684,9 +699,11 @@ impl<T: Clone + 'static, A: 'static, W: Widget + 'static> State<StoreProvider<T,
 
 impl<T: Clone + 'static, A: 'static, W: Widget + 'static> Widget for StoreProvider<T, A, W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, StoreState<T, A, W>>(self, ctx, type_name::<StoreProvider<T, A>>(), None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -75,12 +75,15 @@ fn stateless_widget_impl(input: &DeriveInput) -> TokenStream {
                 // resize. Each rebuild describes a fresh child widget, which the
                 // consuming conversion then eats, so nothing here needs `Clone`.
                 let __key = #key_pass;
+                // `here()` in generated code is the line of the derive: a widget
+                // written as a struct literal has no constructor to take it in.
                 aimer::widget::Element::boxed(aimer::widget::StatelessElement::from_widget(
                     ctx,
                     self,
                     __key,
                     #item_name_str,
                 ))
+                .created_at(aimer::widget::CreatedAt::here())
             }
 
             fn name(&self) -> &'static str {
@@ -127,6 +130,7 @@ mod tests {
             "a rebuild source must not be copied out of the widget"
         );
         assert!(output.contains("from_widget (ctx , self ,"), "the widget itself is handed over: {output}");
+        assert!(output.contains(". created_at (aimer :: widget :: CreatedAt :: here ())"), "{output}");
     }
 
     #[test]

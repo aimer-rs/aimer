@@ -7,6 +7,7 @@
 //! small or dynamic. Oversized or unsupported paint stays on the ordinary
 //! command path with identical widget semantics.
 
+use crate::CreatedAt;
 use std::marker::PhantomData;
 
 use aimer_attribute::position::Vec2d;
@@ -55,13 +56,17 @@ use crate::{AnyElement, AnyWidget, Drawable, RequiredChild, Widget};
 pub struct RepaintBoundary<W = RequiredChild> {
     child: ChildBuilder,
     marker: PhantomData<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl RepaintBoundary {
     /// Creates an incomplete boundary builder.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: ChildBuilder::required(),
             marker: PhantomData,
         }
@@ -70,6 +75,7 @@ impl RepaintBoundary {
 
 impl Default for RepaintBoundary {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -80,6 +86,7 @@ impl<W> RepaintBoundary<W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> RepaintBoundary<C> {
         RepaintBoundary {
+            created_at: self.created_at,
             child: ChildBuilder::from_widget(child),
             marker: PhantomData,
         }
@@ -100,9 +107,11 @@ impl<W: Widget + 'static> Widget for RepaintBoundary<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, RepaintBoundaryState<W>>(self, ctx, "RepaintBoundary", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

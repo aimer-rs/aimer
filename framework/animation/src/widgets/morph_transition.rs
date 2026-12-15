@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
 use std::cell::{Cell, UnsafeCell};
@@ -172,6 +173,8 @@ pub struct MorphTransition<T: Widget + 'static> {
     /// Records which child type completed this transition without storing it,
     /// so one `State` impl stays paired with one child type.
     marker: PhantomData<T>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: Widget> MorphTransition<T> {
@@ -180,8 +183,10 @@ impl<T: Widget> MorphTransition<T> {
     /// The initial child is displayed without animation. Later rebuilds start
     /// a morph when the effective child key changes. The look defaults to a
     /// [`MorphStyle::Dissolve`].
+    #[track_caller]
     pub fn new(duration: Duration, curve: impl Curve, child: T) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: ChildBuilder::from_widget(child),
             duration,
             curve: curve.into_any(),
@@ -310,10 +315,12 @@ impl<T: Widget + 'static> Widget for MorphTransition<T> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let __key = Widget::key(&self);
         StatefulElement::new_with_name::<Self, MorphTransitionState<T>>(self, ctx, "MorphTransition", __key)
             .0
             .boxed()
+            .created_at(created_at)
     }
 }
 

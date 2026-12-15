@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::time::Duration;
 
 use aimer_text::Text;
@@ -41,13 +42,17 @@ pub struct Tooltip {
     touch_policy: TouchPolicy,
     show_on_hover: bool,
     show_on_focus: bool,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Tooltip {
     /// Creates a tooltip that appears after a 500ms hover or focus delay.
     #[inline]
+    #[track_caller]
     pub fn new(text: impl Into<String>) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             text: text.into(),
             delay: Duration::from_millis(500),
             placement: PlacementSpec::default(),
@@ -155,6 +160,7 @@ impl Widget for Tooltip {
         // A tooltip's popup presentation is host-owned. Rendering its text as
         // an inline widget is the portable fallback for trees without a host.
         Text::new(self.text).to_element(ctx)
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

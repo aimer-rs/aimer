@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -72,12 +73,15 @@ pub struct RichText {
     link_decoration_on_hover: bool,
     selectable: bool,
     selection_color: Option<Color>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl RichText {
     /// Creates rich text rooted at `span` with default base style and
     /// interaction settings.
     #[inline]
+    #[track_caller]
     pub fn new(span: TextSpan) -> Self {
         Self::from_shared_parts(
             Shared::new(span),
@@ -87,6 +91,7 @@ impl RichText {
         )
     }
 
+    #[track_caller]
     fn from_shared_parts(
         span: Shared<TextSpan>,
         text_style: TextStyle,
@@ -94,6 +99,7 @@ impl RichText {
         text_align: TextAlign,
     ) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             span,
             text_style,
             overflow,
@@ -299,6 +305,7 @@ impl Widget for RichText {
             focus_node: FocusNode::new(),
         }
         .focus_target()
+        .created_at(self.created_at)
     }
 }
 

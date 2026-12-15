@@ -1,4 +1,4 @@
-use aimer_widget::{ContentHash, ContentHasher};
+use aimer_widget::{ContentHash, ContentHasher, CreatedAt};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -45,9 +45,12 @@ pub struct Container<T = RequiredChild, D: Decoration + 'static = BoxDecoration>
     fit: bool,
     pub color: Option<Color>,
     pub child: T,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Container {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -59,8 +62,10 @@ impl Container {
     /// Finish the builder with [`Container::child`] or
     /// [`Container::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             width: Dimension::Auto,
             height: Dimension::Auto,
             padding: LayoutSpacing::default(),
@@ -145,6 +150,7 @@ impl<D: Decoration + 'static> Container<RequiredChild, D> {
     #[inline]
     pub fn decoration<E: Decoration + 'static>(self, decoration: E) -> Container<RequiredChild, E> {
         Container {
+            created_at: self.created_at,
             width: self.width,
             height: self.height,
             padding: self.padding,
@@ -203,6 +209,7 @@ impl<D: Decoration + 'static> Container<RequiredChild, D> {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Container<W, D> {
         Container {
+            created_at: self.created_at,
             width: self.width,
             height: self.height,
             padding: self.padding,
@@ -266,6 +273,7 @@ impl<W: Widget, D: Decoration + 'static> Widget for Container<W, D> {
             )),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

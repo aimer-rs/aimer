@@ -1,5 +1,6 @@
 //! A wrapper that tells assistive technology what its child is.
 
+use crate::CreatedAt;
 use aimer_accessibility::{NodeId, Role, SemanticAction, SemanticNode};
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
@@ -51,6 +52,8 @@ use crate::{AnyElement, AnyWidget, Drawable, Element, RequiredChild, Widget};
 pub struct Semantics<W = RequiredChild> {
     child: W,
     spec: Spec,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 #[derive(Clone)]
@@ -68,8 +71,10 @@ impl Semantics {
     ///
     /// Finish it with [`Semantics::child`] or [`Semantics::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             spec: Spec {
                 role: Role::Group,
@@ -134,7 +139,7 @@ impl Semantics {
     /// Attaches the required child and completes this builder.
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Semantics<W> {
-        Semantics { child, spec: self.spec }
+        Semantics { created_at: self.created_at, child, spec: self.spec }
     }
 
     /// Attaches `child` and erases the resulting widget's concrete type.
@@ -146,6 +151,7 @@ impl Semantics {
 
 impl Default for Semantics {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -167,6 +173,7 @@ impl<W: Widget + 'static> Widget for Semantics<W> {
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         RawSemantics { spec: self.spec, child: self.child.to_element(ctx) }.boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

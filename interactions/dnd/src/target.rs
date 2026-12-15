@@ -10,6 +10,7 @@
 //! rejected — it is *invisible*: the target ignores the event so it falls
 //! through to whatever is underneath, which may well understand it.
 
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -143,10 +144,13 @@ pub struct DragTarget<T, C = RequiredChild> {
     child: Option<TargetChild>,
     _child: PhantomData<C>,
     _payload: PhantomData<T>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T> Default for DragTarget<T> {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -155,8 +159,10 @@ impl<T> Default for DragTarget<T> {
 impl<T> DragTarget<T> {
     /// Creates an incomplete target that accepts every `T`.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             will_accept: None,
             on_accept: None,
             child: None,
@@ -193,6 +199,7 @@ impl<T, C> DragTarget<T, C> {
         W: Widget + 'static,
     {
         DragTarget {
+            created_at: self.created_at,
             will_accept: self.will_accept,
             on_accept: self.on_accept,
             child: Some(Rc::new(move |state| child(state).boxed())),
@@ -204,7 +211,9 @@ impl<T, C> DragTarget<T, C> {
 
 impl<T: 'static> Widget for DragTarget<T, HasChild> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::from_widget::<Self, DragTargetLiveState<T>>(self, ctx, "DragTarget", None)
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

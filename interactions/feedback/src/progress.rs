@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::time::Duration;
 
 use aimer_container::SizedBox;
@@ -55,13 +56,17 @@ pub struct ProgressIndicator {
     height: f32,
     track_color: Color,
     progress_color: Color,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl ProgressIndicator {
     /// Creates an indeterminate progress indicator.
     #[inline]
+    #[track_caller]
     pub const fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             state: ProgressState::Indeterminate,
             motion_policy: MotionPolicy::Full,
             width: 240.0,
@@ -72,6 +77,7 @@ impl ProgressIndicator {
     }
 
     /// Creates a determinate progress indicator after validating its fraction.
+    #[track_caller]
     pub fn determinate(value: f32) -> Result<Self, ProgressError> {
         validate_fraction(value)?;
         let mut indicator = Self::new();
@@ -81,6 +87,7 @@ impl ProgressIndicator {
 
     /// Returns an indeterminate progress indicator.
     #[inline]
+    #[track_caller]
     pub const fn indeterminate() -> Self {
         Self::new()
     }
@@ -181,6 +188,7 @@ impl ProgressIndicator {
 }
 
 impl Default for ProgressIndicator {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -209,6 +217,7 @@ impl Widget for ProgressIndicator {
                     .color(self.progress_color),
             )
             .to_element(ctx)
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -231,6 +240,8 @@ pub struct Spinner {
     motion_policy: MotionPolicy,
     size: f32,
     color: Color,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Spinner {
@@ -239,8 +250,10 @@ impl Spinner {
 
     /// Creates a spinner with [`Self::DEFAULT_PERIOD`].
     #[inline]
+    #[track_caller]
     pub const fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             phase: 0.0,
             period: Self::DEFAULT_PERIOD,
             motion_policy: MotionPolicy::Full,
@@ -250,6 +263,7 @@ impl Spinner {
     }
 
     /// Creates a spinner with a positive period.
+    #[track_caller]
     pub fn with_period(period: Duration) -> Result<Self, SpinnerError> {
         if period.is_zero() {
             return Err(SpinnerError::ZeroPeriod);
@@ -317,6 +331,7 @@ impl Spinner {
 }
 
 impl Default for Spinner {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -333,6 +348,7 @@ impl Widget for Spinner {
             .height(self.size)
             .child(Text::new(glyph).text_style(TextStyle::new().color(self.color)))
             .to_element(ctx)
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

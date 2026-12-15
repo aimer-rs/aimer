@@ -1,5 +1,6 @@
 //! Composable visual parts used by [`Slider`](super::Slider) controls.
 
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
 use aimer_attribute::{Dimension, ResolvedSize, Size, Vec2d};
@@ -163,13 +164,17 @@ pub struct SliderThumb {
     color: Color,
     focused_color: Color,
     disabled_color: Color,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl SliderThumb {
     /// Creates the default 20-pixel circular thumb.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             size: 20.0,
             radius: 10.0,
             color: Color::WHITE,
@@ -224,6 +229,7 @@ impl SliderThumb {
         self
     }
 
+    #[track_caller]
     pub(crate) fn for_state(state: SliderVisualState) -> Self {
         let mut thumb = Self::new();
         if state.disabled {
@@ -236,6 +242,7 @@ impl SliderThumb {
 }
 
 impl Default for SliderThumb {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -260,6 +267,7 @@ impl Widget for SliderThumb {
             bounds: InteractionBounds::new(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -390,13 +398,17 @@ pub struct SliderTrail {
     color: Color,
     pressed_color: Color,
     disabled_color: Color,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl SliderTrail {
     /// Creates a full-width, four-pixel rounded trail.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             width: Dimension::Percent(100.0),
             height: 4.0,
             radius: 2.0,
@@ -458,6 +470,7 @@ impl SliderTrail {
         self
     }
 
+    #[track_caller]
     pub(crate) fn for_state(state: SliderVisualState) -> Self {
         let mut trail = Self::new();
         if state.disabled {
@@ -470,6 +483,7 @@ impl SliderTrail {
 }
 
 impl Default for SliderTrail {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -496,6 +510,7 @@ impl Widget for SliderTrail {
             bounds: InteractionBounds::new(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

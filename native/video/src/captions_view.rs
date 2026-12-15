@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -84,9 +85,12 @@ pub struct Captions {
     player: Option<VideoPlayer>,
     track: Option<Arc<CaptionTrack>>,
     style: CaptionStyle,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Captions {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -96,8 +100,10 @@ impl Captions {
     /// Creates a view with no player or track; it shows nothing until given
     /// both.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             player: None,
             track: None,
             style: CaptionStyle::default(),
@@ -218,7 +224,9 @@ fn caption_box(text: &str, style: &CaptionStyle) -> AnyWidget {
 
 impl Widget for Captions {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, CaptionsState>(self, ctx, "Captions", None).0.boxed()
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

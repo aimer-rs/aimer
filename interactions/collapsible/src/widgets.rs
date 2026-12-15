@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 use std::marker::PhantomData;
 use std::sync::{Arc, OnceLock};
@@ -113,13 +114,16 @@ pub(crate) fn collapsed_height(natural_height: f32, progress: f32) -> f32 {
 pub struct AnimatedCollapse<T: Widget + 'static> {
     controller: AnimationController,
     child: T,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: Widget> AnimatedCollapse<T> {
     /// `child`, showing as much of its height as `controller` says.
     #[inline]
+    #[track_caller]
     pub fn new(controller: AnimationController, child: T) -> Self {
-        Self { controller, child }
+        Self { created_at: CreatedAt::here(), controller, child }
     }
 }
 
@@ -132,6 +136,7 @@ impl<T: Widget + 'static> Widget for AnimatedCollapse<T> {
             bounds: InteractionBounds::new(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -448,13 +453,17 @@ fn list_edge_padding() -> LayoutSpacing {
 pub struct ListHeader<W = RequiredChild> {
     padding: LayoutSpacing,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl ListHeader {
     /// Creates an empty header builder.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             padding: LayoutSpacing::default(),
             child: RequiredChild,
         }
@@ -473,6 +482,7 @@ impl<W> ListHeader<W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> ListHeader<C> {
         ListHeader {
+            created_at: self.created_at,
             padding: self.padding,
             child,
         }
@@ -491,6 +501,7 @@ impl<W: Widget> Widget for ListHeader<W> {
             .padding(self.padding)
             .child(self.child)
             .to_element(ctx)
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -506,13 +517,17 @@ impl<W: Widget> Widget for ListHeader<W> {
 pub struct ListBody<W = RequiredChild> {
     padding: LayoutSpacing,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl ListBody {
     /// Creates an empty body builder.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             padding: LayoutSpacing::default(),
             child: RequiredChild,
         }
@@ -531,6 +546,7 @@ impl<W> ListBody<W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> ListBody<C> {
         ListBody {
+            created_at: self.created_at,
             padding: self.padding,
             child,
         }
@@ -549,6 +565,7 @@ impl<W: Widget> Widget for ListBody<W> {
             .padding(self.padding)
             .child(self.child)
             .to_element(ctx)
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -585,13 +602,17 @@ pub struct CollapsibleList<H = RequiredChild, B = RequiredChild> {
     curve: AnyCurve,
     header: H,
     body: B,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl CollapsibleList {
     /// Creates an empty list builder with an initially expanded body.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             expanded: true,
             duration: Duration::from_millis(COLLAPSIBLE_ANIMATION_MILLIS),
             curve: curves::EASE_IN_OUT.into_any(),
@@ -638,11 +659,13 @@ impl<H, B> CollapsibleList<H, B> {
 
     /// Attaches the always-visible header slot.
     #[inline]
+    #[track_caller]
     pub fn header<C: Widget + 'static>(
         self,
         header: ListHeader<C>,
     ) -> CollapsibleList<ListHeader<C>, B> {
         CollapsibleList {
+            created_at: self.created_at,
             expanded: self.expanded,
             duration: self.duration,
             curve: self.curve,
@@ -655,6 +678,7 @@ impl<H, B> CollapsibleList<H, B> {
     #[inline]
     pub fn body<C: Widget + 'static>(self, body: ListBody<C>) -> CollapsibleList<H, ListBody<C>> {
         CollapsibleList {
+            created_at: self.created_at,
             expanded: self.expanded,
             duration: self.duration,
             curve: self.curve,
@@ -730,9 +754,11 @@ impl<H: Widget + 'static, B: Widget + 'static> CollapsibleListState<H, B> {
 
 impl<H: Widget + 'static, B: Widget + 'static> Widget for CollapsibleList<H, B> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, CollapsibleListState<H, B>>(self, ctx, "CollapsibleList", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

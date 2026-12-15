@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
@@ -34,9 +35,12 @@ pub struct CustomShape<W = RequiredChild> {
     opacity: f32,
     child: ChildBuilder,
     marker: PhantomData<fn() -> W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for CustomShape {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -48,8 +52,10 @@ impl CustomShape {
     /// The final [`CustomShape::child`] call supplies the retained subtree and
     /// completes the type-state transition.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             path: None,
             fill: None,
             stroke: None,
@@ -136,6 +142,7 @@ impl CustomShape {
     #[inline]
     pub fn child<W: Widget + 'static>(self, child: W) -> CustomShape<W> {
         CustomShape {
+            created_at: self.created_at,
             path: self.path,
             fill: self.fill,
             stroke: self.stroke,
@@ -168,6 +175,7 @@ impl<W: Widget + 'static> Widget for CustomShape<W> {
             child: self.child.build(ctx),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

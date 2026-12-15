@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, UnsafeCell};
 use std::rc::Rc;
 
@@ -44,6 +45,8 @@ pub struct AnimatedBuilder {
     pub controller: AnimationController,
     builder: Rc<AnimatedElementBuilder>,
     live: bool,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl AnimatedBuilder {
@@ -51,6 +54,7 @@ impl AnimatedBuilder {
     ///
     /// The closure must be `'static` because the resulting element retains it.
     /// Construction does not start or reset the controller.
+    #[track_caller]
     pub fn new<F, W>(controller: AnimationController, builder: F) -> Self
     where
         F: Fn(f32) -> W + 'static,
@@ -61,6 +65,7 @@ impl AnimatedBuilder {
         let builder: Rc<AnimatedElementBuilder> =
             Rc::new(move |value: f32, ctx: &BuildContext| (native_builder)(value).to_element(ctx));
         Self {
+            created_at: CreatedAt::here(),
             controller,
             builder,
             live: false,
@@ -99,6 +104,7 @@ impl AnimatedBuilder {
     ///     },
     /// );
     /// ```
+    #[track_caller]
     pub fn with_child<C, F, W>(controller: AnimationController, child: C, builder: F) -> Self
     where
         C: Widget + 'static,
@@ -145,6 +151,7 @@ impl AnimatedBuilder {
     /// });
     /// slide.forward();
     /// ```
+    #[track_caller]
     pub fn tween<T, F, W>(animation: TweenAnimation<T>, builder: F) -> Self
     where
         T: Animatable + 'static,
@@ -183,6 +190,7 @@ impl AnimatedBuilder {
     /// });
     /// pulse.forward();
     /// ```
+    #[track_caller]
     pub fn keyframes<T, F, W>(animation: TimedKeyframeAnimation<T>, builder: F) -> Self
     where
         T: Animatable + Clone + 'static,
@@ -216,6 +224,7 @@ impl AnimatedBuilder {
     /// });
     /// timeline.forward();
     /// ```
+    #[track_caller]
     pub fn timeline<F, W>(timeline: KeyframeTimeline, builder: F) -> Self
     where
         F: Fn(TimelineFrame) -> W + 'static,
@@ -245,6 +254,7 @@ impl Widget for AnimatedBuilder {
             window,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

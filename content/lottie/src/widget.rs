@@ -1,5 +1,6 @@
 //! The `Lottie` widget: plays a [`LottieScene`] inside a box of the layout.
 
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -170,6 +171,8 @@ pub struct Lottie<A = RequiredAnimation> {
     speed: f32,
     playing: bool,
     progress: Option<f32>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Lottie {
@@ -178,8 +181,10 @@ impl Lottie {
     ///
     /// Finish the builder with [`Lottie::animation`] or [`Lottie::box_animation`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             animation: RequiredAnimation,
             width: Dimension::Auto,
             height: Dimension::Auto,
@@ -198,6 +203,7 @@ impl Lottie {
     #[inline]
     pub fn animation(self, animation: impl Into<Arc<LottieScene>>) -> Lottie<Arc<LottieScene>> {
         Lottie {
+            created_at: self.created_at,
             animation: animation.into(),
             width: self.width,
             height: self.height,
@@ -218,6 +224,7 @@ impl Lottie {
 
 impl Default for Lottie {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -321,6 +328,7 @@ impl Widget for Lottie<Arc<LottieScene>> {
             recorded: Cell::new(None),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -6,6 +6,7 @@
 //! type's documentation for the semantics and for what happens when the scope
 //! goes away.
 
+use aimer_widget::CreatedAt;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
 
@@ -66,6 +67,8 @@ use aimer_widget_core::{AnyElement, AnyWidget, Drawable, Element, RequiredChild,
 pub struct FocusScope<W = RequiredChild> {
     child: W,
     traps: bool,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl FocusScope {
@@ -74,8 +77,10 @@ impl FocusScope {
     /// Finish the builder with [`FocusScope::child`] or
     /// [`FocusScope::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             traps: true,
         }
@@ -95,6 +100,7 @@ impl FocusScope {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> FocusScope<W> {
         FocusScope {
+            created_at: self.created_at,
             child,
             traps: self.traps,
         }
@@ -109,6 +115,7 @@ impl FocusScope {
 
 impl Default for FocusScope {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -128,6 +135,7 @@ impl<W: Widget + 'static> Widget for FocusScope<W> {
             child: self.child.to_element(ctx),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -123,6 +123,10 @@ For structs that implement `Widget`:
 - If a child is required, make the child-setting method the final type-state transition that produces a valid widget.
 - Put the child type parameter last when practical and consistent with the existing API.
 - Mark small builder methods `#[inline]`.
+- Record where the widget was created, so the inspector can show it: keep a `created_at: CreatedAt` field, set it
+  with `CreatedAt::here()`, mark every constructor (and `Default`) `#[track_caller]`, and end `to_element` with
+  `.created_at(self.created_at)` on the element the widget made. A widget that hands back another widget's element
+  records nothing; list it with its reason in `widget_source_coverage` in `lib.rs`.
 - A self-rebuilding widget should retain its child through `ChildBuilder` or the repository's equivalent retained-child
   mechanism instead of rebuilding or cloning it unnecessarily.
 

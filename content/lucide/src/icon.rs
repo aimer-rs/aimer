@@ -1,5 +1,6 @@
 //! The [`Icon`] widget: a Lucide icon with the common adjustments built in.
 
+use aimer_widget::CreatedAt;
 use aimer_attribute::dimension::Dimension;
 use aimer_svg::{Svg, SvgColor, SvgDocument, SvgStyle};
 use aimer_widget::base::BuildContext;
@@ -100,6 +101,8 @@ pub struct Icon<D = IconDataRequired> {
     width: Option<Dimension>,
     height: Option<Dimension>,
     style: SvgStyle,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Icon {
@@ -107,8 +110,10 @@ impl Icon {
     ///
     /// Finish it with [`Icon::data`]. Use [`Icon::of`] to do both at once.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             data: IconDataRequired,
             width: None,
             height: None,
@@ -128,6 +133,7 @@ impl Icon {
     /// let house = Icon::of(Icons::HOUSE);
     /// ```
     #[inline]
+    #[track_caller]
     pub fn of(data: impl Into<SvgDocument>) -> Icon<SvgDocument> {
         Self::new().data(data)
     }
@@ -135,6 +141,7 @@ impl Icon {
 
 impl Default for Icon {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -158,6 +165,7 @@ impl<D> Icon<D> {
     #[inline]
     pub fn data(self, data: impl Into<SvgDocument>) -> Icon<SvgDocument> {
         Icon {
+            created_at: self.created_at,
             data: data.into(),
             width: self.width,
             height: self.height,
@@ -251,6 +259,7 @@ impl Widget for Icon<SvgDocument> {
             svg = svg.style("path", self.style);
         }
         svg.to_element(ctx)
+        .created_at(self.created_at)
     }
 
     #[inline]

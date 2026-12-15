@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_attribute::{ResolvedSize, Size, Vec2d};
@@ -66,13 +67,17 @@ pub struct SelectionArea<W = RequiredChild> {
     focus_selection: bool,
     context_menu_style: Option<ContextMenuStyle>,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl SelectionArea {
     /// Creates a region with the default highlight color.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             selection_color: DEFAULT_SELECTION_COLOR,
             focus_selection: true,
             context_menu_style: None,
@@ -87,6 +92,7 @@ impl SelectionArea {
     /// still provides the shared selection session, handles, and geometry; it
     /// simply does not add a second focus target around the child.
     #[inline]
+    #[track_caller]
     pub fn without_focus() -> Self {
         Self {
             focus_selection: false,
@@ -97,6 +103,7 @@ impl SelectionArea {
 
 impl Default for SelectionArea {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -127,6 +134,7 @@ impl<W> SelectionArea<W> {
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> SelectionArea<C> {
         SelectionArea {
+            created_at: self.created_at,
             selection_color: self.selection_color,
             focus_selection: self.focus_selection,
             context_menu_style: self.context_menu_style,
@@ -138,6 +146,7 @@ impl<W> SelectionArea<W> {
     #[inline]
     pub fn dyn_child<C: Widget + 'static>(self, child: C) -> aimer_widget::AnyWidget {
         SelectionArea {
+            created_at: self.created_at,
             selection_color: self.selection_color,
             focus_selection: self.focus_selection,
             context_menu_style: self.context_menu_style,
@@ -164,6 +173,7 @@ impl<W: Widget + 'static> Widget for SelectionArea<W> {
         } else {
             region
         }
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

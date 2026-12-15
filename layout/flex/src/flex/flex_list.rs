@@ -35,6 +35,7 @@
 //! arrays, and vectors convert directly, and any other iterator is passed through
 //! `collect::<ListItems<_>>()`.
 
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_attribute::Dimension;
@@ -74,6 +75,9 @@ pub struct FlexList<T: 'static> {
     item_extent: Option<Dimension>,
     keyed: Option<KeyMapper<T>>,
     items: ListItems<T>,
+    /// Where the row, column or flex this came from was created, for an
+    /// inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: 'static> FlexList<T> {
@@ -89,8 +93,10 @@ impl<T: 'static> FlexList<T> {
         gaps: LayoutSpacing,
         overflow: OverflowBehavior,
         items: impl Into<ListItems<T>>,
+        created_at: CreatedAt,
     ) -> Self {
         Self {
+            created_at,
             direction,
             vertical_alignment,
             horizontal_alignment,
@@ -256,6 +262,7 @@ impl<T: 'static> FlexList<T> {
         F: Fn(&T) -> W + 'static,
     {
         ListFlex {
+            created_at: self.created_at,
             direction: self.direction,
             vertical_alignment: self.vertical_alignment,
             horizontal_alignment: self.horizontal_alignment,
@@ -312,6 +319,8 @@ pub struct ListFlex<T: 'static, F> {
     builder: Rc<F>,
     /// Declared by [`ListFlex::rows_follow_items`].
     rows_follow_items: bool,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T, F> ListFlex<T, F> {
@@ -464,6 +473,7 @@ where
             debug_name: debug_name_of(self.direction),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

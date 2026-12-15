@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::{Hash, Hasher};
 use std::cell::RefCell;
@@ -108,6 +109,8 @@ pub struct AnimatedTheme<W = RequiredChild, T = ThemeData> {
     // holds `ChildBuilder::required` until `child` attaches one — a placeholder
     // that allocates nothing and reports the mistake if it is ever built.
     marker: PhantomData<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl AnimatedTheme {
@@ -116,8 +119,10 @@ impl AnimatedTheme {
     ///
     /// Attach the descendant subtree last with [`AnimatedTheme::child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             selection: ThemeSelection::adaptive(ThemeData::light(), ThemeData::dark()),
             duration: Duration::from_millis(200),
             curve: AnyCurve::default(),
@@ -128,6 +133,7 @@ impl AnimatedTheme {
 }
 
 impl Default for AnimatedTheme {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -140,6 +146,7 @@ impl<W, T: Clone> Clone for AnimatedTheme<W, T> {
     #[inline]
     fn clone(&self) -> Self {
         Self {
+            created_at: self.created_at,
             selection: self.selection.clone(),
             duration: self.duration,
             curve: self.curve.clone(),
@@ -159,6 +166,7 @@ impl<W, T> AnimatedTheme<W, T> {
     #[inline]
     pub fn data<U: Theme>(self, data: U) -> AnimatedTheme<W, U> {
         AnimatedTheme {
+            created_at: self.created_at,
             selection: ThemeSelection::fixed(data),
             duration: self.duration,
             curve: self.curve,
@@ -182,6 +190,7 @@ impl<W, T> AnimatedTheme<W, T> {
     #[inline]
     pub fn adaptive<U: Theme>(self, light: U, dark: U) -> AnimatedTheme<W, U> {
         AnimatedTheme {
+            created_at: self.created_at,
             selection: ThemeSelection::adaptive(light, dark),
             duration: self.duration,
             curve: self.curve,
@@ -234,6 +243,7 @@ impl<W, T> AnimatedTheme<W, T> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> AnimatedTheme<C, T> {
         AnimatedTheme {
+            created_at: self.created_at,
             selection: self.selection,
             duration: self.duration,
             curve: self.curve,
@@ -639,6 +649,7 @@ impl<W: Widget + 'static, T: Theme> Widget for AnimatedTheme<W, T> {
             key,
         }
         .to_element(ctx)
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -6,6 +6,7 @@
 //! [`GestureHandlers`]. All the interesting behaviour lives in
 //! [`crate::recognize`], where it can be tested without a window.
 
+use aimer_widget::CreatedAt;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -140,9 +141,12 @@ pub struct GestureDetector<W = RequiredChild> {
     handlers: Rc<GestureHandlers>,
     behavior: GestureDetectorBehavior,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for GestureDetector {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -151,8 +155,10 @@ impl Default for GestureDetector {
 impl GestureDetector {
     /// Creates a detector with no handlers and a required-child placeholder.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             on_tap: VoidCallback::default(),
             on_double_press: VoidCallback::default(),
             on_long_press: VoidCallback::default(),
@@ -241,6 +247,7 @@ impl<W> GestureDetector<W> {
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> GestureDetector<C> {
         GestureDetector {
+            created_at: self.created_at,
             on_tap: self.on_tap,
             on_double_press: self.on_double_press,
             on_long_press: self.on_long_press,
@@ -296,6 +303,7 @@ impl<W: Widget + 'static> Widget for GestureDetector<W> {
             behavior: self.behavior,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 
 use aimer_attribute::dimension::Dimension;
@@ -87,6 +88,8 @@ pub struct CustomPaint<P = RequiredPainter> {
     width: Dimension,
     height: Dimension,
     painter: P,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl CustomPaint {
@@ -95,8 +98,10 @@ impl CustomPaint {
     /// Finish the builder with [`CustomPaint::painter`] or
     /// [`CustomPaint::box_painter`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             width: Dimension::Auto,
             height: Dimension::Auto,
             painter: RequiredPainter,
@@ -107,6 +112,7 @@ impl CustomPaint {
     #[inline]
     pub fn painter<P: CanvasPainter>(self, painter: P) -> CustomPaint<P> {
         CustomPaint {
+            created_at: self.created_at,
             width: self.width,
             height: self.height,
             painter,
@@ -122,6 +128,7 @@ impl CustomPaint {
 
 impl Default for CustomPaint {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -160,6 +167,7 @@ impl<P: CanvasPainter> Widget for CustomPaint<P> {
             recorded: Cell::new(None),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_widget::base::BuildContext;
@@ -46,10 +47,13 @@ pub struct Select<T> {
     on_change: Option<ChangeCallback<T>>,
     trigger: Option<TriggerBuilder>,
     rows: Option<RowBuilder<T>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T> Default for Select<T> {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -58,8 +62,10 @@ impl<T> Default for Select<T> {
 impl<T> Select<T> {
     /// Creates a select with no options, nothing selected, and no callback.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             options: Options::default(),
             selected: None,
             placeholder: Rc::from("Select…"),
@@ -86,6 +92,7 @@ impl<T> Select<T> {
     }
 
     /// Sets the options, in display order, rejecting empty and repeated keys.
+    #[track_caller]
     pub fn try_options(
         mut self,
         options: impl IntoIterator<Item = ChoiceOption<T>>,
@@ -194,9 +201,11 @@ impl<T: Clone + PartialEq + 'static> State<Select<T>> for Combo<T> {
 
 impl<T: Clone + PartialEq + 'static> Widget for Select<T> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, Combo<T>>(self, ctx, "Select", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -12,6 +12,7 @@
 //! [`tap_slop`] and [`LONG_PRESS_DURATION`] — so a drag begins exactly where a
 //! tap stops being a tap, for the device in hand.
 
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -116,10 +117,13 @@ pub struct Draggable<W = RequiredChild> {
     axis: DragAxis,
     return_animation: DragReturnAnimation,
     on_drag_completed: Option<Rc<dyn Fn(bool)>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Draggable {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -128,8 +132,10 @@ impl Default for Draggable {
 impl Draggable {
     /// Creates an incomplete draggable that carries nothing.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             payload: None,
             feedback: None,
@@ -213,6 +219,7 @@ impl<W> Draggable<W> {
     #[inline]
     pub fn child<V: Widget>(self, child: V) -> Draggable<V> {
         Draggable {
+            created_at: self.created_at,
             child,
             payload: self.payload,
             feedback: self.feedback,
@@ -242,6 +249,7 @@ impl<W: Widget + 'static> Widget for Draggable<W> {
             dragging: Cell::new(false),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

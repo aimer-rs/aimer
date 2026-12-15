@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell, UnsafeCell};
 use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
@@ -609,9 +610,12 @@ impl ModalController {
 /// render roots and tests that construct widget trees without `AimerApp`.
 pub struct ModalHost<W = RequiredChild> {
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for ModalHost {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -619,15 +623,17 @@ impl Default for ModalHost {
 
 impl ModalHost {
     /// Creates an incomplete host builder.
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
         }
     }
 
     /// Attaches the application root and completes the host.
     pub fn child<W: Widget>(self, child: W) -> ModalHost<W> {
-        ModalHost { child }
+        ModalHost { created_at: self.created_at, child }
     }
 }
 
@@ -639,6 +645,7 @@ impl<W: Widget + 'static> Widget for ModalHost<W> {
             page_covered: Cell::new(false),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

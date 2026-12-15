@@ -6,6 +6,7 @@
 //! wrapper that grants that to any subtree, and the rest of this module is the
 //! element it retains.
 
+use aimer_widget::CreatedAt;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_events::element::ElementEvent;
@@ -107,6 +108,8 @@ pub struct Focusable<W = RequiredChild> {
     /// `Focusable<RequiredChild>` — a type that is deliberately not a
     /// [`Widget`] — and so that one state type belongs to one child type.
     marker: PhantomData<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Focusable {
@@ -115,8 +118,10 @@ impl Focusable {
     /// Finish the builder with [`Focusable::child`] or
     /// [`Focusable::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             node: None,
             on_focus: VoidCallback::default(),
             on_focus_lost: VoidCallback::default(),
@@ -132,6 +137,7 @@ impl Focusable {
 
 impl Default for Focusable {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -217,6 +223,7 @@ impl<W> Focusable<W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> Focusable<C> {
         Focusable {
+            created_at: self.created_at,
             node: self.node,
             on_focus: self.on_focus,
             on_focus_lost: self.on_focus_lost,
@@ -282,10 +289,12 @@ impl<W: Widget + 'static> Widget for Focusable<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let key = Widget::key(&self);
         StatefulElement::new_with_name::<Self, FocusableState<W>>(self, ctx, "Focusable", key)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

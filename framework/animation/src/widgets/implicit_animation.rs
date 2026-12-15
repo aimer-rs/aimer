@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::UnsafeCell;
 use std::panic::Location;
 use std::rc::Rc;
@@ -54,6 +55,8 @@ pub struct ImplicitAnimatedBuilder<T: Animatable + Clone + PartialEq + 'static> 
     pub curve: AnyCurve,
     builder: Rc<ImplicitElementBuilder<T>>,
     widget_key: Option<Key>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T> ImplicitAnimatedBuilder<T>
@@ -65,6 +68,7 @@ where
     /// `T` must support interpolation through [`Animatable`]. The builder is
     /// called with the initial value immediately and with interpolated values
     /// during drawing. `duration` and `curve` are adopted on later rebuilds.
+    #[track_caller]
     pub fn new<F, W>(value: T, duration: Duration, curve: impl Curve, builder: F) -> Self
     where
         F: Fn(&T) -> W + 'static,
@@ -76,6 +80,7 @@ where
             Rc::new(move |value: &T, ctx: &BuildContext| builder(value).to_element(ctx))
         };
         Self {
+            created_at: CreatedAt::here(),
             value,
             duration,
             curve: curve.into_any(),
@@ -102,10 +107,12 @@ where
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let __key = Widget::key(&self);
         StatefulElement::new_with_name::<Self, ImplicitAnimatedState<T>>(self, ctx, "ImplicitAnimatedBuilder", __key)
             .0
             .boxed()
+            .created_at(created_at)
     }
 }
 

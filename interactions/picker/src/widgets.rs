@@ -1,5 +1,6 @@
 //! Retained widget adapters for the platform-neutral picker models.
 
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -95,8 +96,11 @@ pub struct CalendarView {
     width: f32,
     height: f32,
     on_selection: Option<CalendarSelectionCallback>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 impl Default for CalendarView {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -104,8 +108,10 @@ impl Default for CalendarView {
 impl CalendarView {
     /// Creates an unbounded calendar focused on the Gregorian epoch.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             calendar: Calendar::new(default_date()),
             width: 320.0,
             height: 300.0,
@@ -224,9 +230,11 @@ impl State<CalendarView> for CalendarViewState {
 }
 impl Widget for CalendarView {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, CalendarViewState>(self, ctx, "CalendarView", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -505,8 +513,11 @@ pub struct DatePickerView {
     width: f32,
     height: f32,
     on_selection: Option<DateSelectionCallback>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 impl Default for DatePickerView {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -514,8 +525,10 @@ impl Default for DatePickerView {
 impl DatePickerView {
     /// Creates an unbounded picker field with no initial date.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             picker: super::DatePicker::new(None),
             width: 320.0,
             height: 360.0,
@@ -627,9 +640,11 @@ impl State<DatePickerView> for DatePickerViewState {
 }
 impl Widget for DatePickerView {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, DatePickerViewState>(self, ctx, "DatePickerView", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -1031,8 +1046,11 @@ pub struct DateTimePickerView {
     height: f32,
     use_24_hours: bool,
     on_selection: Option<DateTimeSelectionCallback>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 impl Default for DateTimePickerView {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -1040,8 +1058,10 @@ impl Default for DateTimePickerView {
 impl DateTimePickerView {
     /// Creates an unbounded UTC date-time picker field.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             picker: default_datetime_picker(),
             width: 320.0,
             height: 360.0,
@@ -1169,9 +1189,11 @@ impl State<DateTimePickerView> for DateTimePickerViewState {
 }
 impl Widget for DateTimePickerView {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, DateTimePickerViewState>(self, ctx, "DateTimePickerView", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

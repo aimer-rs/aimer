@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::hash::Hash;
 
 use aimer_attribute::dimension::Dimension;
@@ -56,9 +57,12 @@ pub struct ConstrainedBox<W = RequiredChild> {
     width: DimensionRange,
     height: DimensionRange,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for ConstrainedBox {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -70,8 +74,10 @@ impl ConstrainedBox {
     /// Finish it with [`ConstrainedBox::child`] or
     /// [`ConstrainedBox::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             width: DimensionRange::default(),
             height: DimensionRange::default(),
             child: RequiredChild,
@@ -114,6 +120,7 @@ impl ConstrainedBox {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> ConstrainedBox<W> {
         ConstrainedBox {
+            created_at: self.created_at,
             width: self.width,
             height: self.height,
             child,
@@ -144,6 +151,7 @@ impl<W: Widget + 'static> Widget for ConstrainedBox<W> {
             bounds: InteractionBounds::new(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

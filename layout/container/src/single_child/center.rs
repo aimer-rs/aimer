@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
@@ -40,9 +41,12 @@ use super::hug::hugged_size;
 /// [`Container`]: crate::Container
 pub struct Center<W = RequiredChild> {
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Center {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -53,8 +57,10 @@ impl Center {
     ///
     /// Finish the builder with [`Center::child`] or [`Center::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
         }
     }
@@ -63,8 +69,9 @@ impl Center {
     /// 
     /// Shorthand for the [`Center::new`] and [`Center::child`]
     #[inline]
+    #[track_caller]
     pub fn with_child<W: Widget>(child: W) -> Center<W> {
-        Center {child}
+        Center { created_at: CreatedAt::here(),child}
     }
 
     /// Attaches the required child and completes this builder.
@@ -73,7 +80,7 @@ impl Center {
     /// branch type erasure.
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Center<W> {
-        Center { child }
+        Center { created_at: self.created_at, child }
     }
 
     /// Attaches `child` and erases the resulting widget's concrete type.
@@ -99,6 +106,7 @@ impl<W: Widget + 'static> Widget for Center<W> {
             child: self.child.to_element(ctx),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

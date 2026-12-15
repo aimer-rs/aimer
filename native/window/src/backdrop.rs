@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::marker::PhantomData;
 use std::sync::{Arc, Weak};
@@ -68,6 +69,8 @@ pub struct WindowBackdrop<W = RequiredChild> {
     child: ChildBuilder,
     /// Records which child type completed the builder without storing it.
     marker: PhantomData<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl WindowBackdrop {
@@ -76,8 +79,10 @@ impl WindowBackdrop {
     /// Finish the builder with [`WindowBackdrop::child`] or
     /// [`WindowBackdrop::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             material: WindowMaterial::default(),
             enabled: true,
             child: ChildBuilder::required(),
@@ -88,6 +93,7 @@ impl WindowBackdrop {
 
 impl Default for WindowBackdrop {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -117,6 +123,7 @@ impl<W> WindowBackdrop<W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> WindowBackdrop<C> {
         WindowBackdrop {
+            created_at: self.created_at,
             material: self.material,
             enabled: self.enabled,
             child: ChildBuilder::from_widget(child),
@@ -171,9 +178,11 @@ impl<W: Widget + 'static> WindowBackdropState<W> {
 
 impl<W: Widget + 'static> Widget for WindowBackdrop<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, WindowBackdropState<W>>(self, ctx, "WindowBackdrop", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::{EventElement, Rebuildable};
 use aimer_widget::base::BuildContext;
@@ -13,6 +14,8 @@ use aimer_widget::{
 pub struct Opacity<W = RequiredChild> {
     child: W,
     opacity: f32,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Opacity {
@@ -20,8 +23,10 @@ impl Opacity {
     ///
     /// Finish the builder with [`Opacity::child`] or [`Opacity::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             opacity: 1.0,
         }
@@ -45,6 +50,7 @@ impl Opacity {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Opacity<W> {
         Opacity {
+            created_at: self.created_at,
             child,
             opacity: self.opacity,
         }
@@ -62,6 +68,7 @@ impl Opacity {
 }
 
 impl Default for Opacity {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -81,6 +88,7 @@ impl<W: Widget + 'static> Widget for Opacity<W> {
             opacity: normalized_opacity(self.opacity),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

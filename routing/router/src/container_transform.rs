@@ -1,5 +1,6 @@
 //! A page that grows out of an item and shrinks back into it, without a router.
 
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -134,9 +135,12 @@ pub struct ContainerTransform<W = RequiredChild> {
     stage_spans: Option<StageSpans>,
     anchor_curve: AnyCurve,
     page_curve: AnyCurve,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for ContainerTransform {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -147,8 +151,10 @@ impl ContainerTransform {
     ///
     /// Finish it with [`ContainerTransform::child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             base: RequiredChild,
             page: None,
             duration: Duration::from_millis(400),
@@ -289,6 +295,7 @@ impl<W> ContainerTransform<W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, base: C) -> ContainerTransform<C> {
         ContainerTransform {
+            created_at: self.created_at,
             base,
             page: self.page,
             duration: self.duration,
@@ -309,9 +316,11 @@ impl<W> ContainerTransform<W> {
 
 impl<W: Widget + 'static> Widget for ContainerTransform<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, ContainerTransformState<W>>(self, ctx, "ContainerTransform", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

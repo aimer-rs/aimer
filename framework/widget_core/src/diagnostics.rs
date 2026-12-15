@@ -1,3 +1,4 @@
+use crate::CreatedAt;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -49,13 +50,17 @@ pub fn detect_overflow(child: ResolvedSize, bounds: ResolvedSize, offset: Vec2d)
 /// exposed to users.
 pub struct ErrorWidget {
     message: String,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl ErrorWidget {
     /// Creates an error diagnostic with the message used for logging and debug
     /// rendering.
+    #[track_caller]
     pub fn new(message: impl Into<String>) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             message: message.into(),
         }
     }
@@ -75,6 +80,7 @@ impl Widget for ErrorWidget {
             message: self.message,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -201,13 +207,17 @@ pub struct OverflowIndicator<W> {
     child: W,
     label: Option<String>,
     clip: bool,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<W: Widget + 'static> OverflowIndicator<W> {
     /// Creates an indicator for `child`, with clipping enabled and a label
     /// derived from [`Widget::name`].
+    #[track_caller]
     pub fn new(child: W) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child,
             label: None,
             clip: true,
@@ -260,6 +270,7 @@ impl<W: Widget + 'static> Widget for OverflowIndicator<W> {
             decoration,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

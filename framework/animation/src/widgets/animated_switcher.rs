@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
 use std::cell::UnsafeCell;
@@ -67,6 +68,8 @@ pub struct AnimatedSwitcher<T: Widget + 'static> {
     /// kinds of child stay distinct types and never reconcile onto each
     /// other's state.
     marker: PhantomData<T>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: Widget + 'static> AnimatedSwitcher<T> {
@@ -77,8 +80,10 @@ impl<T: Widget + 'static> AnimatedSwitcher<T> {
     /// child's own [`Widget::key`] is used as its identity by default; the
     /// builder the child is stored in reports that key as its own.
     #[inline]
+    #[track_caller]
     pub fn new(duration: Duration, curve: impl Curve, child: T) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: ChildBuilder::from_widget(child),
             duration,
             curve: curve.into_any(),
@@ -141,10 +146,12 @@ impl<T: Widget + 'static> Widget for AnimatedSwitcher<T> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let __key = Widget::key(&self);
         StatefulElement::new_with_name::<Self, AnimatedSwitcherState<T>>(self, ctx, "AnimatedSwitcher", __key)
             .0
             .boxed()
+            .created_at(created_at)
     }
 }
 

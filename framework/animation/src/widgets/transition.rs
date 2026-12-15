@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
 use std::cell::Cell;
@@ -47,12 +48,15 @@ fn update_transition_frame(
 pub struct FadeTransition<T: Widget + 'static> {
     pub opacity: AnimationController,
     pub child: T,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: Widget> FadeTransition<T> {
     /// Creates an opacity transition without starting or resetting `opacity`.
+    #[track_caller]
     pub fn new(opacity: AnimationController, child: T) -> Self {
-        Self { opacity, child }
+        Self { created_at: CreatedAt::here(), opacity, child }
     }
 }
 
@@ -74,6 +78,7 @@ impl<T: Widget + 'static> Widget for FadeTransition<T> {
             animating,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 
@@ -228,13 +233,17 @@ pub struct SlideTransition<T: Widget + 'static> {
     /// at (0,0).
     pub offset: (f32, f32),
     pub child: T,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: Widget> SlideTransition<T> {
     /// Creates a slide transition from the pixel `offset` to the child's
     /// natural position, without starting or resetting `position`.
+    #[track_caller]
     pub fn new(position: AnimationController, offset: (f32, f32), child: T) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             position,
             offset,
             child,
@@ -264,6 +273,7 @@ impl<T: Widget + 'static> Widget for SlideTransition<T> {
             offset,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 
@@ -410,13 +420,16 @@ impl LayoutElement for SlideTransitionElement {
 pub struct ScaleTransition<T: Widget + 'static> {
     pub scale: AnimationController,
     pub child: T,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: Widget> ScaleTransition<T> {
     /// Creates a centered scale transition without starting or resetting
     /// `scale`.
+    #[track_caller]
     pub fn new(scale: AnimationController, child: T) -> Self {
-        Self { scale, child }
+        Self { created_at: CreatedAt::here(), scale, child }
     }
 }
 
@@ -438,6 +451,7 @@ impl<T: Widget + 'static> Widget for ScaleTransition<T> {
             animating,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 
@@ -587,13 +601,17 @@ pub struct RotationTransition<T: Widget + 'static> {
     begin_turns: f32,
     end_turns: f32,
     pub child: T,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: Widget> RotationTransition<T> {
     /// Creates a centered rotation transition without starting or resetting
     /// `turns`.
+    #[track_caller]
     pub fn new(turns: AnimationController, child: T) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             turns,
             begin_turns: 0.0,
             end_turns: 1.0,
@@ -637,6 +655,7 @@ impl<T: Widget + 'static> Widget for RotationTransition<T> {
             animating,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

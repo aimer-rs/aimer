@@ -4,7 +4,7 @@ use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_macro::{EventElement, Rebuildable};
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
-use aimer_widget::{ContentHash, ContentHasher};
+use aimer_widget::{ContentHash, ContentHasher, CreatedAt};
 use std::hash::Hash;
 use aimer_widget::{
     AnyElement, AnyWidget, Drawable, Element, LayoutElement, RequiredChild, VisitorElement, Widget,
@@ -31,9 +31,12 @@ use aimer_widget::{
 pub struct Padding<W = RequiredChild> {
     padding: LayoutSpacing,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Padding {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -44,8 +47,10 @@ impl Padding {
     ///
     /// Finish the builder with [`Padding::child`] or [`Padding::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             padding: LayoutSpacing::default(),
             child: RequiredChild,
         }
@@ -66,6 +71,7 @@ impl Padding {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Padding<W> {
         Padding {
+            created_at: self.created_at,
             padding: self.padding,
             child,
         }
@@ -99,9 +105,12 @@ impl Padding {
 pub struct Margin<W = RequiredChild> {
     margin: LayoutSpacing,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Margin {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -112,8 +121,10 @@ impl Margin {
     ///
     /// Finish the builder with [`Margin::child`] or [`Margin::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             margin: LayoutSpacing::default(),
             child: RequiredChild,
         }
@@ -134,6 +145,7 @@ impl Margin {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Margin<W> {
         Margin {
+            created_at: self.created_at,
             margin: self.margin,
             child,
         }
@@ -160,6 +172,7 @@ impl<W: Widget + 'static> Widget for Padding<W> {
             child: self.child.to_element(ctx),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 
@@ -177,6 +190,7 @@ impl<W: Widget + 'static> Widget for Margin<W> {
             child: self.child.to_element(ctx),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

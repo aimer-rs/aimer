@@ -6,6 +6,7 @@
 //! ([`Gradient`], [`OpacityGradient`]) live in child modules and are re-exported
 //! from here.
 
+use aimer_widget::CreatedAt;
 use aimer_cupid::utilities::{clamp_radius, clamp_radius_to_box};
 use aimer_widget::{ContentHash, ContentHasher};
 use std::cell::Cell;
@@ -55,9 +56,12 @@ use aimer_widget::{
 pub struct DecorationBox<D = BoxDecoration, W = RequiredChild> {
     decoration: D,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for DecorationBox {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -68,8 +72,10 @@ impl DecorationBox {
     ///
     /// Finish with [`DecorationBox::child`] or [`DecorationBox::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             decoration: BoxDecoration::new(),
             child: RequiredChild,
         }
@@ -81,6 +87,7 @@ impl<D: Decoration> DecorationBox<D> {
     #[inline]
     pub fn decoration<E: Decoration>(self, decoration: E) -> DecorationBox<E> {
         DecorationBox {
+            created_at: self.created_at,
             decoration,
             child: self.child,
         }
@@ -90,6 +97,7 @@ impl<D: Decoration> DecorationBox<D> {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> DecorationBox<D, W> {
         DecorationBox {
+            created_at: self.created_at,
             decoration: self.decoration,
             child,
         }
@@ -115,6 +123,7 @@ impl<D: Decoration + 'static, W: Widget> Widget for DecorationBox<D, W> {
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         decoration_element(self.decoration, self.child, ctx, "DecorationBox")
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

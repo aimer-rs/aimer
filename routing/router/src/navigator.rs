@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -70,6 +71,8 @@ where
     /// Optional fallback used by routes that inherit their transition.
     pub transition: Option<Rc<dyn NavigationTransition<R>>>,
     swipe_area: SwipeBackArea,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<R: Route + Router> Navigator<R> {
@@ -78,6 +81,7 @@ impl<R: Route + Router> Navigator<R> {
     ///
     /// `routes` is called for the active route after redirect resolution. The
     /// initial route remains the bottom of the in-memory stack.
+    #[track_caller]
     pub fn new(initial_route: R, routes: fn(R) -> AnyWidget) -> Self {
         // On WASM, try to restore the initial route from the browser URL
         #[cfg(target_arch = "wasm32")]
@@ -87,6 +91,7 @@ impl<R: Route + Router> Navigator<R> {
                 .unwrap_or(initial_route)
         };
         Self {
+            created_at: CreatedAt::here(),
             initial_route,
             routes,
             transition: None,
@@ -731,6 +736,7 @@ impl<R: Route> IntoIterator for NavigatorController<R> {
 
 impl<R: Route + Router> Widget for Navigator<R> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let route_context = RouteChildContext::capture(ctx);
         let (child, updater) = route_context.with(ctx, |ctx| StatefulElement::new::<Self, NavigatorState<R>>(self, ctx));
         NavigatorElement {
@@ -739,6 +745,7 @@ impl<R: Route + Router> Widget for Navigator<R> {
             child: child.boxed(),
         }
         .boxed()
+        .created_at(created_at)
     }
 }
 

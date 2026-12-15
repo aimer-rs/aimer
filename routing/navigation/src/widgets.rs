@@ -6,6 +6,7 @@
 //! and paints the current model state. A portable renderer can replace the
 //! presentation without duplicating navigation rules.
 
+use aimer_widget::CreatedAt;
 use crate::{
     Breadcrumb, Breadcrumbs, NavigationAction, NavigationError, NavigationKey, NavigationSurface,
     Orientation, OverflowPolicy, RouteTab, RouteTabBar, Step, StepStatus, Stepper, Tab, TabBar,
@@ -305,13 +306,17 @@ pub struct TabBarWidget<K = String> {
     orientation: Orientation,
     wrap_navigation: bool,
     on_changed: Option<NavigationCallback<K>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<K> TabBarWidget<K> {
     /// Creates an empty builder. Supply items with [`Self::with_tabs`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             tabs: Vec::new(),
             orientation: Orientation::Horizontal,
             wrap_navigation: true,
@@ -321,6 +326,7 @@ impl<K> TabBarWidget<K> {
 }
 
 impl<K> Default for TabBarWidget<K> {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -329,6 +335,7 @@ impl<K> Default for TabBarWidget<K> {
 impl<K> TabBarWidget<K> {
     /// Creates a tab bar directly from its model items.
     #[inline]
+    #[track_caller]
     pub fn from_tabs(tabs: Vec<Tab<K>>) -> Self {
         Self::new().with_tabs(tabs)
     }
@@ -376,9 +383,11 @@ pub struct TabBarWidgetState<K> {
 
 impl<K: Clone + PartialEq + ToString + 'static> Widget for TabBarWidget<K> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, TabBarWidgetState<K>>(self, ctx, "TabBarWidget", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -454,13 +463,17 @@ pub struct NavigationMenuWidget<K = String> {
     item_extent: u32,
     on_changed: Option<NavigationCallback<K>>,
     on_overflow: Option<OverflowCallback<K>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<K> NavigationMenuWidget<K> {
     /// Creates a drawer-shaped empty builder. Supply items with [`Self::with_items`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             surface: NavigationSurface::Drawer,
             items: Vec::new(),
             overflow: OverflowPolicy::Scroll,
@@ -472,6 +485,7 @@ impl<K> NavigationMenuWidget<K> {
 }
 
 impl<K> Default for NavigationMenuWidget<K> {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -480,6 +494,7 @@ impl<K> Default for NavigationMenuWidget<K> {
 impl<K> NavigationMenuWidget<K> {
     /// Creates a navigation surface from its model items.
     #[inline]
+    #[track_caller]
     pub fn from_items(surface: NavigationSurface, items: Vec<Tab<K>>) -> Self {
         Self::new().with_surface(surface).with_items(items)
     }
@@ -550,9 +565,11 @@ pub struct NavigationMenuWidgetState<K> {
 
 impl<K: Clone + PartialEq + ToString + 'static> Widget for NavigationMenuWidget<K> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, NavigationMenuWidgetState<K>>(self, ctx, "NavigationMenuWidget", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -713,13 +730,17 @@ impl<K: Clone + PartialEq + ToString + 'static> State<NavigationMenuWidget<K>>
 pub struct RouteTabBarWidget<R: Route> {
     tabs: Vec<RouteTab<R>>,
     on_changed: Option<NavigationCallback<R>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<R: Route> RouteTabBarWidget<R> {
     /// Creates an empty route-tab builder.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             tabs: Vec::new(),
             on_changed: None,
         }
@@ -727,6 +748,7 @@ impl<R: Route> RouteTabBarWidget<R> {
 
     /// Creates a route tab bar directly from route tabs.
     #[inline]
+    #[track_caller]
     pub fn from_tabs(tabs: Vec<RouteTab<R>>) -> Self {
         Self::new().tabs(tabs)
     }
@@ -747,6 +769,7 @@ impl<R: Route> RouteTabBarWidget<R> {
 }
 
 impl<R: Route> Default for RouteTabBarWidget<R> {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -803,9 +826,11 @@ fn apply_route_interaction<R: Route>(
 
 impl<R: Route> Widget for RouteTabBarWidget<R> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, RouteTabBarWidgetState<R>>(self, ctx, "RouteTabBarWidget", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -946,13 +971,17 @@ pub struct TabViewWidget<K = String> {
     orientation: Orientation,
     wrap_navigation: bool,
     on_changed: Option<NavigationCallback<K>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl TabViewWidget {
     /// Creates an empty builder. Supply pages with [`Self::from_pages`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             tabs: Vec::new(),
             pages: Vec::new(),
             orientation: Orientation::Horizontal,
@@ -963,6 +992,7 @@ impl TabViewWidget {
 }
 
 impl Default for TabViewWidget {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -971,9 +1001,11 @@ impl Default for TabViewWidget {
 impl<K> TabViewWidget<K> {
     /// Creates a tab view from stable tab/page pairs.
     #[inline]
+    #[track_caller]
     pub fn from_pages(pages: Vec<(Tab<K>, AnyWidget)>) -> Self {
         let (tabs, page_widgets): (Vec<_>, Vec<_>) = pages.into_iter().unzip();
         Self {
+            created_at: CreatedAt::here(),
             tabs,
             pages: page_widgets,
             orientation: Orientation::Horizontal,
@@ -1137,9 +1169,11 @@ pub struct TabViewWidgetState<K> {
 
 impl<K: Clone + PartialEq + ToString + 'static> Widget for TabViewWidget<K> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, TabViewWidgetState<K>>(self, ctx, "TabViewWidget", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -1233,13 +1267,17 @@ fn focus_model<K: Clone + PartialEq>(
 pub struct BreadcrumbsWidget<K = String> {
     items: Vec<Breadcrumb<K>>,
     on_changed: Option<NavigationCallback<K>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<K> BreadcrumbsWidget<K> {
     /// Creates an empty breadcrumb builder.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             items: Vec::new(),
             on_changed: None,
         }
@@ -1247,6 +1285,7 @@ impl<K> BreadcrumbsWidget<K> {
 
     /// Creates a breadcrumb widget from model items.
     #[inline]
+    #[track_caller]
     pub fn from_items(items: Vec<Breadcrumb<K>>) -> Self {
         Self::new().with_items(items)
     }
@@ -1273,6 +1312,7 @@ impl<K> BreadcrumbsWidget<K> {
 }
 
 impl<K> Default for BreadcrumbsWidget<K> {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -1335,9 +1375,11 @@ fn apply_breadcrumb_interaction<K: Clone + PartialEq>(
 
 impl<K: Clone + PartialEq + ToString + 'static> Widget for BreadcrumbsWidget<K> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, BreadcrumbsWidgetState<K>>(self, ctx, "BreadcrumbsWidget", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -1484,13 +1526,17 @@ pub struct StepperWidget<K = String> {
     steps: Vec<Step<K>>,
     orientation: Orientation,
     on_changed: Option<NavigationCallback<K>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<K> StepperWidget<K> {
     /// Creates an empty horizontal stepper builder.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             steps: Vec::new(),
             orientation: Orientation::Horizontal,
             on_changed: None,
@@ -1499,6 +1545,7 @@ impl<K> StepperWidget<K> {
 
     /// Creates a stepper from ordered model steps.
     #[inline]
+    #[track_caller]
     pub fn from_steps(steps: Vec<Step<K>>) -> Self {
         Self::new().with_steps(steps)
     }
@@ -1532,6 +1579,7 @@ impl<K> StepperWidget<K> {
 }
 
 impl<K> Default for StepperWidget<K> {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -1626,9 +1674,11 @@ fn apply_stepper_interaction<K: Clone + PartialEq>(
 
 impl<K: Clone + PartialEq + ToString + 'static> Widget for StepperWidget<K> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, StepperWidgetState<K>>(self, ctx, "StepperWidget", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

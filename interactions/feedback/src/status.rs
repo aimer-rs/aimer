@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_container::Container;
 use aimer_style::{LayoutSpacing, TextStyle};
 use aimer_text::Text;
@@ -58,9 +59,12 @@ pub struct FeedbackSlot<W = RequiredChild> {
     child: W,
     background_color: Option<Color>,
     padding: LayoutSpacing,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for FeedbackSlot {
+    #[track_caller]
     fn default() -> Self {
         Self::new(StatusKind::Info)
     }
@@ -69,8 +73,10 @@ impl Default for FeedbackSlot {
 impl FeedbackSlot {
     /// Creates an incomplete slot builder for `kind`.
     #[inline]
+    #[track_caller]
     pub fn new(kind: StatusKind) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             kind,
             child: RequiredChild,
             background_color: None,
@@ -84,6 +90,7 @@ impl<W> FeedbackSlot<W> {
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> FeedbackSlot<C> {
         FeedbackSlot {
+            created_at: self.created_at,
             kind: self.kind,
             child,
             background_color: self.background_color,
@@ -122,6 +129,7 @@ impl<W: Widget + 'static> Widget for FeedbackSlot<W> {
             )
             .child(self.child)
             .to_element(ctx)
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -137,13 +145,17 @@ pub struct StatusBanner {
     background_color: Option<Color>,
     foreground_color: Color,
     padding: LayoutSpacing,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl StatusBanner {
     /// Creates a neutral banner containing `message`.
     #[inline]
+    #[track_caller]
     pub fn new(message: impl Into<String>) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             kind: StatusKind::Info,
             message: message.into(),
             background_color: None,
@@ -154,30 +166,35 @@ impl StatusBanner {
 
     /// Creates a banner with an explicit semantic tone.
     #[inline]
+    #[track_caller]
     pub fn with_kind(kind: StatusKind, message: impl Into<String>) -> Self {
         Self::new(message).kind(kind)
     }
 
     /// Creates a loading banner.
     #[inline]
+    #[track_caller]
     pub fn loading(message: impl Into<String>) -> Self {
         Self::with_kind(StatusKind::Loading, message)
     }
 
     /// Creates a success banner.
     #[inline]
+    #[track_caller]
     pub fn success(message: impl Into<String>) -> Self {
         Self::with_kind(StatusKind::Success, message)
     }
 
     /// Creates a warning banner.
     #[inline]
+    #[track_caller]
     pub fn warning(message: impl Into<String>) -> Self {
         Self::with_kind(StatusKind::Warning, message)
     }
 
     /// Creates an error banner.
     #[inline]
+    #[track_caller]
     pub fn error(message: impl Into<String>) -> Self {
         Self::with_kind(StatusKind::Error, message)
     }
@@ -263,6 +280,7 @@ impl Widget for StatusBanner {
             .padding(self.padding)
             .child(Text::new(text).text_style(TextStyle::new().color(self.foreground_color)))
             .to_element(ctx)
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

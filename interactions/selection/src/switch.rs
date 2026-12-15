@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_widget::base::BuildContext;
@@ -30,10 +31,13 @@ pub struct Switch {
     common: Common,
     on_change: Option<ChangeCallback<bool>>,
     builder: Option<VisualBuilder<bool>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Switch {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -42,8 +46,10 @@ impl Default for Switch {
 impl Switch {
     /// Creates an off switch with no callback or label.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             value: false,
             common: Common::default(),
             on_change: None,
@@ -129,9 +135,11 @@ impl State<Switch> for SwitchState {
 
 impl Widget for Switch {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, SwitchState>(self, ctx, "Switch", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

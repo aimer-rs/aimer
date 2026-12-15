@@ -1,5 +1,6 @@
 //! The picture of a widget's content, as it is drawn in the window.
 
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::Rc;
@@ -218,9 +219,12 @@ fn next_owner() -> u64 {
 pub struct Capture<W = RequiredChild> {
     handle: Option<CaptureHandle>,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Capture {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -231,8 +235,9 @@ impl Capture {
     ///
     /// Finish it with [`Capture::child`] or [`Capture::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
-        Self { handle: None, child: RequiredChild }
+        Self { created_at: CreatedAt::here(), handle: None, child: RequiredChild }
     }
 }
 
@@ -248,7 +253,7 @@ impl<W> Capture<W> {
     /// Attaches the required child and completes this builder.
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> Capture<C> {
-        Capture { handle: self.handle, child }
+        Capture { created_at: self.created_at, handle: self.handle, child }
     }
 
     /// Attaches `child` and erases the resulting widget's concrete type.
@@ -261,6 +266,7 @@ impl<W> Capture<W> {
 impl<W: Widget> Widget for Capture<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         RawCapture { handle: self.handle, child: self.child.to_element(ctx), owner: next_owner() }.boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

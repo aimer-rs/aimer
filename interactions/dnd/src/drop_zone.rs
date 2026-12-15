@@ -37,6 +37,7 @@
 //!
 //! [`DragTarget`]: crate::DragTarget
 
+use aimer_widget::CreatedAt;
 use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
@@ -95,10 +96,13 @@ pub struct DropZone<C = RequiredChild> {
     on_drop: Option<DropHandler>,
     child: Option<TargetChild>,
     _child: PhantomData<C>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for DropZone {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -107,8 +111,10 @@ impl Default for DropZone {
 impl DropZone {
     /// Creates an incomplete zone that accepts every file.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             extensions: None,
             on_drop: None,
             child: None,
@@ -159,6 +165,7 @@ impl<C> DropZone<C> {
         W: Widget + 'static,
     {
         DropZone {
+            created_at: self.created_at,
             extensions: self.extensions,
             on_drop: self.on_drop,
             child: Some(Rc::new(move |state| child(state).boxed())),
@@ -181,7 +188,9 @@ fn matches_extensions(extensions: Option<&[String]>, path: &Path) -> bool {
 
 impl Widget for DropZone<HasChild> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::from_widget::<Self, DropZoneLiveState>(self, ctx, "DropZone", None)
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

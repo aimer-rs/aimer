@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -34,9 +35,12 @@ pub struct ColorPickerView {
     width: f32,
     height: f32,
     on_selection: Option<ColorSelectionCallback>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for ColorPickerView {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -45,8 +49,10 @@ impl Default for ColorPickerView {
 impl ColorPickerView {
     /// Creates a closed opaque-black color picker with alpha editing enabled.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             picker: ColorPicker::new(
                 Hsva::try_new(0, 0, 0, 100).expect("default color is valid"),
                 true,
@@ -175,9 +181,11 @@ impl State<ColorPickerView> for ColorPickerViewState {
 
 impl Widget for ColorPickerView {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, ColorPickerViewState>(self, ctx, "ColorPickerView", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

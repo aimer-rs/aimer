@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -52,10 +53,13 @@ pub struct RadioGroup<T> {
     common: Common,
     on_change: Option<ChangeCallback<T>>,
     rows: Option<RowBuilder<T>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T> Default for RadioGroup<T> {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -64,8 +68,10 @@ impl<T> Default for RadioGroup<T> {
 impl<T> RadioGroup<T> {
     /// Creates an empty group with nothing selected.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             options: Options::default(),
             selected: None,
             common: Common::default(),
@@ -90,6 +96,7 @@ impl<T> RadioGroup<T> {
     }
 
     /// Sets the options, in display order, rejecting empty and repeated keys.
+    #[track_caller]
     pub fn try_options(
         mut self,
         options: impl IntoIterator<Item = ChoiceOption<T>>,
@@ -393,9 +400,11 @@ impl<T: Clone + PartialEq + 'static> State<RadioGroup<T>> for Group<T> {
 
 impl<T: Clone + PartialEq + 'static> Widget for RadioGroup<T> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, Group<T>>(self, ctx, "RadioGroup", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

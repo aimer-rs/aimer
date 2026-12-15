@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -79,6 +80,8 @@ pub struct Window<B = RequiredBuilder> {
     inherit: bool,
     on_close: Option<Rc<dyn Fn()>>,
     builder: B,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Window {
@@ -87,8 +90,10 @@ impl Window {
     ///
     /// Finish it with [`Window::builder`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             attr: WindowAttr::new(),
             open: true,
             inherit: true,
@@ -147,11 +152,13 @@ impl Window {
     /// content has to be rebuilt from the top. A new closure from a rebuilt
     /// parent replaces it.
     #[inline]
+    #[track_caller]
     pub fn builder<W: Widget + 'static>(
         self,
         build: impl Fn(&BuildContext) -> W + 'static,
     ) -> Window<ContentBuilder> {
         Window {
+            created_at: self.created_at,
             attr: self.attr,
             open: self.open,
             inherit: self.inherit,
@@ -162,6 +169,7 @@ impl Window {
 }
 
 impl Default for Window {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -169,9 +177,11 @@ impl Default for Window {
 
 impl Widget for Window<ContentBuilder> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<WindowHost, WindowHostState>(WindowHost(self), ctx, "Window", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 }
 
@@ -223,6 +233,7 @@ impl State<WindowHost> for WindowHostState {
             inherit,
             on_close,
             builder,
+            created_at: _,
         } = widget.0;
         WindowHostState {
             inner: Rc::new(Inner {

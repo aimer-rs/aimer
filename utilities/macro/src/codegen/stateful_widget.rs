@@ -115,6 +115,8 @@ fn stateful_widget_impl(input: &DeriveInput) -> TokenStream {
                     stringify!(#item_name),
                     __key,
                 )
+                // The line of the derive; see the stateless derive.
+                .created_at(aimer::widget::CreatedAt::here())
             }
 
             fn name(&self) -> &'static str {
@@ -139,6 +141,7 @@ mod tests {
         .to_string();
 
         assert!(output.contains("StatefulElement :: from_widget"));
+        assert!(output.contains(". created_at (aimer :: widget :: CreatedAt :: here ())"), "{output}");
         assert!(output.contains("aimer :: widget :: AnyElement"));
         assert!(!output.contains("StatefulElement :: new_with_name"));
         assert!(!output.contains("Box < dyn widget :: Element >"));

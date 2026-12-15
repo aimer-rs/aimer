@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, UnsafeCell};
 use std::rc::Rc;
 
@@ -44,9 +45,12 @@ pub enum StackDirection {
 pub struct Stack<W = AnyWidget> {
     pub children: Vec<W>,
     pub direction: StackDirection,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Stack {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -57,8 +61,10 @@ impl Stack {
     ///
     /// The empty stack is already a valid [`Widget`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             children: Vec::new(),
             direction: StackDirection::default(),
         }
@@ -73,6 +79,7 @@ impl Stack {
     #[inline]
     pub fn children<W: Widget>(self, children: impl IntoIterator<Item = W>) -> Stack<W> {
         Stack {
+            created_at: self.created_at,
             children: children.into_iter().collect(),
             direction: self.direction,
         }
@@ -125,6 +132,7 @@ impl<W: Widget + 'static> Widget for Stack<W> {
             pointer_covered: Cell::new(false),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

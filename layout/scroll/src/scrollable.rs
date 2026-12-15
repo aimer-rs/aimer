@@ -7,6 +7,7 @@ pub mod state;
 
 // Keep the original module paths available while the implementation is
 // organized by responsibility below `scrollable/`.
+use aimer_widget::CreatedAt;
 pub use core::raw_scroll;
 pub use input::{bar_gesture, device_contact, handle_scroll, scroll_frame};
 pub use physics::{constants, overscroll_source, scroll_behavior, spring, velocity_history};
@@ -123,9 +124,12 @@ pub struct Scrollable<W = RequiredChild> {
     /// `Scrollable<RequiredChild>` — a type that is deliberately not a
     /// [`Widget`].
     marker: PhantomData<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Scrollable {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -142,6 +146,7 @@ impl Scrollable {
     pub fn new() -> Self {
         let caller = std::panic::Location::caller();
         Self {
+            created_at: CreatedAt::here(),
             child: ChildBuilder::required(),
             scroll_behavior: ScrollBehavior::default(),
             axis: ScrollAxis::default(),
@@ -169,6 +174,7 @@ impl Scrollable {
     pub fn with_child<W: Widget + 'static>(child: W) -> Scrollable<W> {
         let caller = std::panic::Location::caller();
         Scrollable {
+            created_at: CreatedAt::here(),
             child: ChildBuilder::from_widget(child),
             scroll_behavior: ScrollBehavior::default(),
             axis: ScrollAxis::default(),
@@ -334,6 +340,7 @@ impl Scrollable {
     #[inline]
     pub fn child<W: Widget + 'static>(self, child: W) -> Scrollable<W> {
         Scrollable {
+            created_at: self.created_at,
             key_scroll_strength: self.key_scroll_strength,
             child: ChildBuilder::from_widget(child),
             scroll_behavior: self.scroll_behavior,
@@ -409,9 +416,11 @@ impl<W: Widget + 'static> Widget for Scrollable<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, ScrollableState<W>>(self, ctx, "Scrollable", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 }
 

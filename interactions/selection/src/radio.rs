@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_widget::base::BuildContext;
@@ -32,13 +33,17 @@ pub struct Radio<T> {
     common: Common,
     on_change: Option<ChangeCallback<T>>,
     builder: Option<VisualBuilder<bool>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T> Radio<T> {
     /// Creates an unselected radio for `value`.
     #[inline]
+    #[track_caller]
     pub fn new(value: T) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             value,
             selected: false,
             common: Common::default(),
@@ -119,9 +124,11 @@ impl<T: Clone + 'static> State<Radio<T>> for RadioState<T> {
 
 impl<T: Clone + 'static> Widget for Radio<T> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, RadioState<T>>(self, ctx, "Radio", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

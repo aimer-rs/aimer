@@ -1,5 +1,6 @@
 //! [`OpacityMaskBox`], which scales its child by the alpha of a decoration.
 
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use crate::decoration_box::{ChildMask, decoration_element_with};
 use crate::{BoxDecoration, Decoration};
@@ -43,9 +44,12 @@ use aimer_widget::{AnyElement, AnyWidget, RequiredChild, Widget};
 pub struct OpacityMaskBox<D = BoxDecoration, W = RequiredChild> {
     decoration: D,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for OpacityMaskBox {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -56,8 +60,10 @@ impl OpacityMaskBox {
     ///
     /// Finish with [`OpacityMaskBox::child`] or [`OpacityMaskBox::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             decoration: BoxDecoration::new(),
             child: RequiredChild,
         }
@@ -69,6 +75,7 @@ impl<D: Decoration> OpacityMaskBox<D> {
     #[inline]
     pub fn decoration<E: Decoration>(self, decoration: E) -> OpacityMaskBox<E> {
         OpacityMaskBox {
+            created_at: self.created_at,
             decoration,
             child: self.child,
         }
@@ -78,6 +85,7 @@ impl<D: Decoration> OpacityMaskBox<D> {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> OpacityMaskBox<D, W> {
         OpacityMaskBox {
+            created_at: self.created_at,
             decoration: self.decoration,
             child,
         }
@@ -109,6 +117,7 @@ impl<D: Decoration + 'static, W: Widget> Widget for OpacityMaskBox<D, W> {
             "OpacityMaskBox",
             ChildMask::ChildByDecoration,
         )
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

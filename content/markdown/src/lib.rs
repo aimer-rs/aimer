@@ -22,6 +22,7 @@ mod weight;
 #[unsafe(no_mangle)]
 static mut stderr: usize = 0;
 
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_animation::AnimationController;
@@ -95,9 +96,12 @@ pub struct MarkdownViewer {
     footnote_handler: Option<Rc<dyn Fn(Footnote)>>,
     footnote_scope: u64,
     footnote_mark: Option<(Rc<str>, FootnoteSide, aimer_text::Emphasis)>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for MarkdownViewer {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -108,8 +112,10 @@ impl MarkdownViewer {
     ///
     /// Activated HTTP and HTTPS links open in the system web browser by
     /// default.
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             source: None,
             theme: MarkdownTheme::default(),
             link_handler: Some(Rc::new(open_web_link)),
@@ -165,6 +171,7 @@ impl MarkdownViewer {
     /// Sends the links whose target starts with `prefix` to `handler`, which gets what follows the prefix. Every other link
     /// stays with the handler the viewer had: the browser opener unless [`on_link`](Self::on_link) replaced it. For an
     /// application that gives a link of its own a target such as `app:7` without taking over the web links.
+    #[track_caller]
     pub fn on_link_with_prefix(
         mut self,
         prefix: &'static str,
@@ -205,6 +212,7 @@ impl MarkdownViewer {
     /// Marks the place `side` of the footnote `identifier`, its note or the first reference to it, the way
     /// [`highlight`](Self::highlight) marks a quote: a fill of `color` that pops to `scale` times the size of the words and
     /// settles back as `controller` runs from 0 to 1. For a page to show the reader where a tap on a footnote has taken it.
+    #[track_caller]
     pub fn pulse_footnote(
         mut self,
         identifier: impl Into<Rc<str>>,
@@ -219,6 +227,7 @@ impl MarkdownViewer {
     }
 
     /// Resolves each Markdown image into an arbitrary Aimer widget.
+    #[track_caller]
     pub fn image_resolver(
         mut self,
         resolver: impl Fn(&MarkdownImage) -> AnyWidget + 'static,
@@ -229,6 +238,7 @@ impl MarkdownViewer {
 
     /// Registers a paired custom block and its widget builder.
     #[inline]
+    #[track_caller]
     pub fn custom_block(
         mut self,
         rule: impl Into<BlockRule>,
@@ -240,6 +250,7 @@ impl MarkdownViewer {
 
     /// Registers a paired custom inline value and its widget builder.
     #[inline]
+    #[track_caller]
     pub fn custom_inline(
         mut self,
         rule: impl Into<InlineRule>,
@@ -306,6 +317,7 @@ impl MarkdownViewer {
     /// The words get a solid pill that appears larger than them, closes onto
     /// them and fades. `pulse` is how far along that is, so give it a linear
     /// curve. It is ticked by the text itself and needs no other driver.
+    #[track_caller]
     pub fn highlight(
         mut self,
         quote: impl Into<Shared<str>>,
@@ -479,6 +491,7 @@ impl Widget for MarkdownViewer {
                 .child(content)
                 .to_element(ctx)
         }
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -13,6 +13,7 @@ use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
 use aimer_attribute::{BoxConstraint, Dimension};
 use aimer_style::LayoutSpacing;
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
@@ -43,6 +44,8 @@ pub struct Flex<W: Widget + 'static = AnyWidget> {
     pub(crate) gaps: LayoutSpacing,
     pub(crate) overflow: OverflowBehavior,
     pub(crate) children: Vec<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Flex {
@@ -51,6 +54,7 @@ impl Default for Flex {
     /// Both alignments default to [`BoxAlignment::Start`], gaps to zero, and
     /// overflow to [`OverflowBehavior::Hidden`]. An empty flex is already a
     /// valid [`Widget`].
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -63,8 +67,10 @@ impl Flex {
     /// overflow to [`OverflowBehavior::Hidden`]. An empty flex is already a
     /// valid [`Widget`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             direction: FlexDirection::default(),
             vertical_alignment: BoxAlignment::default(),
             horizontal_alignment: BoxAlignment::default(),
@@ -184,6 +190,7 @@ impl<W: Widget + 'static> Flex<W> {
             self.gaps,
             self.overflow,
             items,
+            self.created_at,
         )
     }
 
@@ -195,6 +202,7 @@ impl<W: Widget + 'static> Flex<W> {
     #[inline]
     pub fn children<C: Widget>(self, children: impl IntoIterator<Item = C>) -> Flex<C> {
         Flex {
+            created_at: self.created_at,
             direction: self.direction,
             vertical_alignment: self.vertical_alignment,
             horizontal_alignment: self.horizontal_alignment,
@@ -251,6 +259,7 @@ impl<W: Widget + 'static> Widget for Flex<W> {
             debug_name: "Flex",
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

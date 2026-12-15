@@ -1,6 +1,6 @@
 use aimer_style::LayoutSpacing;
 use aimer_widget::base::BuildContext;
-use aimer_widget::{ContentHash, ContentHasher};
+use aimer_widget::{ContentHash, ContentHasher, CreatedAt};
 use std::hash::Hash;
 use aimer_widget::{AnyElement, AnyWidget, Element, RequiredChild, Widget};
 
@@ -43,9 +43,12 @@ pub struct Column<W = RequiredChild> {
     gaps: LayoutSpacing,
     overflow: OverflowBehavior,
     children: Vec<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Column {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -58,8 +61,10 @@ impl Column {
     /// overflow to [`OverflowBehavior::Hidden`]. Finish with
     /// [`Column::children`] to obtain a valid [`Widget`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             vertical_alignment: Default::default(),
             horizontal_alignment: Default::default(),
             justify_content: None,
@@ -139,6 +144,7 @@ impl Column {
         children: impl IntoIterator<Item = W>,
     ) -> AnyWidget {
         Column {
+            created_at: self.created_at,
             vertical_alignment: self.vertical_alignment,
             horizontal_alignment: self.horizontal_alignment,
             justify_content: self.justify_content,
@@ -181,6 +187,7 @@ impl Column {
             self.gaps,
             self.overflow,
             items,
+            self.created_at,
         )
     }
 
@@ -192,6 +199,7 @@ impl Column {
     #[inline]
     pub fn children<W: Widget>(self, children: impl IntoIterator<Item = W>) -> Column<W> {
         Column {
+            created_at: self.created_at,
             vertical_alignment: self.vertical_alignment,
             horizontal_alignment: self.horizontal_alignment,
             justify_content: self.justify_content,
@@ -236,6 +244,7 @@ impl<W: Widget + 'static> Widget for Column<W> {
             debug_name: "Column",
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 
@@ -252,9 +261,12 @@ pub struct Row<W: Widget + 'static = AnyWidget> {
     gaps: LayoutSpacing,
     overflow: OverflowBehavior,
     children: Vec<W>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Row {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -266,8 +278,10 @@ impl Row {
     /// Both alignments default to [`BoxAlignment::Start`], gaps to zero, and
     /// overflow to [`OverflowBehavior::Hidden`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             vertical_alignment: Default::default(),
             horizontal_alignment: Default::default(),
             justify_content: None,
@@ -358,6 +372,7 @@ impl Row {
             self.gaps,
             self.overflow,
             items,
+            self.created_at,
         )
     }
 
@@ -368,6 +383,7 @@ impl Row {
     #[inline]
     pub fn children<W: Widget>(self, children: impl IntoIterator<Item = W>) -> Row<W> {
         Row {
+            created_at: self.created_at,
             vertical_alignment: self.vertical_alignment,
             horizontal_alignment: self.horizontal_alignment,
             justify_content: self.justify_content,
@@ -387,6 +403,7 @@ impl Row {
         children: impl IntoIterator<Item = W>,
     ) -> AnyWidget {
         Row {
+            created_at: self.created_at,
             vertical_alignment: self.vertical_alignment,
             horizontal_alignment: self.horizontal_alignment,
             justify_content: self.justify_content,
@@ -461,6 +478,7 @@ impl<W: Widget + 'static> Widget for Row<W> {
             debug_name: "Row",
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

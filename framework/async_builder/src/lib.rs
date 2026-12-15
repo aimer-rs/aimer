@@ -5,6 +5,7 @@ extern crate aimer_widget_core as aimer_widget;
 mod snapshot_task;
 mod watch;
 
+use aimer_widget::CreatedAt;
 pub use snapshot_task::{AsyncSnapshotError, FutureSnapshotExt, SnapshotTask};
 
 use std::cell::{Cell, RefCell, UnsafeCell};
@@ -96,6 +97,8 @@ pub struct AsyncBuilder<K = (), F = RequiredChild, B = RequiredChild> {
     future_factory: F,
     snapshot_builder: B,
     widget_key: Option<Key>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl AsyncBuilder {
@@ -103,8 +106,10 @@ impl AsyncBuilder {
     ///
     /// The default request key is `()`. Call [`future`](Self::future), then
     /// [`child`](AsyncBuilder::child), to produce a valid [`Widget`].
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             request_key: (),
             future_factory: RequiredChild,
             snapshot_builder: RequiredChild,
@@ -114,6 +119,7 @@ impl AsyncBuilder {
 }
 
 impl Default for AsyncBuilder {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -127,6 +133,7 @@ impl<K, F, B> AsyncBuilder<K, F, B> {
     /// [`AsyncSnapshot::Waiting`], and starts the new future after mounting.
     pub fn request_key<NK>(self, request_key: NK) -> AsyncBuilder<NK, F, B> {
         AsyncBuilder {
+            created_at: self.created_at,
             request_key,
             future_factory: self.future_factory,
             snapshot_builder: self.snapshot_builder,
@@ -158,6 +165,7 @@ impl<K, B> AsyncBuilder<K, RequiredChild, B> {
         Fut: Future<Output = Result<T, E>>,
     {
         AsyncBuilder {
+            created_at: self.created_at,
             request_key: self.request_key,
             future_factory: FutureFactory {
                 factory: Rc::new(factory),
@@ -174,6 +182,7 @@ impl<K, F, T, E> AsyncBuilder<K, FutureFactory<F, T, E>, RequiredChild> {
     ///
     /// The closure is called for waiting, successful, and failed snapshots and
     /// must return a type-erased child widget for every variant.
+    #[track_caller]
     pub fn child<B>(
         self,
         builder: B,
@@ -182,6 +191,7 @@ impl<K, F, T, E> AsyncBuilder<K, FutureFactory<F, T, E>, RequiredChild> {
         B: Fn(&AsyncSnapshot<T, E>) -> AnyWidget,
     {
         AsyncBuilder {
+            created_at: self.created_at,
             request_key: self.request_key,
             future_factory: self.future_factory,
             snapshot_builder: SnapshotBuilder {
@@ -332,10 +342,12 @@ where
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let key = Widget::key(&self);
         StatefulElement::new_with_name::<Self, AsyncBuilderState<K, F, B, T, E>>(self, ctx, "AsyncBuilder", key)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

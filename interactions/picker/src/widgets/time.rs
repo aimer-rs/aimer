@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -39,9 +40,12 @@ pub struct TimePickerView {
     height: f32,
     use_24_hours: bool,
     on_selection: Option<TimeSelectionCallback>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for TimePickerView {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -51,8 +55,10 @@ impl TimePickerView {
     /// Creates a closed picker initialized to midnight and using a 12-hour
     /// wheel. Call [`Self::use_24_hours`] to choose a 24-hour wheel.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             picker: default_time_picker(),
             width: 320.0,
             height: 300.0,
@@ -189,9 +195,11 @@ impl State<TimePickerView> for TimePickerViewState {
 
 impl Widget for TimePickerView {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, TimePickerViewState>(self, ctx, "TimePickerView", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

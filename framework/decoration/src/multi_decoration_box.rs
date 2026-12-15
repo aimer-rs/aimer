@@ -1,5 +1,6 @@
 //! [`MultiDecorationBox`], which stacks decorations behind and over one child.
 
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
 use std::cell::Cell;
@@ -59,6 +60,8 @@ pub struct MultiDecorationBox<D = BoxDecoration, W = RequiredChild> {
     decoration: D,
     child: W,
     placement: Placement,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 /// Where a stack paints relative to its child.
@@ -76,6 +79,7 @@ enum Placement {
 }
 
 impl Default for MultiDecorationBox {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -85,8 +89,10 @@ impl MultiDecorationBox {
     /// Creates an empty stack builder requiring a child.
     /// Finish with [`Self::child`] or [`Self::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             decoration: BoxDecoration::new(),
             child: RequiredChild,
             placement: Placement::Behind,
@@ -151,6 +157,7 @@ impl<D: Decoration> MultiDecorationBox<D> {
     #[inline]
     pub fn decoration<E: Decoration>(self, decoration: E) -> MultiDecorationBox<impl Decoration> {
         MultiDecorationBox {
+            created_at: self.created_at,
             decoration: Layers::new(self.decoration, decoration),
             child: self.child,
             placement: self.placement,
@@ -185,6 +192,7 @@ impl<D: Decoration> MultiDecorationBox<D> {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> MultiDecorationBox<D, W> {
         MultiDecorationBox {
+            created_at: self.created_at,
             decoration: self.decoration,
             child,
             placement: self.placement,
@@ -236,6 +244,7 @@ impl<D: Decoration + 'static, W: Widget> Widget for MultiDecorationBox<D, W> {
                 crate::decoration_box::ChildMask::ChildByDecoration,
             ),
         }
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

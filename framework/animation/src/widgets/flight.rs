@@ -9,6 +9,7 @@
 //! around the element on the page presents it there, from the item's place to
 //! its own.
 
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
@@ -105,13 +106,16 @@ pub fn flight(tag: &Key) -> Option<Flight> {
 pub struct FlightPaint<W> {
     tag: Key,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<W: Widget> FlightPaint<W> {
     /// Wraps `child`, which flies on the flight published for `tag`.
     #[inline]
+    #[track_caller]
     pub fn new(tag: impl Into<Key>, child: W) -> Self {
-        Self { tag: tag.into(), child }
+        Self { created_at: CreatedAt::here(), tag: tag.into(), child }
     }
 }
 
@@ -135,6 +139,7 @@ impl<W: Widget + 'static> Widget for FlightPaint<W> {
             clip: PresentationClip::default(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

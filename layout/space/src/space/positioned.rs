@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::dimension::Dimension;
 use aimer_attribute::position::Vec2d;
@@ -28,9 +29,12 @@ pub struct Positioned<W: Widget + 'static = ZeroSizedBox> {
     pub bottom: Dimension,
     pub transform: Transform,
     pub layer: u32,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Positioned {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -42,8 +46,10 @@ impl Positioned {
     /// The placeholder is already a valid widget; use [`Positioned::child`] or
     /// [`Positioned::box_child`] to attach content.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: ZeroSizedBox,
             position: Position::default(),
             left: Dimension::default(),
@@ -146,6 +152,7 @@ impl<W: Widget + 'static> Positioned<W> {
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> Positioned<C> {
         Positioned {
+            created_at: self.created_at,
             child,
             position: self.position,
             left: self.left,
@@ -196,6 +203,7 @@ impl<W: Widget> Widget for Positioned<W> {
             bounds: InteractionBounds::new(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

@@ -1,5 +1,6 @@
 //! The menu itself: an ordinary widget, presented through the modal host.
 
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_attribute::{Bounds, Vec2d};
@@ -84,10 +85,13 @@ pub struct ContextMenu {
     animation: Option<ModalAnimation>,
     /// Custom content, or `None` to build rows from the items.
     child: Option<ChildBuilder>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for ContextMenu {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -96,8 +100,10 @@ impl Default for ContextMenu {
 impl ContextMenu {
     /// Creates an empty menu in the default shape, anchored nowhere yet.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             shape: ContextMenuShape::default(),
             style: ContextMenuStyle::default(),
             anchor: AnchorHandle::new(),
@@ -113,6 +119,7 @@ impl ContextMenu {
 
     /// Creates a menu in the shape the pointer that asked for it expects.
     #[inline]
+    #[track_caller]
     pub fn for_source(source: aimer_events::pointer::PointerSource) -> Self {
         Self::new().shape(ContextMenuShape::for_source(source))
     }
@@ -319,6 +326,7 @@ impl Widget for ContextMenu {
             None => self.rows().to_element(ctx),
         };
         RawContextMenuPanel::element(content, style)
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

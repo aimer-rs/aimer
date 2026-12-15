@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::{Hash, Hasher};
 use aimer_attribute::position::Vec2d;
@@ -161,14 +162,18 @@ pub struct AnimatedPaint<T> {
     child: T,
     effect: PaintEffect,
     inert: bool,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T: Widget> AnimatedPaint<T> {
     /// Creates a retained paint wrapper without starting or resetting the
     /// controller. The default presents the child unchanged.
     #[inline]
+    #[track_caller]
     pub fn new(controller: AnimationController, child: T) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             controller,
             child,
             effect: PaintEffect::Noop,
@@ -256,6 +261,7 @@ impl<T: Widget + 'static> Widget for AnimatedPaint<T> {
             clip: PresentationClip::default(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

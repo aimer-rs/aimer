@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -71,9 +72,12 @@ pub struct Floating<W = RequiredChild> {
     viewport_margin: f32,
     respect_safe_area: bool,
     scope: Option<ModalScope>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Floating {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -83,8 +87,10 @@ impl Floating {
     /// Creates a panel placed below an untracked anchor, with a transparent
     /// barrier that dismisses on an outside press or `Escape`.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             anchor: AnchorHandle::new(),
             placement: PlacementSpec::new(),
@@ -220,6 +226,7 @@ impl Floating {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Floating<W> {
         Floating {
+            created_at: self.created_at,
             child,
             anchor: self.anchor,
             placement: self.placement,
@@ -324,11 +331,13 @@ impl<W: Widget + 'static> Floating<W> {
 
 impl<W: Widget + 'static> Widget for Floating<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         self.to_raw_element(
             ctx,
             None,
             Rc::new(RefCell::new(ModalTimeline::new_static())),
         )
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

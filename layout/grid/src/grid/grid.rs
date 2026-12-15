@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::{Hash, Hasher};
 use std::cell::RefCell;
@@ -112,9 +113,12 @@ pub struct Grid<W: Widget + 'static = AnyWidget> {
     vertical_alignment: GridAlignment,
     overflow: GridOverflow,
     children: Vec<GridItem<W>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Grid<AnyWidget> {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -125,8 +129,10 @@ impl Grid<AnyWidget> {
     ///
     /// Gaps default to `0.0` logical pixels, both alignments to
     /// [`GridAlignment::Stretch`], and overflow to [`GridOverflow::Clip`].
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             columns: Vec::new(),
             rows: Vec::new(),
             column_gap: 0.0,
@@ -218,12 +224,14 @@ impl<W: Widget + 'static> Grid<W> {
     /// This is not an append operation. The returned grid adopts the concrete
     /// child type inside each [`GridItem`] and preserves all track, gap,
     /// alignment, and overflow settings.
+    #[track_caller]
     pub fn children<C: Widget + 'static>(
         self,
         children: impl IntoIterator<Item = GridItem<C>>,
     ) -> Grid<C> {
         let children = children.into_iter().collect::<Vec<_>>();
         Grid {
+            created_at: self.created_at,
             columns: self.columns,
             rows: self.rows,
             column_gap: self.column_gap,
@@ -271,7 +279,8 @@ impl<W: Widget + 'static> Widget for Grid<W> {
 
         if let Err(error) = validation {
             return aimer_widget::ErrorWidget::new(format!("Grid layout error: {error}"))
-                .to_element(ctx);
+                .to_element(ctx)
+                .created_at(self.created_at);
         }
 
         let children = self
@@ -297,6 +306,7 @@ impl<W: Widget + 'static> Widget for Grid<W> {
             layout_cache: RefCell::new(Vec::new()),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

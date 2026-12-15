@@ -1,5 +1,6 @@
 //! [`PanRegion`], the widget.
 
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -131,14 +132,18 @@ impl Cursors {
 pub struct PanRegion<W = RequiredChild> {
     controller: PanController,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl PanRegion {
     /// A region that is zoomed and moved by `controller`. Give it its child with [`PanRegion::child`].
     ///
     /// The controller is the region's for as long as the region is mounted: a region that is to have another needs a new key.
+    #[track_caller]
     pub fn new(controller: PanController) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             controller,
             child: RequiredChild,
         }
@@ -150,6 +155,7 @@ impl<W> PanRegion<W> {
     #[inline]
     pub fn child<C: Widget + 'static>(self, child: C) -> PanRegion<C> {
         PanRegion {
+            created_at: self.created_at,
             controller: self.controller,
             child,
         }
@@ -177,9 +183,11 @@ pub struct PanRegionState<W: Widget + 'static> {
 
 impl<W: Widget + 'static> Widget for PanRegion<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, PanRegionState<W>>(self, ctx, "PanRegion", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

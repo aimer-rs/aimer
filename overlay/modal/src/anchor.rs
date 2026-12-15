@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_attribute::bounds::Bounds;
@@ -107,9 +108,12 @@ impl AnchorHandle {
 pub struct Anchor<W = RequiredChild> {
     child: W,
     handle: AnchorHandle,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Anchor {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -118,8 +122,10 @@ impl Default for Anchor {
 impl Anchor {
     /// Creates an anchor that owns a freshly created [`AnchorHandle`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             handle: AnchorHandle::new(),
         }
@@ -136,6 +142,7 @@ impl Anchor {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Anchor<W> {
         Anchor {
+            created_at: self.created_at,
             child,
             handle: self.handle,
         }
@@ -163,6 +170,7 @@ impl<W: Widget + 'static> Widget for Anchor<W> {
             handle: self.handle.clone(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

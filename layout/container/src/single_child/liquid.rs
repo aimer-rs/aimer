@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
 use std::cell::Cell;
@@ -488,13 +489,17 @@ pub struct Liquid<W = RequiredChild> {
     child: W,
     material: LiquidMaterial,
     decoration: Option<AnyDecor>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Liquid {
     /// Creates a default liquid builder without a child.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             material: LiquidMaterial::new(),
             decoration: None,
@@ -713,6 +718,7 @@ impl Liquid {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Liquid<W> {
         Liquid {
+            created_at: self.created_at,
             child,
             material: self.material.normalized(),
             decoration: self.decoration,
@@ -727,6 +733,7 @@ impl Liquid {
 }
 
 impl Default for Liquid {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -768,6 +775,7 @@ impl<W: Widget + 'static> Widget for Liquid<W> {
             recorded: Cell::new(None),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

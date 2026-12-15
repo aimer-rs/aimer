@@ -1,5 +1,6 @@
 //! [`ForegroundDecorationBox`], which paints a decoration over its child.
 
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::cell::Cell;
 
@@ -46,9 +47,12 @@ use aimer_widget::{
 pub struct ForegroundDecorationBox<D = BoxDecoration, W = RequiredChild> {
     decoration: D,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for ForegroundDecorationBox {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -60,8 +64,10 @@ impl ForegroundDecorationBox {
     /// Finish with [`ForegroundDecorationBox::child`] or
     /// [`ForegroundDecorationBox::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             decoration: BoxDecoration::new(),
             child: RequiredChild,
         }
@@ -73,6 +79,7 @@ impl<D: Decoration> ForegroundDecorationBox<D> {
     #[inline]
     pub fn decoration<E: Decoration>(self, decoration: E) -> ForegroundDecorationBox<E> {
         ForegroundDecorationBox {
+            created_at: self.created_at,
             decoration,
             child: self.child,
         }
@@ -82,6 +89,7 @@ impl<D: Decoration> ForegroundDecorationBox<D> {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> ForegroundDecorationBox<D, W> {
         ForegroundDecorationBox {
+            created_at: self.created_at,
             decoration: self.decoration,
             child,
         }
@@ -111,6 +119,7 @@ impl<D: Decoration + 'static, W: Widget> Widget for ForegroundDecorationBox<D, W
             self.child.to_element(ctx),
             "ForegroundDecorationBox",
         )
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

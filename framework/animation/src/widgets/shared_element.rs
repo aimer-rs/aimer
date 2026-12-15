@@ -5,6 +5,7 @@
 //! the item in a [`SharedElement`] and the transition asks the registry here
 //! where that tag currently is.
 
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::{Hash, Hasher};
 use std::cell::RefCell;
@@ -239,9 +240,12 @@ pub struct SharedElement<W = RequiredChild> {
     tag: Option<Key>,
     content: Option<SharedContent>,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for SharedElement {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -253,8 +257,10 @@ impl SharedElement {
     /// Finish it with [`SharedElement::child`] or [`SharedElement::box_child`].
     /// Without a [`tag`](SharedElement::tag) it is inert.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             tag: None,
             content: None,
             child: RequiredChild,
@@ -274,6 +280,7 @@ impl<W> SharedElement<W> {
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> SharedElement<C> {
         SharedElement {
+            created_at: self.created_at,
             tag: self.tag,
             content: None,
             child,
@@ -307,6 +314,7 @@ impl<W> SharedElement<W> {
     pub fn child_with<C: Widget + 'static>(self, build: impl Fn() -> C + 'static) -> SharedElement<Repeated> {
         let content = SharedContent::new(move || build().boxed());
         SharedElement {
+            created_at: self.created_at,
             tag: self.tag,
             content: Some(content.clone()),
             child: Repeated(content),
@@ -357,6 +365,7 @@ impl<W: Widget> Widget for SharedElement<W> {
             owner: next_owner(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

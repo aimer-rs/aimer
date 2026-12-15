@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_widget::base::BuildContext;
@@ -76,10 +77,13 @@ pub struct Checkbox {
     common: Common,
     on_change: Option<ChangeCallback<CheckboxValue>>,
     builder: Option<VisualBuilder<CheckboxValue>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Checkbox {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -88,8 +92,10 @@ impl Default for Checkbox {
 impl Checkbox {
     /// Creates an unchecked checkbox with no callback or label.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             value: CheckboxValue::Unchecked,
             common: Common::default(),
             on_change: None,
@@ -202,9 +208,11 @@ impl State<Checkbox> for CheckboxState {
 
 impl Widget for Checkbox {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, CheckboxState>(self, ctx, "Checkbox", None)
             .0
             .boxed()
+            .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

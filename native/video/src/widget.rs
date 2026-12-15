@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 
 use aimer_attribute::Dimension;
@@ -79,9 +80,12 @@ pub struct Video {
     fit: VideoFit,
     width: Dimension,
     height: Dimension,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Video {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -90,8 +94,10 @@ impl Default for Video {
 impl Video {
     /// Creates a widget with no player; it draws nothing until given one.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             player: None,
             fit: VideoFit::Contain,
             width: Dimension::Auto,
@@ -139,6 +145,7 @@ impl Widget for Video {
             recorded: Cell::new(None),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

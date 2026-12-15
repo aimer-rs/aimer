@@ -4161,3 +4161,267 @@ mod tests {
         }
     }
 }
+
+// A derive can only be expanded where `aimer::` resolves, so what it records is
+// checked here.
+#[cfg(all(test, debug_assertions, feature = "native", not(target_arch = "wasm32")))]
+mod widget_source_tests {
+    use aimer::quiver::winit::dpi::PhysicalSize;
+    use aimer::quiver::{AimerApp, HeadlessOptions};
+    use aimer::widget::base::BuildContext;
+    use aimer::{State, StateView, StatefulWidget, StatelessWidget, Widget};
+    use aimer_platform::{AimerNativePlatformEvent, inspect};
+
+    const CARD: u32 = line!() + 1;
+    #[derive(StatelessWidget)]
+    struct Card;
+
+    impl StatelessWidget for Card {
+        fn build(&self, _ctx: &BuildContext) -> impl Widget {
+            Counter
+        }
+    }
+
+    const COUNTER: u32 = line!() + 1;
+    #[derive(StatefulWidget)]
+    #[state(CounterState)]
+    struct Counter;
+
+    struct CounterState;
+
+    impl State<Counter> for CounterState {
+        fn create(_widget: Counter) -> Self {
+            Self
+        }
+
+        fn build(_this: StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+            aimer::widget::ErrorWidget::new("leaf")
+        }
+    }
+
+    /// Builds one widget of each kind where there is a context to build it in,
+    /// and notes those that report another line than the one they were made on.
+    struct Made(std::rc::Rc<std::cell::RefCell<Checked>>);
+
+    #[derive(Default)]
+    struct Checked {
+        made: usize,
+        wrong: Vec<String>,
+    }
+
+    impl Widget for Made {
+        fn to_element(self, ctx: &BuildContext) -> aimer::widget::AnyElement {
+            use aimer::decoration::*;
+            use aimer::input::TextArea;
+            use aimer::input::button::Button;
+            use aimer::input::gesture::gesture_detector::GestureDetector;
+            use aimer::input::mouse_region::MouseRegion;
+            use aimer::selection::Switch;
+            use aimer::text::{RichText, TextButton, TextSpan};
+            use aimer::widget::Element as _;
+            use aimer::widget::ErrorWidget;
+            use aimer::*;
+
+            macro_rules! made_here {
+                ($widget:expr) => {{
+                    let line = line!();
+                    let element = Widget::to_element($widget, ctx);
+                    let mut properties = aimer::widget::InspectProperties::default();
+                    element.inspect(&mut properties);
+                    let expected = format!("{}:{line}", file!());
+                    let said = properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place);
+                    let mut checked = self.0.borrow_mut();
+                    checked.made += 1;
+                    if said != Some(&expected) {
+                        checked.wrong.push(format!("line {line}: {} said {said:?}", stringify!($widget)));
+                    }
+                }};
+            }
+            let leaf = || SizedBox::new();
+
+            // Boxes its own element.
+            made_here!(Center::new().child(leaf()));
+            made_here!(Align::new().child(leaf()));
+            made_here!(Stack::new().children(vec![leaf()]));
+            made_here!(Positioned::new().child(leaf()));
+            made_here!(Expanded::new().child(leaf()));
+            made_here!(AspectRatio::new().child(leaf()));
+            made_here!(ConstrainedBox::new().child(leaf()));
+            made_here!(Opacity::new().child(leaf()));
+            made_here!(GestureDetector::new().child(leaf()));
+            made_here!(MouseRegion::new().child(leaf()));
+            made_here!(RichText::new(TextSpan::new("rich")));
+            made_here!(TextButton::new("press"));
+            made_here!(ErrorWidget::new("shown"));
+            // Builds a stateful element.
+            made_here!(Button::new().child(leaf()));
+            made_here!(TextArea::new());
+            made_here!(Scrollable::new().child(leaf()));
+            made_here!(Switch::new());
+            made_here!(RepaintBoundary::new().child(leaf()));
+            // Is made of other widgets, or built by a helper.
+            made_here!(DecorationBox::new().child(leaf()));
+            made_here!(ForegroundDecorationBox::new().child(leaf()));
+            made_here!(aimer::feedback::Spinner::new());
+            made_here!(aimer::feedback::Tooltip::new("tip"));
+            made_here!(aimer::feedback::StatusBanner::success("done"));
+            // Other ways in than `new`.
+            made_here!(Column::new().list(vec![1, 2]).builder(|_| SizedBox::new()));
+            made_here!(Stack::default().children(vec![leaf()]));
+
+            leaf().to_element(ctx)
+        }
+    }
+
+    #[test]
+    fn each_kind_of_widget_says_the_line_it_was_created_on() {
+        let checked = std::rc::Rc::new(std::cell::RefCell::new(Checked::default()));
+        let size = PhysicalSize::new(400, 300);
+        let mut app = AimerApp::start_headless_with(Made(checked.clone()), HeadlessOptions { size, scale_factor: 1.0 });
+        app.render_frame();
+        let checked = checked.borrow();
+        assert!(checked.made >= 25, "only {} widgets were checked", checked.made);
+        assert!(checked.wrong.is_empty(), "{}", checked.wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_derived_widget_says_where_it_is_defined() {
+        let size = PhysicalSize::new(400, 300);
+        let mut app = AimerApp::start_headless_with(Card, HeadlessOptions { size, scale_factor: 1.0 });
+        app.render_frame();
+        let reply = inspect::request();
+        app.send_user_event(AimerNativePlatformEvent::InspectRequested);
+        app.render_frame();
+        let tree = reply.try_recv().expect("answered by the frame").expect("a tree");
+
+        let source = |name: &str| {
+            let node = tree.nodes.iter().find(|node| node.name == name).unwrap_or_else(|| panic!("no {name}"));
+            node.properties.iter().find(|(property, _)| property == "source").map(|(_, place)| place.clone())
+        };
+        assert_eq!(source("Card"), Some(format!("{}:{CARD}", file!())));
+        assert_eq!(source("Counter"), Some(format!("{}:{COUNTER}", file!())));
+    }
+}
+
+// Keeps a widget added later from missing out: an inspector can only say where a
+// widget was created if the widget noted it.
+#[cfg(test)]
+mod widget_source_coverage {
+    use std::path::{Path, PathBuf};
+
+    /// The public widgets that note no place, and why.
+    const WITHOUT: &[(&str, &str)] = &[
+        ("AnyWidget", "hands back the element of the widget it holds"),
+        ("ChildBuilder", "hands back the element of the widget it holds"),
+        ("NamedWidget", "may hand back the element of the widget it names"),
+        ("CopyScope", "hands back the element of the widget it holds"),
+        ("Repeated", "hands back the element of the widget it holds"),
+        ("ZeroSizedBox", "written as a value, so no constructor runs"),
+        ("Outlet", "written as a value, so no constructor runs"),
+        ("RoutedShell", "only the router creates it"),
+        ("ScrollBar", "derives Default; a scrollable creates it"),
+        ("DefaultCaret", "only a text field creates it"),
+    ];
+
+    const ROOTS: &[&str] =
+        &["content", "framework", "interactions", "layout", "native", "overlay", "routing"];
+
+    fn sources(directory: &Path, found: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(directory).expect("a readable source directory") {
+            let path = entry.expect("a readable entry").path();
+            let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+            if path.is_dir() {
+                if !matches!(name, "tests" | "benches" | "examples" | "target") {
+                    sources(&path, found);
+                }
+            } else if name.ends_with(".rs") && !name.contains("test") {
+                found.push(path);
+            }
+        }
+    }
+
+    /// The `{ ... }` that opens at or after `from`, with what precedes it.
+    fn block(source: &str, from: usize) -> &str {
+        let mut depth = 0;
+        for (at, byte) in source.bytes().enumerate().skip(from) {
+            match byte {
+                b'{' => depth += 1,
+                b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return &source[from..=at];
+                    }
+                }
+                _ => {}
+            }
+        }
+        &source[from..]
+    }
+
+    /// `source` without its comments and its test module.
+    fn code(source: &str) -> String {
+        let source = source.split("\n#[cfg(test)]\nmod ").next().unwrap_or_default();
+        source
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .map(|line| format!("{line}\n"))
+            .collect()
+    }
+
+    fn name_at(text: &str) -> &str {
+        let end = text.find(|c: char| !c.is_alphanumeric() && c != '_').unwrap_or(text.len());
+        &text[..end]
+    }
+
+    /// The names of the widgets `source` both declares and implements `Widget` for,
+    /// with the `impl` block.
+    fn widgets(source: &str) -> Vec<(&str, &str)> {
+        source
+            .match_indices("Widget for ")
+            .filter_map(|(at, marker)| {
+                let line = &source[source[..at].rfind('\n').map_or(0, |n| n + 1)..at];
+                let is_impl = line.trim_start().starts_with("impl")
+                    && (line.ends_with(' ') || line.ends_with("aimer_widget::") || line.ends_with("crate::"));
+                let name = name_at(&source[at + marker.len()..]);
+                let declared = source.contains(&format!("\npub struct {name}<"))
+                    || source.contains(&format!("\npub struct {name} "))
+                    || source.contains(&format!("\npub struct {name}("))
+                    || source.contains(&format!("\npub struct {name};"));
+                (is_impl && declared && !name.starts_with("Raw")).then(|| (name, block(source, at)))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_public_widget_notes_where_it_was_created() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut files = Vec::new();
+        for directory in ROOTS {
+            sources(&root.join(directory), &mut files);
+        }
+
+        let mut seen = 0;
+        let mut missing = Vec::new();
+        for file in files {
+            let source = code(&std::fs::read_to_string(&file).expect("a readable source file"));
+            for (name, implementation) in widgets(&source) {
+                if WITHOUT.iter().any(|(excused, _)| *excused == name) {
+                    continue;
+                }
+                seen += 1;
+                let declared = source
+                    .match_indices(&format!("\npub struct {name}"))
+                    .find(|(at, found)| name_at(&source[at + found.len() - name.len()..]) == name)
+                    .map(|(at, _)| block(&source, at));
+                let keeps = declared.is_some_and(|declared| declared.contains("created_at: CreatedAt"));
+                if !keeps || !implementation.contains("created_at") {
+                    missing.push(format!("{name} ({})", file.strip_prefix(root).unwrap_or(&file).display()));
+                }
+            }
+        }
+
+        assert!(seen > 100, "the scan found only {seen} widgets, so it is not looking properly");
+        missing.sort();
+        assert!(missing.is_empty(), "{} widgets note no place:\n{}", missing.len(), missing.join("\n"));
+    }
+}

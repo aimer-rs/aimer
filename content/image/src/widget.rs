@@ -1,5 +1,6 @@
 //! The [`Image`] widget builder.
 
+use aimer_widget::CreatedAt;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -73,10 +74,13 @@ pub struct Image<S = RequiredSource> {
     error: Option<AnyWidget>,
     builder: Option<Builder>,
     animation: GifOptions,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Image {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -89,8 +93,10 @@ impl Image {
     /// used, the drawing scale is `1.0` and the decode size is
     /// [`DecodeSize::Auto`]. Finish it with [`Image::source`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             source: RequiredSource,
             width: Dimension::default(),
             height: Dimension::default(),
@@ -108,6 +114,7 @@ impl Image {
     #[inline]
     pub fn source(self, source: impl Into<ImageSource>) -> Image<ImageSource> {
         Image {
+            created_at: self.created_at,
             source: source.into(),
             width: self.width,
             height: self.height,
@@ -123,6 +130,7 @@ impl Image {
 
     /// An image read from a file; see [`ImageSource::file`].
     #[inline]
+    #[track_caller]
     pub fn file(path: impl AsRef<Path>) -> Image<ImageSource> {
         Self::new().source(ImageSource::file(path))
     }
@@ -132,18 +140,21 @@ impl Image {
     /// Takes the `aimer.toml` path or a [`BundleImage`](aimer_assets::BundleImage)
     /// constant from `declare_assets!`.
     #[inline]
+    #[track_caller]
     pub fn asset(key: impl AsRef<str>) -> Image<ImageSource> {
         Self::new().source(ImageSource::asset(key))
     }
 
     /// An image downloaded from `url`; see [`ImageSource::network`].
     #[inline]
+    #[track_caller]
     pub fn network(url: impl AsRef<str>) -> Image<ImageSource> {
         Self::new().source(ImageSource::network(url))
     }
 
     /// An encoded image held in memory; see [`ImageSource::memory`].
     #[inline]
+    #[track_caller]
     pub fn memory(bytes: impl Into<Arc<[u8]>>) -> Image<ImageSource> {
         Self::new().source(ImageSource::memory(bytes))
     }
@@ -312,8 +323,9 @@ impl Image<ImageSource> {
 
 impl Widget for Image<ImageSource> {
     fn to_element(mut self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         if let Some(builder) = self.builder.take() {
-            return self.built(builder).to_element(ctx);
+            return self.built(builder).to_element(ctx).created_at(created_at);
         }
         let this = self;
         ImageElement::new(
@@ -329,6 +341,7 @@ impl Widget for Image<ImageSource> {
             this.error.map(|widget| widget.to_element(ctx)),
         )
         .boxed()
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

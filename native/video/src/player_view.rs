@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -54,9 +55,12 @@ pub struct VideoPlayerView {
     height: Dimension,
     /// Set on the copy shown in fullscreen, shared with the original.
     session: Option<Rc<Session>>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for VideoPlayerView {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -65,8 +69,10 @@ impl Default for VideoPlayerView {
 impl VideoPlayerView {
     /// Creates a view with no player; it draws a black box until given one.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             player: None,
             fit: VideoFit::Contain,
             captions: None,
@@ -274,7 +280,9 @@ impl State<VideoPlayerView> for VideoPlayerViewState {
 
 impl Widget for VideoPlayerView {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, VideoPlayerViewState>(self, ctx, "VideoPlayerView", None).0.boxed()
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

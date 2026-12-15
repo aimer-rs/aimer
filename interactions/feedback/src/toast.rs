@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::collections::VecDeque;
 use std::time::Duration;
 
@@ -77,13 +78,17 @@ pub struct Toast {
     action: Option<ToastAction>,
     replacement_key: Option<String>,
     announcement_priority: AnnouncementPriority,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Toast {
     /// Creates an informational toast with a four-second lifetime.
     #[inline]
+    #[track_caller]
     pub fn new(message: impl Into<String>) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             message: message.into(),
             kind: ToastKind::Info,
             timeout: Some(DEFAULT_TIMEOUT),
@@ -202,6 +207,7 @@ impl Widget for Toast {
         super::status::StatusBanner::new(self.message)
             .kind(kind)
             .to_element(ctx)
+            .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

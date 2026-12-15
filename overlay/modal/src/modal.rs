@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -50,9 +51,12 @@ pub struct Modal<W = RequiredChild> {
     barrier_dismissible: bool,
     escape_dismissible: bool,
     scope: Option<ModalScope>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Modal {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -60,8 +64,10 @@ impl Default for Modal {
 
 impl Modal {
     /// Creates a centered modal with a 45%-opaque black barrier.
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             barrier_color: Color::BLACK.with_opacity(115),
             alignment: Alignment::MidCenter,
@@ -115,6 +121,7 @@ impl Modal {
     /// Attaches the required modal content and completes this builder.
     pub fn child<W: Widget>(self, child: W) -> Modal<W> {
         Modal {
+            created_at: self.created_at,
             child,
             barrier_color: self.barrier_color,
             alignment: self.alignment,
@@ -204,11 +211,13 @@ impl<W: Widget + 'static> Modal<W> {
 
 impl<W: Widget + 'static> Widget for Modal<W> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         self.to_raw_element(
             ctx,
             None,
             Rc::new(RefCell::new(ModalTimeline::new_static())),
         )
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

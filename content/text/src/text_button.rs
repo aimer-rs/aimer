@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
@@ -50,6 +51,8 @@ pub struct TextButton {
     disabled_style: TextStyle,
     on_press: VoidCallback,
     on_double_press: VoidCallback,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl TextButton {
@@ -66,8 +69,10 @@ impl TextButton {
     /// The color constants are not applied automatically; configure them with
     /// the color builders.
     #[inline]
+    #[track_caller]
     pub fn new(label: impl Into<TextSource>) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             disabled: false,
             label: label.into(),
             color: None,
@@ -159,6 +164,7 @@ impl Widget for TextButton {
             bounds: TextHitBounds::default(),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

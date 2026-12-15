@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_attribute::size::ResolvedSize;
 use aimer_attribute::{BoxConstraint, Size};
 use aimer_macro::{EventElement, Rebuildable};
@@ -30,6 +31,8 @@ pub struct AspectRatio<W = RequiredChild> {
     pub aspect_ratio: f32,
     ratio_option: RatioOption,
     pub child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl AspectRatio {
@@ -38,8 +41,10 @@ impl AspectRatio {
     /// Finish the builder with [`AspectRatio::child`] or
     /// [`AspectRatio::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             aspect_ratio: 1.0,
             child: RequiredChild,
             ratio_option: RatioOption::Width,
@@ -76,6 +81,7 @@ impl AspectRatio {
     #[inline]
     pub fn child<C: Widget>(self, child: C) -> AspectRatio<C> {
         AspectRatio {
+            created_at: self.created_at,
             aspect_ratio: self.aspect_ratio,
             ratio_option: self.ratio_option,
             child,
@@ -94,6 +100,7 @@ impl AspectRatio {
 }
 
 impl Default for AspectRatio {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -115,6 +122,7 @@ impl<W: Widget> Widget for AspectRatio<W> {
             ratio_option: self.ratio_option,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

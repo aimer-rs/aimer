@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -25,6 +26,8 @@ use crate::outlet::{OutletChildBuilder, OutletSlot, RouteChildContext};
 pub struct Shell {
     frame: AnyWidget,
     child_builder: OutletChildBuilder,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Shell {
@@ -40,11 +43,13 @@ impl Shell {
     ///
     /// The frame is the shell's child and remains the stable outer subtree;
     /// the closure supplies the content requested by its descendant outlet.
+    #[track_caller]
     pub fn new(
         frame: impl Widget + 'static,
         child_builder: impl Fn(&BuildContext) -> AnyWidget + 'static,
     ) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             frame: frame.boxed(),
             child_builder: Rc::new(child_builder),
         }
@@ -61,6 +66,7 @@ impl Shell {
     /// Creates a shell whose active child is a fixed, cloneable widget value.
     ///
     /// The child is cloned each time the outlet requests it.
+    #[track_caller]
     pub fn with_child(frame: impl Widget + 'static, child: impl Widget + Clone + 'static) -> Self {
         Self::new(frame, move |_| child.clone().boxed())
     }
@@ -79,6 +85,7 @@ impl Widget for Shell {
             child,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -234,6 +241,8 @@ pub struct StatefulShell<R: Route> {
     pub routes: fn(R) -> AnyWidget,
     pub transition: Option<Rc<dyn NavigationTransition<R>>>,
     swipe_area: SwipeBackArea,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<R: Route> StatefulShell<R> {
@@ -245,6 +254,7 @@ impl<R: Route> StatefulShell<R> {
     ///
     /// Branch zero is active initially. `initial_routes` must not be empty, and
     /// every branch created by this constructor has a non-empty history stack.
+    #[track_caller]
     pub fn new(
         initial_routes: Vec<R>,
         frame: fn(&BuildContext) -> AnyWidget,
@@ -252,6 +262,7 @@ impl<R: Route> StatefulShell<R> {
     ) -> Self {
         let branches = initial_routes.into_iter().map(|r| vec![r]).collect();
         Self {
+            created_at: CreatedAt::here(),
             branches,
             active: 0,
             frame,
@@ -532,8 +543,10 @@ impl<R: 'static> StatefulShellController<R> {
 
 impl<R: Route> Widget for StatefulShell<R> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let (el, _) = StatefulElement::new::<Self, StatefulShellState<R>>(self, ctx);
         el.boxed()
+        .created_at(created_at)
     }
 }
 

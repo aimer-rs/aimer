@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_widget::{ContentHash, ContentHasher};
 use std::hash::Hash;
 use std::cell::Cell;
@@ -203,6 +204,8 @@ pub struct Animated<T = RequiredChild> {
     pub controller: AnimationController,
     pub effect: AnimationEffect,
     pub child: T,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 //
 // impl Animated {
@@ -222,8 +225,10 @@ impl<T: Widget> Animated<T> {
     /// applied by [`AnimationController::tick`], and redraws continue only
     /// while the controller is animating. This constructor does not start or
     /// reset the controller; callers control its lifecycle.
+    #[track_caller]
     pub fn new(controller: AnimationController, effect: AnimationEffect, child: T) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             controller,
             effect,
             child,
@@ -257,6 +262,7 @@ impl<T: Widget + 'static> Widget for Animated<T> {
             window,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

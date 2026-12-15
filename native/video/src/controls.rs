@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -76,9 +77,12 @@ pub struct VideoControls {
     captions: Option<Toggle>,
     fullscreen: Option<Toggle>,
     accent: Color,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for VideoControls {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -87,8 +91,10 @@ impl Default for VideoControls {
 impl VideoControls {
     /// Creates controls with no player; they draw nothing until given one.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             player: None,
             chapters: Arc::new(Chapters::default()),
             captions: None,
@@ -497,7 +503,9 @@ pub(crate) fn format_time(time: Duration) -> String {
 
 impl Widget for VideoControls {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::new_with_name::<Self, VideoControlsState>(self, ctx, "VideoControls", None).0.boxed()
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {

@@ -11,6 +11,7 @@
 
 pub(crate) mod geometry;
 
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -56,10 +57,13 @@ pub struct ContextMenuRows {
     dismiss: ContextMenuDismiss,
     dismiss_on_select: bool,
     icon_column: bool,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for ContextMenuRows {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -68,8 +72,10 @@ impl Default for ContextMenuRows {
 impl ContextMenuRows {
     /// Creates an empty set of rows in the default shape and look.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             items: Vec::new(),
             shape: ContextMenuShape::default(),
             style: ContextMenuStyle::default(),
@@ -224,6 +230,7 @@ impl Widget for ContextMenuRows {
             window: Some(ctx.window().clone()),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {

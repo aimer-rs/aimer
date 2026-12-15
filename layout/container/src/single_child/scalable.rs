@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::ResolvedSize;
 use aimer_macro::{EventElement, Rebuildable};
@@ -16,6 +17,8 @@ use aimer_widget::{
 pub struct Scalable<W = RequiredChild> {
     scale: f32,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Scalable {
@@ -23,8 +26,10 @@ impl Scalable {
     ///
     /// Finish the builder with [`Scalable::child`] or [`Scalable::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             scale: 1.0,
         }
@@ -43,6 +48,7 @@ impl Scalable {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Scalable<W> {
         Scalable {
+            created_at: self.created_at,
             child,
             scale: self.scale,
         }
@@ -57,6 +63,7 @@ impl Scalable {
 
 impl Default for Scalable {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -76,6 +83,7 @@ impl<W: Widget + 'static> Widget for Scalable<W> {
             child: self.child.to_element(ctx),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

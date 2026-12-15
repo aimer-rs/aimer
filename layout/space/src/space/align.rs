@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use aimer_attribute::BoxConstraint;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
@@ -22,9 +23,12 @@ pub struct Align<W = RequiredChild> {
     child: W,
     layer: u32,
     alignment: Alignment,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Default for Align {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -35,8 +39,10 @@ impl Align {
     ///
     /// Finish the builder with [`Align::child`] or [`Align::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             child: RequiredChild,
             layer: 0,
             alignment: Alignment::TopCenter,
@@ -71,6 +77,7 @@ impl Align {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> Align<W> {
         Align {
+            created_at: self.created_at,
             child,
             layer: self.layer,
             alignment: self.alignment,
@@ -104,6 +111,7 @@ impl<W: Widget + 'static> Widget for Align<W> {
             alignment: self.alignment,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 

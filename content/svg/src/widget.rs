@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::cell::{Cell, RefCell, UnsafeCell};
 use std::sync::Arc;
 
@@ -90,6 +91,8 @@ pub struct Svg {
     pressed_styles: Vec<StyleRule>,
     callbacks: Vec<CallbackRule>,
     paint_bounded: bool,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Svg {
@@ -97,10 +100,12 @@ impl Svg {
     ///
     /// The intrinsic viewport determines its size, and no style or callback
     /// rules are installed.
+    #[track_caller]
     pub fn new(document: impl Into<SvgDocument>) -> Self {
         let document = document.into();
         let _source = document.source().to_owned();
         Self {
+            created_at: CreatedAt::here(),
             document,
             _source,
             width: None,
@@ -164,6 +169,7 @@ impl Svg {
     /// selector.
     ///
     /// See [`Svg::style`] for matching and override semantics.
+    #[track_caller]
     pub fn try_style(
         mut self,
         selector: impl AsRef<str>,
@@ -188,6 +194,7 @@ impl Svg {
     /// Adds a hover style, returning an error for an invalid selector.
     ///
     /// See [`Svg::hover_style`] for interaction and override semantics.
+    #[track_caller]
     pub fn try_hover_style(
         mut self,
         selector: impl AsRef<str>,
@@ -213,6 +220,7 @@ impl Svg {
     /// Adds a pressed style, returning an error for an invalid selector.
     ///
     /// See [`Svg::pressed_style`] for interaction and override semantics.
+    #[track_caller]
     pub fn try_pressed_style(
         mut self,
         selector: impl AsRef<str>,
@@ -228,6 +236,7 @@ impl Svg {
     /// The callback receives [`SvgHit`] metadata and runs only when pointer
     /// down and pointer up hit the same node. An invalid selector is
     /// ignored; use [`Svg::try_on_path_press`] to receive an error.
+    #[track_caller]
     pub fn on_path_press(
         mut self,
         selector: impl AsRef<str>,
@@ -246,6 +255,7 @@ impl Svg {
     ///
     /// See [`Svg::on_path_press`] for hit-testing and press lifecycle
     /// semantics.
+    #[track_caller]
     pub fn try_on_path_press(
         mut self,
         selector: impl AsRef<str>,
@@ -281,6 +291,7 @@ impl Widget for Svg {
             paint_bounded,
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 
@@ -320,6 +331,8 @@ pub struct SvgAsset {
     callbacks: Vec<CallbackRule>,
     loading_widget: Option<AnyWidget>,
     error_widget: Option<AnyWidget>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl SvgAsset {
@@ -327,8 +340,10 @@ impl SvgAsset {
     ///
     /// The intrinsic SVG viewport determines the loaded widget's size. No
     /// style, callback, loading, or error widgets are set by default.
+    #[track_caller]
     pub fn new(key: impl Into<Arc<str>>) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             key: key.into(),
             width: None,
             height: None,
@@ -376,6 +391,7 @@ impl SvgAsset {
     /// selector.
     ///
     /// See [`SvgAsset::style`] for matching and override semantics.
+    #[track_caller]
     pub fn try_style(
         mut self,
         selector: impl AsRef<str>,
@@ -400,6 +416,7 @@ impl SvgAsset {
     /// Adds a hover style, returning an error for an invalid selector.
     ///
     /// See [`SvgAsset::hover_style`] for interaction semantics.
+    #[track_caller]
     pub fn try_hover_style(
         mut self,
         selector: impl AsRef<str>,
@@ -425,6 +442,7 @@ impl SvgAsset {
     /// Adds a pressed style, returning an error for an invalid selector.
     ///
     /// See [`SvgAsset::pressed_style`] for interaction semantics.
+    #[track_caller]
     pub fn try_pressed_style(
         mut self,
         selector: impl AsRef<str>,
@@ -440,6 +458,7 @@ impl SvgAsset {
     /// The callback receives [`SvgHit`] metadata and runs only when pointer
     /// down and pointer up hit the same node. An invalid selector is
     /// ignored; use [`SvgAsset::try_on_path_press`] to receive an error.
+    #[track_caller]
     pub fn on_path_press(
         mut self,
         selector: impl AsRef<str>,
@@ -458,6 +477,7 @@ impl SvgAsset {
     ///
     /// See [`SvgAsset::on_path_press`] for hit-testing and press lifecycle
     /// semantics.
+    #[track_caller]
     pub fn try_on_path_press(
         mut self,
         selector: impl AsRef<str>,
@@ -551,6 +571,7 @@ impl Widget for SvgAsset {
             asset.install(document, ctx);
         }
         asset.boxed()
+        .created_at(self.created_at)
     }
 
     fn name(&self) -> &'static str {
@@ -599,7 +620,9 @@ impl RawSvgAsset {
     /// told of.
     fn install(&self, document: SvgDocument, ctx: &BuildContext) {
         let source = document.source().to_owned();
+        // The loader builds this icon, not a line of anyone's code.
         let svg = Svg {
+            created_at: CreatedAt::default(),
             document,
             _source: source,
             width: self.width,

@@ -1,3 +1,4 @@
+use aimer_widget::CreatedAt;
 use std::panic::Location;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -50,6 +51,8 @@ pub struct TextArea {
     underlines: Option<crate::input_field::underline::Underlines>,
     line_break_prefix: Option<Rc<dyn Fn(&str) -> Option<String>>>,
     current_line: Option<Color>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl TextArea {
@@ -58,8 +61,10 @@ impl TextArea {
     /// The field reserves at least three lines, has no maximum line count, and
     /// sizes itself to its content rather than expanding vertically.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             field: TextField::new(),
             min_lines: 3,
             max_lines: None,
@@ -310,6 +315,7 @@ impl TextArea {
     /// line before it with [`separated`](aimer_ctxmenu::ContextMenuItem::separated), or a whole widget with
     /// [`ContextMenuItem::widget`](aimer_ctxmenu::ContextMenuItem::widget), which takes its own events: a strip of buttons, a toggle, a header.
     #[inline]
+    #[track_caller]
     pub fn context_menu_items(
         mut self,
         items: impl Fn(&crate::input_field::context_menu::ContextMenuRequest) -> crate::input_field::context_menu::ContextMenuExtras + 'static,
@@ -377,6 +383,7 @@ impl TextArea {
     /// `true`; see [`TextField::on_key`]. A code editor refuses a key that would change text it keeps
     /// from being edited this way.
     #[inline]
+    #[track_caller]
     pub fn on_key(
         mut self,
         filter: impl Fn(&aimer_events::element::NamedKey, &aimer_events::element::Modifiers) -> bool + 'static,
@@ -509,6 +516,7 @@ impl TextArea {
     /// background, border or shadow of its own; `padding`, line limits and
     /// every other setting still apply.
     #[inline]
+    #[track_caller]
     pub fn builder<W: Widget + 'static>(
         mut self,
         build: impl Fn(TextFieldVisualState) -> W + 'static,
@@ -739,6 +747,7 @@ impl TextArea {
 
 impl Default for TextArea {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -768,10 +777,12 @@ impl Widget for TextArea {
 
     #[inline]
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         let __key = Widget::key(&self);
         StatefulElement::new_with_name::<Self, TextFieldState>(self, ctx, "TextArea", __key)
             .0
             .boxed()
+            .created_at(created_at)
     }
 }
 

@@ -1,5 +1,6 @@
 //! The widget that wires a controller, a track and a style around some content.
 
+use aimer_widget::CreatedAt;
 use std::rc::Rc;
 
 use aimer_space::Stack;
@@ -55,6 +56,8 @@ pub struct SlidingIndicator<W = RequiredChild> {
     on_select: Option<Rc<dyn Fn(usize)>>,
     on_long_press: Option<Rc<dyn Fn(usize)>>,
     child: W,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl SlidingIndicator {
@@ -64,8 +67,10 @@ impl SlidingIndicator {
     /// Finish the builder with [`SlidingIndicator::child`] or
     /// [`SlidingIndicator::box_child`].
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             controller: IndicatorController::default(),
             track: AnyIndicatorTrack::default(),
             style: AnyIndicatorStyle::default(),
@@ -129,6 +134,7 @@ impl SlidingIndicator {
     #[inline]
     pub fn child<W: Widget>(self, child: W) -> SlidingIndicator<W> {
         SlidingIndicator {
+            created_at: self.created_at,
             controller: self.controller,
             track: self.track,
             style: self.style,
@@ -146,6 +152,7 @@ impl SlidingIndicator {
 }
 
 impl Default for SlidingIndicator {
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -193,6 +200,7 @@ impl<W: Widget + 'static> Widget for SlidingIndicator<W> {
             }
             None => stack,
         }
+        .created_at(self.created_at)
     }
 }
 

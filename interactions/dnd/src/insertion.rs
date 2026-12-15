@@ -33,6 +33,7 @@
 //! are the ones the pointer has not yet passed the middle of, so moving them
 //! further away leaves the answer unchanged.
 
+use aimer_widget::CreatedAt;
 use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::rc::Rc;
@@ -275,10 +276,13 @@ pub struct InsertionList<T, C = RequiredChild> {
     items: Option<ItemsBuilder>,
     _child: PhantomData<C>,
     _payload: PhantomData<T>,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl<T> Default for InsertionList<T> {
     #[inline]
+    #[track_caller]
     fn default() -> Self {
         Self::new()
     }
@@ -287,8 +291,10 @@ impl<T> Default for InsertionList<T> {
 impl<T> InsertionList<T> {
     /// Creates an incomplete vertical list that accepts every `T`.
     #[inline]
+    #[track_caller]
     pub fn new() -> Self {
         Self {
+            created_at: CreatedAt::here(),
             axis: ListAxis::Vertical,
             spacing: 0,
             will_accept: None,
@@ -387,6 +393,7 @@ impl<T, C> InsertionList<T, C> {
         I: IntoIterator<Item = AnyWidget>,
     {
         InsertionList {
+            created_at: self.created_at,
             axis: self.axis,
             spacing: self.spacing,
             will_accept: self.will_accept,
@@ -402,7 +409,9 @@ impl<T, C> InsertionList<T, C> {
 
 impl<T: 'static> Widget for InsertionList<T, HasChild> {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let created_at = self.created_at;
         StatefulElement::from_widget::<Self, InsertionLiveState<T>>(self, ctx, "InsertionList", None)
+        .created_at(created_at)
     }
 
     fn name(&self) -> &'static str {
