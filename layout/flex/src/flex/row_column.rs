@@ -519,8 +519,12 @@ mod tests {
             .to_element(&ctx);
         let mut properties = aimer_widget::InspectProperties::default();
         element.inspect(&mut properties);
-        let said: Vec<(&str, &str)> =
-            properties.entries().iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+        let said: Vec<(&str, &str)> = properties
+            .entries()
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .filter(|(name, _)| *name != "source")
+            .collect();
         assert_eq!(
             said,
             [
@@ -530,5 +534,36 @@ mod tests {
                 ("gaps", "4px"),
             ]
         );
+    }
+
+    #[cfg(debug_assertions)]
+    fn source(element: &aimer_widget::AnyElement) -> Option<String> {
+        let mut properties = aimer_widget::InspectProperties::default();
+        element.inspect(&mut properties);
+        properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test]
+    async fn rows_columns_and_flexes_say_where_they_were_created() {
+        use aimer_widget::{ErrorWidget, Widget};
+
+        let ctx = crate::flex::test_support::dummy_build_context(100.0, 100.0, None);
+        let place = |line: u32| Some(format!("{}:{line}", file!()));
+
+        let (row, line) = (Row::new(), line!());
+        let row = row.gaps(LayoutSpacing::all(4)).children(vec![ErrorWidget::new("one").boxed()]);
+        assert_eq!(source(&row.to_element(&ctx)), place(line));
+
+        let (column, line) = (Column::new(), line!());
+        let column = column.children(vec![ErrorWidget::new("one").boxed()]);
+        assert_eq!(source(&column.to_element(&ctx)), place(line));
+
+        let (flex, line) = (crate::Flex::new(), line!());
+        let flex = flex.children(vec![ErrorWidget::new("one").boxed()]);
+        assert_eq!(source(&flex.to_element(&ctx)), place(line));
+
+        let (row, line) = (Row::default(), line!());
+        assert_eq!(source(&row.children(Vec::<aimer_widget::AnyWidget>::new()).to_element(&ctx)), place(line));
     }
 }

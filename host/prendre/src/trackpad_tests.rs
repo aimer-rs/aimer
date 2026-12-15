@@ -97,3 +97,14 @@ fn a_window_drag_steps_add_up_to_the_distance_and_honour_an_explicit_duration() 
     assert!(took >= Duration::from_millis(450) && took <= Duration::from_millis(560), "{took:?}");
     assert!(plan_with(0.2, 0.0, None, RESIZE).steps.is_empty(), "less than a pixel is no drag");
 }
+
+#[test]
+fn a_chosen_interval_sets_the_cadence_and_the_number_of_steps() {
+    let paced = plan_every(0.0, -600.0, Some(500), Some(5));
+    assert_eq!(paced.steps.len(), 100, "500 ms in steps of 5 ms");
+    assert!((paced.interval.as_secs_f32() - 0.005).abs() < 1e-4, "{:?}", paced.interval);
+    let (_, sy) = total(&paced);
+    assert!((sy + 600.0).abs() < 1e-2, "still the whole distance: {sy}");
+    // Not asking is the trackpad's own cadence.
+    assert_eq!(plan_every(0.0, -600.0, Some(500), None), plan(0.0, -600.0, Some(500)));
+}

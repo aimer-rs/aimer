@@ -31,7 +31,8 @@
 //! other distance must be `0`.
 //!
 //! `MS` is how long a `glide`, a `resize` or a `trackpad` swipe takes, from 1 to 3000
-//! milliseconds.
+//! milliseconds. `every=MS` on `trackpad` is how long passes between two of its events,
+//! from 1 to 19 (12 without it): past that the app no longer reads the stream as a trackpad.
 //!
 //! `OPTS` are `name=value` words after the positional arguments, in any order,
 //! each at most once: `mods=MODS` on `move`, `glide`, `down`, `up` and `scroll`, and on
@@ -54,7 +55,7 @@ use std::path::PathBuf;
 use crate::model::{KeyAction, Modifiers, NamedKey, PointerButton, PressureStage, ScrollDeltaKind, TouchPhase, WindowAction, WindowEdge};
 
 use crate::Command;
-use crate::command::{BackStep, EditShortcut, MAX_GLIDE_MILLIS, MAX_SCREENSHOT_WIDTH};
+use crate::command::{BackStep, EditShortcut, MAX_GLIDE_MILLIS, MAX_SCREENSHOT_WIDTH, MAX_STEP_MILLIS};
 
 /// Why a line could not be read as a [`Command`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -222,6 +223,7 @@ struct Options {
     modifiers: Option<Modifiers>,
     kind: Option<ScrollDeltaKind>,
     phase: Option<TouchPhase>,
+    every: Option<u32>,
 }
 
 /// Which options a command accepts.
@@ -229,6 +231,7 @@ struct Options {
 enum Accepts {
     Modifiers,
     Scroll,
+    Trackpad,
 }
 
 impl Options {
@@ -241,6 +244,9 @@ impl Options {
                 "mods" if options.modifiers.is_none() => options.modifiers = Some(parse_modifiers(value)?),
                 "kind" if scroll && options.kind.is_none() => options.kind = Some(parse_kind(value)?),
                 "phase" if scroll && options.phase.is_none() => options.phase = Some(parse_phase(value)?),
+                "every" if matches!(accepts, Accepts::Trackpad) && options.every.is_none() => {
+                    options.every = Some(parse_every(value)?)
+                }
                 _ => return Err(ParseError::Invalid("option")),
             }
         }
@@ -250,6 +256,13 @@ impl Options {
     fn modifiers(&mut self) -> Modifiers {
         self.modifiers.take().unwrap_or_default()
     }
+}
+
+fn parse_every(word: &str) -> Result<u32, ParseError> {
+    word.parse::<u32>()
+        .ok()
+        .filter(|ms| (1..=MAX_STEP_MILLIS).contains(ms))
+        .ok_or(ParseError::Invalid("interval"))
 }
 
 fn parse_kind(word: &str) -> Result<ScrollDeltaKind, ParseError> {
@@ -384,12 +397,16 @@ impl fmt::Display for Command {
                 }
                 write_mods_option(modifiers, f)
             }
-            Self::TrackpadScroll { dx, dy, millis, modifiers } => {
+            Self::TrackpadScroll { dx, dy, millis, every, modifiers } => {
                 write!(f, "trackpad {dx} {dy}")?;
                 if let Some(millis) = millis {
                     write!(f, " {millis}")?;
                 }
-                write_mods_option(modifiers, f)
+                write_mods_option(modifiers, f)?;
+                if let Some(every) = every {
+                    write!(f, " every={every}")?;
+                }
+                Ok(())
             }
             Self::ResizeWindow { edge, dx, dy, millis } => {
                 write!(f, "resize {} {dx} {dy}", edge.name())?;
@@ -563,12 +580,13 @@ impl FromStr for Command {
                             .ok_or(ParseError::Invalid("duration"))
                     })
                     .transpose()?;
-                let mut options = Options::parse(words, Accepts::Modifiers)?;
+                let accepts = if verb == "glide" { Accepts::Modifiers } else { Accepts::Trackpad };
+                let mut options = Options::parse(words, accepts)?;
                 let modifiers = options.modifiers();
                 Ok(if verb == "glide" {
                     Self::PointerGlide { x: a, y: b, millis, modifiers }
                 } else {
-                    Self::TrackpadScroll { dx: a, dy: b, millis, modifiers }
+                    Self::TrackpadScroll { dx: a, dy: b, millis, every: options.every, modifiers }
                 })
             }
             "window" => {

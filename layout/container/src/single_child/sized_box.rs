@@ -613,12 +613,30 @@ mod tests {
             .nodes
             .into_iter()
             .flat_map(|node| node.properties)
+            .filter(|(name, _)| name != "source")
             .collect()
     }
 
     #[cfg(debug_assertions)]
     fn pairs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    #[cfg(debug_assertions)]
+    fn source(element: &aimer_widget::AnyElement) -> Option<String> {
+        let mut properties = aimer_widget::InspectProperties::default();
+        element.inspect(&mut properties);
+        properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test]
+    async fn a_sized_box_says_where_it_was_created() {
+        let (sized_box, line) = (SizedBox::new(), line!());
+
+        let element = sized_box.width(8).child(FixedChild).to_element(&context());
+
+        assert_eq!(source(&element), Some(format!("{}:{line}", file!())));
     }
 
     #[cfg(debug_assertions)]

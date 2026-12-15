@@ -73,6 +73,94 @@ fn a_scroll_amount_must_be_sensible() {
     assert!(scroll(None, Direction::Down, f32::NAN).is_err());
 }
 
+fn scroll_command(options: &ScrollOptions) -> Command {
+    match scroll_by(None, Direction::Down, 3.0, options).unwrap().as_slice() {
+        [command] => command.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn trackpad_line(options: &ScrollOptions) -> String {
+    scroll_command(options).to_string()
+}
+
+#[test]
+fn a_scroll_without_options_is_the_plain_scroll() {
+    assert_eq!(trackpad_line(&ScrollOptions::default()), "trackpad 0 -120");
+}
+
+#[test]
+fn a_step_is_how_many_pixels_one_wheel_step_scrolls() {
+    let options = ScrollOptions { step_pixels: Some(100.0), ..Default::default() };
+    assert_eq!(trackpad_line(&options), "trackpad 0 -300");
+    for bad in [0.0, -5.0, f32::NAN, f32::INFINITY, 10_001.0] {
+        let options = ScrollOptions { step_pixels: Some(bad), ..Default::default() };
+        assert!(scroll_by(None, Direction::Down, 3.0, &options).is_err(), "{bad} pixels a step");
+    }
+    // The distance stays as bounded as it is with the default step.
+    let options = ScrollOptions { step_pixels: Some(1000.0), ..Default::default() };
+    assert!(scroll_by(None, Direction::Down, 10_000.0, &options).is_err());
+}
+
+#[test]
+fn a_duration_says_how_long_the_scroll_takes() {
+    let options = ScrollOptions { duration_millis: Some(800), ..Default::default() };
+    assert_eq!(trackpad_line(&options), "trackpad 0 -120 800");
+    for bad in [0, 3001] {
+        let options = ScrollOptions { duration_millis: Some(bad), ..Default::default() };
+        assert!(scroll_by(None, Direction::Down, 3.0, &options).is_err(), "{bad} ms");
+    }
+}
+
+#[test]
+fn a_speed_is_a_duration_worked_out_from_the_distance() {
+    // 120 pixels at 300 pixels a second.
+    let options = ScrollOptions { speed: Some(300.0), ..Default::default() };
+    assert_eq!(trackpad_line(&options), "trackpad 0 -120 400");
+    // A speed so high that the scroll would take under a millisecond still takes one.
+    let options = ScrollOptions { speed: Some(1.0e9), ..Default::default() };
+    assert_eq!(trackpad_line(&options), "trackpad 0 -120 1");
+    // Too slow to finish in the longest swipe the server takes.
+    let options = ScrollOptions { speed: Some(10.0), ..Default::default() };
+    assert!(scroll_by(None, Direction::Down, 3.0, &options).is_err());
+    for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        let options = ScrollOptions { speed: Some(bad), ..Default::default() };
+        assert!(scroll_by(None, Direction::Down, 3.0, &options).is_err(), "speed {bad}");
+    }
+}
+
+#[test]
+fn a_duration_and_a_speed_cannot_both_be_given() {
+    let options = ScrollOptions { duration_millis: Some(500), speed: Some(300.0), ..Default::default() };
+    let error = scroll_by(None, Direction::Down, 3.0, &options).unwrap_err();
+    assert!(error.to_string().contains("duration") && error.to_string().contains("speed"), "{error}");
+}
+
+#[test]
+fn an_interval_is_the_time_between_the_events_of_the_scroll() {
+    let options = ScrollOptions { interval_millis: Some(8), ..Default::default() };
+    assert_eq!(trackpad_line(&options), "trackpad 0 -120 every=8");
+    for bad in [0, 20] {
+        let options = ScrollOptions { interval_millis: Some(bad), ..Default::default() };
+        assert!(scroll_by(None, Direction::Down, 3.0, &options).is_err(), "{bad} ms apart");
+    }
+}
+
+#[test]
+fn every_scroll_option_works_together_and_with_a_position_and_modifiers() {
+    let options = ScrollOptions {
+        step_pixels: Some(50.0),
+        speed: Some(500.0),
+        interval_millis: Some(10),
+        modifiers: Modifiers { ctrl: true, ..Modifiers::default() },
+        ..Default::default()
+    };
+    assert_eq!(
+        lines(&scroll_by(Some((5.0, 6.0)), Direction::Up, 2.0, &options).unwrap()),
+        ["glide 5 6 mods=ctrl", "settle", "trackpad 0 100 200 mods=ctrl every=10"]
+    );
+}
+
 #[test]
 fn directions_are_read_by_name() {
     assert_eq!("down".parse(), Ok(Direction::Down));

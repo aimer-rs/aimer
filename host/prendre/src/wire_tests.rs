@@ -38,8 +38,8 @@ fn every_command_survives_a_round_trip() {
     roundtrip(Command::Screenshot { width: None, jpeg: None });
     roundtrip(Command::Screenshot { width: Some(1280), jpeg: None });
     roundtrip(Command::Screenshot { width: Some(0), jpeg: Some(75) });
-    roundtrip(Command::TrackpadScroll { dx: 0.0, dy: -120.5, millis: None, modifiers: none });
-    roundtrip(Command::TrackpadScroll { dx: 40.0, dy: 8.0, millis: Some(600), modifiers: ctrl() });
+    roundtrip(Command::TrackpadScroll { dx: 0.0, dy: -120.5, millis: None, every: None, modifiers: none });
+    roundtrip(Command::TrackpadScroll { dx: 40.0, dy: 8.0, millis: Some(600), every: Some(8), modifiers: ctrl() });
     for (_, action) in WindowAction::ALL {
         roundtrip(Command::Window(action));
     }
@@ -169,15 +169,37 @@ fn a_screenshot_takes_an_optional_width_and_jpeg_quality_in_any_order() {
 }
 
 #[test]
+fn a_trackpad_scroll_takes_the_time_between_its_events_as_an_option() {
+    assert_eq!(
+        "trackpad 0 -300 800 every=8 mods=ctrl".parse(),
+        Ok(Command::TrackpadScroll { dx: 0.0, dy: -300.0, millis: Some(800), every: Some(8), modifiers: ctrl() })
+    );
+    assert_eq!(
+        "trackpad 0 -300 every=5".parse(),
+        Ok(Command::TrackpadScroll { dx: 0.0, dy: -300.0, millis: None, every: Some(5), modifiers: Modifiers::default() })
+    );
+    // The shortest line is the one a person would type: nothing is written for no interval.
+    let line = Command::TrackpadScroll { dx: 0.0, dy: -300.0, millis: None, every: Some(5), modifiers: Modifiers::default() };
+    assert_eq!(line.to_string(), "trackpad 0 -300 every=5");
+    // Past 19 ms the receiving side reads the stream as a wheel, not a trackpad.
+    let bad = |line: &str| line.parse::<Command>().unwrap_err();
+    assert_eq!(bad("trackpad 0 -300 every=0"), ParseError::Invalid("interval"));
+    assert_eq!(bad("trackpad 0 -300 every=20"), ParseError::Invalid("interval"));
+    assert_eq!(bad("trackpad 0 -300 every=fast"), ParseError::Invalid("interval"));
+    assert_eq!(bad("trackpad 0 -300 every=5 every=6"), ParseError::Invalid("option"));
+    assert_eq!(bad("glide 1 2 every=5"), ParseError::Invalid("option"));
+}
+
+#[test]
 fn a_trackpad_scroll_takes_an_optional_duration_like_a_glide() {
     let none = Modifiers::default();
     assert_eq!(
         "trackpad 0 -300".parse(),
-        Ok(Command::TrackpadScroll { dx: 0.0, dy: -300.0, millis: None, modifiers: none })
+        Ok(Command::TrackpadScroll { dx: 0.0, dy: -300.0, millis: None, every: None, modifiers: none })
     );
     assert_eq!(
         "trackpad 0 -300 800 mods=ctrl".parse(),
-        Ok(Command::TrackpadScroll { dx: 0.0, dy: -300.0, millis: Some(800), modifiers: ctrl() })
+        Ok(Command::TrackpadScroll { dx: 0.0, dy: -300.0, millis: Some(800), every: None, modifiers: ctrl() })
     );
     let bad = |line: &str| line.parse::<Command>().unwrap_err();
     assert_eq!(bad("trackpad 1"), ParseError::Missing("dy"));

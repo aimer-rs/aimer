@@ -55,6 +55,10 @@ pub enum BackStep {
 /// the reply to a command after five seconds.
 pub const MAX_GLIDE_MILLIS: u32 = 3000;
 
+/// The longest wait between two events of a trackpad scroll, in milliseconds.
+/// Past it the receiving side no longer reads the stream as a trackpad.
+pub const MAX_STEP_MILLIS: u32 = 19;
+
 /// The widest a screenshot may be asked to be, in pixels. Wider is a typo.
 pub const MAX_SCREENSHOT_WIDTH: u32 = 16_384;
 
@@ -129,10 +133,11 @@ pub enum Command {
     /// pixel deltas, eased so it starts and ends gently, bracketed by a start and
     /// an end that stand for the finger landing and lifting. `millis` is about how
     /// long it takes, from 1 to [`MAX_GLIDE_MILLIS`]; without it the time follows
-    /// the distance. A negative `dy` scrolls down: the content moves up. Handed to
+    /// the distance. `every` is how many milliseconds pass between two events,
+    /// from 1 to [`MAX_STEP_MILLIS`]; without it, 12. A negative `dy` scrolls down: the content moves up. Handed to
     /// [`Command::deliver`] directly, which has no time to spend, it is one pixel
     /// scroll of the whole distance.
-    TrackpadScroll { dx: f32, dy: f32, millis: Option<u32>, modifiers: Modifiers },
+    TrackpadScroll { dx: f32, dy: f32, millis: Option<u32>, every: Option<u32>, modifiers: Modifiers },
     /// Drags an edge or a corner of the window by `(dx, dy)` logical pixels,
     /// smoothly, as a person resizes it, and replies when the drag is over.
     ///

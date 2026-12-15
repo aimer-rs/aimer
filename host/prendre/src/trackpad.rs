@@ -58,7 +58,17 @@ pub(crate) struct Plan {
 /// Plans a swipe of `(dx, dy)` pixels that takes about `millis`, or as long as the
 /// distance deserves. A distance under a pixel plans nothing.
 pub(crate) fn plan(dx: f32, dy: f32, millis: Option<u32>) -> Plan {
-    plan_with(dx, dy, millis, TRACKPAD)
+    plan_every(dx, dy, millis, None)
+}
+
+/// [`plan`] with a step every `every` milliseconds, or at the trackpad's own
+/// cadence without one.
+pub(crate) fn plan_every(dx: f32, dy: f32, millis: Option<u32>, every: Option<u32>) -> Plan {
+    let pacing = match every {
+        Some(every) => Pacing { step: Duration::from_millis(u64::from(every.max(1))), ..TRACKPAD },
+        None => TRACKPAD,
+    };
+    plan_with(dx, dy, millis, pacing)
 }
 
 /// [`plan`] at the given pace.

@@ -45,6 +45,12 @@ impl ChordMods {
         self.0 & other.0 == other.0
     }
 
+    /// The modifiers of `self` that `other` does not hold.
+    #[inline]
+    pub const fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
     /// Whether no modifier is held.
     #[inline]
     pub const fn is_empty(self) -> bool {
@@ -96,7 +102,8 @@ pub enum Key {
     PageDown,
     /// A function key, `F1` to [`Key::MAX_FUNCTION`].
     F(u8),
-    /// A modifier key tapped twice, as `DoubleShift`: the whole gesture, so a chord with this key holds no modifier.
+    /// A modifier key tapped twice, as `DoubleShift`. The chord's modifiers are the others held while it is tapped, as in
+    /// `Cmd+DoubleShift`, and never the one that is tapped.
     ///
     /// Holds exactly one modifier; use [`Key::double_tap`] to make one. It is recognized by [`DoubleTap`](crate::DoubleTap)
     /// and reaches the tree as the named key `DoubleShift` (or `DoubleCtrl`, `DoubleAlt`, `DoubleMeta`).
@@ -213,7 +220,7 @@ pub enum ParseChordError {
     DuplicateModifier(String),
     /// A key was followed by more segments; the key must come last.
     KeyNotLast(String),
-    /// A double tap was written with modifiers: carries the double tap. The tap is the whole gesture.
+    /// A double tap was written with the modifier it taps held: carries the double tap. `Shift+DoubleShift` cannot be made.
     ModifierWithDoubleTap(String),
 }
 
@@ -226,7 +233,7 @@ impl fmt::Display for ParseChordError {
             Self::DuplicateModifier(name) => write!(f, "modifier `{name}` appears twice"),
             Self::KeyNotLast(name) => write!(f, "key `{name}` must be the last part of a chord"),
             Self::ModifierWithDoubleTap(name) => {
-                write!(f, "`{name}` is a gesture of its own and takes no modifier")
+                write!(f, "`{name}` taps a modifier, which cannot also be held")
             }
         }
     }
@@ -315,7 +322,7 @@ impl KeyChord {
             }
         }
         let (key, name) = key.ok_or(ParseChordError::MissingKey)?;
-        if matches!(key, Key::DoubleTap(_)) && !mods.is_empty() {
+        if matches!(key, Key::DoubleTap(tapped) if mods.contains(tapped)) {
             return Err(ParseChordError::ModifierWithDoubleTap(name.to_owned()));
         }
         Ok(Self { mods, key })

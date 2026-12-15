@@ -108,7 +108,7 @@ fn keys_that_are_not_shortcut_material_yield_no_chord() {
 }
 
 #[test]
-fn a_double_tap_is_a_key_that_takes_no_modifier() {
+fn a_double_tap_is_a_key_of_its_own() {
     let double_shift = KeyChord::new(ChordMods::NONE, Key::DoubleTap(SHIFT));
     assert_eq!(parse("DoubleShift"), double_shift);
     assert_eq!(parse("doubleshift").to_string(), "DoubleShift");
@@ -120,10 +120,25 @@ fn a_double_tap_is_a_key_that_takes_no_modifier() {
 }
 
 #[test]
-fn a_double_tap_with_a_modifier_does_not_parse() {
-    // The tap is the whole gesture: nothing is held with it.
-    assert!(KeyChord::parse_with_primary("Ctrl+DoubleShift", META).is_err());
+fn a_double_tap_may_be_made_while_another_modifier_is_held() {
+    let chord = KeyChord::new(META, Key::DoubleTap(SHIFT));
+    assert_eq!(KeyChord::parse_with_primary("Cmd+DoubleShift", META).unwrap(), chord);
+    assert_eq!(KeyChord::parse_with_primary("CmdOrCtrl+DoubleShift", META).unwrap(), chord);
+    assert_eq!(
+        KeyChord::parse_with_primary("CmdOrCtrl+DoubleShift", ChordMods::CTRL).unwrap(),
+        KeyChord::new(ChordMods::CTRL, Key::DoubleTap(SHIFT))
+    );
+    assert_eq!(chord.to_string(), "Meta+DoubleShift");
+    assert_eq!(parse(&chord.to_string()), chord);
+    // It is not the plain double tap.
+    assert_ne!(chord, parse("DoubleShift"));
+}
+
+#[test]
+fn a_double_tap_cannot_be_held_with_the_modifier_it_taps() {
+    // Shift cannot be held while it is tapped.
     assert!(KeyChord::parse_with_primary("Shift+DoubleShift", META).is_err());
+    assert!(KeyChord::parse_with_primary("Cmd+Shift+DoubleShift", META).is_err());
 }
 
 #[test]
@@ -134,4 +149,13 @@ fn the_window_reports_a_double_tap_as_a_named_key() {
         Some(KeyChord::new(ChordMods::NONE, Key::DoubleTap(SHIFT)))
     );
     assert_eq!(KeyChord::from_event(&NamedKey::Other("DoubleNothing".into()), &none), None);
+}
+
+#[test]
+fn the_window_reports_a_double_tap_with_the_modifiers_held() {
+    let held = Modifiers { meta: true, ..Modifiers::default() };
+    assert_eq!(
+        KeyChord::from_event(&NamedKey::Other("DoubleShift".into()), &held),
+        Some(KeyChord::new(META, Key::DoubleTap(SHIFT)))
+    );
 }

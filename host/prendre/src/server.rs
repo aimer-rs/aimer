@@ -384,7 +384,7 @@ impl Shared {
             Command::Settle => {
                 if self.pointer.wait_settled(&self.stop, SETTLE_TIMEOUT) { Ok(()) } else { Err("timed out") }
             }
-            Command::TrackpadScroll { dx, dy, millis, modifiers } => self.swipe((dx, dy), millis, modifiers),
+            Command::TrackpadScroll { dx, dy, millis, every, modifiers } => self.swipe((dx, dy), millis, every, modifiers),
             Command::ResizeWindow { edge, dx, dy, millis } => self.drag_edge(edge, (dx, dy), millis),
             Command::Typing { text, millis } => self.type_out(&text, millis),
             Command::PointerMove { x, y, .. } | Command::PointerDown { x, y, .. } | Command::PointerUp { x, y, .. } => {
@@ -462,9 +462,15 @@ impl Shared {
     /// the finger landing before the first and lifting after the last. Holds this
     /// connection until the swipe is over, and stops at once if the app stops
     /// taking input or the server is shut down.
-    fn swipe(&self, by: (f32, f32), millis: Option<u32>, modifiers: crate::model::Modifiers) -> Result<(), &'static str> {
+    fn swipe(
+        &self,
+        by: (f32, f32),
+        millis: Option<u32>,
+        every: Option<u32>,
+        modifiers: crate::model::Modifiers,
+    ) -> Result<(), &'static str> {
         use crate::model::{ScrollDeltaKind, TouchPhase};
-        let plan = trackpad::plan(by.0, by.1, millis);
+        let plan = trackpad::plan_every(by.0, by.1, millis, every);
         if plan.steps.is_empty() {
             return Ok(());
         }
@@ -1072,6 +1078,20 @@ mod tests {
         let mean = gaps.iter().sum::<f32>() / gaps.len() as f32;
         assert!(mean < 16.0, "mean gap {mean} ms");
         assert!(gaps.iter().cloned().fold(0.0, f32::max) < 60.0, "no stall: {gaps:?}");
+    }
+
+    #[test]
+    fn a_trackpad_scroll_sends_an_event_as_often_as_it_is_told_to() {
+        let count = |line: &str| {
+            let (server, rx) = timed(Config::new());
+            let mut client = Client::connect(server.endpoint()).expect("connect");
+            send(&mut client, line);
+            let got: Vec<_> = rx.try_iter().collect();
+            scrolls(&got).len()
+        };
+        let slow = count("trackpad 0 -400 400 every=19");
+        let quick = count("trackpad 0 -400 400 every=4");
+        assert!(quick > 60 && slow < 40, "{quick} events 4 ms apart against {slow} 19 ms apart");
     }
 
     #[test]

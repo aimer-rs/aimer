@@ -709,12 +709,35 @@ mod tests {
             .nodes
             .into_iter()
             .flat_map(|node| node.properties)
+            .filter(|(name, _)| name != "source")
             .collect()
     }
 
     #[cfg(debug_assertions)]
     fn pairs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    #[cfg(debug_assertions)]
+    fn source(element: &aimer_widget::AnyElement) -> Option<String> {
+        let mut properties = aimer_widget::InspectProperties::default();
+        element.inspect(&mut properties);
+        properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test]
+    async fn padding_and_margin_say_where_they_were_created() {
+        let ctx = context(100.0, 100.0, 1.0);
+        let place = |line: u32| Some(format!("{}:{line}", file!()));
+
+        let (padding, line) = (Padding::new(), line!());
+        let element = padding.padding(LayoutSpacing::all(4)).child(crate::SizedBox::new()).to_element(&ctx);
+        assert_eq!(source(&element), place(line));
+
+        let (margin, line) = (Margin::new(), line!());
+        let element = margin.margin(LayoutSpacing::all(4)).child(crate::SizedBox::new()).to_element(&ctx);
+        assert_eq!(source(&element), place(line));
     }
 
     #[cfg(debug_assertions)]

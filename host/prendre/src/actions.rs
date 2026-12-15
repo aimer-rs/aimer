@@ -38,6 +38,8 @@ const PATH_STEPS: u32 = 8;
 const PINCH_STEPS: u32 = 5;
 /// The most wheel steps one scroll may ask for; beyond it is a typo.
 const MAX_SCROLL_AMOUNT: f32 = 10_000.0;
+/// The most pixels one wheel step may be.
+const MAX_STEP_PIXELS: f32 = 10_000.0;
 /// The finger every touch gesture uses.
 const FINGER: u64 = 1;
 
@@ -205,6 +207,46 @@ pub fn scroll_with(
     amount: f32,
     modifiers: Modifiers,
 ) -> Result<Vec<Command>, ActionError> {
+    scroll_by(at, direction, amount, &ScrollOptions { modifiers, ..ScrollOptions::default() })
+}
+
+/// How a scroll is carried out. Every field left out keeps the pace [`scroll`] has.
+///
+/// A scroll's length in pixels is fixed by its amount and `step_pixels`, so a
+/// `duration_millis` and a `speed` both say how long it takes and only one may be
+/// given.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScrollOptions {
+    /// Held through the whole gesture. See [`scroll_with`].
+    pub modifiers: Modifiers,
+    /// How many milliseconds the whole scroll takes, from 1 to
+    /// [`MAX_GLIDE_MILLIS`](crate::command::MAX_GLIDE_MILLIS). Without it, and
+    /// without a `speed`, the time follows the distance.
+    pub duration_millis: Option<u32>,
+    /// How many pixels a second the scroll covers on average. The time it takes is
+    /// worked out from the distance, so it cannot be given with a `duration_millis`,
+    /// and it cannot be so slow that the scroll takes more than the longest swipe.
+    pub speed: Option<f32>,
+    /// How many pixels one wheel step of the amount is, above 0 and at most
+    /// 10,000; 40 without it.
+    pub step_pixels: Option<f32>,
+    /// How many milliseconds pass between two events of the scroll, from 1 to
+    /// [`MAX_STEP_MILLIS`](crate::command::MAX_STEP_MILLIS); 12 without it.
+    pub interval_millis: Option<u32>,
+}
+
+/// [`scroll_with`] paced as `options` say.
+///
+/// # Errors
+///
+/// When the amount, the position or any option is out of range, or when both a
+/// `duration_millis` and a `speed` are given.
+pub fn scroll_by(
+    at: Option<(f32, f32)>,
+    direction: Direction,
+    amount: f32,
+    options: &ScrollOptions,
+) -> Result<Vec<Command>, ActionError> {
     finite(&[amount], "an amount")?;
     if let Some((x, y)) = at {
         finite(&[x, y], "a position")?;
@@ -212,15 +254,63 @@ pub fn scroll_with(
     if amount <= 0.0 || amount > MAX_SCROLL_AMOUNT {
         return Err(ActionError::new(format!("an amount is above 0 and at most {MAX_SCROLL_AMOUNT}")));
     }
+    let step = match options.step_pixels {
+        Some(step) => {
+            finite(&[step], "a step")?;
+            if step <= 0.0 || step > MAX_STEP_PIXELS {
+                return Err(ActionError::new(format!("a step is above 0 and at most {MAX_STEP_PIXELS} pixels")));
+            }
+            step
+        }
+        None => PIXELS_PER_STEP,
+    };
+    // The same bound on the distance whatever the size of a step.
+    let pixels = amount * step;
+    if pixels > MAX_SCROLL_AMOUNT * PIXELS_PER_STEP {
+        return Err(ActionError::new(format!("a scroll is at most {} pixels", MAX_SCROLL_AMOUNT * PIXELS_PER_STEP)));
+    }
+    let max_millis = crate::command::MAX_GLIDE_MILLIS;
+    let millis = match (options.duration_millis, options.speed) {
+        (Some(_), Some(_)) => return Err(ActionError::new("give a duration or a speed, not both")),
+        (Some(millis), None) => {
+            if !(1..=max_millis).contains(&millis) {
+                return Err(ActionError::new(format!("a duration is from 1 to {max_millis} milliseconds")));
+            }
+            Some(millis)
+        }
+        (None, Some(speed)) => {
+            finite(&[speed], "a speed")?;
+            if speed <= 0.0 {
+                return Err(ActionError::new("a speed is above 0 pixels a second"));
+            }
+            let millis = (pixels / speed * 1000.0).round().max(1.0);
+            if millis > max_millis as f32 {
+                return Err(ActionError::new(format!(
+                    "{speed} pixels a second would take over {max_millis} milliseconds to scroll {pixels} pixels"
+                )));
+            }
+            Some(millis as u32)
+        }
+        (None, None) => None,
+    };
+    let every = match options.interval_millis {
+        Some(every) if !(1..=crate::command::MAX_STEP_MILLIS).contains(&every) => {
+            return Err(ActionError::new(format!(
+                "an interval is from 1 to {} milliseconds, or the app stops reading the scroll as a trackpad's",
+                crate::command::MAX_STEP_MILLIS
+            )));
+        }
+        every => every,
+    };
     // The content moves the other way: the offset of a list scrolled down is negative.
-    let pixels = amount * PIXELS_PER_STEP;
     let (dx, dy) = match direction {
         Direction::Up => (0.0, pixels),
         Direction::Down => (0.0, -pixels),
         Direction::Left => (pixels, 0.0),
         Direction::Right => (-pixels, 0.0),
     };
-    let scroll = Command::TrackpadScroll { dx, dy, millis: None, modifiers };
+    let modifiers = options.modifiers;
+    let scroll = Command::TrackpadScroll { dx, dy, millis, every, modifiers };
     Ok(match at {
         Some((x, y)) => vec![Command::PointerGlide { x, y, millis: None, modifiers }, Command::Settle, scroll],
         None => vec![scroll],

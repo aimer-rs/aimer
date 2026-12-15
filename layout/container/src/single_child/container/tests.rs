@@ -1173,9 +1173,35 @@ async fn a_container_says_its_size_spacing_and_decoration() {
         .into_iter()
         .flat_map(|node| node.properties)
         .collect();
-    let said: Vec<(&str, &str)> = said.iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+    let said: Vec<(&str, &str)> = said
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .filter(|(name, _)| *name != "source")
+        .collect();
     assert_eq!(
         said,
         [("width", "120px"), ("height", "40px"), ("padding", "4px"), ("background", "#010203"), ("radius", "6px")]
     );
+}
+
+#[cfg(debug_assertions)]
+fn source(element: &aimer_widget::AnyElement) -> Option<String> {
+    let mut properties = aimer_widget::InspectProperties::default();
+    element.inspect(&mut properties);
+    properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+}
+
+#[cfg(debug_assertions)]
+#[tokio::test]
+async fn a_container_says_where_it_was_created() {
+    let (container, line) = (Container::new(), line!());
+
+    let element = container
+        .width(120)
+        .box_decoration(aimer_decoration::BoxDecoration::new())
+        .color(aimer_color::prelude::Color::Rgb(1, 2, 3))
+        .child(SizedBox::new())
+        .to_element(&context());
+
+    assert_eq!(source(&element), Some(format!("{}:{line}", file!())));
 }

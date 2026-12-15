@@ -542,7 +542,7 @@ mod tests {
 
     #[test]
     fn a_trackpad_scroll_delivered_whole_is_one_pixel_scroll_and_places_no_pointer() {
-        let swipe = Command::TrackpadScroll { dx: 0.0, dy: -90.0, millis: Some(500), modifiers: Modifiers::default() };
+        let swipe = Command::TrackpadScroll { dx: 0.0, dy: -90.0, millis: Some(500), every: None, modifiers: Modifiers::default() };
         assert_eq!(swipe.synthetic_pointer(), None);
         let (event, _) = native(swipe);
         let ev::ElementEvent::Scroll { delta, kind, .. } = event else { panic!("{event:?}") };

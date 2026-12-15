@@ -156,7 +156,7 @@ TCP, each answered with one line, `ok` or `err REASON`. The first line must be
 | `resize EDGE DX DY [MS]`               | Drags a window edge or corner by that distance, step by step; replies when it is over. See [Resizing](#resizing). |
 | `resize-step EDGE DX DY PHASE`         | One step of such a drag, at a distance from the grab.     |
 | `window maximize\|unmaximize\|minimize\|unminimize` | The title-bar buttons. See [Resizing](#resizing). |
-| `trackpad DX DY [MS]`                  | Scrolls smoothly, as a trackpad swipe, where the mouse is; replies when it is over. See [Scrolling](#scrolling). |
+| `trackpad DX DY [MS] [every=MS]`       | Scrolls smoothly, as a trackpad swipe, where the mouse is; replies when it is over. See [Scrolling](#scrolling). |
 | `screenshot [width=N] [jpeg=Q]`        | A picture of the window. See [Screenshots](#screenshots). |
 | `down [X Y] [BUTTON]`, `up [X Y] [BUTTON]` | A button went down / came up, at `X Y` or, without a point, where the injected mouse is (after any glide arrives; an error if nothing has placed it yet). Default `primary`. |
 | `leave`                                | The mouse left the window.                                |
@@ -260,6 +260,31 @@ distance, about 1250 pixels a second, so 120 pixels take 0.4 s and 700 take
 and scrolls wherever the mouse is: send `glide` and `settle` first to aim it,
 which is what `actions::scroll` does when it is given a point. Its `amount` is in
 steps of 40 pixels.
+
+`trackpad DX DY [MS] every=MS` also sets how long passes between two events, from 1 to 19
+(12 without it): a slower stream is no longer read as a trackpad's. `actions::scroll_by` takes
+a `ScrollOptions` that sets what a person would want to say about a scroll:
+
+| Option            | Meaning                                                              |
+|-------------------|----------------------------------------------------------------------|
+| `step_pixels`     | Pixels one wheel step of the `amount` is; 40 by default, at most 10,000. |
+| `duration_millis` | How long the whole scroll takes, 1 to 3000.                          |
+| `speed`           | Pixels a second on average, from which the duration is worked out; not with a duration, and not so slow that the scroll takes over 3 s. |
+| `interval_millis` | The time between two events, 1 to 19.                                |
+| `modifiers`       | Held through the gesture, as in `scroll_with`.                       |
+
+```rust
+use aimer_prendre::actions::{self, Direction, ScrollOptions};
+
+// 5 steps of 100 pixels, covered at 600 pixels a second, an event every 8 ms.
+let slow = actions::scroll_by(None, Direction::Down, 5.0, &ScrollOptions {
+    step_pixels: Some(100.0),
+    speed: Some(600.0),
+    interval_millis: Some(8),
+    ..ScrollOptions::default()
+})?;
+# Ok::<(), actions::ActionError>(())
+```
 
 ## Inspecting
 
