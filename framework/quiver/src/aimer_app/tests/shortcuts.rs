@@ -96,6 +96,37 @@ fn a_double_tap_shortcut_runs_when_the_window_reports_the_double_tap() {
 }
 
 #[test]
+fn a_double_tap_made_with_a_modifier_held_runs_its_own_shortcut() {
+    let (plain, held) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let (seen_plain, seen_held) = (Rc::clone(&plain), Rc::clone(&held));
+    let mut app = AimerApp::start_headless(
+        Shortcuts::new()
+            .window(true)
+            .bind_str("DoubleShift", move || seen_plain.set(seen_plain.get() + 1))
+            .bind_str("Cmd+DoubleShift", move || seen_held.set(seen_held.get() + 1))
+            .child(Blank),
+    );
+    app.render_frame();
+
+    // The tap that finished it is let go, and the modifier held through it is not.
+    let double_tap = |meta: bool| {
+        let modifiers = Modifiers { meta, ..Modifiers::default() };
+        AimerNativePlatformEvent::NativeInput {
+            event: ElementEvent::KeyInput {
+                key: NamedKey::Other("DoubleShift".into()),
+                action: KeyAction::Pressed,
+                modifiers: modifiers.clone(),
+            },
+            modifiers,
+        }
+    };
+    app.send_user_event(double_tap(true));
+    assert_eq!((plain.get(), held.get()), (0, 1), "Cmd held runs only the Cmd shortcut");
+    app.send_user_event(double_tap(false));
+    assert_eq!((plain.get(), held.get()), (1, 1), "nothing held runs only the plain one");
+}
+
+#[test]
 fn a_menu_item_chosen_in_the_native_menu_runs_in_the_app() {
     let hits = Rc::new(Cell::new(0));
     let seen = Rc::clone(&hits);

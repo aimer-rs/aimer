@@ -1886,6 +1886,13 @@ pub trait Element: VisitorElement + EventElement + LayoutElement + Rebuildable +
     #[cfg(debug_assertions)]
     fn inspect(&self, _properties: &mut crate::inspect::InspectProperties) {}
 
+    /// Keeps where this element's widget was created. Only the wrapper that
+    /// [`boxed`](Self::boxed) makes keeps it; see [`CreatedAt`](crate::CreatedAt).
+    #[doc(hidden)]
+    #[inline]
+    #[cfg(debug_assertions)]
+    fn set_created_at(&self, _at: crate::CreatedAt) {}
+
     /// Returns a cheap content hash of the configuration this element was
     /// built from.
     ///
@@ -1927,6 +1934,8 @@ pub trait Element: VisitorElement + EventElement + LayoutElement + Rebuildable +
         AnyElement::from_node(ElementNode {
             id: Cell::new(ElementId::next()),
             element: self,
+            #[cfg(debug_assertions)]
+            created_at: Default::default(),
         })
     }
 
@@ -1943,6 +1952,8 @@ pub trait Element: VisitorElement + EventElement + LayoutElement + Rebuildable +
             ElementNode {
                 id: Cell::new(ElementId::next()),
                 element: self,
+                #[cfg(debug_assertions)]
+                created_at: Default::default(),
             },
             allocator,
         )

@@ -2,6 +2,7 @@ pub mod raw_text;
 mod plain_chunks;
 pub mod selectable_text;
 
+use aimer_widget::CreatedAt;
 use std::cell::Cell;
 
 use aimer_style::{LineHeight, TextAlign, TextOverflow, TextShadow, TextStyle, TextTransform};
@@ -49,6 +50,8 @@ pub struct Text {
     text_style: TextStyle,
     line_height: LineHeight,
     text_indent: f32,
+    /// Where this widget was created, for an inspector.
+    created_at: CreatedAt,
 }
 
 impl Text {
@@ -58,8 +61,10 @@ impl Text {
     /// allocation; passing a `String` or `Rc<str>` behaves as before. See
     /// [`TextSource`] for details.
     #[inline]
+    #[track_caller]
     pub fn new(text: impl Into<TextSource>) -> Self {
         Self {
+            created_at: CreatedAt::here(),
             text: text.into(),
             text_align: TextAlign::default(),
             text_style: TextStyle::default(),
@@ -198,7 +203,8 @@ impl Widget for Text {
                 self.text_indent,
                 DEFAULT_SELECTION_COLOR,
             )
-            .boxed();
+            .boxed()
+            .created_at(self.created_at);
         }
         RawTextWidget {
             text: self.text,
@@ -211,6 +217,7 @@ impl Widget for Text {
             _typeface: Cell::new(None),
         }
         .boxed()
+        .created_at(self.created_at)
     }
 }
 
@@ -294,6 +301,28 @@ mod tests {
     }
 
     #[cfg(debug_assertions)]
+    fn source(element: &aimer_widget::AnyElement) -> Option<String> {
+        let mut properties = aimer_widget::InspectProperties::default();
+        element.inspect(&mut properties);
+        properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_text_says_where_it_was_created() {
+        let inner = InnerCanvas::new();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let ctx = context(FrameCanvas::new(&inner), &runtime);
+        let (text, line) = (Text::new("plain"), line!());
+
+        let element = text.wrapped().to_element(&ctx);
+
+        assert_eq!(source(&element), Some(format!("{}:{line}", file!())));
+    }
+
+    #[cfg(debug_assertions)]
     #[test]
     fn a_text_says_how_it_is_written() {
         let inner = InnerCanvas::new();
@@ -313,8 +342,12 @@ mod tests {
 
         let mut properties = aimer_widget::InspectProperties::default();
         element.inspect(&mut properties);
-        let said: Vec<(&str, &str)> =
-            properties.entries().iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+        let said: Vec<(&str, &str)> = properties
+            .entries()
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .filter(|(name, _)| *name != "source")
+            .collect();
         assert_eq!(said, [("font_size", "13"), ("font_weight", "700"), ("color", "#010203"), ("align", "MidCenter")]);
     }
 

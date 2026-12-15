@@ -16,6 +16,8 @@ pub mod geometry_walk_probe;
 pub mod hover_reconciliation;
 pub mod inspect;
 pub use inspect::InspectProperties;
+mod created_at;
+pub use created_at::CreatedAt;
 pub mod key;
 pub mod layout_cache;
 pub mod page_storage;

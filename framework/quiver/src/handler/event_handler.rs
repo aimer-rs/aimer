@@ -778,7 +778,8 @@ impl WindowEventHandler {
     }
 
     /// Tells the double-tap detector what is held now, and when that finishes a double tap of a modifier, sends the key
-    /// (`DoubleShift`) to the tree as a shortcut would be.
+    /// (`DoubleShift`) to the tree as a shortcut would be, with the other modifiers that were held through the taps
+    /// (`Cmd+DoubleShift`).
     ///
     /// Costs nothing, but a read of a thread local, in an application with no `Shortcuts`.
     fn track_double_tap<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>) {
@@ -786,10 +787,10 @@ impl WindowEventHandler {
             return;
         }
         let held = aimer_shortcut::ChordMods::from_event(&app.current_modifiers);
-        let Some(tapped) = app.double_tap.modifiers_changed(held, aimer_time::Instant::now()) else {
+        let Some(tapped) = app.double_tap.observe(held, aimer_time::Instant::now()) else {
             return;
         };
-        let Some(key) = aimer_shortcut::Key::double_tap(tapped) else {
+        let Some(key) = aimer_shortcut::Key::double_tap(tapped.modifier) else {
             return;
         };
         if app.active_root().is_none() {
@@ -798,8 +799,8 @@ impl WindowEventHandler {
         let event = ElementEvent::KeyInput {
             key: NamedKey::Other(key.to_string()),
             action: KeyAction::Pressed,
-            // The tap is the whole gesture, and the modifier it was is already let go.
-            modifiers: Modifiers::default(),
+            // The modifier that was tapped is already let go: what is held now is what was held with it.
+            modifiers: app.current_modifiers.clone(),
         };
         let result = app.dispatch_element_event(app.cursor_pos, &event);
         if Self::should_redraw(result, result.is_consumed()) {

@@ -3,6 +3,9 @@ use super::*;
 pub(super) struct ElementNode<E> {
     pub(super) id: Cell<ElementId>,
     pub(super) element: E,
+    /// Where the widget was created, kept only for an inspector.
+    #[cfg(debug_assertions)]
+    pub(super) created_at: Cell<crate::CreatedAt>,
 }
 
 impl<E: Element + 'static> ElementNode<E> {
@@ -501,7 +504,15 @@ impl<E: Element + 'static> Element for ElementNode<E> {
     #[inline]
     #[cfg(debug_assertions)]
     fn inspect(&self, properties: &mut crate::inspect::InspectProperties) {
+        // First, so the limit on how many an element keeps never drops it.
+        self.created_at.get().tell(properties);
         self.element.inspect(properties);
+    }
+
+    #[inline]
+    #[cfg(debug_assertions)]
+    fn set_created_at(&self, at: crate::CreatedAt) {
+        self.created_at.set(at);
     }
 
     #[inline]
