@@ -75,12 +75,9 @@ fn stateless_widget_impl(input: &DeriveInput) -> TokenStream {
                 // resize. Each rebuild describes a fresh child widget, which the
                 // consuming conversion then eats, so nothing here needs `Clone`.
                 let __key = #key_pass;
-                let __rebuild = move |ctx: &aimer::widget::base::BuildContext| -> aimer::widget::AnyElement {
-                    aimer::widget::Widget::to_element(self.build(ctx), ctx)
-                };
-                aimer::widget::Element::boxed(aimer::widget::StatelessElement::from_builder(
+                aimer::widget::Element::boxed(aimer::widget::StatelessElement::from_widget(
                     ctx,
-                    __rebuild,
+                    self,
                     __key,
                     #item_name_str,
                 ))
@@ -129,7 +126,7 @@ mod tests {
             !output.contains("clone"),
             "a rebuild source must not be copied out of the widget"
         );
-        assert!(output.contains("self . build (ctx)"));
+        assert!(output.contains("from_widget (ctx , self ,"), "the widget itself is handed over: {output}");
     }
 
     #[test]

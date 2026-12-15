@@ -84,6 +84,10 @@ impl AsMut<dyn Decoration> for AnyDecor {
 }
 
 impl Decoration for AnyDecor {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        self.as_ref().inspect(properties);
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<aimer_widget::ContentHash> {
         self.as_ref().content_hash()

@@ -283,6 +283,16 @@ pub trait Drawable {
         None
     }
 
+    /// How far from its layout rectangle this node draws what it shows, in its
+    /// own logical pixels, as of when it was last recorded: a text aligns its
+    /// glyphs in the box it is offered, which may be larger than itself. Read
+    /// by tools that point at what is on screen.
+    #[doc(hidden)]
+    #[inline]
+    fn painted_offset(&self) -> (f32, f32) {
+        (0.0, 0.0)
+    }
+
     /// Opts this element into render-tree interaction bounds and reports the
     /// size of the rectangle it hit-tests against, in device pixels.
     ///
@@ -510,6 +520,11 @@ impl Drawable for Box<dyn Drawable> {
     #[inline]
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
         self.as_ref().paint_outsets(ctx)
+    }
+
+    #[inline]
+    fn painted_offset(&self) -> (f32, f32) {
+        self.as_ref().painted_offset()
     }
 
     #[inline]

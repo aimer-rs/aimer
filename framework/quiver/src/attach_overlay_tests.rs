@@ -65,29 +65,33 @@ fn texts(commands: &[DrawCommand]) -> Vec<String> {
 
 #[test]
 fn the_badge_is_a_wide_pill_in_the_top_right_corner_inside_the_window_and_its_safe_area() {
-    let rect = badge_rect(1000.0, SafeAreaInsets::ZERO);
+    let rect = badge_rect(1000.0, SafeAreaInsets::ZERO, 0);
     assert!(rect.width > rect.height, "a pill is wider than it is tall: {rect:?}");
     assert!((rect.x + rect.width - (1000.0 - BADGE_MARGIN)).abs() < 1e-3, "{rect:?}");
     assert!((rect.y - BADGE_MARGIN).abs() < 1e-3, "top, not the middle: {rect:?}");
 
     // Clear of a notch or status bar on top and of a cutout on the right.
-    let inset = badge_rect(1000.0, SafeAreaInsets::new(0.0, 47.0, 20.0, 34.0));
+    let inset = badge_rect(1000.0, SafeAreaInsets::new(0.0, 47.0, 20.0, 34.0), 0);
     assert!((inset.y - (rect.y + 47.0)).abs() < 1e-3, "clear of the top inset");
     assert!((inset.x + inset.width - (rect.x + rect.width - 20.0)).abs() < 1e-3, "clear of the right inset");
 }
 
 #[test]
 fn a_window_too_narrow_for_the_badge_never_pushes_it_off_the_left() {
-    let rect = badge_rect(40.0, SafeAreaInsets::ZERO);
+    let rect = badge_rect(40.0, SafeAreaInsets::ZERO, 0);
     assert!(rect.x >= 0.0 && rect.y >= 0.0, "{rect:?}");
 }
 
 #[test]
-fn the_badge_icon_is_white_not_the_theme_colour_lucide_ships_it_in() {
-    assert!(BADGE_SVG.contains("currentColor"), "premise: the file is in the theme colour");
-    let markup = badge_markup();
-    assert!(!markup.contains("currentColor"), "a retained scene has no text colour to inherit");
-    assert!(markup.contains("#ffffff") && markup.contains("<path"));
+fn the_badge_icons_are_white_not_the_theme_colour_lucide_ships_them_in() {
+    for badge in [Badge::Agent, Badge::Inspector] {
+        assert!(badge.svg().contains("currentColor"), "premise: the file is in the theme colour");
+        let markup = badge.markup();
+        assert!(!markup.contains("currentColor"), "a retained scene has no text colour to inherit");
+        assert!(markup.contains("#ffffff") && markup.contains("<path"));
+        assert!(!badge.scene().nodes.is_empty());
+    }
+    assert_ne!(Badge::Agent.svg(), Badge::Inspector.svg());
 }
 
 // ---- markers
@@ -184,41 +188,203 @@ fn with_nobody_attached_and_no_markers_nothing_is_added_to_the_tree() {
     assert!(overlay.badge_node().is_none() && overlay.pointer_node().is_none());
 }
 
+type Pill = (Rect, Color, Arc<aimer_cupid::svg::SvgScene>, Rect);
+
+/// Each badge recorded, in the order drawn: its pill, the pill's fill, and its
+/// icon's scene and place.
+fn pills(commands: &[DrawCommand]) -> Vec<Pill> {
+    commands
+        .chunks(2)
+        .map(|pair| {
+            let [DrawCommand::FillRect { rect, border_radius, color, .. }, DrawCommand::Svg { scene, destination, .. }] = pair else {
+                panic!("a pill then its icon: {pair:?}");
+            };
+            assert_eq!(border_radius[0], rect.height / 2.0, "fully rounded ends");
+            (*rect, *color, scene.clone(), *destination)
+        })
+        .collect()
+}
+
+/// The badges once they have faded in.
+fn settled_pills(overlay: &mut AttachOverlay, tree: &RenderTree) -> Vec<Pill> {
+    let t = AnimInstant::now();
+    prepare(overlay, tree, t);
+    prepare(overlay, tree, t + PRESENCE_FADE + Duration::from_millis(1));
+    pills(&commands(tree, overlay.badge_node().expect("a badge node")))
+}
+
+fn solid((r, g, b): (u8, u8, u8)) -> Color {
+    Color::rgba8(r, g, b, 255)
+}
+
 #[test]
-fn the_badge_is_an_indigo_pill_holding_a_white_square_mouse_pointer_icon() {
+fn the_agent_badge_is_an_indigo_pill_holding_a_white_mouse_pointer_click_icon() {
     let tree = RenderTree::new();
     let mut overlay = AttachOverlay::default();
     overlay.set_names(names(&["aimer-cli"]));
-    let t = AnimInstant::now();
-    prepare(&mut overlay, &tree, t);
-    // Once it has faded in.
-    prepare(&mut overlay, &tree, t + PRESENCE_FADE + Duration::from_millis(1));
-    let node = overlay.badge_node().expect("a badge node");
-    let recorded = commands(&tree, node);
-    assert!(texts(&recorded).is_empty(), "an icon, not words");
+    let [(pill, fill, scene, icon)] = &settled_pills(&mut overlay, &tree)[..] else { panic!("one badge") };
 
-    let (pill, radius, fill) = recorded
-        .iter()
-        .find_map(|c| if let DrawCommand::FillRect { rect, border_radius, color, .. } = c { Some((*rect, border_radius[0], *color)) } else { None })
-        .expect("the pill");
-    assert_eq!(radius, pill.height / 2.0, "fully rounded ends");
-    assert_eq!(fill, Color::rgba8(BADGE_COLOR.0, BADGE_COLOR.1, BADGE_COLOR.2, 255), "solid, not see-through");
+    assert_eq!(*fill, solid(AGENT_BADGE_COLOR), "solid, not see-through");
     assert!(pill.x > 500.0 && pill.y < 100.0, "the pill is in the top-right in window coordinates: {pill:?}");
-
-    let (icon, _) = svg_in(&recorded).expect("the icon");
-    let scene = recorded.iter().find_map(|c| if let DrawCommand::Svg { scene, .. } = c { Some(scene) } else { None }).unwrap();
-    assert!(Arc::ptr_eq(scene, badge_scene()));
+    assert!(Arc::ptr_eq(scene, Badge::Agent.scene()));
     assert_eq!((icon.width, icon.height), (BADGE_ICON, BADGE_ICON));
     // Centred in the pill.
     assert!(((icon.x + icon.width / 2.0) - (pill.x + pill.width / 2.0)).abs() < 0.01);
     assert!(((icon.y + icon.height / 2.0) - (pill.y + pill.height / 2.0)).abs() < 0.01);
 
-    let bounds = tree.element_bounds(node).expect("bounds");
+    let bounds = tree.element_bounds(overlay.badge_node().expect("a badge node")).expect("bounds");
     assert!(bounds.x + bounds.width <= 1000.0 && bounds.y + bounds.height <= 600.0);
     // The commands are in window coordinates, which only draw in the right place
     // if the node's own origin is the window's: a node hugging the badge would
     // shift them by its position, off the window.
     assert_eq!((bounds.x, bounds.y), (0.0, 0.0));
+}
+
+#[test]
+fn an_open_inspector_shows_a_dark_pink_pill_holding_the_square_mouse_pointer_icon() {
+    let tree = RenderTree::new();
+    let mut overlay = AttachOverlay::default();
+    overlay.set_inspected(true);
+    let [(pill, fill, scene, _)] = &settled_pills(&mut overlay, &tree)[..] else { panic!("one badge") };
+
+    assert_eq!(*fill, solid(INSPECTOR_BADGE_COLOR));
+    let (r, g, b) = INSPECTOR_BADGE_COLOR;
+    assert!(r > 2 * g && b > g && r < 200, "a darker pink: {INSPECTOR_BADGE_COLOR:?}");
+    assert!(Arc::ptr_eq(scene, Badge::Inspector.scene()));
+    assert!(!Arc::ptr_eq(scene, Badge::Agent.scene()), "not the agent's icon");
+    assert!((pill.x + pill.width - (1000.0 - BADGE_MARGIN)).abs() < 1e-3, "alone, it takes the corner");
+}
+
+#[test]
+fn an_agent_and_an_inspector_get_a_badge_each_side_by_side() {
+    let tree = RenderTree::new();
+    let mut overlay = AttachOverlay::default();
+    overlay.set_names(names(&["mcp:codex"]));
+    overlay.set_inspected(true);
+    let [(agent, agent_fill, ..), (inspector, inspector_fill, ..)] = &settled_pills(&mut overlay, &tree)[..] else {
+        panic!("two badges")
+    };
+    assert_eq!((*agent_fill, *inspector_fill), (solid(AGENT_BADGE_COLOR), solid(INSPECTOR_BADGE_COLOR)));
+    assert!((agent.x + agent.width - (1000.0 - BADGE_MARGIN)).abs() < 1e-3, "arriving together, the agent's is in the corner");
+    assert!(inspector.x + inspector.width < agent.x, "side by side, not on top: {inspector:?} {agent:?}");
+    assert_eq!(inspector.y, agent.y);
+}
+
+#[test]
+fn the_inspector_badge_is_dimmed_in_normal_mode_and_the_agents_is_not() {
+    let tree = RenderTree::new();
+    let mut overlay = AttachOverlay::default();
+    overlay.set_names(names(&["mcp:codex"]));
+    overlay.set_inspected(true);
+    overlay.note_picking(true);
+    let [(_, _, ..), (_, inspecting, ..)] = &settled_pills(&mut overlay, &tree)[..] else { panic!("two badges") };
+    assert_eq!(*inspecting, solid(INSPECTOR_BADGE_COLOR));
+
+    overlay.note_picking(false);
+    let [(_, agent, ..), (_, normal, ..)] = &settled_pills(&mut overlay, &tree)[..] else { panic!("two badges") };
+
+    assert_eq!(*agent, solid(AGENT_BADGE_COLOR));
+    let (r, g, b) = INSPECTOR_BADGE_COLOR;
+    assert_eq!(*normal, Color::rgba8(r, g, b, (DIMMED * 255.0).round() as u8), "the same pink, faint");
+}
+
+#[test]
+fn only_the_inspector_badge_is_found_under_a_point() {
+    let tree = RenderTree::new();
+    let mut overlay = AttachOverlay::default();
+    let centre = |slot| {
+        let rect = badge_rect(1000.0, SafeAreaInsets::ZERO, slot);
+        Vec2d { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 }
+    };
+    overlay.set_names(names(&["mcp:codex"]));
+    settled_pills(&mut overlay, &tree);
+    assert!(!overlay.inspector_badge_at(centre(0)), "that one is the agent's");
+
+    overlay.set_inspected(true);
+    settled_pills(&mut overlay, &tree);
+    assert!(overlay.inspector_badge_at(centre(0)), "the newer one is in the corner");
+    assert!(!overlay.inspector_badge_at(centre(1)));
+
+    overlay.set_inspected(false);
+    prepare(&mut overlay, &tree, AnimInstant::now());
+    assert!(!overlay.inspector_badge_at(centre(0)), "a badge on its way out is not a button");
+}
+
+/// The pills as they are recorded at `now`.
+fn pills_at(overlay: &mut AttachOverlay, tree: &RenderTree, now: AnimInstant) -> Vec<Rect> {
+    prepare(overlay, tree, now);
+    pills(&commands(tree, overlay.badge_node().expect("a badge node"))).into_iter().map(|pill| pill.0).collect()
+}
+
+#[test]
+fn a_badge_fades_in_and_out_where_it_belongs_without_moving() {
+    let tree = RenderTree::new();
+    let mut overlay = AttachOverlay::default();
+    let corner = badge_rect(1000.0, SafeAreaInsets::ZERO, 0);
+    let half = PRESENCE_FADE / 2;
+
+    overlay.set_inspected(true);
+    let t = AnimInstant::now();
+    assert_eq!(pills_at(&mut overlay, &tree, t), [corner]);
+    assert_eq!(pills_at(&mut overlay, &tree, t + half), [corner]);
+
+    overlay.set_inspected(false);
+    let t = t + PRESENCE_FADE * 2;
+    prepare(&mut overlay, &tree, t);
+    assert_eq!(pills_at(&mut overlay, &tree, t + half), [corner]);
+}
+
+#[test]
+fn the_badge_already_there_slides_aside_for_a_new_one_and_back_when_it_leaves() {
+    let corner = badge_rect(1000.0, SafeAreaInsets::ZERO, 0);
+    let beside = badge_rect(1000.0, SafeAreaInsets::ZERO, 1);
+    let half = PRESENCE_FADE / 2;
+    let between = |rect: Rect| rect.x < corner.x && rect.x > beside.x && rect.y == corner.y;
+    // Whichever of the two comes second takes the corner.
+    for inspector_first in [true, false] {
+        let tree = RenderTree::new();
+        let mut overlay = AttachOverlay::default();
+        let set = |overlay: &mut AttachOverlay, inspector: bool, there: bool| match inspector {
+            true => overlay.set_inspected(there),
+            false => overlay.set_names(if there { names(&["mcp:codex"]) } else { Vec::new() }),
+        };
+        set(&mut overlay, inspector_first, true);
+        settled_pills(&mut overlay, &tree);
+        let t = AnimInstant::now() + PRESENCE_FADE * 2;
+
+        set(&mut overlay, !inspector_first, true);
+        prepare(&mut overlay, &tree, t);
+        let [new, old] = pills_at(&mut overlay, &tree, t + half)[..] else { panic!("two badges") };
+        assert_eq!(new, corner, "the new one only fades in");
+        assert!(between(old), "the old one glides over: {old:?}");
+        assert_eq!(pills_at(&mut overlay, &tree, t + PRESENCE_FADE), [corner, beside]);
+
+        let centre = |rect: Rect| Vec2d { x: rect.x + rect.width / 2.0, y: rect.y + rect.height / 2.0 };
+        let inspector = if inspector_first { beside } else { corner };
+        assert!(overlay.inspector_badge_at(centre(inspector)), "pressed where it is seen");
+
+        set(&mut overlay, !inspector_first, false);
+        let t = t + PRESENCE_FADE * 2;
+        prepare(&mut overlay, &tree, t);
+        let [new, old] = pills_at(&mut overlay, &tree, t + half)[..] else { panic!("two badges") };
+        assert_eq!(new, corner, "the leaving one only fades out");
+        assert!(between(old), "the old one glides back: {old:?}");
+        assert_eq!(pills_at(&mut overlay, &tree, t + PRESENCE_FADE), [corner]);
+    }
+}
+
+#[test]
+fn a_closed_inspector_takes_its_badge_with_it_once_it_has_faded() {
+    let tree = RenderTree::new();
+    let mut overlay = AttachOverlay::default();
+    overlay.set_inspected(true);
+    settled_pills(&mut overlay, &tree);
+    overlay.set_inspected(false);
+    let t = AnimInstant::now();
+    prepare(&mut overlay, &tree, t);
+    assert!(overlay.wake_in(t).is_some(), "fading asks for frames");
+    prepare(&mut overlay, &tree, t + PRESENCE_FADE + Duration::from_millis(1));
+    assert!(commands(&tree, overlay.badge_node().expect("a badge node")).is_empty());
 }
 
 #[test]

@@ -7,6 +7,7 @@
 //! resize EDGE DX DY [MS]           resize-step EDGE DX DY PHASE
 //! window maximize|unmaximize|minimize|unminimize
 //! screenshot [width=PIXELS] [jpeg=QUALITY]
+//! tree
 //! touch start|move|end ID X Y       touch cancel
 //! pinch X Y DELTA PHASE             rotate X Y DELTA PHASE     pan X Y DX DY PHASE
 //! smartzoom X Y                     pressure X Y PRESSURE none|click|force
@@ -418,6 +419,7 @@ impl fmt::Display for Command {
                 }
                 Ok(())
             }
+            Self::Tree => f.write_str("tree"),
             Self::Settle => f.write_str("settle"),
             Self::PointerLeave => f.write_str("leave"),
             Self::Scroll { dx, dy, kind, phase, modifiers } => {
@@ -625,6 +627,7 @@ impl FromStr for Command {
                 }
                 Ok(Self::Screenshot { width, jpeg })
             }
+            "tree" => no_more(words).map(|()| Self::Tree),
             "settle" => no_more(words).map(|()| Self::Settle),
             "leave" => no_more(words).map(|()| Self::PointerLeave),
             "scroll" => {

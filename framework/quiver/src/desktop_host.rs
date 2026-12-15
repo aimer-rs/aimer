@@ -80,6 +80,8 @@ impl Shared {
             #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
             attach_overlay: Default::default(),
             #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+            inspection: Default::default(),
+            #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
             attach_refresh_armed: Default::default(),
             window_attr: attr,
             frame_pacer: crate::handler::frame_pacer::FramePacer::from_env(),

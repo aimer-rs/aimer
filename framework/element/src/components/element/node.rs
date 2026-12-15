@@ -494,6 +494,17 @@ impl<E: Element + 'static> Element for ElementNode<E> {
     }
 
     #[inline]
+    fn type_name(&self) -> &'static str {
+        self.element.type_name()
+    }
+
+    #[inline]
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut crate::inspect::InspectProperties) {
+        self.element.inspect(properties);
+    }
+
+    #[inline]
     fn hash(&self) -> Option<crate::content_hash::ContentHash> {
         self.element.hash()
     }
@@ -886,6 +897,11 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
     }
 
     #[inline]
+    fn painted_offset(&self) -> (f32, f32) {
+        self.element.painted_offset()
+    }
+
+    #[inline]
     fn interaction_size(
         &self,
         ctx: &BuildContext,
@@ -1140,6 +1156,17 @@ impl Element for AnyElement {
         self.as_ref().name()
     }
 
+    #[inline]
+    fn type_name(&self) -> &'static str {
+        self.as_ref().type_name()
+    }
+
+    #[inline]
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut crate::inspect::InspectProperties) {
+        self.as_ref().inspect(properties);
+    }
+
     /// Returns this owner unchanged.
     ///
     /// An [`AnyElement`] is already erased and already carries an
@@ -1386,6 +1413,11 @@ impl Drawable for AnyElement {
     }
 
     #[inline]
+    fn painted_offset(&self) -> (f32, f32) {
+        self.as_ref().painted_offset()
+    }
+
+    #[inline]
     fn interaction_size(
         &self,
         ctx: &BuildContext,
@@ -1570,6 +1602,17 @@ impl VisitorElement for Box<dyn Element> {
 impl Element for Box<dyn Element> {
     fn name(&self) -> &'static str {
         self.as_ref().name()
+    }
+
+    #[inline]
+    fn type_name(&self) -> &'static str {
+        self.as_ref().type_name()
+    }
+
+    #[inline]
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut crate::inspect::InspectProperties) {
+        self.as_ref().inspect(properties);
     }
 }
 
@@ -1787,6 +1830,11 @@ impl Drawable for Box<dyn Element> {
     #[inline]
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
         self.as_ref().paint_outsets(ctx)
+    }
+
+    #[inline]
+    fn painted_offset(&self) -> (f32, f32) {
+        self.as_ref().painted_offset()
     }
 
     #[inline]

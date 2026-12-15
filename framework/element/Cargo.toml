@@ -20,6 +20,7 @@ frame-stats = []
 aimer_time.workspace = true
 aimer_tls.workspace = true
 aimer_accessibility.workspace = true
+aimer_inspect.workspace = true
 aimer_color.workspace = true
 aimer_attribute.workspace = true
 aimer_simd.workspace = true

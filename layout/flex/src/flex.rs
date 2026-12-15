@@ -954,7 +954,7 @@ pub enum FlexDirection {
     #[default]
     Inherit,
 }
-#[derive(Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BoxAlignment {
     #[default]
     Start,
@@ -981,7 +981,7 @@ pub enum BoxAlignment {
 /// let around = JustifyContent::SpaceAround;
 /// let evenly = JustifyContent::SpaceEvenly;
 /// ```
-#[derive(Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum JustifyContent {
     #[default]
     Start,

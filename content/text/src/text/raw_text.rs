@@ -11,9 +11,9 @@ use aimer_widget::base::BuildContext;
 use aimer_widget::{TextOverflowMode, *};
 
 use super::plain_chunks;
+use crate::TextSource;
 use crate::paragraph::Paragraph;
 use crate::paragraph::geometry::{DecorationPaint, prepare_decoration_paint};
-use crate::TextSource;
 use crate::styled_range::{StyledRange, resolve_ranges};
 use crate::text_span::ResolvedTextSpan;
 
@@ -48,6 +48,11 @@ struct RawTextAuxCache {
     /// The parent size, as `[width, height]` bits, the text was last recorded
     /// against. See [`RawTextWidget::paint_needs_recording`].
     recorded_parent_size: Option<[u32; 2]>,
+    /// How far from the node's origin the last recording put the text, in
+    /// logical pixels. See [`Drawable::painted_offset`]. Only a debug build can
+    /// be inspected, so only it records this.
+    #[cfg(debug_assertions)]
+    painted_offset: (f32, f32),
     /// What [`RawTextWidget::local_v2_paragraph_paint_data`] last worked out, and what it was
     /// worked out from.
     paragraph_paint: Option<ParagraphPaintMemo>,
@@ -111,6 +116,9 @@ struct LocalV2TextPaint {
     overflow: TextOverflowMode,
     horizontal_align: TextHorizontalAlign,
     origin_offset: Vec2d,
+    /// Where alignment puts the glyphs in the box, in logical pixels.
+    #[cfg(debug_assertions)]
+    aligned: (f32, f32),
 }
 
 struct LocalV2ParagraphPaint {
@@ -175,11 +183,7 @@ impl RawTextWidget {
         if !font_size.is_finite() {
             return None;
         }
-        let max_width = if overflow == TextOverflowMode::Wrap {
-            width
-        } else {
-            0.0
-        };
+        let max_width = if overflow == TextOverflowMode::Wrap { width } else { 0.0 };
         let metrics = ctx.canvas.measure_text_metrics_styled(
             self.text.as_str(),
             font_size,
@@ -189,21 +193,14 @@ impl RawTextWidget {
             self.text_style.font_weight.numeric(),
         );
         let baseline_offset = metrics.ascent + metrics.line_gap * 0.5;
-        let baseline =
-            vertical_alignment_baseline(self.text_align, height, metrics.height, baseline_offset);
+        let baseline = vertical_alignment_baseline(self.text_align, height, metrics.height, baseline_offset);
         if !baseline.is_finite() || !metrics.height.is_finite() {
             return None;
         }
         let horizontal_align = match self.text_align {
-            TextAlign::TopLeft | TextAlign::MidLeft | TextAlign::BotLeft => {
-                TextHorizontalAlign::Left
-            }
-            TextAlign::TopCenter | TextAlign::MidCenter | TextAlign::BotCenter => {
-                TextHorizontalAlign::Center
-            }
-            TextAlign::TopRight | TextAlign::MidRight | TextAlign::BotRight => {
-                TextHorizontalAlign::Right
-            }
+            TextAlign::TopLeft | TextAlign::MidLeft | TextAlign::BotLeft => TextHorizontalAlign::Left,
+            TextAlign::TopCenter | TextAlign::MidCenter | TextAlign::BotCenter => TextHorizontalAlign::Center,
+            TextAlign::TopRight | TextAlign::MidRight | TextAlign::BotRight => TextHorizontalAlign::Right,
         };
         let italic_outset = if self.text_style.font_style == FontStyle::Italic {
             font_size / scale * 0.5
@@ -211,7 +208,15 @@ impl RawTextWidget {
             0.0
         };
 
+        #[cfg(debug_assertions)]
+        let aligned = (
+            horizontal_alignment_offset(self.text_align, width, size.width) / scale,
+            (baseline - baseline_offset) / scale,
+        );
+
         Some(LocalV2TextPaint {
+            #[cfg(debug_assertions)]
+            aligned,
             scale,
             width,
             height,
@@ -237,8 +242,7 @@ impl RawTextWidget {
             return None;
         }
         let scale = ctx.scale;
-        let (width, height) = self
-            .with_paragraph(|paragraph| (paragraph.available_width(ctx), ctx.parent_size.height));
+        let (width, height) = self.with_paragraph(|paragraph| (paragraph.available_width(ctx), ctx.parent_size.height));
         if !scale.is_finite()
             || scale <= 0.0
             || !width.is_finite()
@@ -284,16 +288,13 @@ impl RawTextWidget {
         {
             return None;
         }
-        let paint_outsets =
-            self.with_paragraph(|paragraph| paragraph.paint_outsets(&layout, scale));
+        let paint_outsets = self.with_paragraph(|paragraph| paragraph.paint_outsets(&layout, scale));
         let vertical_offset = match self.text_align {
             TextAlign::TopLeft | TextAlign::TopCenter | TextAlign::TopRight => 0.0,
             TextAlign::MidLeft | TextAlign::MidCenter | TextAlign::MidRight => {
                 (height - layout.size.height).max(0.0) / 2.0
             }
-            TextAlign::BotLeft | TextAlign::BotCenter | TextAlign::BotRight => {
-                (height - layout.size.height).max(0.0)
-            }
+            TextAlign::BotLeft | TextAlign::BotCenter | TextAlign::BotRight => (height - layout.size.height).max(0.0),
         };
         let paint = Rc::new(LocalV2ParagraphPaint {
             layout,
@@ -304,8 +305,10 @@ impl RawTextWidget {
             vertical_offset,
         });
         self.cache.with_extra(|slot: &mut Option<RawTextAuxCache>| {
-            slot.get_or_insert_with(RawTextAuxCache::default).paragraph_paint =
-                Some(ParagraphPaintMemo { key, paint: Rc::clone(&paint) });
+            slot.get_or_insert_with(RawTextAuxCache::default).paragraph_paint = Some(ParagraphPaintMemo {
+                key,
+                paint: Rc::clone(&paint),
+            });
         });
         Some(paint)
     }
@@ -329,20 +332,17 @@ impl RawTextWidget {
         self.note_recorded_parent_size(ctx);
         let mut before_foreground = Some(before_foreground);
         if let Some(data) = self.local_v2_paragraph_paint_data(ctx) {
-            let outset_left = if include_paint_outsets {
-                data.outsets[0]
-            } else {
-                0.0
-            };
-            let outset_top = if include_paint_outsets {
-                data.outsets[1]
-            } else {
-                0.0
-            };
+            let outset_left = if include_paint_outsets { data.outsets[0] } else { 0.0 };
+            let outset_top = if include_paint_outsets { data.outsets[1] } else { 0.0 };
             let draw_origin = Vec2d {
                 x: origin_offset.x + outset_left,
                 y: origin_offset.y + outset_top + data.vertical_offset / data.scale,
             };
+            #[cfg(debug_assertions)]
+            self.note_painted_offset((
+                horizontal_alignment_offset(self.text_align, data.width, data.layout.size.width) / data.scale,
+                data.vertical_offset / data.scale,
+            ));
             let clipped = self.with_paragraph(|paragraph| paragraph.needs_clip());
             if clipped {
                 canvas.push_clip(
@@ -356,16 +356,9 @@ impl RawTextWidget {
                 );
             }
             self.with_paragraph(|paragraph| {
-                paragraph.record_retained_v2_backgrounds(
-                    canvas,
-                    &data.layout,
-                    data.scale,
-                    draw_origin,
-                );
+                paragraph.record_retained_v2_backgrounds(canvas, &data.layout, data.scale, draw_origin);
             });
-            before_foreground
-                .take()
-                .expect("foreground callback is used once")(canvas);
+            before_foreground.take().expect("foreground callback is used once")(canvas);
             self.with_paragraph(|paragraph| {
                 paragraph.record_retained_v2_foreground(
                     canvas,
@@ -386,6 +379,8 @@ impl RawTextWidget {
         let Some(data) = self.local_v2_paint_data(ctx) else {
             return false;
         };
+        #[cfg(debug_assertions)]
+        self.note_painted_offset(data.aligned);
         let draw_origin = Vec2d {
             x: origin_offset.x
                 + if include_paint_outsets {
@@ -395,9 +390,7 @@ impl RawTextWidget {
                 },
             y: origin_offset.y,
         };
-        before_foreground
-            .take()
-            .expect("foreground callback is used once")(canvas);
+        before_foreground.take().expect("foreground callback is used once")(canvas);
         // A long wrapped text is drawn as requests of a few hard lines each, so that the renderer
         // sets aside the ones that are off screen; see `plain_chunks`. Only text aligned to the
         // top, whose lines stack from the top of the box.
@@ -411,10 +404,7 @@ impl RawTextWidget {
         let Some(chunks) = chunks else {
             canvas.draw_text_styled(
                 std::sync::Arc::<str>::from(self.text.as_str()),
-                aimer_cupid::utilities::Vec2d::new(
-                    draw_origin.x,
-                    draw_origin.y + data.baseline / data.scale,
-                ),
+                aimer_cupid::utilities::Vec2d::new(draw_origin.x, draw_origin.y + data.baseline / data.scale),
                 data.font_size / data.scale,
                 self.text_style.color.into(),
                 Some(data.width / data.scale),
@@ -443,13 +433,14 @@ impl RawTextWidget {
                 self.text_style.font_weight.numeric(),
             );
             // Text with nothing in it is still a line.
-            let height = if part.is_empty() { metrics.line_height } else { metrics.height };
+            let height = if part.is_empty() {
+                metrics.line_height
+            } else {
+                metrics.height
+            };
             canvas.draw_text_styled(
                 std::sync::Arc::<str>::from(part),
-                aimer_cupid::utilities::Vec2d::new(
-                    draw_origin.x,
-                    draw_origin.y + (top + data.baseline) / data.scale,
-                ),
+                aimer_cupid::utilities::Vec2d::new(draw_origin.x, draw_origin.y + (top + data.baseline) / data.scale),
                 data.font_size / data.scale,
                 self.text_style.color.into(),
                 Some(data.width / data.scale),
@@ -474,10 +465,7 @@ impl RawTextWidget {
     /// resolve pointer offsets can therefore retain cluster boundaries,
     /// fallback-font advances, wrapping, and paragraph style adjustments
     /// without measuring a second approximation of the text.
-    pub fn interaction_layout(
-        &self,
-        ctx: &BuildContext,
-    ) -> Rc<aimer_cupid::text_layout::TextInteractionLayout> {
+    pub fn interaction_layout(&self, ctx: &BuildContext) -> Rc<aimer_cupid::text_layout::TextInteractionLayout> {
         if self.uses_paragraph_layout() {
             return self.with_paragraph(|paragraph| {
                 paragraph
@@ -505,18 +493,21 @@ impl RawTextWidget {
     }
 
     fn parent_size_bits(ctx: &BuildContext) -> [u32; 2] {
-        [
-            ctx.parent_size.width.to_bits(),
-            ctx.parent_size.height.to_bits(),
-        ]
+        [ctx.parent_size.width.to_bits(), ctx.parent_size.height.to_bits()]
     }
 
     /// Remembers the parent size this text is being recorded against.
     fn note_recorded_parent_size(&self, ctx: &BuildContext) {
         let bits = Self::parent_size_bits(ctx);
         self.cache.with_extra(|slot: &mut Option<RawTextAuxCache>| {
-            slot.get_or_insert_with(RawTextAuxCache::default)
-                .recorded_parent_size = Some(bits);
+            slot.get_or_insert_with(RawTextAuxCache::default).recorded_parent_size = Some(bits);
+        });
+    }
+
+    #[cfg(debug_assertions)]
+    fn note_painted_offset(&self, offset: (f32, f32)) {
+        self.cache.with_extra(|slot: &mut Option<RawTextAuxCache>| {
+            slot.get_or_insert_with(RawTextAuxCache::default).painted_offset = offset;
         });
     }
 
@@ -538,13 +529,8 @@ impl RawTextWidget {
             let paragraph = auxiliary.paragraph.get_or_insert_with(|| {
                 Paragraph::with_layout(
                     match self.ranges.as_deref() {
-                        Some(ranges) if !ranges.is_empty() => {
-                            resolve_ranges(&self.text, self.text_style, ranges)
-                        }
-                        _ => vec![ResolvedTextSpan::plain_source(
-                            self.text.clone(),
-                            self.text_style,
-                        )],
+                        Some(ranges) if !ranges.is_empty() => resolve_ranges(&self.text, self.text_style, ranges),
+                        _ => vec![ResolvedTextSpan::plain_source(self.text.clone(), self.text_style)],
                     },
                     self.text_align,
                     self.text_style.text_overflow,
@@ -563,6 +549,12 @@ impl Drawable for RawTextWidget {
     #[inline]
     fn reusable_walk(&self) -> bool {
         true
+    }
+
+    #[cfg(debug_assertions)]
+    fn painted_offset(&self) -> (f32, f32) {
+        self.cache
+            .with_extra(|slot: &mut Option<RawTextAuxCache>| slot.as_ref().map_or((0.0, 0.0), |aux| aux.painted_offset))
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
@@ -594,32 +586,18 @@ impl Drawable for RawTextWidget {
 
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
         if let Some(data) = self.local_v2_paragraph_paint_data(ctx) {
-            return data
-                .outsets
-                .iter()
-                .any(|outset| *outset > 0.0)
-                .then_some(data.outsets);
+            return data.outsets.iter().any(|outset| *outset > 0.0).then_some(data.outsets);
         }
         let data = self.local_v2_paint_data(ctx)?;
-        (data.origin_offset.x > 0.0).then_some([
-            data.origin_offset.x,
-            0.0,
-            data.origin_offset.x,
-            0.0,
-        ])
+        (data.origin_offset.x > 0.0).then_some([data.origin_offset.x, 0.0, data.origin_offset.x, 0.0])
     }
 }
 
 impl EventElement for RawTextWidget {
-    fn semantics(
-        &self,
-        id: aimer_accessibility::NodeId,
-    ) -> Option<aimer_accessibility::SemanticNode> {
+    fn semantics(&self, id: aimer_accessibility::NodeId) -> Option<aimer_accessibility::SemanticNode> {
         let text = self.text.as_str();
-        (!text.is_empty()).then(|| {
-            aimer_accessibility::SemanticNode::new(id, aimer_accessibility::Role::Text)
-                .with_name(text)
-        })
+        (!text.is_empty())
+            .then(|| aimer_accessibility::SemanticNode::new(id, aimer_accessibility::Role::Text).with_name(text))
     }
 }
 
@@ -629,8 +607,29 @@ impl Element for RawTextWidget {
     fn name(&self) -> &'static str {
         "RawTextWidget"
     }
+
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        let style = &self.text_style;
+        properties
+            .add("font_size", style.font_size)
+            .add("font_weight", style.font_weight.numeric())
+            .color("color", style.color);
+        if let Some(color) = style.background_color {
+            properties.color("background", color);
+        }
+        if style.font_style != Default::default() {
+            properties.add("font_style", format_args!("{:?}", style.font_style));
+        }
+        if style.letter_spacing != 0.0 {
+            properties.add("letter_spacing", style.letter_spacing);
+        }
+        if style.text_overflow != TextStyle::default().text_overflow {
+            properties.add("overflow", format_args!("{:?}", style.text_overflow));
+        }
+        properties.add("align", format_args!("{:?}", self.text_align));
+    }
 }
-#[allow(unused)]
 fn horizontal_alignment_offset(alignment: TextAlign, width: f32, text_width: f32) -> f32 {
     let remaining_width = (width - text_width).max(0.0);
     match alignment {
@@ -640,20 +639,13 @@ fn horizontal_alignment_offset(alignment: TextAlign, width: f32, text_width: f32
     }
 }
 
-fn vertical_alignment_baseline(
-    alignment: TextAlign,
-    height: f32,
-    text_height: f32,
-    ascent: f32,
-) -> f32 {
+fn vertical_alignment_baseline(alignment: TextAlign, height: f32, text_height: f32, ascent: f32) -> f32 {
     match alignment {
         TextAlign::TopLeft | TextAlign::TopCenter | TextAlign::TopRight => ascent,
         TextAlign::MidLeft | TextAlign::MidCenter | TextAlign::MidRight => {
             (height - text_height).max(0.0) / 2.0 + ascent
         }
-        TextAlign::BotLeft | TextAlign::BotCenter | TextAlign::BotRight => {
-            (height - text_height).max(0.0) + ascent
-        }
+        TextAlign::BotLeft | TextAlign::BotCenter | TextAlign::BotRight => (height - text_height).max(0.0) + ascent,
     }
 }
 
@@ -706,8 +698,7 @@ impl LayoutElement for RawTextWidget {
             }
         };
 
-        self.cache
-            .set_computed(ctx.box_constraint, scale_bits, result);
+        self.cache.set_computed(ctx.box_constraint, scale_bits, result);
         result
     }
 
@@ -830,9 +821,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -847,8 +836,7 @@ mod tests {
         );
         let widget = RawTextWidget {
             text: TextSource::Static("Consistence Looking"),
-            text_style: TextStyle::default()
-                .text_decoration(TextDecoration::new().line(TextDecorationLine::UNDERLINE)),
+            text_style: TextStyle::default().text_decoration(TextDecoration::new().line(TextDecorationLine::UNDERLINE)),
             text_align: TextAlign::TopLeft,
             line_height: LineHeight::Normal,
             text_indent: 0.0,
@@ -858,10 +846,7 @@ mod tests {
         };
 
         let _ = widget.computed_size(&context);
-        assert!(
-            widget.can_paint(&context),
-            "laid out, so it can paint"
-        );
+        assert!(widget.can_paint(&context), "laid out, so it can paint");
 
         aimer_widget::notify_element_tree_changed();
         assert!(
@@ -880,9 +865,7 @@ mod tests {
 
         let inner = InnerCanvas::new();
         let canvas = FrameCanvas::new(&inner);
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let context = BuildContext::new(
             canvas,
             ResolvedSize {
@@ -897,8 +880,7 @@ mod tests {
         );
         let widget = RawTextWidget {
             text: TextSource::Static("first\nsecond"),
-            text_style: TextStyle::default()
-                .text_decoration(TextDecoration::new().line(TextDecorationLine::UNDERLINE)),
+            text_style: TextStyle::default().text_decoration(TextDecoration::new().line(TextDecorationLine::UNDERLINE)),
             text_align: TextAlign::TopLeft,
             line_height: LineHeight::Normal,
             text_indent: 0.0,
@@ -907,21 +889,11 @@ mod tests {
             _typeface: Cell::new(None),
         };
 
-        let first = std::rc::Rc::clone(
-            &widget
-                .local_v2_paragraph_paint_data(&context)
-                .unwrap()
-                .layout,
-        );
+        let first = std::rc::Rc::clone(&widget.local_v2_paragraph_paint_data(&context).unwrap().layout);
         #[cfg(debug_assertions)]
         let first_stats = inner.text_cache_stats();
 
-        let second = std::rc::Rc::clone(
-            &widget
-                .local_v2_paragraph_paint_data(&context)
-                .unwrap()
-                .layout,
-        );
+        let second = std::rc::Rc::clone(&widget.local_v2_paragraph_paint_data(&context).unwrap().layout);
         #[cfg(debug_assertions)]
         let second_stats = inner.text_cache_stats();
 
@@ -930,19 +902,13 @@ mod tests {
         assert!(std::rc::Rc::ptr_eq(&first, &second));
         #[cfg(debug_assertions)]
         {
-            assert_eq!(
-                second_stats, first_stats,
-                "reusing prepared geometry measures nothing"
-            );
+            assert_eq!(second_stats, first_stats, "reusing prepared geometry measures nothing");
         }
     }
 
     #[test]
     fn top_center_does_not_place_oversized_text_before_the_left_edge() {
-        assert_eq!(
-            horizontal_alignment_offset(TextAlign::TopCenter, 200.0, 260.0),
-            0.0
-        );
+        assert_eq!(horizontal_alignment_offset(TextAlign::TopCenter, 200.0, 260.0), 0.0);
     }
 
     #[test]

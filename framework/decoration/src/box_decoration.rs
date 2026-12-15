@@ -230,6 +230,7 @@ impl BoxDecoration {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Decoration;
     use crate::border::BorderSlice;
 
     /// A decoration is copied into every element that carries one, so its width
@@ -260,6 +261,13 @@ mod tests {
         let hexadecimal = BoxDecoration::new().background_color(Color::Hex(0xFF0000));
 
         assert_eq!(named, hexadecimal);
+    }
+
+    #[test]
+    fn a_decoration_that_paints_nothing_says_nothing() {
+        let mut properties = aimer_widget::InspectProperties::default();
+        BoxDecoration::new().inspect(&mut properties);
+        assert_eq!(properties.entries(), []);
     }
 }
 

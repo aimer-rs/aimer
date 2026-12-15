@@ -301,6 +301,7 @@ members = [
     "cores/text_buffer",
     # contracts
     "contracts/accessibility",
+    "contracts/inspect",
     "contracts/form",
     "contracts/data_view",
     "contracts/i18n",
@@ -495,6 +496,7 @@ aimer_modal = { path = "overlay/modal", version = "26.0.0-alpha" }
 aimer_dnd = { path = "interactions/dnd", version = "26.0.0-alpha" }
 aimer_shortcut = { path = "interactions/shortcut", version = "26.0.0-alpha" }
 aimer_accessibility = { path = "contracts/accessibility", version = "26.0.0-alpha" }
+aimer_inspect = { path = "contracts/inspect", version = "26.0.0-alpha" }
 aimer_selection = { path = "interactions/selection", version = "26.0.0-alpha" }
 aimer_indicator = { path = "interactions/indicator", version = "26.0.0-alpha" }
 aimer_range = { path = "interactions/range", version = "26.0.0-alpha" }

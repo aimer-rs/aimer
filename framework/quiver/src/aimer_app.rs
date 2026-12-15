@@ -872,6 +872,8 @@ impl<W: Widget + 'static> HeadlessAimerApp<W> {
                 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
                 attach_overlay: Default::default(),
                 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+                inspection: Default::default(),
+                #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
                 attach_refresh_armed: Default::default(),
                 window_attr: WindowAttr::new(),
                 frame_pacer: crate::handler::frame_pacer::FramePacer::from_env(),
@@ -1703,6 +1705,8 @@ fn start_event_loop(
                 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
                 attach_overlay: Default::default(),
                 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+                inspection: Default::default(),
+                #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
                 attach_refresh_armed: Default::default(),
                 window_attr,
                 frame_pacer: crate::handler::frame_pacer::FramePacer::from_env(),
@@ -1847,6 +1851,9 @@ mod tests {
     mod hover_border_damage;
     mod implicit_animation_plays;
     mod capture_request;
+    // What an inspector reads is kept in debug builds only.
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    mod inspect_request;
     mod open_files;
     mod capture_widget;
     mod injected_input;

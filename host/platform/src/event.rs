@@ -113,6 +113,11 @@ pub enum AimerNativePlatformEvent {
     /// Handling it draws a full frame, which the renderer answers the request
     /// with: an app that is not changing would otherwise draw nothing to copy.
     CaptureRequested,
+    /// Someone asked for a snapshot of the widget tree (see [`crate::inspect`]).
+    ///
+    /// Handling it draws a frame, at the end of which the tree is collected, so
+    /// that it reflects the input that arrived before the request.
+    InspectRequested,
     /// An injected mouse or finger is about to do something, sent ahead of the
     /// input itself so the debug overlay can draw where it is. See
     /// [`crate::attachment::SyntheticPointer`].

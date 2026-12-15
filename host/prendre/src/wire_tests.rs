@@ -34,6 +34,7 @@ fn every_command_survives_a_round_trip() {
     roundtrip(Command::Typing { text: "hello, world".into(), millis: None });
     roundtrip(Command::Typing { text: "héllo 世界\nsecond \\ ".into(), millis: Some(900) });
     roundtrip(Command::Typing { text: String::new(), millis: None });
+    roundtrip(Command::Tree);
     roundtrip(Command::Screenshot { width: None, jpeg: None });
     roundtrip(Command::Screenshot { width: Some(1280), jpeg: None });
     roundtrip(Command::Screenshot { width: Some(0), jpeg: Some(75) });

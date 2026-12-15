@@ -62,6 +62,9 @@ pub const MAX_SCREENSHOT_WIDTH: u32 = 16_384;
 /// refused, with advice on making it smaller, instead of being sent.
 pub const MAX_IMAGE_BYTES: usize = 16 * 1024 * 1024;
 
+/// The most bytes a widget tree reply may carry.
+pub const MAX_TREE_BYTES: usize = 16 * 1024 * 1024;
+
 /// One synthetic input event that can be sent to a running application.
 ///
 /// Positions and deltas are in **logical pixels** in window coordinates, the
@@ -177,6 +180,12 @@ pub enum Command {
     /// faster, every character still sent. Handed to [`Command::deliver`]
     /// directly, which has no time to spend, it is one commit of the whole text.
     Typing { text: String, millis: Option<u32> },
+    /// Asks for a snapshot of the widget tree as the next frame leaves it.
+    ///
+    /// Like [`Command::Screenshot`] it is a question, answered to the connection
+    /// that asked and not delivered to the app:
+    /// [`Client::tree`](crate::Client::tree) reads the answer.
+    Tree,
     /// Asks for a picture of the window, which is the reply and not an input.
     ///
     /// The reply is `ok image MIME LENGTH WIDTH HEIGHT SCALE` on one line, then

@@ -995,6 +995,27 @@ impl<T: Element, D: Decoration> VisitorElement for RawContainer<T, D> {
 }
 
 impl<T: Element + 'static, D: Decoration> Element for RawContainer<T, D> {
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        for (name, length) in [("width", self.width), ("height", self.height)] {
+            if length != Dimension::Auto {
+                properties.length(name, length);
+            }
+        }
+        if self.padding != LayoutSpacing::default() {
+            let room = self.padding;
+            properties.sides("padding", [room.top, room.right, room.bottom, room.left]);
+        }
+        if self.margin != LayoutSpacing::default() {
+            let room = self.margin;
+            properties.sides("margin", [room.top, room.right, room.bottom, room.left]);
+        }
+        if let Some(color) = self.fallback_background() {
+            properties.color("color", color);
+        }
+        self.box_decoration.inspect(properties);
+    }
+
     fn name(&self) -> &'static str {
         if self.paint_state.get().has(RAW) {
             "RawContainer"

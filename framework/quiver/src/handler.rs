@@ -1,5 +1,10 @@
 /// The file drag the window is currently under.
 mod accessibility;
+// Only a debug build serves an inspector.
+#[cfg(debug_assertions)]
+mod inspect;
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+pub(crate) mod inspection;
 #[cfg(test)]
 mod base_context_tests;
 /// Differential audit of cached interaction bounds against the render tree.
@@ -925,6 +930,9 @@ pub struct AimerApplicationHandler<W: Widget + 'static> {
     /// The badge and injected-pointer markers shown while a tool drives the app.
     #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     pub(crate) attach_overlay: crate::attach_overlay::AttachOverlay,
+    /// What a connected inspector does in this window.
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    pub(crate) inspection: inspection::Inspection,
     /// Like `overlay_refresh_armed`, for the markers' animations.
     #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     pub(crate) attach_refresh_armed: std::rc::Rc<std::cell::Cell<bool>>,
@@ -1445,6 +1453,10 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         aimer_widget::set_animation_only_frame(false);
         self.settle_pending_focus();
         self.sync_accessibility();
+        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+        self.note_inspect_changes();
+        #[cfg(debug_assertions)]
+        self.answer_inspect();
         let budget = self.venus.idle_budget();
         self.venus.run_idle(&budget);
         self.venus.end_frame();
@@ -1648,6 +1660,8 @@ pub(crate) struct FrameDrawer<'a, W: Widget + 'static> {
     debug_overlay: &'a mut aimer_profiling::PerformanceOverlay,
     #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     attach_overlay: &'a mut crate::attach_overlay::AttachOverlay,
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    inspect_overlay: &'a mut crate::inspect_overlay::InspectOverlay,
     widget_root: &'a mut Option<AnyElement>,
     pending_widget: &'a mut Option<W>,
     event_dispatcher: &'a mut EventDispatcher,
@@ -1998,8 +2012,17 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
             }
             #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
             {
+                // The box an inspector asked for, painted under the badges.
+                if aimer_platform::inspect::is_watched() || self.inspect_overlay.is_drawn() {
+                    let target = inspection::highlighted(self.widget_root.as_ref(), self.window_render_tree);
+                    let window = RenderRect::new(0.0, 0.0, width as f32 / self.scale, height as f32 / self.scale);
+                    if let Err(error) = self.inspect_overlay.prepare(&self.window_render_tree.tree, window, target) {
+                        aimer_utils::error!("inspect overlay recording failed: {error:?}");
+                    }
+                }
                 // After the performance overlay, so the badge paints above it.
                 self.attach_overlay.refresh_names();
+                self.attach_overlay.note_picking(aimer_platform::inspect::is_picking());
                 // The virtual mouse looks like the real one would.
                 self.attach_overlay.note_cursor(aimer_utils::cursor::requested_icon());
                 if let Err(error) = self.attach_overlay.prepare(
@@ -2447,10 +2470,14 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
     /// for.
 
     /// Where the pointer is for the purpose of hover: nowhere, while a finger
-    /// is what last touched the window.
+    /// is what last touched the window or an inspector has the pointer.
     #[inline]
     pub(crate) fn hover_pos(&self) -> Vec2d {
-        if self.touch_pointer {
+        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+        let inspected = aimer_platform::inspect::is_picking();
+        #[cfg(not(all(debug_assertions, not(target_arch = "wasm32"))))]
+        let inspected = false;
+        if self.touch_pointer || inspected {
             crate::handler::event_handler::CURSOR_OUTSIDE_POSITION
         } else {
             self.cursor_pos
@@ -2472,6 +2499,8 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
             debug_overlay,
             #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
             attach_overlay,
+            #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+            inspection,
             #[cfg(not(target_arch = "wasm32"))]
             async_handle,
             ..
@@ -2486,6 +2515,8 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
                 debug_overlay,
                 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
                 attach_overlay,
+                #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+                inspect_overlay: &mut inspection.overlay,
                 widget_root,
                 pending_widget,
                 event_dispatcher,

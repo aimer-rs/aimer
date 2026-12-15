@@ -1856,6 +1856,36 @@ pub trait Element: VisitorElement + EventElement + LayoutElement + Rebuildable +
     /// `"Container"` is conventional.
     fn name(&self) -> &'static str;
 
+    /// The element's Rust type, for an inspector to tell apart elements whose
+    /// [`name`](Element::name) does not.
+    ///
+    /// A wrapper that stands for another element forwards to it. The text is
+    /// what [`std::any::type_name`] gives, so it is for reading, not matching.
+    #[inline]
+    fn type_name(&self) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+
+    /// Tells an inspector what this element is set to.
+    ///
+    /// Asked only while a tool reads the tree, so it may format freely; a frame
+    /// never calls it. An element that says nothing keeps the default. A
+    /// wrapper that stands for another element forwards to it.
+    ///
+    /// Only debug builds have this method, the only ones an inspector can read:
+    /// mark an implementation `#[cfg(debug_assertions)]`.
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// fn inspect(&self, properties: &mut InspectProperties) {
+    ///     properties.length("width", self.width).color("color", self.color);
+    /// }
+    /// ```
+    #[inline]
+    #[cfg(debug_assertions)]
+    fn inspect(&self, _properties: &mut crate::inspect::InspectProperties) {}
+
     /// Returns a cheap content hash of the configuration this element was
     /// built from.
     ///

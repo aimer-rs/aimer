@@ -1078,3 +1078,29 @@ mod geometry_revision {
         assert_eq!(tree.element_bounds(child).unwrap().x, before.x + 50.0);
     }
 }
+
+#[test]
+fn a_moved_rectangle_is_moved_before_it_is_clipped() {
+    // A view scrolled so that only the lower half of a line shows.
+    let tree = RenderTree::new();
+    let view = tree.add_root(Rect::new(0.0, 100.0, 200.0, 50.0)).unwrap();
+    tree.set_clip(view, Some(Rect::new(0.0, 0.0, 200.0, 50.0))).unwrap();
+    let text = tree.add_child(view, Rect::new(0.0, -10.0, 20.0, 16.0)).unwrap();
+
+    // It draws 4 across and 9 down from where it is laid out.
+    let moved = |clipped| tree.moved_bounds(text, (4.0, 9.0), clipped);
+    assert_eq!(moved(false), Some(Rect::new(4.0, 99.0, 20.0, 16.0)));
+    assert_eq!(moved(true), Some(Rect::new(4.0, 100.0, 20.0, 15.0)));
+}
+
+#[test]
+fn a_rectangle_moved_nowhere_is_the_plain_one() {
+    for seed in [1, 7, 42] {
+        let (tree, ids) = varied_tree(seed, 80);
+        let inner = tree.draw_cmd.borrow();
+        for id in ids {
+            assert_eq!(inner.moved_node_bounds(id, (0.0, 0.0), false), inner.world_bounds(id));
+            assert_eq!(inner.moved_node_bounds(id, (0.0, 0.0), true), inner.visible_node_bounds(id));
+        }
+    }
+}

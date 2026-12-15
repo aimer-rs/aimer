@@ -18,16 +18,22 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use aimer_attribute::position::Vec2d;
 
-/// Who is connected, and which of them are agents.
+/// Who is connected, which of them are agents, and which are inspectors.
 #[derive(Default)]
 struct Connections {
     /// Everyone, in the order they connected.
     everyone: Vec<String>,
     /// The ones controlling the app, as opposed to supervising it.
     agents: Vec<String>,
+    /// The ones reading the widget tree to show it to someone.
+    inspectors: Vec<String>,
 }
 
-static CONNECTIONS: Mutex<Connections> = Mutex::new(Connections { everyone: Vec::new(), agents: Vec::new() });
+static CONNECTIONS: Mutex<Connections> = Mutex::new(Connections {
+    everyone: Vec::new(),
+    agents: Vec::new(),
+    inspectors: Vec::new(),
+});
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Replaces the names of everyone connected and, of those, the agents; and
@@ -45,7 +51,8 @@ pub fn set_connections(everyone: Vec<String>, agents: Vec<String>) -> bool {
     if connections.everyone == everyone && connections.agents == agents {
         return false;
     }
-    *connections = Connections { everyone, agents };
+    connections.everyone = everyone;
+    connections.agents = agents;
     GENERATION.fetch_add(1, Ordering::Release);
     true
 }
@@ -69,7 +76,29 @@ pub fn agents() -> Vec<String> {
     CONNECTIONS.lock().expect("attachment mutex poisoned").agents.clone()
 }
 
-/// A number that changes whenever [`attached`] does, so a reader can tell
+/// Replaces the names of the inspectors connected, and reports whether that
+/// changed anything.
+///
+/// An inspector only looks, so it is not one of the [`agents`]; it has a list of
+/// its own for the app to show that it is open. Callable from any thread, and as
+/// with [`set_connections`] the caller wakes the event loop on `true`.
+pub fn set_inspectors(names: Vec<String>) -> bool {
+    let mut connections = CONNECTIONS.lock().expect("attachment mutex poisoned");
+    if connections.inspectors == names {
+        return false;
+    }
+    crate::inspect::set_watched(!names.is_empty());
+    connections.inspectors = names;
+    GENERATION.fetch_add(1, Ordering::Release);
+    true
+}
+
+/// The names of the inspectors connected now, in the order they connected.
+pub fn inspectors() -> Vec<String> {
+    CONNECTIONS.lock().expect("attachment mutex poisoned").inspectors.clone()
+}
+
+/// A number that changes whenever [`attached`] or [`inspectors`] does, so a reader can tell
 /// whether its copy is stale without comparing names.
 #[inline]
 pub fn generation() -> u64 {
@@ -125,6 +154,25 @@ mod tests {
         assert_eq!(attached(), ["aimer-cli", "mcp:claude"]);
         assert!(set_attached(Vec::new()));
         assert!(attached().is_empty());
+    }
+
+    #[test]
+    fn inspectors_are_listed_apart_from_agents_and_each_leaves_the_other_alone() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        set_attached(Vec::new());
+        set_inspectors(Vec::new());
+        let before = generation();
+
+        assert!(set_inspectors(names(&["inspector"])));
+        assert_ne!(generation(), before);
+        assert!(!set_inspectors(names(&["inspector"])), "unchanged asks for nothing");
+        assert!(agents().is_empty(), "looking is not driving");
+
+        set_connections(names(&["inspector", "mcp:codex"]), names(&["mcp:codex"]));
+        assert_eq!(inspectors(), ["inspector"]);
+        assert!(set_inspectors(Vec::new()));
+        assert_eq!(agents(), ["mcp:codex"]);
+        set_attached(Vec::new());
     }
 
     #[test]

@@ -243,6 +243,18 @@ impl<E: Element> VisitorElement for RawSizedBox<E> {
 }
 
 impl<E: Element + 'static> Element for RawSizedBox<E> {
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        for (name, length) in [("width", self.width), ("height", self.height)] {
+            if length != Dimension::Auto {
+                properties.length(name, length);
+            }
+        }
+        if self.color.to_rgba().3 != 0 {
+            properties.color("color", self.color);
+        }
+    }
+
     fn name(&self) -> &'static str {
         self.debug_name
     }
@@ -371,6 +383,7 @@ mod tests {
     use std::rc::Rc;
 
     use super::*;
+    use aimer_color::prelude::Color;
     use aimer_cupid::draw_cmd::{
         DrawCommand, Rect as RenderRect, RenderPaintSource, RenderTree,
     };
@@ -591,6 +604,33 @@ mod tests {
         let element = SizedBox::new().child(FixedChild).to_element(&ctx);
 
         assert_eq!(element.event_tree_role(), EventTreeRole::IndexedTarget);
+    }
+
+    #[cfg(debug_assertions)]
+    /// What the elements under `element` say of themselves.
+    fn said(element: &aimer_widget::AnyElement) -> Vec<(String, String)> {
+        aimer_widget::inspect::collect_inspect_tree(&**element, &mut |_, _| None)
+            .nodes
+            .into_iter()
+            .flat_map(|node| node.properties)
+            .collect()
+    }
+
+    #[cfg(debug_assertions)]
+    fn pairs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test]
+    async fn a_sized_box_says_the_size_and_color_it_was_given() {
+        let element = SizedBox::new()
+            .width(8)
+            .height(Dimension::Percent(50.0))
+            .color(Color::Rgb(1, 2, 3))
+            .to_element(&context());
+        assert_eq!(said(&element), pairs(&[("width", "8px"), ("height", "50%"), ("color", "#010203")]));
+        assert_eq!(said(&SizedBox::new().to_element(&context())), []);
     }
 }
 

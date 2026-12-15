@@ -2,6 +2,8 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 
+use aimer_inspect::Tree;
+
 use crate::{Command, Endpoint, Role};
 
 /// How long a picture may take: capturing it waits for a frame, and it is then
@@ -105,6 +107,11 @@ impl Client {
         match client.reply()?.as_str() {
             "ok" => Ok(client),
             "err busy" => Err(io::Error::new(io::ErrorKind::ConnectionRefused, "server is busy")),
+            // An app from before this role answers the same way as to a bad token.
+            _ if role == Role::Inspector => Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "refused: the token is wrong, or the app's `aimer` is older than the inspector",
+            )),
             _ => Err(io::Error::new(io::ErrorKind::PermissionDenied, "the token was refused")),
         }
     }
@@ -149,6 +156,42 @@ impl Client {
         outcome
     }
 
+    /// Asks for a snapshot of the app's widget tree.
+    ///
+    /// # Errors
+    ///
+    /// [`io::ErrorKind::InvalidInput`] with the server's reason when the app
+    /// could not answer — its window is hidden, or the server is older than this
+    /// command — and any other kind when the connection failed or the reply was
+    /// not a tree.
+    pub fn tree(&mut self) -> io::Result<Tree> {
+        self.writer.write_all(format!("{}\n", Command::Tree).as_bytes())?;
+        // The app answers as it ends a frame, and may be slow to get to one.
+        self.writer.set_read_timeout(Some(PICTURE_TIMEOUT))?;
+        let outcome = self.read_tree();
+        self.writer.set_read_timeout(Some(TIMEOUT))?;
+        outcome
+    }
+
+    fn read_tree(&mut self) -> io::Result<Tree> {
+        let header = self.reply()?;
+        let bad = |why: &str| io::Error::new(io::ErrorKind::InvalidData, why.to_owned());
+        let Some(length) = header.strip_prefix("ok tree ") else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                header.strip_prefix("err ").unwrap_or(&header).to_owned(),
+            ));
+        };
+        let length: usize = length.parse().map_err(|_| bad("a malformed tree header"))?;
+        if length > crate::command::MAX_TREE_BYTES {
+            return Err(bad("a tree larger than the limit"));
+        }
+        let mut bytes = vec![0u8; length];
+        self.reader.read_exact(&mut bytes)?;
+        let text = String::from_utf8(bytes).map_err(|_| bad("a tree that is not text"))?;
+        text.parse().map_err(|e: aimer_inspect::ParseError| bad(&e.to_string()))
+    }
+
     fn read_picture(&mut self) -> io::Result<Screenshot> {
         let header = self.reply()?;
         let bad = || io::Error::new(io::ErrorKind::InvalidData, "a malformed screenshot header");
@@ -170,6 +213,82 @@ impl Client {
         let mut bytes = vec![0u8; length];
         self.reader.read_exact(&mut bytes)?;
         Ok(Screenshot { mime, width, height, scale, bytes })
+    }
+
+    /// The [`PROTOCOL_VERSION`](crate::PROTOCOL_VERSION) the app speaks, or `0`
+    /// for an app from before there was one.
+    ///
+    /// # Errors
+    ///
+    /// When the connection fails or the reply is not one an app gives.
+    pub fn protocol_version(&mut self) -> io::Result<u32> {
+        self.writer.write_all(b"version\n")?;
+        let reply = self.reply()?;
+        // An app from before versions takes it for a command it does not have.
+        if reply.starts_with("err ") {
+            return Ok(0);
+        }
+        reply
+            .strip_prefix("ok version ")
+            .and_then(|version| version.parse().ok())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a version"))
+    }
+
+    /// How things stand in the app: whether its tree changed, and what was
+    /// picked in it.
+    ///
+    /// # Errors
+    ///
+    /// When the connection fails or the reply is not a status.
+    pub fn status(&mut self) -> io::Result<crate::Status> {
+        let reply = self.request("watch")?;
+        reply
+            .strip_prefix("ok watch ")
+            .and_then(|status| status.parse().ok())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "not a status"))
+    }
+
+    /// Has the app draw a box over `element`, or over nothing.
+    ///
+    /// Only a client that connected as [`Role::Inspector`] may ask.
+    ///
+    /// # Errors
+    ///
+    /// [`io::ErrorKind::InvalidInput`] when the app refused, and any other kind
+    /// when the connection failed.
+    pub fn highlight(&mut self, element: Option<u64>) -> io::Result<()> {
+        let line = match element {
+            Some(element) => format!("highlight {element}"),
+            None => "highlight off".to_owned(),
+        };
+        self.done(&line)
+    }
+
+    /// Makes the app's presses pick elements instead of acting on them, or gives
+    /// it its presses back. This is on from the moment an inspector connects.
+    /// [`Client::status`] then says what was picked.
+    ///
+    /// Only a client that connected as [`Role::Inspector`] may ask.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Client::highlight`].
+    pub fn pick(&mut self, picking: bool) -> io::Result<()> {
+        self.done(if picking { "pick on" } else { "pick off" })
+    }
+
+    /// Sends `line` and reads the line that answers it.
+    fn request(&mut self, line: &str) -> io::Result<String> {
+        self.writer.write_all(format!("{line}\n").as_bytes())?;
+        let reply = self.reply()?;
+        match reply.strip_prefix("err ") {
+            Some(reason) => Err(io::Error::new(io::ErrorKind::InvalidInput, reason.to_owned())),
+            None => Ok(reply),
+        }
+    }
+
+    fn done(&mut self, line: &str) -> io::Result<()> {
+        self.request(line).map(|_| ())
     }
 
     fn reply(&mut self) -> io::Result<String> {

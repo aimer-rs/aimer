@@ -7,7 +7,7 @@ use aimer_events::element::{Modifiers, TouchPhase};
 use aimer_events::pointer::PointerSource;
 use std::path::PathBuf;
 
-struct Recorder(Arc<Mutex<Vec<ElementEvent>>>);
+pub(super) struct Recorder(Arc<Mutex<Vec<ElementEvent>>>);
 impl Widget for Recorder {
     fn to_element(self, _ctx: &BuildContext) -> AnyElement {
         RecorderElement(self.0).boxed()
@@ -45,7 +45,7 @@ fn native(event: ElementEvent) -> AimerNativePlatformEvent {
     AimerNativePlatformEvent::NativeInput { event, modifiers: Modifiers::default() }
 }
 
-fn start() -> (HeadlessAimerApp<ModalHost<Recorder>>, Arc<Mutex<Vec<ElementEvent>>>) {
+pub(super) fn start() -> (HeadlessAimerApp<ModalHost<Recorder>>, Arc<Mutex<Vec<ElementEvent>>>) {
     let events = Arc::new(Mutex::new(Vec::new()));
     let mut app = AimerApp::start_headless_with(
         Recorder(events.clone()),

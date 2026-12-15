@@ -504,4 +504,31 @@ mod tests {
         assert!(row.overflow == OverflowBehavior::Visible);
     }
 
+
+    #[cfg(debug_assertions)]
+    #[tokio::test]
+    async fn a_row_says_how_it_lays_its_children_out() {
+        use aimer_widget::{ErrorWidget, Widget};
+
+        let ctx = crate::flex::test_support::dummy_build_context(100.0, 100.0, None);
+        let element = Row::new()
+            .gaps(LayoutSpacing::all(4))
+            .vertical_alignment(BoxAlignment::Center)
+            .justify_content(JustifyContent::SpaceBetween)
+            .children(vec![ErrorWidget::new("one").boxed()])
+            .to_element(&ctx);
+        let mut properties = aimer_widget::InspectProperties::default();
+        element.inspect(&mut properties);
+        let said: Vec<(&str, &str)> =
+            properties.entries().iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+        assert_eq!(
+            said,
+            [
+                ("horizontal_alignment", "Start"),
+                ("vertical_alignment", "Center"),
+                ("justify_content", "SpaceBetween"),
+                ("gaps", "4px"),
+            ]
+        );
+    }
 }

@@ -14,6 +14,8 @@ pub mod frame_work_stats;
 pub mod geometry_walk_probe;
 // #[doc(hidden)]
 pub mod hover_reconciliation;
+pub mod inspect;
+pub use inspect::InspectProperties;
 pub mod key;
 pub mod layout_cache;
 pub mod page_storage;

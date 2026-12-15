@@ -2066,6 +2066,14 @@ impl RenderTree {
         self.draw_cmd.borrow().visible_node_bounds(element)
     }
 
+    /// The element's rectangle moved by `by` in its own coordinates, for one
+    /// that draws away from where it is laid out. With `clipped`, only what
+    /// the clips leave of it.
+    #[doc(hidden)]
+    pub fn moved_bounds(&self, element: RenderNodeId, by: (f32, f32), clipped: bool) -> Option<Rect> {
+        self.draw_cmd.borrow().moved_node_bounds(element, by, clipped)
+    }
+
     /// Returns an element's current world-space layout bounds.
     pub fn element_bounds(&self, element: RenderNodeId) -> Result<Rect, RenderTreeError> {
         self.draw_cmd

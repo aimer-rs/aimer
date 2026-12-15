@@ -11,13 +11,14 @@ use std::time::{Duration, Instant};
 use crate::motion::Pointer;
 use crate::trackpad;
 use crate::typing;
-use crate::{Command, Endpoint, Role, env, hello};
+use crate::{PROTOCOL_VERSION, Command, Endpoint, Role, env, hello, inspect_requests};
 
 /// The longest line accepted, in bytes. Room for a large paste, small enough that
 /// a misbehaving peer cannot make the app buffer without bound.
 const MAX_LINE: usize = 64 * 1024;
-/// How many clients may be connected at once; a driver needs one.
-const MAX_CLIENTS: usize = 4;
+/// How many clients may be connected at once. The launcher and an open inspector
+/// stay for the whole run, and agents and one-off commands need room beside them.
+const MAX_CLIENTS: usize = 6;
 /// How long a new connection has to present its token.
 const HANDSHAKE: Duration = Duration::from_secs(5);
 /// How often a blocked read wakes up to notice the server was stopped.
@@ -26,6 +27,10 @@ const POLL: Duration = Duration::from_millis(100);
 type Sink = dyn Fn(Command) -> bool + Send + Sync;
 /// Takes a picture of the window.
 type CaptureFn = dyn Fn() -> Result<aimer_capture::Image, aimer_capture::CaptureError> + Send + Sync;
+/// Takes a snapshot of the widget tree.
+type InspectFn = dyn Fn() -> aimer_platform::inspect::Reply + Send + Sync;
+/// How long a `tree` waits for the app to end a frame.
+const TREE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Told, with every name, whenever someone attaches or detaches.
 type Presence = dyn Fn(&[Attached]) + Send + Sync;
 
@@ -203,8 +208,11 @@ impl Server {
         Self::start_with_presence(config, Command::deliver, |attached| {
             // The debug overlay shows who is attached; it reads this on the loop.
             let everyone = attached.iter().map(|a| a.name.clone()).collect();
-            let agents = attached.iter().filter(|a| a.role == Role::Agent).map(|a| a.name.clone()).collect();
-            if aimer_platform::attachment::set_connections(everyone, agents)
+            let of = |role| attached.iter().filter(|a| a.role == role).map(|a| a.name.clone()).collect();
+            // Both are applied: `|`, not `||`.
+            let changed = aimer_platform::attachment::set_connections(everyone, of(Role::Agent))
+                | aimer_platform::attachment::set_inspectors(of(Role::Inspector));
+            if changed
                 && let Some(proxy) = aimer_platform::EVENT_PROXY.get()
             {
                 let _ = proxy.send_event(aimer_platform::AimerNativePlatformEvent::AttachmentChanged);
@@ -253,6 +261,21 @@ impl Server {
         presence: impl Fn(&[Attached]) + Send + Sync + 'static,
         capture: impl Fn() -> Result<aimer_capture::Image, aimer_capture::CaptureError> + Send + Sync + 'static,
     ) -> io::Result<Self> {
+        Self::start_with_sources(config, sink, presence, capture, || {
+            aimer_platform::inspect::snapshot(TREE_TIMEOUT)
+        })
+    }
+
+    /// [`Server::start_with_capture`], and `inspect` answers a `tree` command
+    /// instead of the running app.
+    #[doc(hidden)]
+    pub fn start_with_sources(
+        config: Config,
+        sink: impl Fn(Command) -> bool + Send + Sync + 'static,
+        presence: impl Fn(&[Attached]) + Send + Sync + 'static,
+        capture: impl Fn() -> Result<aimer_capture::Image, aimer_capture::CaptureError> + Send + Sync + 'static,
+        inspect: impl Fn() -> aimer_platform::inspect::Reply + Send + Sync + 'static,
+    ) -> io::Result<Self> {
         let listener = TcpListener::bind((config.bind, config.port))?;
         let token = config.token.unwrap_or_else(random_token);
         let endpoint = Endpoint::new(listener.local_addr()?, token)
@@ -263,6 +286,7 @@ impl Server {
             sink: Box::new(sink),
             presence: Box::new(presence),
             capture: Box::new(capture),
+            inspect: Box::new(inspect),
             pointer: Pointer::new(),
             attached: Mutex::new(Vec::new()),
             next_id: AtomicU64::new(0),
@@ -329,6 +353,8 @@ struct Shared {
     presence: Box<Presence>,
     /// Takes a picture of the window for a `screenshot`.
     capture: Box<CaptureFn>,
+    /// Takes the widget tree for a `tree`.
+    inspect: Box<InspectFn>,
     /// The injected mouse, which glides on a thread of its own.
     pointer: Pointer,
     /// Who is attached, with an id so a client leaves its own entry and no other.
@@ -508,6 +534,20 @@ impl Shared {
         Ok(Shot { mime: format.mime(), bytes, width: image.width(), height: image.height(), scale: image.scale() })
     }
 
+    /// The snapshot a `tree` asks for, as text: collected on the UI thread and
+    /// encoded here, on the connection's own.
+    fn tree(&self) -> Result<String, String> {
+        let text = (self.inspect)().map_err(|e| e.to_string())?.encode();
+        if text.len() > crate::command::MAX_TREE_BYTES {
+            return Err(format!(
+                "the tree is {} bytes, over the {} byte limit",
+                text.len(),
+                crate::command::MAX_TREE_BYTES
+            ));
+        }
+        Ok(text)
+    }
+
     fn take(&self, command: Command) -> Result<(), &'static str> {
         if (self.sink)(command) { Ok(()) } else { Err("app unavailable") }
     }
@@ -611,8 +651,31 @@ fn serve(stream: TcpStream, slot: &Slot) {
     }
 
     while let Ok(Some(text)) = read_line(&mut reader, &mut line, &shared.stop, None) {
+        // Not a command to the app: a client asking what it is talking to.
+        if text == "version" {
+            if writeln!(writer, "ok version {PROTOCOL_VERSION}").is_err() {
+                return;
+            }
+            continue;
+        }
+        if let Some(reply) = inspect_requests::answer(&text, hello.role) {
+            if writer.write_all(reply.as_bytes()).is_err() {
+                return;
+            }
+            continue;
+        }
         let reply = match text.parse::<Command>() {
-            // The one reply that is not a line: a header, and then the picture.
+            // Two replies are not a line: a header, and then that many bytes.
+            Ok(Command::Tree) => match shared.tree() {
+                Ok(text) => {
+                    let header = format!("ok tree {}\n", text.len());
+                    if writer.write_all(header.as_bytes()).is_err() || writer.write_all(text.as_bytes()).is_err() {
+                        return;
+                    }
+                    continue;
+                }
+                Err(reason) => format!("err {reason}\n"),
+            },
             Ok(Command::Screenshot { width, jpeg }) => match shared.screenshot(width, jpeg) {
                 Ok(shot) => {
                     let header = format!("ok image {} {} {} {} {}\n", shot.mime, shot.bytes.len(), shot.width, shot.height, shot.scale);
@@ -765,6 +828,25 @@ mod tests {
     }
 
     #[test]
+    fn the_app_hears_of_an_inspector_apart_from_the_agents() {
+        use aimer_platform::attachment;
+
+        let server = Server::start(Config::new()).expect("a server");
+        let inspector = Client::connect_with(server.endpoint(), "inspector", Role::Inspector).expect("connect");
+        let agent = Client::connect_with(server.endpoint(), "mcp:codex", Role::Agent).expect("connect");
+        assert_eq!(attachment::inspectors(), ["inspector"]);
+        assert_eq!(attachment::agents(), ["mcp:codex"]);
+
+        drop(inspector);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !attachment::inspectors().is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(attachment::inspectors().is_empty(), "closing it is noticed");
+        drop(agent);
+    }
+
+    #[test]
     fn what_each_client_is_for_is_reported_with_its_name() {
         let (server, rx) = presence_with_roles(Config::new());
         let launcher = Client::connect_with(server.endpoint(), "aimer-cli", Role::Launcher).expect("connect");
@@ -901,6 +983,40 @@ mod tests {
         client.screenshot(None, None).expect("a picture");
         send(&mut client, "settle");
         client.screenshot(None, None).expect("and another");
+    }
+
+    /// A server whose app is a fixed answer to `tree`.
+    fn with_tree(tree: Result<aimer_platform::inspect::Tree, aimer_platform::inspect::Error>) -> Server {
+        Server::start_with_sources(
+            Config::new(),
+            |_| true,
+            |_| {},
+            || Err(aimer_capture::CaptureError::Unsupported),
+            move || tree.clone().map(Arc::new),
+        )
+        .expect("start")
+    }
+
+    #[test]
+    fn a_tree_comes_back_whole_and_the_connection_is_still_good() {
+        use aimer_platform::inspect::{Node, Tree};
+        let node = |depth, name: &str| Node { depth, name: name.into(), label: Some("a\nb".into()), ..Node::default() };
+        let tree = Tree { nodes: vec![node(0, "App"), node(1, "Text")] };
+        let server = with_tree(Ok(tree.clone()));
+        let mut client = Client::connect(server.endpoint()).expect("connect");
+        assert_eq!(client.tree().expect("a tree"), tree);
+        assert_eq!(client.tree().expect("and another"), tree);
+        send(&mut client, "settle");
+    }
+
+    #[test]
+    fn a_window_that_draws_nothing_is_reported_as_an_error_not_a_hang() {
+        let server = with_tree(Err(aimer_platform::inspect::Error::TimedOut));
+        let mut client = Client::connect(server.endpoint()).expect("connect");
+        let err = client.tree().unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
+        assert!(err.to_string().contains("no frame was drawn"), "{err}");
+        send(&mut client, "settle");
     }
 
     #[test]

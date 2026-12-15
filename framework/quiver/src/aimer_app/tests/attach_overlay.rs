@@ -11,6 +11,7 @@ struct Detach;
 impl Drop for Detach {
     fn drop(&mut self) {
         attachment::set_attached(Vec::new());
+        attachment::set_inspectors(Vec::new());
     }
 }
 
@@ -33,12 +34,14 @@ fn painted<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<V2DrawCommand>
         .collect()
 }
 
-/// Whether the badge's icon is painted: the pill holds the one drawing that is
-/// not a pointer.
+fn icon_shown<W: Widget + 'static>(app: &HeadlessAimerApp<W>, badge: crate::attach_overlay::Badge) -> bool {
+    painted(app).into_iter().any(|c| matches!(c, V2DrawCommand::Svg { scene, .. } if Arc::ptr_eq(&scene, badge.scene())))
+}
+
+/// Whether the agent badge's icon is painted: the pill holds the one drawing that
+/// is not a pointer.
 fn badge_shown<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> bool {
-    painted(app)
-        .into_iter()
-        .any(|c| matches!(c, V2DrawCommand::Svg { scene, .. } if Arc::ptr_eq(&scene, crate::attach_overlay::badge_scene())))
+    icon_shown(app, crate::attach_overlay::Badge::Agent)
 }
 
 /// Where each pointer icon's tip is in the window: its commands are local to the
@@ -55,7 +58,9 @@ fn pointer_icons<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<(f32, f3
                 .iter()
                 .filter_map(|c| match c {
                     // The badge's icon is a drawing too, but it is not a pointer.
-                    V2DrawCommand::Svg { scene, .. } if Arc::ptr_eq(scene, crate::attach_overlay::badge_scene()) => None,
+                    V2DrawCommand::Svg { scene, .. }
+                        if Arc::ptr_eq(scene, crate::attach_overlay::Badge::Agent.scene())
+                            || Arc::ptr_eq(scene, crate::attach_overlay::Badge::Inspector.scene()) => None,
                     V2DrawCommand::Svg { destination, .. } => Some((origin.0 + destination.x, origin.1 + destination.y)),
                     _ => None,
                 })
@@ -109,6 +114,25 @@ fn attaching_shows_the_badge_and_detaching_removes_it() {
     let packet = fade_out(&mut app);
     assert!(!badge_shown(&app), "and is removed once it has");
     assert!(!packet.metadata().damage().is_empty(), "the covered pixels are restored");
+}
+
+#[test]
+fn opening_the_inspector_shows_its_badge_and_closing_it_takes_it_away() {
+    let _detach = Detach;
+    let mut app = AimerApp::start_headless_with(recording(), options());
+    app.render_frame();
+
+    attachment::set_inspectors(vec!["inspector".to_owned()]);
+    app.send_user_event(AimerNativePlatformEvent::AttachmentChanged);
+    direct_headless_frame_packet(&mut app);
+    assert!(icon_shown(&app, crate::attach_overlay::Badge::Inspector));
+    assert!(!badge_shown(&app), "nobody is driving the app");
+
+    attachment::set_inspectors(Vec::new());
+    app.send_user_event(AimerNativePlatformEvent::AttachmentChanged);
+    direct_headless_frame_packet(&mut app);
+    fade_out(&mut app);
+    assert!(!icon_shown(&app, crate::attach_overlay::Badge::Inspector));
 }
 
 #[test]

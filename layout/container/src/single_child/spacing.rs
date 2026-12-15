@@ -443,6 +443,12 @@ macro_rules! impl_spacing_element {
             fn name(&self) -> &'static str {
                 $name
             }
+
+            #[cfg(debug_assertions)]
+            fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+                let room = self.$field;
+                properties.sides(stringify!($field), [room.top, room.right, room.bottom, room.left]);
+            }
         }
 
         impl $raw {
@@ -695,5 +701,30 @@ mod tests {
         assert_eq!(observed.max_width, f32::MAX - 16.0);
         assert_eq!(observed.max_height, 64.0);
     }
-}
 
+    #[cfg(debug_assertions)]
+    /// What the elements under `element` say of themselves.
+    fn said(element: &aimer_widget::AnyElement) -> Vec<(String, String)> {
+        aimer_widget::inspect::collect_inspect_tree(&**element, &mut |_, _| None)
+            .nodes
+            .into_iter()
+            .flat_map(|node| node.properties)
+            .collect()
+    }
+
+    #[cfg(debug_assertions)]
+    fn pairs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+    }
+
+    #[cfg(debug_assertions)]
+    #[tokio::test]
+    async fn padding_says_the_room_it_leaves() {
+        let ctx = context(100.0, 100.0, 1.0);
+        let element = Padding::new()
+            .padding(LayoutSpacing::new().left(4).top(2))
+            .child(crate::SizedBox::new())
+            .to_element(&ctx);
+        assert_eq!(said(&element), pairs(&[("padding", "2px 0px 0px 4px")]));
+    }
+}

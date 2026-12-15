@@ -10,6 +10,8 @@
 mod key_relay;
 mod widgets;
 
+#[doc(hidden)]
+pub use widgets::AnimatedCollapse;
 pub use widgets::{CollapsibleList, CollapsibleListState, ListBody, ListHeader};
 
 #[cfg(test)]

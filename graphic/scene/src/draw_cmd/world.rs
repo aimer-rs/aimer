@@ -200,6 +200,23 @@ impl DrawCommandList {
         world.frame.clip.intersect_bounds(world.bounds?)
     }
 
+    /// The node's rectangle moved by `by` in its own coordinates, and with
+    /// `clipped` only what the clips leave of it.
+    pub(super) fn moved_node_bounds(&self, id: RenderNodeId, by: (f32, f32), clipped: bool) -> Option<Rect> {
+        let node = self.node(id)?;
+        let frame = node.frame(&self.frame_below(node.parent)?);
+        let bounds = transform_rect(
+            frame.transform,
+            Rect::new(
+                frame.origin.0 + by.0,
+                frame.origin.1 + by.1,
+                node.bounds.width,
+                node.bounds.height,
+            ),
+        )?;
+        if clipped { frame.clip.intersect_bounds(bounds) } else { Some(bounds) }
+    }
+
     /// The union of the node's and its descendants' world bounds. `None` if
     /// any of them has non-finite bounds or is missing.
     pub(super) fn subtree_bounds(&self, id: RenderNodeId) -> Option<Rect> {

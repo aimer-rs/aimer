@@ -8,6 +8,8 @@ mod debug_input;
 mod attach_cursor;
 #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 mod attach_overlay;
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+mod inspect_overlay;
 #[cfg(target_os = "android")]
 pub use android_storage::register_android_app;
 #[cfg(all(unix, not(any(target_os = "android", target_os = "ios"))))]

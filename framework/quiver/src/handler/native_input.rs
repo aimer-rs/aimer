@@ -117,6 +117,10 @@ impl WindowEventHandler {
                 if app.ime_composing && !app.current_modifiers.ctrl && !app.current_modifiers.meta {
                     return;
                 }
+                #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+                if app.inspect_escape(matches!(key, aimer_events::element::NamedKey::Escape)) {
+                    return;
+                }
                 if app.active_root().is_some() {
                     let result = app.dispatch_element_event(
                         app.cursor_pos,

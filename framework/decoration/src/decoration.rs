@@ -83,6 +83,12 @@ pub trait Decoration {
     /// canvas, change layout, or perform application side effects here.
     fn paint(&self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32);
 
+    /// Tells an inspector what this decoration paints, shown with the widget
+    /// that carries it. The default says nothing.
+    ///
+    /// Asked only while a tool reads the tree.
+    fn inspect(&self, _properties: &mut aimer_widget::InspectProperties) {}
+
     /// Paints a layer and propagates its declared background to later layers.
     /// Composite decorations override this to propagate each leaf exactly once.
     #[doc(hidden)]
@@ -215,6 +221,18 @@ pub trait Decoration {
 }
 
 impl Decoration for BoxDecoration {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        if let Some(color) = self.background_color.get() {
+            properties.color("background", color);
+        }
+        self.border_radius.inspect(properties);
+        self.border.inspect(properties);
+        self.outline.inspect(properties);
+        if !self.box_shadow.is_empty() {
+            properties.add("shadows", self.box_shadow.len());
+        }
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<ContentHash> {
         hash_of_value(self)
@@ -308,6 +326,10 @@ impl Decoration for BoxDecoration {
 }
 
 impl<D: Decoration + ?Sized> Decoration for Box<D> {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        self.as_ref().inspect(properties);
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<ContentHash> {
         self.as_ref().content_hash()
@@ -368,6 +390,10 @@ impl<D: Decoration + ?Sized> Decoration for Box<D> {
 }
 
 impl<D: Decoration + ?Sized> Decoration for Rc<D> {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        self.as_ref().inspect(properties);
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<ContentHash> {
         self.as_ref().content_hash()

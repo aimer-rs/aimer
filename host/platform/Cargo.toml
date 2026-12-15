@@ -21,6 +21,7 @@ aimer_tls.workspace = true
 aimer_accessibility.workspace = true
 aimer_attribute.workspace = true
 aimer_events.workspace = true
+aimer_inspect.workspace = true
 aimer_shortcut.workspace = true
 aimer_tray.workspace = true
 aimer_notification.workspace = true

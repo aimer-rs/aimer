@@ -24,11 +24,15 @@ pub enum Role {
     /// The tool that launched the app and holds a connection to it for the whole
     /// run. Its presence says the app can be driven, not that anyone is driving it.
     Launcher,
+    /// An inspector, reading the widget tree to show it to someone. It drives
+    /// nothing, and the app shows that it is open.
+    Inspector,
 }
 
 impl Role {
     const LAUNCHER: &'static str = "role=launcher";
     const AGENT: &'static str = "role=agent";
+    const INSPECTOR: &'static str = "role=inspector";
 }
 
 /// What a client called itself, and what it is for, when it said hello.
@@ -56,9 +60,14 @@ pub(crate) fn line(token: &str, name: Option<&str>, role: Role) -> String {
         line.push(' ');
         line.push_str(name);
     }
-    if role == Role::Launcher {
+    let said = match role {
+        Role::Agent => None,
+        Role::Launcher => Some(Role::LAUNCHER),
+        Role::Inspector => Some(Role::INSPECTOR),
+    };
+    if let Some(said) = said {
         line.push(' ');
-        line.push_str(Role::LAUNCHER);
+        line.push_str(said);
     }
     line
 }
@@ -76,6 +85,7 @@ pub(crate) fn parse(text: &str) -> Option<Hello<'_>> {
         None => Role::Agent,
         Some(Role::LAUNCHER) => Role::Launcher,
         Some(Role::AGENT) => Role::Agent,
+        Some(Role::INSPECTOR) => Role::Inspector,
         Some(_) => return None,
     };
     words.next().is_none().then_some(Hello { token, name, role })
@@ -100,6 +110,12 @@ mod tests {
         assert_eq!(parse("hello abc aimer-cli role=launcher"), hello("abc", Some("aimer-cli"), Role::Launcher));
         assert_eq!(parse("hello abc aimer-cli role=agent"), hello("abc", Some("aimer-cli"), Role::Agent));
         assert_eq!(parse("hello abc role=launcher"), hello("abc", None, Role::Launcher), "a role needs no name");
+    }
+
+    #[test]
+    fn an_inspector_says_that_it_is_one() {
+        assert_eq!(line("t", Some("inspector"), Role::Inspector), "hello t inspector role=inspector");
+        assert_eq!(parse("hello t inspector role=inspector"), hello("t", Some("inspector"), Role::Inspector));
     }
 
     #[test]

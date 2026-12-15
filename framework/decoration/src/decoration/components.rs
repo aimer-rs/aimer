@@ -4,6 +4,8 @@
 //! can each be used as a decoration on their own, so they can be stacked in a list
 //! without wrapping them in a [`BoxDecoration`].
 
+use aimer_attribute::Dimension;
+use crate::{BorderSlice, BorderStyle};
 use aimer_cupid::utilities::inset_radius;
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::Canvas;
@@ -11,6 +13,18 @@ use aimer_color::prelude::Color;
 use aimer_cupid::utilities::Rect;
 
 use crate::{BorderRadius, BoxBorder, BoxDecoration, BoxOutline, BoxShadow, Decoration};
+
+/// Says the widths and the color of the sides that are drawn, given as top,
+/// right, bottom and left.
+fn inspect_slices(properties: &mut aimer_widget::InspectProperties, width: &str, color: &str, sides: [BorderSlice; 4]) {
+    let drawn = |side: &BorderSlice| {
+        side.style != BorderStyle::None && !matches!(side.stroke, Dimension::Px(px) if px <= 0.0) && side.stroke != Dimension::Auto
+    };
+    if let Some(first) = sides.iter().find(|side| drawn(side)) {
+        properties.sides(width, sides.map(|side| if drawn(&side) { side.stroke } else { Dimension::Px(0.0) }));
+        properties.color(color, first.color);
+    }
+}
 
 /// Fills the box with this color without adding child insets or clipping.
 /// Even a transparent color supplies an explicit background and overrides a
@@ -29,6 +43,10 @@ use crate::{BorderRadius, BoxBorder, BoxDecoration, BoxOutline, BoxShadow, Decor
 ///     .child(SizedBox::new().width(80).height(40));
 /// ```
 impl Decoration for Color {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        properties.color("background", *self);
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<aimer_widget::ContentHash> {
         crate::decoration::hash_of_value(self)
@@ -67,6 +85,10 @@ impl Decoration for Color {
 /// Paints the border inside the box and reserves its widths as child insets.
 /// The border alone does not clip the child or supply a background color.
 impl Decoration for BoxBorder {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        inspect_slices(properties, "border", "border_color", [self.top, self.right, self.bottom, self.left]);
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<aimer_widget::ContentHash> {
         crate::decoration::hash_of_value(self)
@@ -105,6 +127,10 @@ impl Decoration for BoxBorder {
 
 /// Paints outside the box without changing child insets or clipping.
 impl Decoration for BoxOutline {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        inspect_slices(properties, "outline", "outline_color", [self.top, self.right, self.bottom, self.left]);
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<aimer_widget::ContentHash> {
         crate::decoration::hash_of_value(self)
@@ -142,6 +168,10 @@ impl Decoration for BoxOutline {
 /// Paints a rectangular shadow without changing child geometry.
 /// Outer shadows precede a fallback background; inset shadows follow it.
 impl Decoration for BoxShadow {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        properties.add("shadows", 1);
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<aimer_widget::ContentHash> {
         crate::decoration::hash_of_value(self)
@@ -189,6 +219,14 @@ impl Decoration for BoxShadow {
 /// [`Magnification`](crate::Magnification) and [`LightEdge`](crate::LightEdge)
 /// round their corners to the nearest preceding radius.
 impl Decoration for BorderRadius {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        let corners = [self.top_left, self.top_right, self.bottom_right, self.bottom_left];
+        // An unset corner is `auto`, which draws as square as zero does.
+        if corners.iter().any(|corner| !matches!(corner, Dimension::Auto) && !matches!(corner, Dimension::Px(px) if *px == 0.0)) {
+            properties.sides("radius", corners);
+        }
+    }
+
     #[inline]
     fn content_hash(&self) -> Option<aimer_widget::ContentHash> {
         crate::decoration::hash_of_value(self)

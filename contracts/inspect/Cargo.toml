@@ -1,0 +1,13 @@
+[package]
+name = "aimer_inspect"
+description = "aimer_inspect, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_inspect"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

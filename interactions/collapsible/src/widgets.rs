@@ -106,15 +106,19 @@ pub(crate) fn collapsed_height(natural_height: f32, progress: f32) -> f32 {
 }
 
 /// Retained layout wrapper used by [`CollapsibleList`] to animate its body's
-/// vertical extent while clipping the body to that extent.
-struct AnimatedCollapse<T: Widget + 'static> {
+/// vertical extent while clipping the body to that extent: as much of the
+/// child's height as `controller` says, from none at `0` to all of it at `1`.
+///
+/// For tools that draw their own heading; applications use [`CollapsibleList`].
+pub struct AnimatedCollapse<T: Widget + 'static> {
     controller: AnimationController,
     child: T,
 }
 
 impl<T: Widget> AnimatedCollapse<T> {
+    /// `child`, showing as much of its height as `controller` says.
     #[inline]
-    fn new(controller: AnimationController, child: T) -> Self {
+    pub fn new(controller: AnimationController, child: T) -> Self {
         Self { controller, child }
     }
 }

@@ -248,7 +248,7 @@ impl Command {
             Self::Preedit { text, cursor } => AimerNativePlatformEvent::SetPreedit { text, cursor },
             Self::SoftBackspace => AimerNativePlatformEvent::ForceBackspace,
             Self::Back(step) => AimerNativePlatformEvent::Back(step.signal()),
-            Self::Link(_) | Self::FileOpen(_) | Self::Settle | Self::Screenshot { .. } => return None,
+            Self::Link(_) | Self::FileOpen(_) | Self::Settle | Self::Screenshot { .. } | Self::Tree => return None,
             // Where the mouse is is the server's to say; without it there is no event.
             Self::PointerDownHere { .. } | Self::PointerUpHere { .. } => return None,
             Self::Menu(shortcut) => AimerNativePlatformEvent::MenuShortcut(shortcut.shortcut()),
@@ -302,7 +302,7 @@ impl Command {
             // Nothing is gliding when a command is delivered on its own.
             Self::Settle => true,
             // A picture is the reply to a connection; delivered alone it has none to go to.
-            Self::Screenshot { .. } => false,
+            Self::Screenshot { .. } | Self::Tree => false,
             // There is no mouse to ask where it is.
             Self::PointerDownHere { .. } | Self::PointerUpHere { .. } => false,
             // Queued, then the loop is woken to deliver it on its own thread.

@@ -289,6 +289,7 @@ pub mod rubick {
 
 #[cfg(test)]
 mod tests {
+    use aimer::text::*;
     mod async_scroll_headless {
         //! Regression coverage for a page whose scroll view is rebuilt by an
         //! asynchronous request.
@@ -1095,7 +1096,6 @@ mod tests {
 
     mod font_registry {
         use aimer::style::TextStyle;
-        use aimer::{Color, RichText, SpanStyle, TextSpan};
         use aimer_assets::{FontError, FontFamily, FontRegistration, FontRegistry, FontStyle, FontWeight};
 
         // Test-only fixture: production builds do not pull the optional
@@ -1150,6 +1150,10 @@ mod tests {
 
         #[test]
         fn public_monospace_and_highlighted_rich_text_contracts_compose() {
+            use aimer::text::RichText;
+            use aimer::text::TextSpan;
+            use aimer::text::SpanStyle;
+            use aimer::Color;
             let family = FontRegistry::register(FontRegistration {
                 family: "Aimer Public Text Test Mono",
                 bytes: TEST_FONT,
@@ -1274,10 +1278,11 @@ mod tests {
         use std::rc::Rc;
         use std::time::Duration;
 
+        use aimer::markdown::{MarkdownInlineRule, MarkdownInlineSyntax, MarkdownViewer};
         use aimer::quiver::aimer_app::HeadlessAimerApp;
         use aimer::quiver::winit::dpi::PhysicalPosition;
         use aimer::quiver::winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
-        use aimer::{AimerApp, MarkdownInlineRule, MarkdownInlineSyntax, MarkdownViewer, SizedBox, Widget};
+        use aimer::{AimerApp, SizedBox, Widget};
 
         fn move_to<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>, x: f64, y: f64) {
             app.send_window_event(WindowEvent::CursorMoved {
@@ -1512,10 +1517,11 @@ mod tests {
         //! These exercise the real pipeline: a window event enters the app, the element
         //! tree resolves the hover, and the window records the requested shape.
 
+        use aimer::AimerApp;
         use aimer::quiver::winit::dpi::PhysicalPosition;
         use aimer::quiver::winit::event::{DeviceId, WindowEvent};
         use aimer::quiver::winit::window::CursorIcon;
-        use aimer::{AimerApp, RichText, SelectionArea, Text, TextSpan};
+        use aimer::text::{RichText, SelectionArea, Text, TextSpan};
 
         fn hover(app: &mut aimer::quiver::aimer_app::HeadlessAimerApp<impl aimer::Widget + 'static>, x: f64, y: f64) {
             app.send_window_event(WindowEvent::CursorMoved {
@@ -1572,9 +1578,11 @@ mod tests {
         use aimer::quiver::winit::event::{
             DeviceId, ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent,
         };
+        use aimer::text::SelectionArea;
+        use aimer::text::Text;
         use aimer::{
-            AnyWidget, BoxAlignment, Column, Container, PointerKey, ScrollAxis, ScrollController, Scrollable,
-            SelectionArea, SizedBox, Text, Widget, is_pointer_claimed, release_all_pointers,
+            AnyWidget, BoxAlignment, Column, Container, PointerKey, ScrollAxis, ScrollController, Scrollable, SizedBox,
+            Widget, is_pointer_claimed, release_all_pointers,
         };
         use aimer_quiver::AimerApp;
 
@@ -1869,7 +1877,7 @@ mod tests {
         /// inside a horizontal scroll view, inside the page's vertical one. The
         /// source has blank lines between its lines of code.
         fn code_block_page(controller: &ScrollController) -> impl Widget + 'static {
-            use aimer::{RichText, TextSpan};
+            use aimer::text::{RichText, TextSpan};
 
             let code = "# Headings\n\n# H1\n\n## H2\n\n### H3\n\n#### H4";
             Container::new().box_child(
@@ -1908,7 +1916,7 @@ mod tests {
         /// what builds the index — a scroll left the strip it had moved into dead.
         #[test]
         fn selectable_text_stays_selectable_after_the_page_scrolls() {
-            use aimer::{RichText, TextSpan};
+            use aimer::text::*;
             let controller = ScrollController::new();
             let code = "# Headings\n\n# H1\n\n## H2\n\n### H3\n\n#### H4";
             let page = Container::new().box_child(
@@ -1996,7 +2004,7 @@ mod tests {
         #[cfg(feature = "markdown")]
         #[test]
         fn a_markdown_code_block_stays_selectable_after_the_page_scrolls() {
-            use aimer::MarkdownViewer;
+            use aimer::markdown::MarkdownViewer;
 
             let source = format!(
                 "{}```text\none\n\ntwo\n\nthree\n\nfour\n\nfive\n\nsix\n```\n\n{}",
@@ -2601,7 +2609,7 @@ mod tests {
     mod theme_derive {
         use aimer::animation::Animatable;
         use aimer::style::{AnimatedTheme, Theme};
-        use aimer::{BuildContext, Text, Widget};
+        use aimer::{BuildContext, Widget};
 
         #[derive(Clone, Copy, Debug, PartialEq, Theme)]
         struct AppTheme {
@@ -2653,6 +2661,7 @@ mod tests {
 
         #[test]
         fn animated_theme_builder_accepts_a_derived_custom_theme() {
+            use aimer::text::Text;
             fn assert_widget<T: Widget>(_widget: &T) {}
 
             let widget = AnimatedTheme::new()
@@ -3691,6 +3700,7 @@ mod tests {
     // The deprecated attribute stays covered until it is removed.
     #[allow(deprecated)]
     mod widget_attribute {
+        use aimer::text::*;
         use aimer::*;
 
         #[widget(Stateless)]
@@ -3794,6 +3804,7 @@ mod tests {
         //! path that resolves inside the macro crate but not at the call site.
 
         use aimer::router::Route;
+        use aimer::text::*;
         use aimer::*;
 
         #[derive(Clone, StatelessWidget)]

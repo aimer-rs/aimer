@@ -1153,3 +1153,29 @@ async fn a_container_places_nothing_but_its_own_child() {
 
     assert!(node.child_placement_at(&ctx, other.as_ref(), 0).is_none());
 }
+
+#[cfg(debug_assertions)]
+#[tokio::test]
+async fn a_container_says_its_size_spacing_and_decoration() {
+    let element = Container::new()
+        .width(120)
+        .height(40)
+        .padding(LayoutSpacing::all(4))
+        .decoration(
+            aimer_decoration::BoxDecoration::new()
+                .background_color(aimer_color::prelude::Color::Rgb(1, 2, 3))
+                .border_radius(6),
+        )
+        .child(SizedBox::new())
+        .to_element(&context());
+    let said: Vec<(String, String)> = aimer_widget::inspect::collect_inspect_tree(&*element, &mut |_, _| None)
+        .nodes
+        .into_iter()
+        .flat_map(|node| node.properties)
+        .collect();
+    let said: Vec<(&str, &str)> = said.iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+    assert_eq!(
+        said,
+        [("width", "120px"), ("height", "40px"), ("padding", "4px"), ("background", "#010203"), ("radius", "6px")]
+    );
+}

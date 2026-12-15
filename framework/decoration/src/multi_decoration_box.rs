@@ -263,6 +263,11 @@ impl<A, B> Layers<A, B> {
 }
 
 impl<A: Decoration, B: Decoration> Decoration for Layers<A, B> {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        self.first.inspect(properties);
+        self.second.inspect(properties);
+    }
+
     fn content_hash(&self) -> Option<aimer_widget::ContentHash> {
         let mut hasher = aimer_widget::ContentHasher::named("Decoration layers");
         hasher.write_child(self.first.content_hash());
@@ -322,6 +327,12 @@ struct CollectedLayers<D> {
 }
 
 impl<D: Decoration> Decoration for CollectedLayers<D> {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        for layer in &self.layers {
+            layer.decoration.inspect(properties);
+        }
+    }
+
     fn paint(&self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32) {
         for layer in &self.layers {
             layer.decoration.paint_layer(canvas, origin, size, scale);

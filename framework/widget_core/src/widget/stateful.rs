@@ -12,6 +12,7 @@ use aimer_events::element::ElementEvent;
 use aimer_events::window::{request_animation_frame, request_scoped_frame};
 use aimer_utils::{debug, error};
 
+use crate::inspect::InspectProperties;
 use crate::base::*;
 use crate::components::element::{
     DirtySource, identities_are_compatible, structural_children,
@@ -83,6 +84,19 @@ unsafe impl Sync for SyncRebuildFn {}
 /// orphaned cell while the live `rebuild_fn` keeps reading a stale one.
 /// Safety: the rendering pipeline is single-threaded.
 struct SyncStateAny(UnsafeCell<Rc<dyn Any>>);
+
+/// Asks the state in `cell`, a `SyncState<S>`, what it holds.
+#[cfg(debug_assertions)]
+fn inspect_state<W: Widget, S: State<W>>(cell: &dyn Any, properties: &mut InspectProperties) {
+    let Some(cell) = cell.downcast_ref::<SyncState<S>>() else {
+        return;
+    };
+    // Safety: single-threaded rendering pipeline; a tree is read between frames,
+    // when nothing holds the state mutably.
+    if let Some(state) = unsafe { &*cell.0.get() } {
+        state.inspect(properties);
+    }
+}
 unsafe impl Send for SyncStateAny {}
 unsafe impl Sync for SyncStateAny {}
 
@@ -1097,6 +1111,20 @@ pub trait State<W: Widget>: Sized + 'static {
     /// such a field out of `new`; it holds what `create` left there.
     fn adopt_config_from(&mut self, _new: Self) {}
 
+    /// Tells an inspector what this state holds, shown beside its widget in the
+    /// tree. The default says nothing.
+    ///
+    /// Asked only while a tool reads the tree, so it may format freely.
+    ///
+    /// # Examples
+    ///
+    /// ```rust,ignore
+    /// fn inspect(&self, properties: &mut InspectProperties) {
+    ///     properties.add("count", self.count).add("expanded", self.expanded);
+    /// }
+    /// ```
+    fn inspect(&self, _properties: &mut InspectProperties) {}
+
     /// Describes the UI for the current state.
     fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget;
 }
@@ -1329,6 +1357,10 @@ pub struct StatefulElement {
     /// hand it to the live element's `adopt_config_fn` for a config refresh.
     state_any: SyncStateAny,
     state_sender: SyncStateAny,
+    /// [`inspect_state`] for the type of `state_any`. Only a debug build can be
+    /// inspected, so only it keeps this.
+    #[cfg(debug_assertions)]
+    inspect_state: fn(&dyn Any, &mut InspectProperties),
     /// Copies widget configuration from another element's state (passed as
     /// `&dyn Any`) into this element's live state via
     /// `State::adopt_config_from`.
@@ -1431,6 +1463,8 @@ impl StatefulElement {
                     debug_name: Cell::new(debug_name),
                     key,
                     state_any: SyncStateAny(UnsafeCell::new(live.state_any)),
+                    #[cfg(debug_assertions)]
+            inspect_state: inspect_state::<W, S>,
                     state_sender: SyncStateAny(UnsafeCell::new(live.state_sender)),
                     state_storage: RefCell::new(live.state_storage),
                     adopt_config_fn: SyncAdoptConfigFn(UnsafeCell::new(live.adopt_config_fn)),
@@ -1626,6 +1660,8 @@ impl StatefulElement {
             debug_name: Cell::new(debug_name),
             key,
             state_any: SyncStateAny(UnsafeCell::new(state_any)),
+            #[cfg(debug_assertions)]
+            inspect_state: inspect_state::<W, S>,
             state_sender: SyncStateAny(UnsafeCell::new(state_sender)),
             state_storage: RefCell::new(state_storage),
             adopt_config_fn: SyncAdoptConfigFn(UnsafeCell::new(adopt_config_fn)),
@@ -2242,6 +2278,11 @@ impl Drawable for StatefulElement {
     }
 
     #[inline]
+    fn painted_offset(&self) -> (f32, f32) {
+        unsafe { &*self.child.0.get() }.painted_offset()
+    }
+
+    #[inline]
     fn child_geometry(
         &self,
         ctx: &BuildContext,
@@ -2314,6 +2355,13 @@ impl VisitorElement for StatefulElement {
 impl Element for StatefulElement {
     fn name(&self) -> &'static str {
         self.debug_name.get()
+    }
+
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut InspectProperties) {
+        // Safety: single-threaded rendering pipeline; see `inspect_state`.
+        let state = unsafe { &*self.state_any.0.get() };
+        (self.inspect_state)(state.as_ref(), properties);
     }
 }
 

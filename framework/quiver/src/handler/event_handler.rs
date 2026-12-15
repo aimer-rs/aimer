@@ -454,6 +454,21 @@ impl WindowEventHandler {
         // frames hit the viewport instead of the outside-window sentinel.
         app.cursor_pos = pos;
         app.touch_pointer = true;
+        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+        {
+            let press = match phase {
+                TouchPhase::Started => Some(true),
+                TouchPhase::Moved => None,
+                TouchPhase::Ended | TouchPhase::Cancelled => Some(false),
+            };
+            if app.inspect_pointer(pos, press) {
+                // A finger that has lifted is over nothing.
+                if press == Some(false) {
+                    app.inspect_leave();
+                }
+                return;
+            }
+        }
         // info!("Location: {pos:?}" );
         aimer_utils::frame_trace(
             "touch",
@@ -501,6 +516,11 @@ impl WindowEventHandler {
         app: &mut AimerApplicationHandler<W>,
     ) {
         let new_pos = Self::logical_cursor(position, app);
+        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+        if app.inspect_pointer(new_pos, None) {
+            app.cursor_pos = new_pos;
+            return;
+        }
         // Moving the window shifts its origin under the pointer, so consecutive
         // events during a steady-speed drag can report nearly identical
         // window-relative coordinates. Handle an active window drag before the
@@ -559,6 +579,8 @@ impl WindowEventHandler {
 
     pub(super) fn handle_cursor_left<W: Widget + 'static>(app: &mut AimerApplicationHandler<W>) {
         app.cursor_pos = CURSOR_OUTSIDE_POSITION;
+        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+        app.inspect_leave();
         if app.active_root().is_some() {
             let pointer = PointerKey::new(PointerSource::Mouse, 0);
             let was_captured = app.event_dispatcher.is_captured(pointer);
@@ -608,6 +630,10 @@ impl WindowEventHandler {
             aimer_clipboard::macos_windowing::MacosWindowing::cursor_position_in_window(window)
         });
         app.cursor_pos = c;
+        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+        if app.inspect_pointer(c, Some(state.is_pressed())) {
+            return;
+        }
         let pressed = state.is_pressed();
         let button = Self::pointer_button(button);
         let pointer = PointerInfo::mouse(c, button);
@@ -903,6 +929,10 @@ impl WindowEventHandler {
                 WinitNamedKey::Tab => NamedKey::Tab,
                 other => NamedKey::Other(format!("{:?}", other)),
             };
+            #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+            if app.inspect_escape(matches!(key, NamedKey::Escape)) {
+                return;
+            }
             let ev = ElementEvent::KeyInput {
                 key,
                 action,

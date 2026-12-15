@@ -1,4 +1,5 @@
 use std::cell::{Cell, UnsafeCell};
+use crate::inspect::InspectProperties;
 use std::rc::Rc;
 
 use aimer_attribute::position::Vec2d;
@@ -60,6 +61,33 @@ pub trait StatelessWidget {
     /// side effects: it sits on the rebuild path and can run on every frame
     /// that invalidates the widget.
     fn build(&self, ctx: &BuildContext) -> impl Widget;
+
+    /// Tells an inspector what this widget is set to, shown beside it in the
+    /// tree. The default says nothing.
+    ///
+    /// Asked only while a tool reads the tree, so it may format freely.
+    ///
+    /// # Examples
+    ///
+    /// ```rust,ignore
+    /// fn inspect(&self, properties: &mut InspectProperties) {
+    ///     properties.add("name", &self.name).add("unread", self.unread);
+    /// }
+    /// ```
+    fn inspect(&self, _properties: &mut InspectProperties) {}
+}
+
+/// A [`StatelessWidget`] kept to be asked about itself, whatever its type.
+#[cfg(debug_assertions)]
+trait InspectWidget {
+    fn inspect_widget(&self, properties: &mut InspectProperties);
+}
+
+#[cfg(debug_assertions)]
+impl<W: StatelessWidget> InspectWidget for W {
+    fn inspect_widget(&self, properties: &mut InspectProperties) {
+        self.inspect(properties);
+    }
 }
 
 /// Wraps any [`Widget`] and attaches a static debug name.
@@ -175,6 +203,11 @@ pub struct StatelessElement {
     /// `None` for pure wrappers (e.g. `NamedWidget`) that cannot rebuild
     /// themselves.
     pub(crate) rebuild_fn: Option<Rc<RebuildCallBack>>,
+    /// The widget `rebuild_fn` builds, when the element was made from one.
+    ///
+    /// Kept only in debug builds, the only ones an inspector can read.
+    #[cfg(debug_assertions)]
+    inspected: Option<Rc<dyn InspectWidget>>,
     /// Last invalidation generation whose descendant rebuild work was visited.
     /// A clean element can skip the entire retained subtree until a state,
     /// dependency, or explicit dirty mark advances the generation.
@@ -207,10 +240,41 @@ impl StatelessElement {
             dirty,
             dirty_source,
             rebuild_fn: Some(rebuild),
+            #[cfg(debug_assertions)]
+            inspected: None,
             rebuild_invalidation_generation: Cell::new(u64::MAX),
             key,
             debug_name,
         }
+    }
+
+    /// The element of a [`StatelessWidget`], as `#[derive(StatelessWidget)]`
+    /// makes it: [`from_builder`](Self::from_builder) over its `build`, keeping
+    /// the widget to ask it about itself.
+    #[doc(hidden)]
+    pub fn from_widget<W: StatelessWidget + 'static>(
+        ctx: &BuildContext,
+        widget: W,
+        key: Option<crate::key::Key>,
+        debug_name: &'static str,
+    ) -> Self {
+        // Only a debug build can be inspected, so only it pays for sharing the
+        // widget with the element.
+        #[cfg(debug_assertions)]
+        {
+            let widget = Rc::new(widget);
+            let built = widget.clone();
+            let mut element = Self::from_builder(
+                ctx,
+                move |ctx| Widget::to_element(built.build(ctx), ctx),
+                key,
+                debug_name,
+            );
+            element.inspected = Some(widget);
+            element
+        }
+        #[cfg(not(debug_assertions))]
+        Self::from_builder(ctx, move |ctx| Widget::to_element(widget.build(ctx), ctx), key, debug_name)
     }
 
     /// Create a self-rebuildable stateless element. `rebuild_fn` re-invokes the
@@ -229,6 +293,8 @@ impl StatelessElement {
             dirty_source: crate::components::element::DirtySource::new(dirty.clone()),
             dirty,
             rebuild_fn: Some(Rc::new(rebuild_fn)),
+            #[cfg(debug_assertions)]
+            inspected: None,
             rebuild_invalidation_generation: Cell::new(u64::MAX),
             key,
             debug_name,
@@ -248,6 +314,8 @@ impl StatelessElement {
             dirty_source: crate::components::element::DirtySource::new(dirty.clone()),
             dirty,
             rebuild_fn: None,
+            #[cfg(debug_assertions)]
+            inspected: None,
             rebuild_invalidation_generation: Cell::new(u64::MAX),
             key,
             debug_name,
@@ -458,6 +526,13 @@ impl Element for StatelessElement {
     fn name(&self) -> &'static str {
         self.debug_name
     }
+
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut InspectProperties) {
+        if let Some(widget) = &self.inspected {
+            widget.inspect_widget(properties);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -494,6 +569,90 @@ mod tests {
             #[cfg(not(target_arch = "wasm32"))]
             dummy_async_handle(),
         )
+    }
+
+    /// Only a debug build keeps what an inspector asks about.
+    #[cfg(debug_assertions)]
+    mod inspection {
+        use super::*;
+
+        struct LeafWidget;
+
+        impl Widget for LeafWidget {
+            fn to_element(self, _ctx: &BuildContext) -> AnyElement {
+                Leaf.boxed()
+            }
+        }
+
+        fn said(element: &dyn Element) -> Vec<(String, String)> {
+            let mut properties = crate::inspect::InspectProperties::default();
+            element.inspect(&mut properties);
+            properties.into_entries()
+        }
+
+        fn count_of(count: usize) -> Vec<(String, String)> {
+            vec![("count".to_owned(), count.to_string())]
+        }
+
+        struct Badge {
+            count: usize,
+        }
+
+        impl StatelessWidget for Badge {
+            fn build(&self, _ctx: &BuildContext) -> impl Widget {
+                LeafWidget
+            }
+
+            fn inspect(&self, properties: &mut crate::inspect::InspectProperties) {
+                properties.add("count", self.count);
+            }
+        }
+
+        #[test]
+        fn a_stateless_widget_says_what_it_is_set_to_and_still_does_after_rebuilding() {
+            let ctx = dummy_build_context();
+            let element = StatelessElement::from_widget(&ctx, Badge { count: 3 }, None, "Badge");
+            assert_eq!(said(&element), count_of(3));
+            element.mark_needs_rebuild();
+            element.rebuild_if_dirty(&ctx);
+            assert_eq!(said(&element.boxed()), count_of(3));
+        }
+
+        struct Tally;
+
+        struct TallyState {
+            count: usize,
+        }
+
+        impl Widget for Tally {
+            fn to_element(self, ctx: &BuildContext) -> AnyElement {
+                crate::StatefulElement::new::<Self, TallyState>(self, ctx).0.boxed()
+            }
+        }
+
+        impl crate::State<Tally> for TallyState {
+            fn create(_widget: Tally) -> Self {
+                Self { count: 2 }
+            }
+
+            fn build(_this: crate::StateView<Self>, _ctx: &BuildContext) -> impl Widget {
+                LeafWidget
+            }
+
+            fn inspect(&self, properties: &mut crate::inspect::InspectProperties) {
+                properties.add("count", self.count);
+            }
+        }
+
+        #[test]
+        fn a_state_says_what_it_holds_as_it_is_now() {
+            let ctx = dummy_build_context();
+            let (element, updater) = crate::StatefulElement::new::<Tally, TallyState>(Tally, &ctx);
+            assert_eq!(said(&element), count_of(2));
+            updater.set_state(|state| state.count += 1);
+            element.rebuild_if_dirty(&ctx);
+            assert_eq!(said(&element.boxed()), count_of(3));
+        }
     }
 
     /// Minimal leaf element for exercising the rebuild-marking traversal.

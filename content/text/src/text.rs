@@ -293,6 +293,31 @@ mod tests {
         assert_eq!(element.name(), RAW_TEXT_NAME);
     }
 
+    #[cfg(debug_assertions)]
+    #[test]
+    fn a_text_says_how_it_is_written() {
+        let inner = InnerCanvas::new();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let ctx = context(FrameCanvas::new(&inner), &runtime);
+        let style = aimer_style::TextStyle::new()
+            .font_size(13)
+            .font_weight(aimer_style::FontWeight::Bold)
+            .color(aimer_color::prelude::Color::Rgb(1, 2, 3));
+
+        let element = Text::new("plain")
+            .text_style(style)
+            .text_align(aimer_style::TextAlign::MidCenter)
+            .to_element(&ctx);
+
+        let mut properties = aimer_widget::InspectProperties::default();
+        element.inspect(&mut properties);
+        let said: Vec<(&str, &str)> =
+            properties.entries().iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+        assert_eq!(said, [("font_size", "13"), ("font_weight", "700"), ("color", "#010203"), ("align", "MidCenter")]);
+    }
+
     #[test]
     fn plain_text_records_a_local_v2_run_and_repaints_without_dirtifying_its_sibling() {
         let inner = InnerCanvas::new();

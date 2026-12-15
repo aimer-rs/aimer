@@ -34,7 +34,8 @@ aimer_prendre = { workspace = true, features = ["host"] }
 aimer_prendre = { workspace = true, features = ["client"] }
 ```
 
-`client` has no dependencies at all — not the framework, not even `winit`. The
+`client` depends only on `aimer_inspect`, which depends on nothing — not the
+framework, not even `winit`. The
 commands are built from small value types of this crate (`Modifiers`,
 `NamedKey`, `PointerButton`, `TouchPhase` and friends) that mirror the
 framework's, and only `host` converts them into the framework's, with matches
@@ -80,6 +81,22 @@ app.send(&Command::Text("hello".into()))?;
 
 `send` returns once the app's event loop has been handed the event, and returns
 an error when the server refused it.
+
+`Client::tree` reads the app's widget tree as its next frame leaves it: every
+element with its identity, name, text and rectangle. On the wire it is the
+`tree` command, answered by `ok tree LENGTH` and that many bytes.
+
+```rust,no_run
+# #[cfg(feature = "client")]
+# {
+use aimer_prendre::{Client, Endpoint, Outline};
+
+let mut app = Client::connect(&Endpoint::load("aimer-prendre.endpoint")?)?;
+let outline = Outline { compact: true, ..Outline::default() };
+print!("{}", app.tree()?.on_screen().outline(outline));
+# }
+# Ok::<(), std::io::Error>(())
+```
 
 ## Whole gestures
 
@@ -244,29 +261,56 @@ and scrolls wherever the mouse is: send `glide` and `settle` first to aim it,
 which is what `actions::scroll` does when it is given a point. Its `amount` is in
 steps of 40 pixels.
 
+## Inspecting
+
+An inspector also polls `watch` for a `Status` (did the tree change, what was
+picked), puts a box over an element with `highlight ID`, and lets the person at
+the app choose one with `pick on`. The last two are refused from any other role,
+and both end when the inspector leaves. `InspectorLink` speaks all of these, and
+`InspectorWatch` follows an app with them on a thread of its own, which is what
+the inspector views are built on.
+
+## Versions
+
+A client may ask `version` after its hello; the app answers `ok version N`, the
+`PROTOCOL_VERSION` it speaks. An app from before there was one answers `err`,
+which `Client::protocol_version` reports as `0`. The number goes up only when one
+side could no longer read the other: a reader of the widget tree ignores fields
+it does not know, so adding one does not count.
+
+`InspectorLink` is the connection an inspector holds: it attaches as
+`Role::Inspector`, refuses an app of another version with the side to update, and
+reconnects when the app was started again.
+
 ## Showing that the app is driven
 
 A driven app says so, and it can tell who is driving it. Every client says hello
 with a name and, optionally, what its connection is for:
-`hello TOKEN [NAME] [role=launcher|agent]`.
+`hello TOKEN [NAME] [role=launcher|agent|inspector]`.
 
 - An **agent** (the default, so clients that predate roles keep working) is
   remote-controlling the app: `Client::connect_as(&endpoint, "mcp:codex")`.
 - The **launcher** is the tool that started the app and holds a connection for the
   whole run, as `aimer run` does: `Client::connect_with(&endpoint, "aimer-cli",
   Role::Launcher)`. Its presence says the app *can* be driven, not that anyone is.
+- An **inspector** (`Role::Inspector`) reads the widget tree to show it to
+  someone, and holds its connection for as long as it is open. It drives nothing.
 
 A client with no name is called `driver`; a name is one to 32 characters from
 letters, digits and `. _ : / @ + -`. The server reports every connection with its
-role (`Server::start_with_presence` gets `&[Attached]`), and the app keeps two
-lists in `aimer_platform::attachment`: `attached()` for everyone connected and
-`agents()` for the ones controlling it.
+role (`Server::start_with_presence` gets `&[Attached]`), and the app keeps three
+lists in `aimer_platform::attachment`: `attached()` for everyone connected,
+`agents()` for the ones controlling it and `inspectors()` for the inspectors.
+Up to six clients may be connected at once.
 
-A debug build shows a badge while an agent is connected, and only then: an indigo
-pill with a white `square-mouse-pointer` icon in the window's top-right corner,
-which fades in when the first agent connects and out when the last one goes. It
-does not follow activity — an agent that is idle between commands is still
-remote — and it does not show for the launcher alone.
+A debug build shows a badge in the window's top-right corner for each of two
+things: an indigo pill with a white `mouse-pointer-click` icon while an agent is
+connected, and a dark pink pill with a white `square-mouse-pointer` icon while an
+inspector is. With both, they sit side by side, the newer in the corner. Each
+fades in when the first of its kind connects and out when the last one goes; a
+badge already there slides aside for a new one.
+They do not follow activity — an agent that is idle between commands is still
+remote — and neither shows for the launcher alone.
 
 How the CLI knows an agent is there: its MCP server holds a *lease* on the run
 session from its first tool that acts on the app until it exits, and the session
@@ -287,7 +331,7 @@ the injected position; its size and opacity are constants in `aimer_quiver`'s
 `attach_overlay.rs` and the shapes live in `attach_cursor.rs`. A finger is a
 ring, and a press a ripple. A mouse that has rested for 0.7 s idles: it sways
 a few degrees either side, pivoting on its tip, at about 30 frames a second
-while it lasts. The badge and the pointers fade in over about 0.3 s when a client attaches and fade out when the last one disconnects (a driver that returns mid-fade fades back from where it was); a pointer that leaves goes at once. Both live in `aimer_quiver`'s debug builds only; a
+while it lasts. The badges and the pointers fade in over about 0.3 s when a client attaches and fade out when the last one disconnects (a driver that returns mid-fade fades back from where it was); a pointer that leaves goes at once. Both live in `aimer_quiver`'s debug builds only; a
 release build has no overlay and starts no server.
 
 ## Resizing

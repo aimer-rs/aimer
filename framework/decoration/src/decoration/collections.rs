@@ -43,6 +43,12 @@ use crate::multi_decoration_box::extend_outsets;
 ///     .child(SizedBox::new().width(240).height(160));
 /// ```
 impl<D: Decoration> Decoration for [D] {
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        for layer in self {
+            layer.inspect(properties);
+        }
+    }
+
     fn content_hash(&self) -> Option<aimer_widget::ContentHash> {
         use std::hash::Hash;
         let mut hasher = aimer_widget::ContentHasher::named("Decoration slice");
@@ -137,6 +143,10 @@ impl<D: Decoration> Decoration for [D] {
 macro_rules! forward_to_slice {
     ($ty:ty; $($generics:tt)*) => {
         impl<$($generics)*> Decoration for $ty {
+            fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+                self.as_slice().inspect(properties);
+            }
+
             #[inline]
             fn paint(&self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32) {
                 self.as_slice().paint(canvas, origin, size, scale);

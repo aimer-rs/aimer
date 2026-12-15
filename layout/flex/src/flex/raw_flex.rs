@@ -1532,6 +1532,20 @@ impl Element for RawFlex {
     fn name(&self) -> &'static str {
         self.debug_name
     }
+
+    #[cfg(debug_assertions)]
+    fn inspect(&self, properties: &mut aimer_widget::InspectProperties) {
+        properties
+            .add("horizontal_alignment", format_args!("{:?}", self.horizontal_alignment))
+            .add("vertical_alignment", format_args!("{:?}", self.vertical_alignment));
+        if let Some(justify) = self.justify_content {
+            properties.add("justify_content", format_args!("{justify:?}"));
+        }
+        let gaps = self.gaps;
+        if gaps != LayoutSpacing::default() {
+            properties.sides("gaps", [gaps.top, gaps.right, gaps.bottom, gaps.left]);
+        }
+    }
 }
 
 impl EventElement for RawFlex {

@@ -29,9 +29,13 @@ pub(crate) fn handle_user_event<W: Widget + 'static>(
             }
         }
         AimerNativePlatformEvent::Accessibility => app.sync_accessibility(),
-        // Someone wants a picture of the window. An app that is not changing draws
-        // nothing, so a frame is drawn in full for the renderer to copy.
-        AimerNativePlatformEvent::CaptureRequested => app.request_full_redraw(),
+        // An app that is not changing draws nothing, so asking for a frame is what
+        // gets these answered.
+        // A picture, or the widget tree, of the next frame: both are answered by
+        // drawing it, so what they report includes whatever arrived before them.
+        AimerNativePlatformEvent::CaptureRequested | AimerNativePlatformEvent::InspectRequested => {
+            app.request_full_redraw()
+        }
         // Someone attached or left: the badge changes, and nothing else does.
         #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
         AimerNativePlatformEvent::AttachmentChanged => {
