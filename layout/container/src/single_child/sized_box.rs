@@ -2,15 +2,17 @@ use aimer_attribute::dimension::Dimension;
 use aimer_attribute::position::Vec2d;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_cupid::draw_cmd::Rect;
-use aimer_macro::{Rebuildable};
+use aimer_macro::Rebuildable;
 use aimer_widget::base::{Color, *};
+use std::any::type_name;
 use std::hash::{Hash, Hasher};
 
 use aimer_widget::{
-    AnyElement, AnyWidget, ContentHash, ContentHasher, Drawable, Element, EventElement,
-    EventTreeRole, InteractionBounds, LayoutCache, LayoutElement, VisitorElement, Widget,
+    AnyElement, AnyWidget, ContentHash, ContentHasher, Drawable, Element, EventElement, EventTreeRole,
+    InteractionBounds, LayoutCache, LayoutElement, VisitorElement, Widget,
 };
 
+use crate::Container;
 use crate::ZeroSizedBox;
 use aimer_widget::CreatedAt;
 
@@ -172,8 +174,7 @@ impl<E: Element> RawSizedBox<E> {
         let size = self.computed_size(ctx);
         let width = size.width / scale;
         let height = size.height / scale;
-        (width.is_finite() && height.is_finite() && width >= 0.0 && height >= 0.0)
-            .then_some((width, height))
+        (width.is_finite() && height.is_finite() && width >= 0.0 && height >= 0.0).then_some((width, height))
     }
 }
 
@@ -204,8 +205,7 @@ impl<E: Element> Drawable for RawSizedBox<E> {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         if ctx.scale.is_finite() && ctx.scale > 0.0 {
             let size = self.computed_size(ctx);
-            self.bounds
-                .measure(&ctx.canvas, ctx.scale, size.width, size.height);
+            self.bounds.measure(&ctx.canvas, ctx.scale, size.width, size.height);
         }
     }
 
@@ -235,10 +235,7 @@ impl<E: Element> Drawable for RawSizedBox<E> {
         let (red, green, blue, alpha) = self.color.to_rgba();
         if alpha != 0 {
             // SizedBox layout sizes are device-scaled; v2 commands use local logical pixels.
-            canvas.fill_rect(
-                Rect::new(0.0, 0.0, width, height),
-                [red, green, blue, alpha],
-            );
+            canvas.fill_rect(Rect::new(0.0, 0.0, width, height), [red, green, blue, alpha]);
         }
         canvas.finish();
     }
@@ -280,10 +277,7 @@ impl<E: Element> LayoutElement for RawSizedBox<E> {
     }
 
     fn is_layout_stable(&self) -> bool {
-        matches!(
-            (self.width, self.height),
-            (Dimension::Px(_), Dimension::Px(_))
-        )
+        matches!((self.width, self.height), (Dimension::Px(_), Dimension::Px(_)))
     }
 
     /// Only an automatic axis asks the child.
@@ -309,10 +303,8 @@ impl<E: Element> LayoutElement for RawSizedBox<E> {
 
         let mut child_ctx = ctx.clone();
 
-        child_ctx.box_constraint.max_width =
-            self.width.resolve(ctx.box_constraint.max_width, scale);
-        child_ctx.box_constraint.max_height =
-            self.height.resolve(ctx.box_constraint.max_height, scale);
+        child_ctx.box_constraint.max_width = self.width.resolve(ctx.box_constraint.max_width, scale);
+        child_ctx.box_constraint.max_height = self.height.resolve(ctx.box_constraint.max_height, scale);
 
         let width = match self.width {
             Dimension::Px(w) => w * scale,
@@ -327,8 +319,7 @@ impl<E: Element> LayoutElement for RawSizedBox<E> {
         };
 
         let result = ResolvedSize { width, height };
-        self.cache
-            .set_computed(ctx.box_constraint, scale_bits, result);
+        self.cache.set_computed(ctx.box_constraint, scale_bits, result);
         result
     }
 
@@ -365,10 +356,7 @@ impl<E: Element> LayoutElement for RawSizedBox<E> {
 }
 
 /// A box's own bounds, grown to take in whatever its child reaches outside them.
-pub(super) fn with_child_reach(
-    bounds: &InteractionBounds,
-    child: &impl LayoutElement,
-) -> Option<(Vec2d, Vec2d)> {
+pub(super) fn with_child_reach(bounds: &InteractionBounds, child: &impl LayoutElement) -> Option<(Vec2d, Vec2d)> {
     let (start, end) = bounds.pos_start_end()?;
     let Some((child_start, child_end)) = child.pos_start_end() else {
         return Some((start, end));
@@ -392,9 +380,7 @@ mod tests {
 
     use super::*;
     use aimer_color::prelude::Color;
-    use aimer_cupid::draw_cmd::{
-        DrawCommand, Rect as RenderRect, RenderPaintSource, RenderTree,
-    };
+    use aimer_cupid::draw_cmd::{DrawCommand, Rect as RenderRect, RenderPaintSource, RenderTree};
     use aimer_widget::base::WindowHandle;
     use aimer_widget::{Drawable, EventElement, EventTreeRole, Rebuildable, VisitorElement};
 
@@ -505,9 +491,7 @@ mod tests {
         let draws = Rc::new(Cell::new(0));
         let ctx = context();
         let element = SizedBox::new()
-            .child(DrawChild {
-                draws: draws.clone(),
-            })
+            .child(DrawChild { draws: draws.clone() })
             .to_element(&ctx);
 
         element.update(&ctx);
@@ -531,30 +515,20 @@ mod tests {
         let background_id = background.id();
         let sibling_id = sibling.id();
         let tree = RenderTree::new();
-        let background_node = tree
-            .add_root(RenderRect::new(0.0, 0.0, 24.0, 12.0))
-            .unwrap();
-        let sibling_node = tree
-            .add_root(RenderRect::new(40.0, 0.0, 16.0, 10.0))
-            .unwrap();
-        let element_nodes = Rc::new([
-            (background_id, background_node),
-            (sibling_id, sibling_node),
-        ]
-        .into_iter()
-        .collect::<aimer_widget::ElementNodeMap>());
+        let background_node = tree.add_root(RenderRect::new(0.0, 0.0, 24.0, 12.0)).unwrap();
+        let sibling_node = tree.add_root(RenderRect::new(40.0, 0.0, 16.0, 10.0)).unwrap();
+        let element_nodes = Rc::new(
+            [(background_id, background_node), (sibling_id, sibling_node)]
+                .into_iter()
+                .collect::<aimer_widget::ElementNodeMap>(),
+        );
 
         ctx.canvas.begin_frame();
         aimer_widget::begin_paint_frame(100, 80);
-        aimer_widget::with_v2_render_tree_context(
-            tree.clone(),
-            element_nodes.clone(),
-            Some(background_id),
-            || {
-                background.update(&ctx);
-                sibling.update(&ctx);
-            },
-        );
+        aimer_widget::with_v2_render_tree_context(tree.clone(), element_nodes.clone(), Some(background_id), || {
+            background.update(&ctx);
+            sibling.update(&ctx);
+        });
 
         let background_commands = tree.draw_list_snapshot(background_node).unwrap();
         let sibling_commands = tree.draw_list_snapshot(sibling_node).unwrap();
@@ -566,10 +540,7 @@ mod tests {
                 if *rect == RenderRect::new(0.0, 0.0, 24.0, 12.0)
                     && (color.r, color.g, color.b, color.a) == (255, 0, 0, 255)
         ));
-        assert_eq!(
-            tree.paint_source(background_node).unwrap(),
-            RenderPaintSource::LocalV2
-        );
+        assert_eq!(tree.paint_source(background_node).unwrap(), RenderPaintSource::LocalV2);
 
         tree.take_damage();
         tree.invalidate_paint(background_node).unwrap();
@@ -582,10 +553,7 @@ mod tests {
 
         assert_eq!(tree.draw_list_revision(background_node).unwrap(), 2);
         assert_eq!(tree.draw_list_revision(sibling_node).unwrap(), 1);
-        assert_eq!(
-            tree.take_damage(),
-            vec![RenderRect::new(0.0, 0.0, 24.0, 12.0)]
-        );
+        assert_eq!(tree.take_damage(), vec![RenderRect::new(0.0, 0.0, 24.0, 12.0)]);
     }
 
     /// A page whose outer box is a `SizedBox` is measured through these bounds,
@@ -593,10 +561,7 @@ mod tests {
     #[tokio::test]
     async fn sized_box_reports_where_it_is_once_drawn() {
         let ctx = context_with_scale(2.0);
-        let element = SizedBox::new()
-            .width(24.0)
-            .height(12.0)
-            .to_element(&ctx);
+        let element = SizedBox::new().width(24.0).height(12.0).to_element(&ctx);
         assert!(element.pos_start_end().is_none());
 
         ctx.canvas.begin_frame();
@@ -627,14 +592,21 @@ mod tests {
 
     #[cfg(debug_assertions)]
     fn pairs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-        pairs.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())).collect()
+        pairs
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
     }
 
     #[cfg(debug_assertions)]
     fn source(element: &aimer_widget::AnyElement) -> Option<String> {
         let mut properties = aimer_widget::InspectProperties::default();
         element.inspect(&mut properties);
-        properties.entries().iter().find(|(name, _)| name == "source").map(|(_, place)| place.clone())
+        properties
+            .entries()
+            .iter()
+            .find(|(name, _)| name == "source")
+            .map(|(_, place)| place.clone())
     }
 
     #[cfg(debug_assertions)]
@@ -655,17 +627,19 @@ mod tests {
             .height(Dimension::Percent(50.0))
             .color(Color::Rgb(1, 2, 3))
             .to_element(&context());
-        assert_eq!(said(&element), pairs(&[("width", "8px"), ("height", "50%"), ("color", "#010203")]));
+        assert_eq!(
+            said(&element),
+            pairs(&[("width", "8px"), ("height", "50%"), ("color", "#010203")])
+        );
         assert_eq!(said(&SizedBox::new().to_element(&context())), []);
     }
 }
 
-
 #[cfg(test)]
 mod hash_tests {
+    use aimer_widget::base::BuildContext;
     use aimer_widget::base::Color;
     use aimer_widget::{AnyElement, ContentHash, Widget};
-    use aimer_widget::base::BuildContext;
 
     use super::SizedBox;
 
@@ -697,7 +671,11 @@ mod hash_tests {
             hash_of(SizedBox::new().width(10.0).height(21.0)),
             hash_of(SizedBox::new().width(10.0).height(20.0).color(Color::RED)),
             // The same number under another unit is another size.
-            hash_of(SizedBox::new().width(aimer_attribute::Dimension::Percent(10.0)).height(20.0)),
+            hash_of(
+                SizedBox::new()
+                    .width(aimer_attribute::Dimension::Percent(10.0))
+                    .height(20.0),
+            ),
             hash_of(SizedBox::new().width(10.0).height(20.0).child(SizedBox::new())),
         ];
         for (index, hash) in changed.iter().enumerate() {
@@ -724,7 +702,10 @@ mod hash_tests {
     fn the_same_child_under_another_widget_type_differs() {
         use crate::{Center, Padding};
         let child = || SizedBox::new().width(5.0);
-        assert_ne!(hash_of(Center::new().child(child())), hash_of(SizedBox::new().child(child())));
+        assert_ne!(
+            hash_of(Center::new().child(child())),
+            hash_of(SizedBox::new().child(child()))
+        );
         let _ = Padding::new();
     }
 }

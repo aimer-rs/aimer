@@ -9,6 +9,7 @@ pub mod state;
 // organized by responsibility below `scrollable/`.
 use aimer_widget::CreatedAt;
 pub use core::raw_scroll;
+use std::mem;
 pub use input::{bar_gesture, device_contact, handle_scroll, scroll_frame};
 pub use physics::{constants, overscroll_source, scroll_behavior, spring, velocity_history};
 pub use platform::recovery_end;
@@ -190,6 +191,16 @@ impl Scrollable {
             marker: PhantomData,
         }
     }
+    
+    /// Toggle the bounce when overscroll
+    /// 
+    /// This is a shorthand of `Scrollable::scroll_behavior( ScrollBehavior::no_bounce())`
+    #[inline]
+    pub fn no_scroll_bounce(mut self) -> Self {
+        self.scroll_behavior(ScrollBehavior::no_bounce())
+    }
+    
+    
 
     /// Replaces the scrolling physics and initial offset configuration.
     ///
@@ -460,20 +471,20 @@ impl<W: Widget + 'static> State<Scrollable<W>> for ScrollableState<W> {
                 || self.key != new.key
                 || self.remember_scroll_offset != new.remember_scroll_offset
                 || controller_changed;
-
-        self.child = new.child;
-        self.scroll_behavior = new.scroll_behavior;
-        self.axis = new.axis;
-        self.scroll_bar_placement = new.scroll_bar_placement;
-        self.vertical_scroll_bar = new.vertical_scroll_bar;
-        self.horizontal_scroll_bar = new.horizontal_scroll_bar;
-        self.key = new.key;
-        self.remember_scroll_offset = new.remember_scroll_offset;
-        self.web_overscroll = new.web_overscroll;
-        self.reverse = new.reverse;
+        
+        std::mem::replace(&mut self.child, new.child);
+        std::mem::replace(&mut self.scroll_behavior, new.scroll_behavior);
+        mem::replace(&mut self.axis, new.axis);
+        mem::replace(&mut self.scroll_bar_placement, new.scroll_bar_placement);
+        mem::replace(&mut self.vertical_scroll_bar, new.vertical_scroll_bar);
+        mem::replace(&mut self.horizontal_scroll_bar, new.horizontal_scroll_bar);
+        mem::replace(&mut self.key, new.key);
+        mem::replace(&mut self.remember_scroll_offset, new.remember_scroll_offset);
+        mem::replace(&mut self.web_overscroll, new.web_overscroll);
+        mem::replace(&mut self.reverse, new.reverse);
 
         if let Some(new_ctrl) = new.controller {
-            self.controller = Some(new_ctrl);
+            mem::replace(&mut self.controller, Some(new_ctrl));
         }
 
         if engine_config_changed {
