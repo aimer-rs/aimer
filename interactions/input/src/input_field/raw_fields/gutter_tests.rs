@@ -353,3 +353,90 @@ fn no_band_is_drawn_for_a_caret_inside_an_embedded_widget() {
     assert_eq!(make(2), 0, "the caret is inside the embedded lines");
     assert_eq!(make(8), 1, "a caret on an ordinary line still has its band");
 }
+
+/// The same, in a text laid out as a window that does not start at its first byte. The embed's range is
+/// kept from the start of the window, and the rows' offsets are of the whole text: a gutter that set the one
+/// against the other found the embed only at the top of a text, and put the number of any other at the
+/// bottom of its box.
+#[test]
+fn the_number_of_an_embedded_row_is_at_its_top_in_a_window_that_starts_deep_in_the_text() {
+    use super::embed_tests::Probe;
+    use crate::input_field::embed::{TextEmbed, TextEmbedder};
+
+    const EMBEDDED: usize = 300;
+    let text: String = (0..600).map(|line| format!("line {line:03}\n")).collect();
+    let start = text.find("line 300").expect("the line is in the text");
+    let range = start..start + "line 300".len();
+    let probe = Probe::new(120.0, std::rc::Rc::default());
+    let embedder = TextEmbedder::windowed(move |_, _, _| {
+        let probe = probe.clone();
+        vec![TextEmbed::new(range.clone(), 9, move || probe.clone())]
+    });
+    let mut config = super::test_support::field_config(TextEditingController::with_text(&text));
+    config.line_numbers = Some(LineNumbers::new());
+    config.embedder = Some(embedder);
+    config.max_lines = Some(8);
+    config.wrap = true;
+    let mut field = RawTextField::new(config, crate::input_field::caret::CaretBlink::new(), aimer_widget::FocusNode::new());
+    field.window_threshold = 1024;
+    field.cursor.set_offset(0);
+    field.reveal_caret.set(false);
+    let ctx = dummy_build_context(400.0, 400.0);
+    field.update(&ctx);
+    let index = field.line_index.borrow().as_ref().cloned().expect("the field windows its text");
+    field.scroll_y.set((index.top(EMBEDDED - 2) - 0.0) as f32);
+    field.update(&ctx);
+
+    let layout = field.local_v2_layout(&ctx).expect("laid out");
+    assert!(layout.geometry.window.as_ref().is_some_and(|window| window.byte_base > 0), "the window starts after the first byte");
+    let runs = runs(&commands(&field, &ctx));
+    let text_x = runs.iter().filter(|run| run.0.contains("line 3")).map(|run| run.1).fold(f32::MAX, f32::min);
+    let number_of = |line: usize| {
+        runs.iter()
+            .find(|run| run.1 < text_x && run.0.trim() == (line + 1).to_string())
+            .map(|run| run.2)
+            .unwrap_or_else(|| panic!("no number for line {line}: {runs:?}"))
+    };
+    let (before, embedded, after) = (number_of(EMBEDDED - 1), number_of(EMBEDDED), number_of(EMBEDDED + 1));
+    assert!(embedded < before + 40.0, "the number of the embedded row is at {embedded}, one row below the one before is {before}: it is at the top of the box");
+    assert!(after > embedded + 100.0, "and the next line's number is below the 120 px box: {embedded} then {after}");
+}
+
+/// The same for the band: a caret inside an embedded widget in a window that starts deep in the text has no
+/// row to mark, as one at the top of a text has none.
+#[test]
+fn no_band_is_drawn_for_a_caret_inside_an_embedded_widget_deep_in_the_text() {
+    use super::embed_tests::Probe;
+    use crate::input_field::embed::{TextEmbed, TextEmbedder};
+
+    let text: String = (0..600).map(|line| format!("line {line:03}\n")).collect();
+    let start = text.find("line 300").expect("the line is in the text");
+    let range = start..start + "line 300".len();
+    let bands = |caret: usize| {
+        let (range, probe) = (range.clone(), Probe::new(120.0, std::rc::Rc::default()));
+        let embedder = TextEmbedder::windowed(move |_, _, _| {
+            let probe = probe.clone();
+            vec![TextEmbed::new(range.clone(), 9, move || probe.clone())]
+        });
+        let mut config = super::test_support::field_config(TextEditingController::with_text(&text));
+        config.line_numbers = Some(LineNumbers::new());
+        config.current_line = Some(BAND);
+        config.embedder = Some(embedder);
+        config.max_lines = Some(8);
+        config.wrap = true;
+        let mut field = RawTextField::new(config, crate::input_field::caret::CaretBlink::new(), aimer_widget::FocusNode::new());
+        field.window_threshold = 1024;
+        field.cursor.set_offset(caret);
+        field.reveal_caret.set(false);
+        let ctx = dummy_build_context(400.0, 400.0);
+        field.update(&ctx);
+        let index = field.line_index.borrow().as_ref().cloned().expect("the field windows its text");
+        field.scroll_y.set(index.top(298) as f32);
+        field.update(&ctx);
+        let (r, g, b, a) = BAND.to_rgba();
+        let band = DrawColor::rgba8(r, g, b, a);
+        commands(&field, &ctx).iter().filter(|command| matches!(command, DrawCommand::FillRect { color, .. } if *color == band)).count()
+    };
+    assert_eq!(bands(start + 2), 0, "the caret is inside the embedded line");
+    assert_eq!(bands(start + 12), 1, "a caret on the line after it still has its band");
+}

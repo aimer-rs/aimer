@@ -98,7 +98,9 @@ impl RawTextField {
         };
         // A caret in the lines an embedded widget stands in for is not in any row the user can see, so
         // there is no line to mark.
-        if layout.geometry.embeds.iter().any(|embed| embed.range.start <= caret.offset && caret.offset < embed.range.end.max(embed.range.start + 1)) {
+        // The caret's offset is of the whole text, and an embed's range is from the start of the window.
+        let local = caret.offset.saturating_sub(layout.geometry.window.as_ref().map_or(0, |window| window.byte_base));
+        if layout.geometry.embeds.iter().any(|embed| embed.range.start <= local && local < embed.range.end.max(embed.range.start + 1)) {
             return;
         }
         let scale = layout.scale;
@@ -191,6 +193,8 @@ impl RawTextField {
         let in_view = |top: f32| top + number_height > clip_top && top < clip_top + clip_height;
         // `row` is a visual row of the laid-out lines: a number on the first row of a line.
         let mut bands = self.gutter_line_bands.borrow_mut();
+        // The rows' offsets are of the whole text, and an embed's range is from the start of the window.
+        let byte_base = layout.geometry.window.as_ref().map_or(0, |window| window.byte_base);
         let rows: Vec<(usize, f32, f32, f32, bool)> = match layout.geometry.interaction.as_ref() {
             Some(interaction) if !layout.geometry.visual_lines.is_empty() => layout
                 .geometry
@@ -222,7 +226,10 @@ impl RawTextField {
                         row_top,
                         // Whether an embedded widget stands in this row: only a row that is tall can be
                         // drawn for one, so only for those is it looked for.
-                        may_be_tall && layout.geometry.embeds.iter().any(|embed| embed.range.start < row.byte_end.max(row.byte_start + 1) && row.byte_start < embed.range.end),
+                        may_be_tall && {
+                            let (start, end) = (row.byte_start.saturating_sub(byte_base), row.byte_end.saturating_sub(byte_base));
+                            layout.geometry.embeds.iter().any(|embed| embed.range.start < end.max(start + 1) && start < embed.range.end)
+                        },
                     ))
                 })
                 .collect(),
