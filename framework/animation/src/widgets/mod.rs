@@ -8,6 +8,7 @@ pub mod flight;
 pub mod implicit_animation;
 pub mod morph_transition;
 pub mod shared_element;
+pub mod ticker;
 pub mod transition;
 
 pub use animated::{Animated, AnimationEffect};
@@ -23,6 +24,7 @@ pub use shared_element::{
     CopyScope, SharedContent, SharedElement, SharedElementSnapshot, last_shared_element, last_shared_element_bounds,
     shared_element_bounds,
 };
+pub use ticker::Ticker;
 pub use transition::{FadeTransition, RotationTransition, ScaleTransition, SlideTransition};
 
 /// A stateful widget that counts the states of it that were mounted.

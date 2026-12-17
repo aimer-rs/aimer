@@ -1175,6 +1175,21 @@ mod native_scheduling_tests {
         venus
     }
 
+    /// Runs the host until `redraws` reaches `wanted`, or a generous deadline
+    /// passes, and returns what it counted.
+    ///
+    /// How soon a 4 ms timer fires is the operating system's to decide — a
+    /// Windows timer ticks every ~15 ms — so a fixed sleep proves nothing
+    /// about the ticker. Waiting for the event itself is what the tests mean.
+    fn wait_for_redraws(venus: &Venus, redraws: &Redraws, wanted: u32) -> u32 {
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while redraws.get() < wanted && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+            venus.run_microtasks();
+        }
+        redraws.get()
+    }
+
     #[test]
     fn one_interval_keeps_asking_for_the_frame_of_every_toggle() {
         let runtime = Runtime::new().expect("a timer runtime");
@@ -1191,15 +1206,12 @@ mod native_scheduling_tests {
         venus.run_microtasks();
         assert_eq!(redraws.get(), 0, "nothing is due before the first half period");
 
-        std::thread::sleep(Duration::from_millis(12));
-        venus.run_microtasks();
-        let first = redraws.get();
+        let first = wait_for_redraws(&venus, &redraws, 1);
         assert!(first >= 1, "the first transition asked for a frame");
 
         // The same ticker is still running: no frame has to arm it again.
-        std::thread::sleep(Duration::from_millis(12));
-        venus.run_microtasks();
-        assert!(redraws.get() > first, "the interval kept ticking on its own");
+        let later = wait_for_redraws(&venus, &redraws, first + 1);
+        assert!(later > first, "the interval kept ticking on its own");
 
         scope.cancel();
         Venus::uninstall();

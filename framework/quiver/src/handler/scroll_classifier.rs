@@ -616,6 +616,30 @@ impl Default for DualScroller {
 mod tests {
     use super::*;
 
+    /// The device two equal notches `gap` apart on the scroll clock are
+    /// attributed to, after `real_delay` of real time between them.
+    fn source_of_second_notch(gap: std::time::Duration, real_delay: std::time::Duration) -> ScrollSource {
+        let clock = aimer_utils::FrozenClock::install();
+        let mut classifier = ScrollClassifier::new();
+        let notch = PhysicalPosition::new(0.0, -90.0);
+        classifier.classify(notch);
+        std::thread::sleep(real_delay);
+        clock.advance(gap);
+        classifier.classify(notch)
+    }
+
+    #[test]
+    fn the_gap_between_notches_is_measured_on_the_scroll_clock() {
+        let real = std::time::Duration::from_millis(30);
+        let fast = std::time::Duration::from_millis(10);
+        let slow = std::time::Duration::from_millis(40);
+
+        // However long the machine took between them, 10 ms apart is a
+        // trackpad cadence and 40 ms apart is a wheel's.
+        assert_eq!(source_of_second_notch(fast, real), ScrollSource::Trackpad);
+        assert_eq!(source_of_second_notch(slow, std::time::Duration::ZERO), ScrollSource::Wheel);
+    }
+
     #[test]
     fn wasm_trackpad_samples_are_classified_as_trackpad() {
         let samples = [

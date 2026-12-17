@@ -5,5 +5,5 @@ The drawing code is a `CanvasPainter`; it records shapes, text and images throug
 `aimer_canvas::Canvas` in logical pixels, with the origin at the top-left of the box.
 
 The recording is retained: it is made once for a size and scale, replayed on later
-frames, and made again only when the box is resized, the scale changes, or the
-widget is rebuilt.
+frames, and made again only when the box is resized, the scale changes, the widget is
+rebuilt, or an attached `PaintController` is invalidated.

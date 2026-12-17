@@ -18,7 +18,15 @@ pub struct AnimInstant {
 
 impl AnimInstant {
     /// Capture the current monotonic time.
+    ///
+    /// With the `frozen-clock` feature, a [`FrozenClock`] installed on this
+    /// thread answers instead.
+    #[inline]
     pub fn now() -> Self {
+        #[cfg(feature = "frozen-clock")]
+        if let Some(frozen) = frozen::FROZEN.with(|frozen| frozen.get()) {
+            return frozen;
+        }
         Self {
             inner: aimer_time::Instant::now(),
         }
@@ -175,5 +183,83 @@ mod tests {
         let earlier = AnimInstant::now();
         let later = earlier + Duration::from_millis(150);
         assert_eq!(earlier.elapsed_at(later), Duration::from_millis(150));
+    }
+}
+
+#[cfg(feature = "frozen-clock")]
+pub use frozen::FrozenClock;
+
+/// A clock a test moves by hand.
+///
+/// Anything that integrates over the time between frames — a scroll glide, a
+/// spring, the gap between two wheel notches — gives a different answer on a
+/// slow machine than on a fast one, because a headless frame has no display
+/// pacing it. A test that drives frames itself installs a [`FrozenClock`], so
+/// a frame advanced by `1/60 s` is `1/60 s` long however long it took to run.
+#[cfg(feature = "frozen-clock")]
+mod frozen {
+    use super::AnimInstant;
+    use std::cell::Cell;
+    use std::time::Duration;
+
+    thread_local! {
+        pub(super) static FROZEN: Cell<Option<AnimInstant>> = const { Cell::new(None) };
+    }
+
+    /// Stops [`AnimInstant::now`] on the current thread until it is dropped.
+    ///
+    /// Time then moves only through [`FrozenClock::advance`]. The clock
+    /// belongs to the thread that installed it, which is the thread a
+    /// headless application is driven on.
+    #[must_use = "the clock thaws as soon as the guard is dropped"]
+    pub struct FrozenClock(());
+
+    impl FrozenClock {
+        /// Freezes the clock of this thread at the current time.
+        pub fn install() -> Self {
+            let now = AnimInstant::now();
+            FROZEN.with(|frozen| frozen.set(Some(now)));
+            Self(())
+        }
+
+        /// Moves the frozen clock forward by `by`.
+        pub fn advance(&self, by: Duration) {
+            FROZEN.with(|frozen| {
+                let at = frozen.get().expect("the clock is frozen while its guard lives");
+                frozen.set(Some(at + by));
+            });
+        }
+    }
+
+    impl Drop for FrozenClock {
+        fn drop(&mut self) {
+            FROZEN.with(|frozen| frozen.set(None));
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_frozen_clock_only_moves_when_advanced() {
+            let clock = FrozenClock::install();
+            let start = AnimInstant::now();
+            std::thread::sleep(Duration::from_millis(5));
+            assert_eq!(AnimInstant::now(), start, "real time passing does not move it");
+
+            clock.advance(Duration::from_millis(16));
+            assert_eq!(AnimInstant::now().duration_since(start), Duration::from_millis(16));
+        }
+
+        #[test]
+        fn dropping_the_guard_thaws_the_clock() {
+            let frozen_at = {
+                let _clock = FrozenClock::install();
+                AnimInstant::now()
+            };
+            std::thread::sleep(Duration::from_millis(2));
+            assert!(AnimInstant::now() > frozen_at);
+        }
     }
 }

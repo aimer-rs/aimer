@@ -412,6 +412,37 @@ mod tests {
         assert!(-step.y <= 120.0 + 1e-6, "moved {}", -step.y);
     }
 
+    /// How many frames a notch takes to settle when each frame is `frame`
+    /// long on the scroll clock and takes `real_delay` of real time to run.
+    fn frames_to_settle(mut scroller: MomentumScroller, real_delay: std::time::Duration) -> usize {
+        let clock = aimer_utils::FrozenClock::install();
+        scroller.last_tick = Instant::now();
+        scroller.on_line_delta(Vec2d { x: 0.0, y: -90.0 });
+        let mut frames = 0;
+        loop {
+            std::thread::sleep(real_delay);
+            clock.advance(std::time::Duration::from_secs_f64(1.0 / 60.0));
+            if scroller.tick().is_none() {
+                return frames;
+            }
+            frames += 1;
+            assert!(frames < 120, "the scroll never settled");
+        }
+    }
+
+    #[test]
+    fn frame_count_does_not_depend_on_how_long_a_frame_took_to_run() {
+        let slow = std::time::Duration::from_millis(12);
+        for (name, make) in [
+            ("friction", (|| scroller(0.4, 60.0, 0.0)) as fn() -> MomentumScroller),
+            ("easing", || eased(0.05, 0.0)),
+        ] {
+            let fast_run = frames_to_settle(make(), std::time::Duration::ZERO);
+            let slow_run = frames_to_settle(make(), slow);
+            assert_eq!(fast_run, slow_run, "{name}: the same frames on a slow machine");
+        }
+    }
+
     #[test]
     fn a_fresh_notch_after_idle_does_not_jump() {
         let mut scroller = eased(0.05, 0.0);

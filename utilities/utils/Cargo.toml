@@ -29,4 +29,7 @@ aimer_venus.workspace = true
 
 [features]
 time-cost = []
+# Lets a test freeze and advance `AnimInstant::now()` on its own thread. Never
+# enabled by a normal build, where `now()` is a direct call to the clock.
+frozen-clock = []
 

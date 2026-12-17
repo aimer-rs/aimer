@@ -187,7 +187,7 @@ pub fn lucide_tray_icon(
 /// The framework's allocators, and what they count: `memory::report()` says what text holds now.
 pub use aimer_alloc as memory;
 #[cfg(feature = "custom-paint")]
-pub use aimer_custom_paint::{CanvasPainter, CustomPaint};
+pub use aimer_custom_paint::{CanvasPainter, CustomPaint, PaintController};
 /// Application-defined shader effects; see [`effects::ShaderEffect`].
 #[cfg(feature = "effects")]
 pub use aimer_effect_pipeline as effects;
@@ -248,6 +248,87 @@ mod public_api_tests {
         assert_reachable::<crate::svg::SvgGradient>();
         assert_reachable::<crate::svg::SvgNodePaint>();
         assert_reachable::<crate::svg::SvgViewBox>();
+    }
+
+    #[cfg(feature = "custom-paint")]
+    #[test]
+    fn ticker_and_paint_controller_are_reachable_from_the_umbrella_crate() {
+        assert_reachable::<crate::PaintController>();
+        assert_reachable::<crate::animation::TickerController>();
+        assert_reachable::<crate::animation::TickerFrame>();
+    }
+
+    #[cfg(feature = "custom-paint")]
+    #[test]
+    fn ticker_drives_custom_paint_without_rebuilding_widgets() {
+        use std::cell::Cell;
+        use std::rc::Rc;
+        use std::time::Duration;
+
+        use crate::animation::{Ticker, TickerController};
+        use crate::canvas::Canvas;
+        use crate::{AimerApp, CanvasPainter, Container, CustomPaint, PaintController, ResolvedSize};
+
+        struct CountingPainter {
+            paints: Rc<Cell<u32>>,
+        }
+
+        impl CanvasPainter for CountingPainter {
+            fn paint(&self, canvas: &Canvas, size: ResolvedSize) {
+                self.paints.set(self.paints.get() + 1);
+                canvas.fill_rect(
+                    crate::canvas::Rect::new(0.0, 0.0, size.width, size.height),
+                    [0, 128, 255, 255],
+                );
+            }
+        }
+
+        let paints = Rc::new(Cell::new(0));
+        let ticks = Rc::new(Cell::new(0));
+        let ticker_controller = TickerController::running();
+        let paint_controller = PaintController::new();
+
+        let on_tick_paints = paint_controller.clone();
+        let on_tick_count = Rc::clone(&ticks);
+        let page = Container::new().child(
+            Ticker::new(
+                move |_frame| {
+                    on_tick_count.set(on_tick_count.get() + 1);
+                    on_tick_paints.invalidate();
+                },
+                CustomPaint::new()
+                    .width(100.0)
+                    .height(100.0)
+                    .controller(paint_controller.clone())
+                    .painter(CountingPainter {
+                        paints: Rc::clone(&paints),
+                    }),
+            )
+            .controller(ticker_controller.clone()),
+        );
+
+        let mut app = AimerApp::start_headless(page);
+        app.render_frame();
+        assert_eq!(ticks.get(), 1);
+        assert_eq!(paints.get(), 1);
+
+        std::thread::sleep(Duration::from_millis(2));
+        app.render_frame();
+        assert_eq!(ticks.get(), 2);
+        assert_eq!(paints.get(), 2);
+
+        // Pausing stops both ticking and repainting.
+        ticker_controller.pause();
+        std::thread::sleep(Duration::from_millis(2));
+        app.render_frame();
+        assert_eq!(ticks.get(), 2);
+        assert_eq!(paints.get(), 2);
+
+        // Manual invalidation while paused still repaints the CustomPaint.
+        paint_controller.invalidate();
+        app.render_frame();
+        assert_eq!(ticks.get(), 2);
+        assert_eq!(paints.get(), 3);
     }
 }
 

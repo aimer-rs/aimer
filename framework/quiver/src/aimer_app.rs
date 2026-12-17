@@ -1875,6 +1875,8 @@ mod tests {
     mod modal_isolation;
     mod floating_isolation;
     mod retained_switcher;
+    // Its pictures arrive through a named pipe, which only Unix has.
+    #[cfg(unix)]
     mod image_wake;
     mod rows_in_resizable;
     mod scoped_sync;

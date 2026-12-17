@@ -1,14 +1,17 @@
-use aimer_widget::CreatedAt;
 use std::cell::Cell;
+use std::rc::Rc;
 
 use aimer_attribute::dimension::Dimension;
 use aimer_attribute::size::{ResolvedSize, Size};
 use aimer_canvas::Canvas;
+use aimer_widget::CreatedAt;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
     AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
     Rebuildable, VisitorElement, Widget,
 };
+
+use crate::PaintController;
 
 /// Application code that draws into the box of a [`CustomPaint`].
 ///
@@ -87,6 +90,7 @@ pub struct RequiredPainter;
 pub struct CustomPaint<P = RequiredPainter> {
     width: Dimension,
     height: Dimension,
+    controller: Option<PaintController>,
     painter: P,
     /// Where this widget was created, for an inspector.
     created_at: CreatedAt,
@@ -104,6 +108,7 @@ impl CustomPaint {
             created_at: CreatedAt::here(),
             width: Dimension::Auto,
             height: Dimension::Auto,
+            controller: None,
             painter: RequiredPainter,
         }
     }
@@ -115,6 +120,7 @@ impl CustomPaint {
             created_at: self.created_at,
             width: self.width,
             height: self.height,
+            controller: self.controller,
             painter,
         }
     }
@@ -156,6 +162,14 @@ impl<P> CustomPaint<P> {
         self.height = height.into();
         self
     }
+
+    /// Attaches a [`PaintController`] that can request a repaint without
+    /// rebuilding the widget tree.
+    #[inline]
+    pub fn controller(mut self, controller: PaintController) -> Self {
+        self.controller = Some(controller);
+        self
+    }
 }
 
 impl<P: CanvasPainter> Widget for CustomPaint<P> {
@@ -163,8 +177,11 @@ impl<P: CanvasPainter> Widget for CustomPaint<P> {
         RawCustomPaint {
             width: self.width,
             height: self.height,
+            controller: self.controller,
             painter: self.painter,
             recorded: Cell::new(None),
+            recorded_revision: Rc::new(Cell::new(None)),
+            watching: Cell::new(false),
         }
         .boxed()
         .created_at(self.created_at)
@@ -181,13 +198,17 @@ struct PaintKey {
     width: u32,
     height: u32,
     scale: u32,
+    revision: u64,
 }
 
 struct RawCustomPaint<P> {
     width: Dimension,
     height: Dimension,
+    controller: Option<PaintController>,
     painter: P,
     recorded: Cell<Option<PaintKey>>,
+    recorded_revision: Rc<Cell<Option<u64>>>,
+    watching: Cell<bool>,
 }
 
 impl<P: CanvasPainter> RawCustomPaint<P> {
@@ -210,6 +231,10 @@ impl<P: CanvasPainter> RawCustomPaint<P> {
             width: size.width.to_bits(),
             height: size.height.to_bits(),
             scale: scale.to_bits(),
+            revision: self
+                .controller
+                .as_ref()
+                .map_or(0, PaintController::revision),
         };
         // Layout sizes are device-scaled; recorded commands use logical pixels.
         let logical = ResolvedSize {
@@ -218,9 +243,25 @@ impl<P: CanvasPainter> RawCustomPaint<P> {
         };
         Some((key, logical))
     }
+
+    fn arm_wake(&self, ctx: &BuildContext) {
+        if let Some(controller) = &self.controller {
+            aimer_widget::await_wake(ctx, controller.wake_key());
+        }
+    }
 }
 
 impl<P: CanvasPainter> Drawable for RawCustomPaint<P> {
+    #[inline]
+    fn update(&self, ctx: &BuildContext) {
+        self.arm_wake(ctx);
+    }
+
+    #[inline]
+    fn update_retained(&self, ctx: &BuildContext) {
+        self.arm_wake(ctx);
+    }
+
     #[inline]
     fn can_paint(&self, ctx: &BuildContext) -> bool {
         self.paint_target(ctx).is_some()
@@ -234,6 +275,18 @@ impl<P: CanvasPainter> Drawable for RawCustomPaint<P> {
         self.painter.paint(&canvas, size);
         canvas.finish();
         self.recorded.set(Some(key));
+        self.recorded_revision.set(Some(key.revision));
+        if let Some(controller) = &self.controller
+            && !self.watching.get()
+            && let Some(owner) = aimer_widget::draw_invalidation_owner()
+        {
+            aimer_widget::watch_paint_revision(
+                owner,
+                controller.revision_source(),
+                Rc::clone(&self.recorded_revision),
+            );
+            self.watching.set(true);
+        }
     }
 
     #[inline]
@@ -496,5 +549,32 @@ mod tests {
         let element = CustomPaint::new().painter(painter).to_element(&ctx);
 
         assert_eq!(element.event_tree_role(), EventTreeRole::Transparent);
+    }
+
+    #[tokio::test]
+    async fn controller_invalidation_triggers_a_new_recording_without_rebuild() {
+        let ctx = context(ResolvedSize::default(), 1.0);
+        let controller = PaintController::new();
+        let (painter, sizes) = fill();
+        let element = CustomPaint::new()
+            .width(24.0)
+            .height(12.0)
+            .controller(controller.clone())
+            .painter(painter)
+            .to_element(&ctx);
+        let tree = RenderTree::new();
+        let node = tree.add_root(RenderRect::new(0.0, 0.0, 24.0, 12.0)).unwrap();
+
+        paint_frame(&ctx, &element, &tree, node);
+        assert_eq!(sizes.borrow().len(), 1);
+        assert!(!element.paint_needs_recording(&ctx));
+
+        controller.invalidate();
+        assert_eq!(controller.revision(), 1);
+        assert!(element.paint_needs_recording(&ctx));
+
+        paint_frame(&ctx, &element, &tree, node);
+        assert_eq!(sizes.borrow().len(), 2);
+        assert!(!element.paint_needs_recording(&ctx));
     }
 }

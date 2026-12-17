@@ -86,6 +86,7 @@ console_error_panic_hook.workspace = true
 web-sys = { workspace = true, features = ["Window", "Document", "HtmlElement", "Node", "HtmlCanvasElement", "Element", "Event", "EventTarget", "CssStyleDeclaration", "WebSocket", "MessageEvent", "ErrorEvent"] }
 
 [dev-dependencies]
+aimer_utils = {workspace = true, features = ["frozen-clock"]}
 aimer_render = { workspace = true, features = ["test-support"] }
 aimer_assets.workspace = true
 aimer_image.workspace = true

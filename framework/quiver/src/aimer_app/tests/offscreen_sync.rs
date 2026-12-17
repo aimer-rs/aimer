@@ -10,6 +10,9 @@ use super::*;
 use aimer_container::{Direction, Resizable};
 
 use crate::handler::SyncCounts;
+use aimer_utils::FrozenClock;
+
+use std::time::Duration;
 
 use std::cell::RefCell;
 
@@ -180,6 +183,24 @@ fn press(app: &mut App, state: winit::event::ElementState) {
 /// `notches` wheel notches, returning what is on screen after every frame and
 /// the synchronization counts the steps added.
 fn run(scoped_sync_disabled: bool, steps: u32, notches: u32) -> (Vec<Vec<Option<(Rect, String)>>>, SyncCounts) {
+    run_with(scoped_sync_disabled, steps, notches, Duration::ZERO)
+}
+
+/// One frame of a 60 Hz display, on the scroll clock.
+const FRAME: Duration = Duration::from_nanos(16_666_667);
+
+/// [`run`], where every scrolling frame also takes `frame_cost` of real time.
+///
+/// The scroll clock is frozen and moves one [`FRAME`] per rendered frame, so
+/// how many frames a notch glides for is the same on every machine: a headless
+/// frame has no display pacing it, and the wall clock would otherwise decide.
+fn run_with(
+    scoped_sync_disabled: bool,
+    steps: u32,
+    notches: u32,
+    frame_cost: Duration,
+) -> (Vec<Vec<Option<(Rect, String)>>>, SyncCounts) {
+    let clock = FrozenClock::install();
     let mut app = start(scoped_sync_disabled);
     cursor_to(&mut app, 78.0, 100.0);
     app.pump_frames(2);
@@ -205,6 +226,8 @@ fn run(scoped_sync_disabled: bool, steps: u32, notches: u32) -> (Vec<Vec<Option<
         });
         let mut settled = 0;
         while app.app.scroll_smoother.is_active() || settled == 0 {
+            std::thread::sleep(frame_cost);
+            clock.advance(FRAME);
             app.render_frame();
             frames.push(on_screen(&app));
             settled += 1;
@@ -245,6 +268,35 @@ fn rows_out_of_view_are_left_for_later_and_never_seen_stale() {
         "the drag left the rows out of view for later: {counts:?}"
     );
     assert_eq!(counts.full, 0, "and needed no full synchronization: {counts:?}");
+}
+
+/// A slow machine must not change how long a scroll glides for, or two
+/// applications driven the same way would draw a different number of frames.
+#[test]
+fn the_frames_a_scroll_takes_do_not_depend_on_how_long_a_frame_runs() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (fast, _) = run(false, 4, 6);
+    let (slow, _) = run_with(false, 4, 6, Duration::from_millis(12));
+    assert_eq!(fast.len(), slow.len(), "a slow machine drew the same frames");
+}
+
+/// Past the end of the list the edge springs back, and that spring integrates
+/// over the time between frames: on a slow machine it must land on the same
+/// frames, not on whichever ones the wall clock happened to hand it.
+#[test]
+fn an_overscrolled_list_springs_back_the_same_on_a_slow_machine() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    // 20 notches carry the list well past its 1000 px of travel on any target.
+    let (fast, _) = run(false, 4, 20);
+    let (slow, _) = run_with(false, 4, 20, Duration::from_millis(12));
+    assert_eq!(fast.len(), slow.len(), "a slow machine drew the same frames");
+    for (frame, (fast, slow)) in fast.iter().zip(&slow).enumerate() {
+        assert_eq!(fast, slow, "frame {frame}: a slow machine drew something else");
+    }
 }
 
 #[test]
