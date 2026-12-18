@@ -259,7 +259,27 @@ impl Canvas {
     /// tessellation path. Unsupported clipping or strokes return a safe skip
     /// result without adding commands to the local list.
     pub fn draw_shape(&self, request: &DrawShape, viewport: ShapeSize) -> ShapeDrawResult {
-        if request.validate().is_err() || !viewport.is_valid() {
+        self.draw_shape_at(request, Vec2d { x: 0.0, y: 0.0 }, viewport)
+    }
+
+    /// Records a typed shape like [`Canvas::draw_shape`], with the `viewport`
+    /// rectangle placed at `origin` instead of the local origin.
+    ///
+    /// The path's transform still maps path space into the viewport; `origin`
+    /// only moves the viewport, so a decoration that owns a box at some offset
+    /// in its list can draw into exactly that box. A non-finite `origin` is
+    /// rejected with the request's safe fallback.
+    pub fn draw_shape_at(
+        &self,
+        request: &DrawShape,
+        origin: Vec2d,
+        viewport: ShapeSize,
+    ) -> ShapeDrawResult {
+        if request.validate().is_err()
+            || !viewport.is_valid()
+            || !origin.x.is_finite()
+            || !origin.y.is_finite()
+        {
             return request.safe_fallback();
         }
         let render_request = ShapeRenderRequest {
@@ -276,7 +296,7 @@ impl Canvas {
             Err(_) => return ShapeDrawResult::Fallback(ShapeFallback::Skip),
         };
         let destination =
-            aimer_cupid::utilities::Rect::new(0.0, 0.0, viewport.width, viewport.height);
+            aimer_cupid::utilities::Rect::new(origin.x, origin.y, viewport.width, viewport.height);
         if matches!(request.clip_policy(), ShapeClip::Bounds) {
             let Some((clip_pos, clip_size)) =
                 transformed_bounds(request.path().bounds(), request.transform_value())
@@ -285,8 +305,8 @@ impl Canvas {
             };
             self.push_clip(
                 aimer_cupid::utilities::Rect::new(
-                    clip_pos.x,
-                    clip_pos.y,
+                    origin.x + clip_pos.x,
+                    origin.y + clip_pos.y,
                     clip_size.width,
                     clip_size.height,
                 ),

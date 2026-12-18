@@ -565,6 +565,11 @@ impl<E: Element + 'static> LayoutElement for ElementNode<E> {
         self.element.is_relayout_boundary()
     }
 
+    #[inline]
+    fn is_sticky(&self) -> bool {
+        self.element.is_sticky()
+    }
+
     // A node retires its element's measurements itself, as the rebuild pass
     // returns through it (see `rebuild_if_dirty`); a parent forwarding to its
     // erased child has nothing left to do.
@@ -1248,6 +1253,11 @@ impl LayoutElement for AnyElement {
     }
 
     #[inline]
+    fn is_sticky(&self) -> bool {
+        self.as_ref().is_sticky()
+    }
+
+    #[inline]
     fn invalidate_own_layout(&self) {
         self.as_ref().invalidate_own_layout()
     }
@@ -1665,6 +1675,11 @@ impl LayoutElement for Box<dyn Element> {
     #[inline]
     fn is_relayout_boundary(&self) -> bool {
         self.as_ref().is_relayout_boundary()
+    }
+
+    #[inline]
+    fn is_sticky(&self) -> bool {
+        self.as_ref().is_sticky()
     }
 
     #[inline]

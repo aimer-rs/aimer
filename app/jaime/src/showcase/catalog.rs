@@ -34,6 +34,7 @@ pub(super) enum ExampleId {
     MultiDecorationBox,
     Storage,
     CustomShape,
+    ClipShape,
     AnimatedLayout,
     TweenKeyframes,
     MorphTransition,
@@ -123,6 +124,7 @@ pub(super) const EXAMPLES: &[ExampleId] = &[
     ExampleId::MultiDecorationBox,
     ExampleId::Storage,
     ExampleId::CustomShape,
+    ExampleId::ClipShape,
     ExampleId::AnimatedLayout,
     ExampleId::TweenKeyframes,
     ExampleId::MorphTransition,
@@ -301,6 +303,7 @@ pub(super) const EXAMPLE_CATEGORIES: &[ExampleCategory] = &[
             ExampleId::FireButton,
             ExampleId::Lottie,
             ExampleId::CustomShape,
+            ExampleId::ClipShape,
             ExampleId::SvgCompletion,
             ExampleId::Svg,
             ExampleId::LucideIcons,
@@ -379,6 +382,7 @@ impl ExampleId {
             Self::MultiDecorationBox => "Multi decoration box",
             Self::Storage => "Durable storage",
             Self::CustomShape => "Custom shapes",
+            Self::ClipShape => "Clip shape",
             Self::AnimatedLayout => "Animated layout",
             Self::TweenKeyframes => "Tween and keyframes",
             Self::MorphTransition => "Morph transition",
@@ -458,6 +462,7 @@ impl ExampleId {
             Self::StyleTokens => "◐",
             Self::I18n => "文",
             Self::SvgCompletion | Self::CustomShape | Self::LucideIcons => "◇",
+            Self::ClipShape => "⬡",
             Self::AssetsMedia => "◎",
             Self::GlassLiquid => "◌",
             Self::BackdropFilter => "▧",
@@ -551,6 +556,7 @@ impl ExampleId {
             Self::MultiDecorationBox => "multi-decoration-box",
             Self::Storage => "storage",
             Self::CustomShape => "custom-shape",
+            Self::ClipShape => "clip-shape",
             Self::AnimatedLayout => "animated-layout",
             Self::TweenKeyframes => "tween-keyframes",
             Self::MorphTransition => "morph-transition",
@@ -695,6 +701,9 @@ impl ExampleId {
             }
             Self::CustomShape => {
                 "Render bounded curves with fill, stroke, clipping, animation, and hit-test metadata."
+            }
+            Self::ClipShape => {
+                "Clip a child to any of 35 catalogue shapes, or to a path of your own, with Contain and Fill fits."
             }
             Self::AnimatedLayout => {
                 "Transition Flex geometry with bounded duration and reduced-motion policy."

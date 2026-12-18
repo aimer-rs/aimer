@@ -16,17 +16,22 @@ mod gradient;
 mod light_edge;
 mod magnification;
 mod opacity_gradient;
+mod shape_decoration;
+mod clip_shape;
 mod shader_effect;
 pub use backdrop_filter::BackdropFilter;
 pub use gradient::Gradient;
 pub use light_edge::LightEdge;
 pub use magnification::{Magnification, MagnificationStyle};
+pub use clip_shape::ClipShape;
 pub use opacity_gradient::OpacityGradient;
+pub use shape_decoration::ShapeDecoration;
 pub use shader_effect::ShaderEffectDecoration;
 
 use crate::{BoxDecoration, Decoration};
 use aimer_attribute::{ResolvedSize, Size, Vec2d};
 use aimer_canvas::Canvas;
+use aimer_cupid::draw_cmd::Rect;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
     AnyElement, AnyWidget, Drawable, Element, EventElement, EventTreeRole, LayoutElement,
@@ -182,6 +187,12 @@ pub(crate) enum ChildMask {
     DecorationByChild,
     /// The child shows only where, and as much as, the decoration has alpha.
     ChildByDecoration,
+    /// As [`Self::ChildByDecoration`], except where the decoration can say the
+    /// same with a rounded corner: [`Decoration::child_clip_radius`] answers
+    /// `Some` for the box it has, and the child is clipped by it. The box then
+    /// paints nothing and is no offscreen group, which is what makes the corner
+    /// the cheaper of the two.
+    ClipOrFade,
 }
 
 /// Builds a decoration box whose decoration is combined with its child as `mask`
@@ -278,6 +289,18 @@ impl<D: Decoration> RawDecorationBox<D> {
         PaintGeometry::new(self.child.computed_size(ctx), ctx.scale)
     }
 
+    /// The logical corner radii the child is clipped by in place of a fade, if
+    /// this box is one that can do that and the decoration agrees for its size.
+    #[inline]
+    fn round_clip(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
+        if self.mask != ChildMask::ClipOrFade {
+            return None;
+        }
+        let geometry = self.paint_geometry(ctx)?;
+        self.decoration
+            .child_clip_radius(geometry.logical_size(), geometry.scale)
+    }
+
     fn paint_outsets(&self, geometry: PaintGeometry) -> [f32; 4] {
         sanitized_outsets(&self.decoration, geometry)
     }
@@ -311,6 +334,9 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
     fn paint(&self, ctx: &BuildContext) {
         let key = self.paint_key(ctx);
         let canvas = Canvas::of(ctx);
+        // Clipped by a corner, the child needs no alpha to show through and the
+        // decoration has nothing left to draw.
+        let clipped = self.round_clip(ctx).is_some();
         // The marker must head the list; see `COVERAGE_MASK_PIPELINE_NAME`.
         match self.mask {
             ChildMask::None => {}
@@ -318,9 +344,10 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
             // A decoration that paints nothing has no alpha to fade by, which
             // leaves the child as it is rather than hiding it.
             ChildMask::ChildByDecoration if self.decoration.is_empty() => {}
-            ChildMask::ChildByDecoration => canvas.fade_descendants(),
+            ChildMask::ClipOrFade if clipped || self.decoration.is_empty() => {}
+            ChildMask::ChildByDecoration | ChildMask::ClipOrFade => canvas.fade_descendants(),
         }
-        if let Some(geometry) = key.geometry {
+        if let Some(geometry) = key.geometry.filter(|_| !clipped) {
             let size = geometry.logical_size();
             let [left, top, _, _] = self.paint_outsets(geometry);
             // The render node starts at the outer paint corner. Offset only
@@ -349,6 +376,56 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
             self.paint_geometry(ctx)
                 .map_or([0.0; 4], |geometry| self.paint_outsets(geometry)),
         )
+    }
+
+    fn child_geometry(
+        &self,
+        ctx: &BuildContext,
+        child: &dyn Element,
+    ) -> Option<(Rect, Option<Rect>)> {
+        if !std::ptr::eq(child, self.child.as_ref()) || self.round_clip(ctx).is_none() {
+            return None;
+        }
+        let geometry = self.paint_geometry(ctx)?;
+        let child_ctx = self.child_context(ctx, child)?;
+        let position = child.pos().unwrap_or_default();
+        let size = child
+            .paint_bounds(&child_ctx)
+            .unwrap_or_else(|| child.content_size(&child_ctx));
+        let bounds = Rect::new(
+            position.x / ctx.scale,
+            position.y / ctx.scale,
+            size.width / ctx.scale,
+            size.height / ctx.scale,
+        );
+        if !(bounds.x.is_finite()
+            && bounds.y.is_finite()
+            && bounds.width.is_finite()
+            && bounds.height.is_finite()
+            && bounds.width >= 0.0
+            && bounds.height >= 0.0)
+        {
+            return None;
+        }
+        // The clip is the box, local to the child's node. A clip the child has of
+        // its own still applies, inside this one.
+        let logical = geometry.logical_size();
+        let own = Rect::new(0.0, 0.0, logical.width, logical.height);
+        let clip = child.retained_clip(&child_ctx).map_or(own, |inner| {
+            let left = own.x.max(inner.x);
+            let top = own.y.max(inner.y);
+            let right = (own.x + own.width).min(inner.x + inner.width);
+            let bottom = (own.y + own.height).min(inner.y + inner.height);
+            Rect::new(left, top, (right - left).max(0.0), (bottom - top).max(0.0))
+        });
+        Some((bounds, Some(clip)))
+    }
+
+    fn child_clip_radius(&self, ctx: &BuildContext, child: &dyn Element) -> [f32; 4] {
+        if !std::ptr::eq(child, self.child.as_ref()) {
+            return [0.0; 4];
+        }
+        self.round_clip(ctx).unwrap_or([0.0; 4])
     }
 
     fn child_context<'a>(
@@ -458,6 +535,9 @@ mod gradient_tests;
 
 #[cfg(test)]
 mod masked_tests;
+
+#[cfg(test)]
+mod clip_shape_tests;
 
 #[cfg(test)]
 mod opacity_gradient_tests;

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 mod generic_renderer;
-pub use generic_renderer::{Renderer, RendererImpl, RendererMemoryStats};
+pub use generic_renderer::{GroupCacheStats, Renderer, RendererImpl, RendererMemoryStats};
 mod memory_report;
 pub use memory_report::{renderer_memory_stats_since, request_renderer_memory_stats};
 
@@ -55,6 +55,14 @@ mod mask_group_tests;
     any(target_os = "macos", target_os = "ios")
 ))]
 mod fade_group_tests;
+
+#[cfg(all(
+    test,
+    feature = "native",
+    not(feature = "wgpu"),
+    any(target_os = "macos", target_os = "ios")
+))]
+mod group_cache_tests;
 
 #[cfg(all(
     test,

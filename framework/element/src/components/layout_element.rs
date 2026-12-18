@@ -130,6 +130,19 @@ pub trait LayoutElement: VisitorElement {
         false
     }
 
+    /// Whether this element sticks to the edge of a scroll viewport.
+    ///
+    /// A sticky element is laid out in normal flow but painted shifted, so its
+    /// natural slot can be outside the area a container paints while the shifted
+    /// element is inside it. A container that skips children outside its visible
+    /// window must still visit a sticky one, or it would vanish exactly when it
+    /// has something to do. A wrapper that adds nothing of its own to layout and
+    /// paint must forward its child's answer.
+    #[inline]
+    fn is_sticky(&self) -> bool {
+        false
+    }
+
     /// Drops the measurements this element memoized of its own descendants.
     ///
     /// Called on each ancestor of a subtree replaced during a

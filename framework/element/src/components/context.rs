@@ -18,6 +18,7 @@ use crate::components::element::DirtySource;
 mod current;
 mod inherited_scope;
 mod retain;
+mod sticky_frame;
 mod type_id_hasher;
 mod window_handle;
 
@@ -44,6 +45,8 @@ pub struct BuildContextSnapshot {
     cursor_pos: Vec2d,
     box_constraint: BoxConstraint,
     visible_rect: Option<(f32, f32, f32, f32)>,
+    scroll_viewport: sticky_frame::Slot,
+    container_rect: sticky_frame::Slot,
     paint_background: Color,
     window: WindowHandle,
     async_handle: Handle,
@@ -66,6 +69,8 @@ impl BuildContextSnapshot {
             cursor_pos: self.cursor_pos,
             box_constraint: self.box_constraint,
             visible_rect: self.visible_rect,
+            scroll_viewport: self.scroll_viewport,
+            container_rect: self.container_rect,
             paint_background: self.paint_background,
             window: self.window.clone(),
             async_handle: self.async_handle.clone(),
@@ -112,6 +117,10 @@ pub struct BuildContext<'a> {
     cursor_pos: Vec2d,
     pub box_constraint: BoxConstraint,
     visible_rect: Option<(f32, f32, f32, f32)>, // (x, y, width, height)
+    /// The exact scroll viewport and the enclosing container's box, relative to
+    /// the origin of `visible_rect`; see [`sticky_frame`].
+    scroll_viewport: sticky_frame::Slot,
+    container_rect: sticky_frame::Slot,
     /// Declared solid surface behind this element; transparent means unknown.
     paint_background: Color,
     window: WindowHandle,
@@ -386,6 +395,8 @@ impl<'a> BuildContext<'a> {
             cursor_pos,
             box_constraint: BoxConstraint::default(),
             visible_rect: None,
+            scroll_viewport: sticky_frame::UNSET,
+            container_rect: sticky_frame::UNSET,
             paint_background: Color::Transparent,
             window,
             #[cfg(not(target_arch = "wasm32"))]
@@ -546,6 +557,8 @@ impl<'a> BuildContext<'a> {
             cursor_pos: self.cursor_pos,
             box_constraint: self.box_constraint,
             visible_rect: self.visible_rect,
+            scroll_viewport: self.scroll_viewport,
+            container_rect: self.container_rect,
             paint_background: self.paint_background,
             window: self.window.clone(),
             async_handle: self.async_handle.clone(),
@@ -839,7 +852,7 @@ mod tests {
         tokio::runtime::Handle::current()
     }
 
-    fn context() -> BuildContext<'static> {
+    pub(super) fn context() -> BuildContext<'static> {
         let canvas = {
             let inner = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
             aimer_canvas::FrameCanvas::new(inner)

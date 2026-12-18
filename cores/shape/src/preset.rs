@@ -107,6 +107,9 @@ pub enum ShapePreset {
     Heart,
 }
 
+/// How round the corners of [`ShapePreset::Square`] are, as a fraction of its side.
+const SQUARE_CORNER: f32 = 0.3;
+
 impl ShapePreset {
     /// The number of presets in the catalogue.
     pub const COUNT: usize = 35;
@@ -206,6 +209,30 @@ impl ShapePreset {
         ShapePath::clone(&self.shared())
     }
 
+    /// The corner radius, as a fraction of the shape's side, of a preset that is
+    /// a square with circular corners; `None` for every other outline.
+    ///
+    /// A [`Circle`](Self::Circle) is the limit, `0.5`. These are the presets that
+    /// a rounded rectangle can stand in for, which is what a renderer clips with
+    /// far more cheaply than it masks with a path: in a square box, a clip with
+    /// this radius in every corner covers exactly what the outline does.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use aimer_shape::ShapePreset;
+    ///
+    /// assert_eq!(ShapePreset::Circle.corner_radius(), Some(0.5));
+    /// assert_eq!(ShapePreset::Heart.corner_radius(), None);
+    /// ```
+    pub fn corner_radius(self) -> Option<f32> {
+        match self {
+            Self::Circle => Some(0.5),
+            Self::Square => Some(SQUARE_CORNER),
+            _ => None,
+        }
+    }
+
     /// The preset's path in the unit square as a shared handle.
     ///
     /// Every call returns the same allocation, so a widget that keeps the handle
@@ -240,7 +267,7 @@ impl ShapePreset {
     fn outline(self) -> Vec<ShapeCommand> {
         match self {
             Self::Circle => circle((0.5, 0.5), 0.5),
-            Self::Square => rounded_polygon(&rect(1.0, 1.0, [r(0.3); 4])),
+            Self::Square => rounded_polygon(&rect(1.0, 1.0, [r(SQUARE_CORNER); 4])),
             Self::Slanted => rounded_polygon(&symmetric(
                 &[v(0.926, 0.970, 0.189, 0.811), v(-0.021, 0.967, 0.187, 0.057)],
                 false,
@@ -596,6 +623,28 @@ mod tests {
         assert!((0.5..0.8).contains(&aspect(ShapePreset::Puffy)));
         // Equilateral triangle: height is about 0.87 of the width.
         assert!((0.8..0.95).contains(&aspect(ShapePreset::Triangle)));
+    }
+
+    #[test]
+    fn corner_radius_is_that_of_the_outline_for_the_presets_that_are_rounded_squares() {
+        // Only a circle and a rounded square can be told from the box they fill.
+        for preset in ShapePreset::ALL {
+            let expected = matches!(preset, ShapePreset::Circle | ShapePreset::Square);
+            assert_eq!(preset.corner_radius().is_some(), expected, "{preset:?}");
+        }
+        // The outline's corner arc is centred `radius` in from both sides, so its
+        // middle lies `radius * (1 - 1/sqrt 2)` in from each: points a little to
+        // either side of it are inside and outside the shape.
+        for preset in [ShapePreset::Circle, ShapePreset::Square] {
+            let radius = preset.corner_radius().expect("a rounded square");
+            let middle = radius * (1.0 - std::f32::consts::FRAC_1_SQRT_2);
+            assert!(contains(preset, middle + 0.01, middle + 0.01), "{preset:?} just inside the corner");
+            assert!(!contains(preset, middle - 0.01, middle - 0.01), "{preset:?} just outside the corner");
+            // And the sides are straight where the corners end, or, for the circle,
+            // where there are no sides at all.
+            assert!(contains(preset, 0.5, 0.005), "{preset:?} top middle");
+        }
+        assert_eq!(ShapePreset::Circle.corner_radius(), Some(0.5));
     }
 
     #[test]

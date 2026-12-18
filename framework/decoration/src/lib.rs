@@ -8,7 +8,8 @@
 //! those pieces, a [`Color`](aimer_color::prelude::Color), and the effects
 //! [`Gradient`], [`OpacityGradient`], [`BackdropFilter`], [`LightEdge`] and
 //! [`Magnification`] also work as decorations on their own, as does
-//! [`ShaderEffectDecoration`], which draws an application-defined shader effect. Slices and arrays of
+//! [`ShaderEffectDecoration`], which draws an application-defined shader effect, and
+//! [`ShapeDecoration`], which fills a path. Slices and arrays of
 //! decorations paint as an ordered stack, and [`AnyDecor`] erases the type.
 //!
 //! # Widgets
@@ -20,6 +21,7 @@
 //! | [`MultiDecorationBox`] | in stacks behind and over the child |
 //! | [`MaskedDecorationBox`] | only where the child has coverage |
 //! | [`OpacityMaskBox`] | as an alpha mask applied to the child |
+//! | [`ClipShape`] | as a [`ShapePreset`](aimer_shape::ShapePreset) or path the child is clipped to |
 //!
 //! None of them changes layout, events or focus of the child.
 
@@ -39,7 +41,7 @@ pub use box_decoration::box_shadow::{BoxShadow, ShadowSide};
 
 pub use decoration_box::{
     BackdropFilter, DecorationBox, Gradient, LightEdge, Magnification, MagnificationStyle,
-    OpacityGradient, ShaderEffectDecoration,
+    ClipShape, OpacityGradient, ShaderEffectDecoration, ShapeDecoration,
 };
 
 pub use decoration::{AnyDecor, Decoration};

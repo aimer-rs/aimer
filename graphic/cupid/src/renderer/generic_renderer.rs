@@ -52,9 +52,23 @@ mod damage_clear;
 mod external_frames;
 mod pixel_uploads;
 mod frame_recovery;
+mod group_cache;
 mod morph_group;
 mod ramped_fades;
 use ramped_fades::{RampedFades, SliceRole};
+
+/// What the fade-group cache has done so far; see [`Renderer::group_cache_stats`].
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct GroupCacheStats {
+    /// Fade groups composited from a stored texture, with none of their own passes.
+    pub hits: u64,
+    /// Fade groups whose result was stored for later frames.
+    pub fills: u64,
+    /// Textures held right now.
+    pub entries: usize,
+    /// Bytes those textures take.
+    pub bytes: u64,
+}
 use damage_clear::DamageClearTextureGeneric;
 use morph_group::{MorphFrame, MorphSource, ends_host, next_group_depth};
 
@@ -64,6 +78,10 @@ const RETAINED_LAYER_IDLE_FRAMES: u64 = 120;
 #[cfg(all(test, target_os = "macos", feature = "native"))]
 #[path = "generic_renderer/damage_clear_tests.rs"]
 mod damage_clear_tests;
+
+#[cfg(all(test, target_os = "macos", feature = "native"))]
+#[path = "generic_renderer/group_cache_region_tests.rs"]
+mod group_cache_region_tests;
 
 #[cfg(all(test, target_os = "macos", feature = "native"))]
 #[path = "generic_renderer/text_cache_tests.rs"]
@@ -157,6 +175,8 @@ pub struct Renderer<B: GpuBackend = crate::backend::DefaultGpuBackend> {
     /// the group's own target cannot be filled by a copy.
     group_seed_target: PersistentTargetGeneric<B>,
     group_seed_bind_group: Option<B::BindGroup>,
+    /// Finished pictures of fade groups that have stood still; see [`group_cache`].
+    group_cache: group_cache::GroupCache<B>,
     custom_pipelines: Vec<CustomPipelineSlotGeneric<B>>,
     /// The effect registry's generation when effects were last installed.
     effects_generation: u64,
@@ -414,6 +434,7 @@ impl<B: GpuBackend> Renderer<B> {
             group_backdrop: None,
             group_seed_target: PersistentTargetGeneric::default(),
             group_seed_bind_group: None,
+            group_cache: group_cache::GroupCache::default(),
             custom_pipelines: Vec::new(),
             effects_generation: 0,
             antialiasing,
@@ -499,6 +520,13 @@ impl<B: GpuBackend> Renderer<B> {
                 .as_ref()
                 .map_or(0, |target| target.bytes),
         }
+    }
+
+    /// Returns how often fade groups were composited from the group cache and
+    /// how often one was stored; see [`group_cache`].
+    #[inline]
+    pub fn group_cache_stats(&self) -> GroupCacheStats {
+        self.group_cache.stats()
     }
 
     /// Returns the work counters from the most recently rendered frame.
@@ -679,6 +707,7 @@ impl<B: GpuBackend> Renderer<B> {
         #[cfg(not(all(target_os = "windows", feature = "native", not(feature = "wgpu"))))]
         let startup_timing = false;
         self.frame_index = self.frame_index.wrapping_add(1);
+        self.group_cache.begin_frame();
         self.external_frames.begin_render(self.frame_index);
         self.pixel_uploads.begin_render(self.frame_index);
         backend.prune_native_textures();
@@ -1114,6 +1143,7 @@ impl<B: GpuBackend> Renderer<B> {
         }
 
         self.frame_index = self.frame_index.wrapping_add(1);
+        self.group_cache.begin_frame();
         self.external_frames.begin_render(self.frame_index);
         self.pixel_uploads.begin_render(self.frame_index);
         backend.prune_native_textures();
@@ -1396,7 +1426,9 @@ impl<B: GpuBackend> Renderer<B> {
         let mut chunk = Vec::new();
         let seeded_groups = groups_sampling_backdrop(operations);
         self.plan_ramped_fades(operations, device_scale);
-        for operation in operations.iter().copied() {
+        let mut index = 0;
+        while let Some(&operation) = operations.get(index) {
+            index += 1;
             match operation.kind {
                 RetainedRenderOperationKind::OpacityGroupBegin {
                     element,
@@ -1438,6 +1470,32 @@ impl<B: GpuBackend> Renderer<B> {
                             to: None,
                         });
                         continue;
+                    }
+                    if fade && morph.is_none() {
+                        match self.fade_group_cache_step(
+                            backend,
+                            operations,
+                            index - 1,
+                            opacity,
+                            operation.bounds,
+                            &groups,
+                            &seeded_groups,
+                            !morph_frames.is_empty(),
+                            region,
+                            device_scale,
+                            is_srgb,
+                            width,
+                            height,
+                            view,
+                            resolve_target,
+                            opacity_target_key,
+                        ) {
+                            group_cache::Step::Hit { end } => {
+                                index = end + 1;
+                                continue;
+                            }
+                            group_cache::Step::Fill | group_cache::Step::Draw => {}
+                        }
                     }
                     let mut group = self.ensure_opacity_group_target(
                         backend,
@@ -1623,6 +1681,8 @@ impl<B: GpuBackend> Renderer<B> {
                                 local_region,
                                 true,
                             );
+                            // The content now holds the picture of the whole group.
+                            self.store_fade_group(backend, &content, opacity_target_key);
                         }
                         let alpha = groups.pop().expect("a content group sits above its alpha");
                         self.opacity_group_targets[alpha.depth].target.mark_valid();

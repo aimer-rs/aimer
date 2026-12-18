@@ -24,6 +24,7 @@ mod custom_animated_theme;
 mod custom_font;
 mod color_melt_example;
 mod custom_paint_example;
+mod clip_shape_example;
 mod custom_shape_example;
 pub mod custom_text_field_caret_example;
 mod daemon_example;

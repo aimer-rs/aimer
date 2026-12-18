@@ -10,6 +10,7 @@ use crate::async_builder::async_builder_example;
 use crate::audio_example::audio_example;
 use crate::backdrop_filter_example::backdrop_filter_example;
 use crate::bundled_assets_example::bundled_assets_example;
+use crate::clip_shape_example::clip_shape_example;
 use crate::collapsible_list_example::collapsible_list_example;
 use crate::color_melt_example::color_melt_example;
 use crate::color_sync::ColorSync;
@@ -704,6 +705,7 @@ fn build_example(example: ExampleId, app_theme: ThemeData) -> AnyWidget {
         ExampleId::MultiDecorationBox => multi_decoration_box_example().boxed(),
         ExampleId::Storage => storage_example().boxed(),
         ExampleId::CustomShape => custom_shape_example().boxed(),
+        ExampleId::ClipShape => clip_shape_example().boxed(),
         ExampleId::AnimatedLayout => animated_layout_example().boxed(),
         ExampleId::TweenKeyframes => tween_keyframe_example().boxed(),
         ExampleId::MorphTransition => morph_transition_example().boxed(),

@@ -169,3 +169,42 @@ fn canvas_records_custom_shape_and_material_commands_in_the_local_list() {
                 && data.len() == MaterialDrawRequest::PACKET_LEN
     ));
 }
+
+#[test]
+fn draw_shape_at_places_the_shape_at_the_given_origin() {
+    let tree = RenderTree::new();
+    let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
+    let context = tree.context(root).unwrap();
+    let path = ShapePath::builder()
+        .move_to(0.0, 0.0)
+        .line_to(32.0, 0.0)
+        .line_to(32.0, 32.0)
+        .close()
+        .build()
+        .unwrap();
+    let request = DrawShape::new(Arc::new(path)).fill(FillStyle::solid(ShapeColor::BLACK));
+    let canvas = Canvas::of(&context);
+
+    // `draw_shape` keeps drawing at the local origin.
+    assert_eq!(
+        canvas.draw_shape(&request, ShapeSize::new(32.0, 24.0)),
+        ShapeDrawResult::Submitted
+    );
+    assert_eq!(
+        canvas.draw_shape_at(
+            &request,
+            aimer_attribute::position::Vec2d { x: 10.0, y: 6.0 },
+            ShapeSize::new(32.0, 24.0)
+        ),
+        ShapeDrawResult::Submitted
+    );
+    canvas.finish();
+
+    let commands = tree.draw_list_snapshot(root).unwrap().commands;
+    let destination = |command: &DrawCommand| match command {
+        DrawCommand::Svg { destination, .. } => *destination,
+        other => panic!("expected an SVG command, got {other:?}"),
+    };
+    assert_eq!(destination(&commands[0]), Rect::new(0.0, 0.0, 32.0, 24.0));
+    assert_eq!(destination(&commands[1]), Rect::new(10.0, 6.0, 32.0, 24.0));
+}
