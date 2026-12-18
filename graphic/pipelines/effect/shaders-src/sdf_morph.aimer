@@ -1,0 +1,118 @@
+shader sdf_morph;
+
+import aimer::color::*;
+import aimer::clip::clip_alpha;
+
+// Draws one shape, or a blend of two, from baked signed distance fields.
+//
+// Each field is a one-channel texture over the unit square plus SPREAD of margin
+// on every side; a texel `t` is the distance `t * 2 * SPREAD - SPREAD` in units
+// of the shape's side, negative inside (see `aimer_shape::ShapeSdf`). Two fields
+// are blended in distance, `mix(from, to, look.x)`, and the edge is cut from the
+// result, so any outline morphs into any other. `look.x` is not clamped: a curve
+// that overshoots makes the shape overshoot.
+//
+// The colours are sRGB with straight alpha, like every other pipeline's input.
+// The result is premultiplied.
+
+uniform struct Frame {
+    target_size: vec2,
+    surface_is_srgb: f32,
+    opacity: f32,
+    rect: vec4,
+    clip_rect: vec4,
+    clip_radii: vec4,
+    // x, y, width, height of the unit square in target pixels.
+    shape_box: vec4,
+    // blend, softness, outline width, glow reach; the last three in sides.
+    look: vec4,
+    fill: vec4,
+    outline_color: vec4,
+    glow_color: vec4,
+}
+
+#[bind(0, 0)]
+uniform frame: Frame;
+#[bind(1, 0)]
+texture field_from: texture2d;
+#[bind(1, 1)]
+texture field_to: texture2d;
+#[bind(1, 2)]
+sampler field_sampler;
+
+#[varying]
+struct VertexOutput {
+    @position position: vec4,
+    pixel_pos: vec2,
+}
+
+const SPREAD: f32 = 0.125;
+
+const CORNERS: [vec2; 6] = [
+    vec2(0.0, 0.0),
+    vec2(1.0, 0.0),
+    vec2(0.0, 1.0),
+    vec2(1.0, 0.0),
+    vec2(1.0, 1.0),
+    vec2(0.0, 1.0),
+];
+
+#[vertex]
+fn vs_main(vi: @vertex_index) -> VertexOutput {
+    let pixel = frame.rect.xy + CORNERS[vi] * frame.rect.zw;
+    let ndc = vec2(
+        pixel.x / frame.target_size.x * 2.0 - 1.0,
+        1.0 - pixel.y / frame.target_size.y * 2.0,
+    );
+    VertexOutput { position: vec4(ndc, 0.0, 1.0), pixel_pos: pixel }
+}
+
+/// An sRGB colour as the premultiplied colour the target holds, scaled by `scale`.
+fn premultiplied(color: vec4, scale: f32) -> vec4 {
+    let sc = if frame.surface_is_srgb >= 1.5 { color } else { srgb_color_to_linear(color) };
+    let mut result = vec4(sc.rgb * sc.a, sc.a) * scale;
+    if frame.surface_is_srgb < 0.5 {
+        let a = result.a;
+        if a > 0.00001 {
+            let unpremul = result.rgb / a;
+            let srgb_rgb = vec3(linear_to_srgb(unpremul.r), linear_to_srgb(unpremul.g), linear_to_srgb(unpremul.b));
+            result = vec4(srgb_rgb * a, a);
+        }
+    }
+    result
+}
+
+#[fragment]
+fn fs_main(input: VertexOutput) -> @frag_color {
+    let unit = (input.pixel_pos - frame.shape_box.xy) / frame.shape_box.zw;
+    let uv = (unit + vec2(SPREAD, SPREAD)) / (1.0 + 2.0 * SPREAD);
+    let from_distance = field_from.sample(field_sampler, uv).r * 2.0 * SPREAD - SPREAD;
+    let to_distance = field_to.sample(field_sampler, uv).r * 2.0 * SPREAD - SPREAD;
+    let side = min(frame.shape_box.z, frame.shape_box.w);
+    // Distance to the edge in target pixels, negative inside.
+    let d = mix(from_distance, to_distance, frame.look.x) * side;
+
+    // One pixel of anti-aliasing at least; softness widens it around the edge.
+    let half_edge = max(0.5, frame.look.y * side * 0.5);
+    let shape = 1.0 - smoothstep(-half_edge, half_edge, d);
+
+    // The part of the shape inside the outline ring; all of it when there is none.
+    let ring_width = frame.look.z * side;
+    let mut inner = shape;
+    if ring_width > 0.0 {
+        inner = 1.0 - smoothstep(-half_edge, half_edge, d + ring_width);
+    }
+
+    // A halo outside the edge that fades out over its reach.
+    let glow_reach = frame.look.w * side;
+    let mut halo = 0.0;
+    if glow_reach > 0.0 {
+        let falloff = max(0.0, 1.0 - max(d, 0.0) / glow_reach);
+        halo = falloff * falloff * (1.0 - shape);
+    }
+
+    let coverage = frame.opacity * clip_alpha(input.pixel_pos, frame.clip_rect, frame.clip_radii);
+    premultiplied(frame.fill, inner * coverage)
+        + premultiplied(frame.outline_color, (shape - inner) * coverage)
+        + premultiplied(frame.glow_color, halo * coverage)
+}

@@ -41,7 +41,7 @@ pub use box_decoration::box_shadow::{BoxShadow, ShadowSide};
 
 pub use decoration_box::{
     BackdropFilter, DecorationBox, Gradient, LightEdge, Magnification, MagnificationStyle,
-    ClipShape, OpacityGradient, ShaderEffectDecoration, ShapeDecoration,
+    ClipShape, OpacityGradient, SdfShapeDecoration, ShaderEffectDecoration, ShapeDecoration,
 };
 
 pub use decoration::{AnyDecor, Decoration};

@@ -11,7 +11,8 @@ pub mod widgets;
 // Animation orchestration
 pub use control::{
     AnimationController, AnimationStatus, DEFAULT_MAX_DT, Keyframe, KeyframeAnimation, KeyframeBuilder,
-    KeyframeError, KeyframeTimeline, KeyframeTrack, ParallelAnimation, SequentialAnimation,
+    KeyframeError, KeyframeTimeline, KeyframeTrack, ParallelAnimation, SdfAnimation, SdfFrame,
+    SdfLook, SdfShape, SequentialAnimation,
     StaggeredAnimation, StatusListener, TickerController, TickerFrame, TimedKeyframeAnimation,
     TimedKeyframeBuilder, TimelineFrame, TweenAnimation,
 };

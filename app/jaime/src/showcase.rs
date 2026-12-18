@@ -13,6 +13,7 @@ use crate::bundled_assets_example::bundled_assets_example;
 use crate::clip_shape_example::clip_shape_example;
 use crate::collapsible_list_example::collapsible_list_example;
 use crate::color_melt_example::color_melt_example;
+use crate::sdf_morph_example::sdf_morph_example;
 use crate::color_sync::ColorSync;
 use crate::container_transform_example::container_transform_example;
 use crate::custom_animated_theme::custom_animated_theme_example;
@@ -764,6 +765,7 @@ fn build_example(example: ExampleId, app_theme: ThemeData) -> AnyWidget {
         ExampleId::BundledAssets => bundled_assets_example().boxed(),
         ExampleId::CustomPaint => custom_paint_example().boxed(),
         ExampleId::ColorMelt => color_melt_example().boxed(),
+        ExampleId::SdfMorph => sdf_morph_example().boxed(),
         ExampleId::FireButton => fire_button_example().boxed(),
         ExampleId::Lottie => lottie_example().boxed(),
     }

@@ -37,6 +37,14 @@ mod custom_context_tests;
 ))]
 mod effect_tests;
 
+#[cfg(all(
+    test,
+    feature = "native",
+    not(feature = "wgpu"),
+    any(target_os = "macos", target_os = "ios")
+))]
+mod sdf_shape_tests;
+
 #[cfg(test)]
 mod gradient_scale_tests;
 

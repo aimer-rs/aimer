@@ -23,6 +23,7 @@ mod cursors_example;
 mod custom_animated_theme;
 mod custom_font;
 mod color_melt_example;
+mod sdf_morph_example;
 mod custom_paint_example;
 mod clip_shape_example;
 mod custom_shape_example;

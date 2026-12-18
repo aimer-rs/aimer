@@ -5,12 +5,13 @@ use std::sync::Arc;
 
 use aimer_attribute::{ResolvedSize, Vec2d};
 use aimer_canvas::Canvas;
-use aimer_shape::{ShapeFit, ShapePath, ShapePreset};
+use aimer_color::prelude::Color;
+use aimer_shape::{SdfFrame, ShapeFit, ShapePath, ShapePreset};
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyElement, AnyWidget, ContentHash, ContentHasher};
 use aimer_widget::{CreatedAt, RequiredChild, Widget};
 
-use super::{ChildMask, ShapeDecoration, decoration_element_with};
+use super::{ChildMask, SdfShapeDecoration, ShapeDecoration, decoration_element_with};
 use crate::Decoration;
 
 /// How far from square a box may be, in logical pixels, and still count as one.
@@ -27,6 +28,8 @@ const SQUARE_TOLERANCE: f32 = 0.01;
 /// is drawn as the child's alpha.
 struct ClipShapeDecoration {
     shape: ShapeDecoration,
+    /// A morph between two outlines, which replaces `shape` while there is one.
+    morph: Option<SdfShapeDecoration>,
     /// The corner radius as a fraction of the side, when the outline is one a
     /// rounded square can replace and the fit fills the box.
     corner: Option<f32>,
@@ -47,14 +50,37 @@ impl ClipShapeDecoration {
             .flatten();
         Self {
             shape: ShapeDecoration::new(path).fit(fit),
+            morph: None,
             corner,
         }
+    }
+
+    /// A clip to the blend of two outlines.
+    ///
+    /// Only the soft edge of the frame's look is kept. The outline ring and the
+    /// halo add alpha, and any alpha would show the child where the shape is not.
+    fn morph(mut frame: SdfFrame, fit: ShapeFit) -> Self {
+        frame.look.outline = 0.0;
+        frame.look.glow = 0.0;
+        let mut decoration = Self::new(ShapePreset::Circle.shared(), fit);
+        // The mask is read as alpha only, so its colour is any opaque one. There
+        // is no rounded-corner stand-in for a blend.
+        decoration.morph = Some(SdfShapeDecoration::new(frame).fit(fit).color(Color::WHITE));
+        decoration.corner = None;
+        decoration
     }
 }
 
 impl Decoration for ClipShapeDecoration {
     fn paint(&self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32) {
-        self.shape.paint(canvas, origin, size, scale);
+        match &self.morph {
+            Some(morph) => morph.paint(canvas, origin, size, scale),
+            None => self.shape.paint(canvas, origin, size, scale),
+        }
+    }
+
+    fn paint_outsets(&self, size: ResolvedSize, scale: f32) -> [f32; 4] {
+        self.morph.as_ref().map_or([0.0; 4], |morph| morph.paint_outsets(size, scale))
     }
 
     fn child_clip_radius(&self, size: ResolvedSize, _scale: f32) -> Option<[f32; 4]> {
@@ -67,7 +93,10 @@ impl Decoration for ClipShapeDecoration {
     }
 
     fn content_hash(&self) -> Option<ContentHash> {
-        self.shape.content_hash()
+        match &self.morph {
+            Some(morph) => morph.content_hash(),
+            None => self.shape.content_hash(),
+        }
     }
 }
 
@@ -119,6 +148,8 @@ impl Decoration for ClipShapeDecoration {
 /// ```
 pub struct ClipShape<W = RequiredChild> {
     path: Arc<ShapePath>,
+    /// Replaces `path` while set.
+    morph: Option<SdfFrame>,
     fit: ShapeFit,
     child: W,
     /// Where this widget was created, for an inspector.
@@ -143,6 +174,7 @@ impl ClipShape {
         Self {
             created_at: CreatedAt::here(),
             path: ShapePreset::Circle.shared(),
+            morph: None,
             fit: ShapeFit::Contain,
             child: RequiredChild,
         }
@@ -154,6 +186,24 @@ impl<W> ClipShape<W> {
     #[inline]
     pub fn preset(mut self, preset: ShapePreset) -> Self {
         self.path = preset.shared();
+        self.morph = None;
+        self
+    }
+
+    /// Clips to one frame of an `SdfAnimation`: the blend of two outlines.
+    ///
+    /// Build a new clip from the animation each tick. The child shows only where
+    /// the blended shape is, and the frame's softness feathers the edge. Its
+    /// outline ring and halo are ignored, since either would show the child
+    /// outside the shape.
+    ///
+    /// A morph is always an offscreen mask, like any shape but a circle or
+    /// rounded square, so it costs two targets the size of the box a frame; see
+    /// the type's documentation. It replaces [`preset`](Self::preset) and
+    /// [`path`](Self::path).
+    #[inline]
+    pub fn morph(mut self, frame: SdfFrame) -> Self {
+        self.morph = Some(frame);
         self
     }
 
@@ -165,6 +215,7 @@ impl<W> ClipShape<W> {
     #[inline]
     pub fn path(mut self, path: impl Into<Arc<ShapePath>>) -> Self {
         self.path = path.into();
+        self.morph = None;
         self
     }
 
@@ -184,6 +235,7 @@ impl ClipShape {
         ClipShape {
             created_at: self.created_at,
             path: self.path,
+            morph: self.morph,
             fit: self.fit,
             child,
         }
@@ -199,15 +251,27 @@ impl ClipShape {
 impl<W: Widget> Widget for ClipShape<W> {
     fn hash(&self) -> Option<ContentHash> {
         let mut hasher = ContentHasher::named("ClipShape");
-        self.path.id().hash(&mut hasher);
+        match &self.morph {
+            Some(frame) => {
+                frame.from.id().hash(&mut hasher);
+                frame.to.id().hash(&mut hasher);
+                frame.mix.to_bits().hash(&mut hasher);
+                frame.look.softness.to_bits().hash(&mut hasher);
+            }
+            None => self.path.id().hash(&mut hasher),
+        }
         self.fit.hash(&mut hasher);
         hasher.write_child(self.child.hash());
         hasher.finish_hash()
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let decoration = match self.morph {
+            Some(frame) => ClipShapeDecoration::morph(frame, self.fit),
+            None => ClipShapeDecoration::new(self.path, self.fit),
+        };
         decoration_element_with(
-            ClipShapeDecoration::new(self.path, self.fit),
+            decoration,
             self.child,
             ctx,
             "ClipShape",

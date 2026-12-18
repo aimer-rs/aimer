@@ -210,7 +210,7 @@ impl<B: GpuBackend> EffectPipeline<B> {
     }
 }
 
-fn uniform_buffer<B: GpuBackend>(backend: &B, stride: u64, capacity: usize) -> B::Buffer {
+pub(crate) fn uniform_buffer<B: GpuBackend>(backend: &B, stride: u64, capacity: usize) -> B::Buffer {
     backend.create_buffer(&BufferDescriptor {
         label: Some("effect uniform buffer".to_string()),
         size: stride * capacity as u64,

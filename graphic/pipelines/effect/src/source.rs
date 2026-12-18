@@ -3,6 +3,8 @@
 use aimer_cupid_gpu::ShaderLanguage;
 use aimer_transpiler::Target;
 
+use aimer_transpiler::resolve::Program;
+
 use crate::EffectProgram;
 
 impl EffectProgram {
@@ -20,30 +22,35 @@ impl EffectProgram {
     /// Returns the transpiler's message when the shader cannot be expressed in
     /// `language`.
     pub fn module_source(&self, language: ShaderLanguage) -> Result<Vec<u8>, String> {
-        let (target, ext) = match language {
-            ShaderLanguage::Wgsl => (Target::Wgsl, "wgsl"),
-            ShaderLanguage::Msl => (Target::Msl, "metal"),
-            ShaderLanguage::Hlsl => (Target::Hlsl, "hlsl"),
-            ShaderLanguage::Glsl => (Target::Glsl, ""),
-            ShaderLanguage::GlslEs => (Target::GlslEs, ""),
-        };
-        let output = aimer_transpiler::emit(self.program(), target).map_err(|error| error.to_string())?;
-        let file = |ext: &str| output.get(ext).map(str::to_owned);
-        if ext.is_empty() {
-            let layout = file("layout.json").ok_or("the transpiler wrote no GLSL layout")?;
-            return Ok(
-                aimer_cupid_gpu::glsl_package::assemble(
-                    file("vert").as_deref(),
-                    file("frag").as_deref(),
-                    &layout,
-                )
-                .into_bytes(),
-            );
-        }
-        file(ext)
-            .map(String::into_bytes)
-            .ok_or_else(|| format!("the transpiler wrote no `{ext}` file"))
+        module_source(self.program(), language)
     }
+}
+
+/// `program` as the blob a backend's shader module takes for `language`.
+pub(crate) fn module_source(program: &Program, language: ShaderLanguage) -> Result<Vec<u8>, String> {
+    let (target, ext) = match language {
+        ShaderLanguage::Wgsl => (Target::Wgsl, "wgsl"),
+        ShaderLanguage::Msl => (Target::Msl, "metal"),
+        ShaderLanguage::Hlsl => (Target::Hlsl, "hlsl"),
+        ShaderLanguage::Glsl => (Target::Glsl, ""),
+        ShaderLanguage::GlslEs => (Target::GlslEs, ""),
+    };
+    let output = aimer_transpiler::emit(program, target).map_err(|error| error.to_string())?;
+    let file = |ext: &str| output.get(ext).map(str::to_owned);
+    if ext.is_empty() {
+        let layout = file("layout.json").ok_or("the transpiler wrote no GLSL layout")?;
+        return Ok(
+            aimer_cupid_gpu::glsl_package::assemble(
+                file("vert").as_deref(),
+                file("frag").as_deref(),
+                &layout,
+            )
+            .into_bytes(),
+        );
+    }
+    file(ext)
+        .map(String::into_bytes)
+        .ok_or_else(|| format!("the transpiler wrote no `{ext}` file"))
 }
 
 #[cfg(test)]

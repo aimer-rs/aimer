@@ -92,6 +92,7 @@ pub(super) enum ExampleId {
     BundledAssets,
     CustomPaint,
     ColorMelt,
+    SdfMorph,
     FireButton,
     Lottie,
 }
@@ -183,6 +184,7 @@ pub(super) const EXAMPLES: &[ExampleId] = &[
     ExampleId::BundledAssets,
     ExampleId::CustomPaint,
     ExampleId::ColorMelt,
+    ExampleId::SdfMorph,
     ExampleId::FireButton,
     ExampleId::Lottie,
 ];
@@ -303,6 +305,7 @@ pub(super) const EXAMPLE_CATEGORIES: &[ExampleCategory] = &[
         examples: &[
             ExampleId::CustomPaint,
             ExampleId::ColorMelt,
+            ExampleId::SdfMorph,
             ExampleId::FireButton,
             ExampleId::Lottie,
             ExampleId::CustomShape,
@@ -443,6 +446,7 @@ impl ExampleId {
             Self::BundledAssets => "Bundled assets",
             Self::CustomPaint => "Custom paint",
             Self::ColorMelt => "Color melt",
+            Self::SdfMorph => "SDF morph",
             Self::FireButton => "Fire button",
             Self::Lottie => "Lottie",
         }
@@ -525,6 +529,7 @@ impl ExampleId {
             Self::BorderOutline => "□",
             Self::CustomPaint => "✎",
             Self::ColorMelt => "◐",
+            Self::SdfMorph => "✺",
             Self::FireButton => "♨",
             Self::Lottie => "❖",
         }
@@ -620,6 +625,7 @@ impl ExampleId {
             Self::BundledAssets => "bundled-assets",
             Self::CustomPaint => "custom-paint",
             Self::ColorMelt => "color-melt",
+            Self::SdfMorph => "sdf-morph",
             Self::FireButton => "fire-button",
             Self::Lottie => "lottie",
         }
@@ -794,6 +800,9 @@ impl ExampleId {
             }
             Self::ColorMelt => {
                 "An app-defined shader effect: melting colors with live speed, scale, melt and palette controls."
+            }
+            Self::SdfMorph => {
+                "Morph any catalogue shape into another by blending signed distance fields: a filled shape with outline and glow, and a clip, driven by one SdfAnimation."
             }
             Self::FireButton => {
                 "A ShaderEffectDecoration: a button on fire that burns out when pressed and relights on the next press."

@@ -9,10 +9,12 @@
 mod fit;
 mod geometry;
 mod hit_test;
+mod morph;
 mod paint;
 mod path;
 mod preset;
 mod rounded;
+mod sdf;
 
 pub use fit::{FitError, ShapeFit};
 pub use geometry::{Point, ShapeBounds, ShapeSize, ShapeTransform};
@@ -25,7 +27,9 @@ pub use path::{
     ArcError, ShapeCommand, ShapeError, ShapeLimits, ShapePath, ShapePathBuilder, ShapePathId,
     ShapePolyline,
 };
+pub use morph::{SdfFrame, SdfLook, SdfShape};
 pub use preset::ShapePreset;
+pub use sdf::{SDF_SPREAD, SdfError, ShapeSdf, decode_distance, encode_distance};
 
 /// Maximum command count used by the default path builder.
 pub const DEFAULT_MAX_COMMANDS: usize = 4_096;

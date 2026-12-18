@@ -16,6 +16,7 @@ mod gradient;
 mod light_edge;
 mod magnification;
 mod opacity_gradient;
+mod sdf_shape;
 mod shape_decoration;
 mod clip_shape;
 mod shader_effect;
@@ -25,6 +26,7 @@ pub use light_edge::LightEdge;
 pub use magnification::{Magnification, MagnificationStyle};
 pub use clip_shape::ClipShape;
 pub use opacity_gradient::OpacityGradient;
+pub use sdf_shape::SdfShapeDecoration;
 pub use shape_decoration::ShapeDecoration;
 pub use shader_effect::ShaderEffectDecoration;
 
@@ -538,6 +540,8 @@ mod masked_tests;
 
 #[cfg(test)]
 mod clip_shape_tests;
+#[cfg(test)]
+mod sdf_shape_tests;
 
 #[cfg(test)]
 mod opacity_gradient_tests;

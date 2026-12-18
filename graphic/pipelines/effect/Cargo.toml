@@ -14,6 +14,7 @@ workspace = true
 aimer_alloc.workspace = true
 aimer_cupid_gpu.workspace = true
 aimer_pipeline_core.workspace = true
+aimer_shape.workspace = true
 # Translates an effect's `.aimer` source for whichever backend renders it.
 aimer_transpiler.workspace = true
 

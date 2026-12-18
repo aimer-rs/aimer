@@ -21,6 +21,7 @@ aimer_rubick.workspace = true
 aimer_shape.workspace = true
 
 [dev-dependencies]
+aimer_animation.workspace = true
 aimer_tls.workspace = true
 aimer_style.workspace = true
 aimer_container.workspace = true
