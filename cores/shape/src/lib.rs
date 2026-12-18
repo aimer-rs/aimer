@@ -11,6 +11,8 @@ mod geometry;
 mod hit_test;
 mod paint;
 mod path;
+mod preset;
+mod rounded;
 
 pub use fit::{FitError, ShapeFit};
 pub use geometry::{Point, ShapeBounds, ShapeSize, ShapeTransform};
@@ -23,6 +25,7 @@ pub use path::{
     ArcError, ShapeCommand, ShapeError, ShapeLimits, ShapePath, ShapePathBuilder, ShapePathId,
     ShapePolyline,
 };
+pub use preset::ShapePreset;
 
 /// Maximum command count used by the default path builder.
 pub const DEFAULT_MAX_COMMANDS: usize = 4_096;
