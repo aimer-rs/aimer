@@ -155,6 +155,27 @@ struct HostedWindow {
 }
 
 impl HostedWindow {
+    /// Starts leaving native full screen, if this window is in it. Returns
+    /// whether the window has to be kept until the system has finished.
+    #[cfg(target_os = "macos")]
+    fn leave_fullscreen(&self) -> bool {
+        let Some(native) = self.app.native_window() else {
+            return false;
+        };
+        if !aimer_platform::ffi_utils::macos_window::is_in_full_screen_space(native) {
+            return false;
+        }
+        // Asked, not awaited: the way out is animated by the system and
+        // finishes on a later turn of the loop.
+        native.set_fullscreen(None);
+        true
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn leave_fullscreen(&self) -> bool {
+        false
+    }
+
     /// Saves where this window is, if it asked to be remembered.
     fn remember_geometry(&self) {
         let Some(name) = self.app.window_attr.remembered_as() else {
@@ -234,7 +255,21 @@ pub(crate) struct DesktopHost {
     focused: Option<WindowId>,
     /// The window an injected edge drag is resizing, and where it was grabbed.
     edge_drag: Option<EdgeDragOrigin>,
+    /// Windows that closed in native full screen and are waiting for the system
+    /// to finish leaving it before they are destroyed.
+    ///
+    /// They are out of `windows` — the application considers them closed, and
+    /// no event or frame is delivered to them — and only kept alive here:
+    /// destroying a window while its full screen Space is still being torn down
+    /// leaves that Space behind, empty and black.
+    departing: Vec<HostedWindow>,
 }
+
+/// How often a window leaving full screen is asked whether it has finished.
+/// The animation takes about half a second; the poll is only what lets the
+/// loop, which would otherwise sleep, notice the end of it.
+#[cfg(target_os = "macos")]
+const DEPARTURE_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// A window's rectangle at the moment an edge of it was grabbed. Every step of
 /// the drag is counted from here, so a step that was late or refused leaves no
@@ -294,6 +329,7 @@ impl DesktopHost {
             started: false,
             focused: None,
             edge_drag: None,
+            departing: Vec::new(),
         }
     }
 
@@ -484,6 +520,29 @@ impl DesktopHost {
         }
     }
 
+    /// Whether the application is still going to run once the window that is
+    /// closing now (and is already out of `windows`) is gone.
+    fn keeps_running_after(&self, main_closed: bool) -> bool {
+        self.policy.after_close(self.windows.len(), main_closed) == AfterClose::Nothing
+    }
+
+    /// Destroys the departing windows whose full screen Space is gone.
+    #[cfg(target_os = "macos")]
+    fn release_departed(&mut self) {
+        let mut index = 0;
+        while index < self.departing.len() {
+            let finished = self.departing[index]
+                .app
+                .native_window()
+                .is_none_or(|native| !aimer_platform::ffi_utils::macos_window::is_in_full_screen_space(native));
+            if finished {
+                self.departing.swap_remove(index).retire();
+            } else {
+                index += 1;
+            }
+        }
+    }
+
     /// Removes the windows that finished closing and applies the exit policy.
     fn reap(&mut self, event_loop: &ActiveEventLoop) {
         let mut closed_any = false;
@@ -499,9 +558,14 @@ impl DesktopHost {
                 let id = window.id;
                 let app_id = window.app_id;
                 let on_closed = window.on_closed.take();
-                // While it still has a position and a size to report.
+                // While it still has a position and a size to report, and
+                // while it is still full screen: it comes back that way.
                 window.remember_geometry();
-                window.retire();
+                if self.keeps_running_after(window.is_main) && window.leave_fullscreen() {
+                    self.departing.push(window);
+                } else {
+                    window.retire();
+                }
                 aimer_window::host::mark_closed(app_id);
                 // After the window is gone, so the callback sees it that way.
                 if let Some(on_closed) = on_closed {
@@ -770,6 +834,13 @@ impl ApplicationHandler<AimerNativePlatformEvent> for DesktopHost {
             .filter_map(|window| window.app.pacing_deadline())
             .min();
         event_loop.set_control_flow(deadline.map_or(ControlFlow::Wait, |at| ControlFlow::WaitUntil(at.into())));
+        #[cfg(target_os = "macos")]
+        if !self.departing.is_empty() {
+            self.release_departed();
+            if !self.departing.is_empty() {
+                event_loop.set_control_flow(ControlFlow::WaitUntil(std::time::Instant::now() + DEPARTURE_POLL));
+            }
+        }
         for window in &mut self.windows {
             #[cfg(target_os = "macos")]
             {
