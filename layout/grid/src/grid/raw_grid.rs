@@ -322,8 +322,13 @@ pub(crate) fn resolve_placements(
     })
 }
 
+/// Resolves `tracks` to sizes in the pixels of the device.
+///
+/// [`GridTrack::Px`] is in logical pixels, so `scale` (device pixels for each logical one) turns it into the unit of `available`, `gap`
+/// and `auto_minima`, which are all device pixels. A pixel track that is not a size is reported with the value that was given.
 pub(crate) fn resolve_tracks(
     tracks: &[GridTrack],
+    scale: f32,
     available: f32,
     gap: f32,
     auto_minima: &[f32],
@@ -339,8 +344,8 @@ pub(crate) fn resolve_tracks(
                 return Err(GridError::InvalidPixels { axis, index, value });
             }
             GridTrack::Px(value) => {
-                resolved[index] = value;
-                consumed += value;
+                resolved[index] = value * scale;
+                consumed += resolved[index];
             }
             GridTrack::Fr(value) if !value.is_finite() || value <= 0.0 => {
                 return Err(GridError::InvalidFraction { axis, index, value });
@@ -369,8 +374,11 @@ pub(crate) fn resolve_tracks(
     Ok(resolved)
 }
 
+/// Raises the minimum of the auto tracks in a span so that they hold `desired`, which is in device pixels like `gap`; the pixel tracks
+/// of the span take their size at `scale` out of it.
 fn apply_auto_minimum(
     tracks: &[GridTrack],
+    scale: f32,
     minima: &mut [f32],
     start: usize,
     span: usize,
@@ -387,7 +395,7 @@ fn apply_auto_minimum(
     let fixed = covered
         .iter()
         .filter_map(|track| match track {
-            GridTrack::Px(value) => Some(*value),
+            GridTrack::Px(value) => Some(*value * scale),
             GridTrack::Fr(_) | GridTrack::Auto => None,
         })
         .sum::<f32>();
@@ -434,6 +442,9 @@ pub(crate) struct GridLayout {
     placements: Vec<GridPlacement>,
     columns: Vec<f32>,
     rows: Vec<f32>,
+    /// The gaps between the columns and between the rows, in the pixels of the device like the tracks.
+    column_gap: f32,
+    row_gap: f32,
     size: ResolvedSize,
 }
 
@@ -455,6 +466,9 @@ impl RawGrid {
         {
             return Ok(Rc::clone(layout));
         }
+        // The tracks and the gaps are asked for in logical pixels and laid out in device pixels, as the other layouts do.
+        let scale = if ctx.scale.is_finite() && ctx.scale > 0.0 { ctx.scale } else { 1.0 };
+        let (column_gap, row_gap) = (self.column_gap * scale, self.row_gap * scale);
         let placements = self
             .children
             .iter()
@@ -480,18 +494,20 @@ impl RawGrid {
                 let start = placement.column.unwrap();
                 apply_auto_minimum(
                     &self.columns,
+                    scale,
                     &mut column_minima,
                     start,
                     placement.column_span,
                     size.width,
-                    self.column_gap,
+                    column_gap,
                 );
             }
         }
         let columns = resolve_tracks(
             &self.columns,
+            scale,
             ctx.box_constraint.max_width,
-            self.column_gap,
+            column_gap,
             &column_minima,
             "columns",
         )?;
@@ -502,7 +518,7 @@ impl RawGrid {
                 &columns,
                 placement.column.unwrap(),
                 placement.column_span,
-                self.column_gap,
+                column_gap,
             );
             let mut child_ctx = ctx.clone();
             child_ctx.parent_size = ResolvedSize {
@@ -519,29 +535,33 @@ impl RawGrid {
             let start = placement.row.unwrap();
             apply_auto_minimum(
                 &rows,
+                scale,
                 &mut row_minima,
                 start,
                 placement.row_span,
                 size.height,
-                self.row_gap,
+                row_gap,
             );
         }
         let rows = resolve_tracks(
             &rows,
+            scale,
             ctx.box_constraint.max_height,
-            self.row_gap,
+            row_gap,
             &row_minima,
             "rows",
         )?;
         let size = ResolvedSize {
-            width: tracks_size(&columns, self.column_gap),
-            height: tracks_size(&rows, self.row_gap),
+            width: tracks_size(&columns, column_gap),
+            height: tracks_size(&rows, row_gap),
         };
 
         let layout = Rc::new(GridLayout {
             placements: resolved_placements.items,
             columns,
             rows,
+            column_gap,
+            row_gap,
             size,
         });
         let mut cache = self.layout_cache.borrow_mut();
@@ -568,21 +588,21 @@ impl RawGrid {
         layout: &GridLayout,
     ) {
         let cell_pos = Vec2d {
-            x: track_offset(&layout.columns, placement.column.unwrap(), self.column_gap),
-            y: track_offset(&layout.rows, placement.row.unwrap(), self.row_gap),
+            x: track_offset(&layout.columns, placement.column.unwrap(), layout.column_gap),
+            y: track_offset(&layout.rows, placement.row.unwrap(), layout.row_gap),
         };
         let cell_size = ResolvedSize {
             width: span_size(
                 &layout.columns,
                 placement.column.unwrap(),
                 placement.column_span,
-                self.column_gap,
+                layout.column_gap,
             ),
             height: span_size(
                 &layout.rows,
                 placement.row.unwrap(),
                 placement.row_span,
-                self.row_gap,
+                layout.row_gap,
             ),
         };
         let horizontal = item
@@ -655,21 +675,21 @@ impl RawGrid {
         let layout = self.layout_grid(ctx).ok()?;
         let placement = *layout.placements.get(child_index)?;
         let cell_pos = Vec2d {
-            x: track_offset(&layout.columns, placement.column?, self.column_gap),
-            y: track_offset(&layout.rows, placement.row?, self.row_gap),
+            x: track_offset(&layout.columns, placement.column?, layout.column_gap),
+            y: track_offset(&layout.rows, placement.row?, layout.row_gap),
         };
         let cell_size = ResolvedSize {
             width: span_size(
                 &layout.columns,
                 placement.column?,
                 placement.column_span,
-                self.column_gap,
+                layout.column_gap,
             ),
             height: span_size(
                 &layout.rows,
                 placement.row?,
                 placement.row_span,
-                self.row_gap,
+                layout.row_gap,
             ),
         };
         let horizontal = item
@@ -858,22 +878,22 @@ impl Drawable for RawGrid {
                         x: track_offset(
                             &layout.columns,
                             placement.column.unwrap(),
-                            self.column_gap,
+                            layout.column_gap,
                         ),
-                        y: track_offset(&layout.rows, placement.row.unwrap(), self.row_gap),
+                        y: track_offset(&layout.rows, placement.row.unwrap(), layout.row_gap),
                     };
                     let cell_size = ResolvedSize {
                         width: span_size(
                             &layout.columns,
                             placement.column.unwrap(),
                             placement.column_span,
-                            self.column_gap,
+                            layout.column_gap,
                         ),
                         height: span_size(
                             &layout.rows,
                             placement.row.unwrap(),
                             placement.row_span,
-                            self.row_gap,
+                            layout.row_gap,
                         ),
                     };
                     if self.overflow == GridOverflow::Clip
@@ -1615,14 +1635,14 @@ mod tests {
         ];
 
         let resolved =
-            resolve_tracks(&tracks, 140.0, 5.0, &[0.0, 30.0, 0.0, 0.0], "columns").unwrap();
+            resolve_tracks(&tracks, 1.0, 140.0, 5.0, &[0.0, 30.0, 0.0, 0.0], "columns").unwrap();
 
         assert_eq!(resolved, vec![20.0, 30.0, 25.0, 50.0]);
     }
 
     #[test]
     fn fractional_tracks_require_a_bounded_axis() {
-        let result = resolve_tracks(&[GridTrack::Fr(1.0)], f32::MAX, 0.0, &[0.0], "columns");
+        let result = resolve_tracks(&[GridTrack::Fr(1.0)], 1.0, f32::MAX, 0.0, &[0.0], "columns");
 
         assert_eq!(
             result,
@@ -1633,7 +1653,7 @@ mod tests {
     #[test]
     fn track_values_must_be_valid() {
         assert_eq!(
-            resolve_tracks(&[GridTrack::Fr(0.0)], 100.0, 0.0, &[0.0], "columns"),
+            resolve_tracks(&[GridTrack::Fr(0.0)], 1.0, 100.0, 0.0, &[0.0], "columns"),
             Err(GridError::InvalidFraction {
                 axis: "columns",
                 index: 0,
@@ -1641,7 +1661,7 @@ mod tests {
             })
         );
         assert_eq!(
-            resolve_tracks(&[GridTrack::Px(-1.0)], 100.0, 0.0, &[0.0], "columns"),
+            resolve_tracks(&[GridTrack::Px(-1.0)], 1.0, 100.0, 0.0, &[0.0], "columns"),
             Err(GridError::InvalidPixels {
                 axis: "columns",
                 index: 0,
@@ -1655,9 +1675,127 @@ mod tests {
         let tracks = [GridTrack::Px(20.0), GridTrack::Auto, GridTrack::Auto];
         let mut minima = vec![0.0; tracks.len()];
 
-        apply_auto_minimum(&tracks, &mut minima, 0, 3, 120.0, 5.0);
+        apply_auto_minimum(&tracks, 1.0, &mut minima, 0, 3, 120.0, 5.0);
 
         assert_eq!(minima, vec![0.0, 45.0, 45.0]);
+    }
+
+    /// A grid of empty cells, so that the sizes in it are the ones of its tracks.
+    fn grid_of(
+        columns: Vec<GridTrack>,
+        rows: Vec<GridTrack>,
+        column_gap: f32,
+        row_gap: f32,
+    ) -> RawGrid {
+        let cells = columns.len() * rows.len();
+        RawGrid {
+            columns,
+            rows,
+            column_gap,
+            row_gap,
+            horizontal_alignment: GridAlignment::Stretch,
+            vertical_alignment: GridAlignment::Stretch,
+            overflow: GridOverflow::Visible,
+            children: (0..cells)
+                .map(|_| RawGridItem {
+                    child: Element::boxed(ZeroSizedBox),
+                    placement: GridPlacement::default(),
+                    horizontal_alignment: None,
+                    vertical_alignment: None,
+                })
+                .collect(),
+            layout_cache: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// The columns, the rows and the size a grid is laid out with at `scale`, in the pixels of the device.
+    fn laid_out(grid: &RawGrid, scale: f32) -> (Vec<f32>, Vec<f32>, ResolvedSize) {
+        let canvas = Box::leak(Box::new(InnerCanvas::new()));
+        let mut ctx = build_context(canvas);
+        ctx.scale = scale;
+        ctx.box_constraint.max_width = 400.0;
+        ctx.box_constraint.max_height = 400.0;
+        let layout = grid.layout_grid(&ctx).expect("a grid that can be laid out");
+        (layout.columns.clone(), layout.rows.clone(), layout.size)
+    }
+
+    #[test]
+    fn pixel_tracks_and_gaps_are_logical_pixels_that_the_scale_turns_into_device_pixels() {
+        let grid = grid_of(
+            vec![GridTrack::Px(50.0), GridTrack::Px(30.0)],
+            vec![GridTrack::Px(20.0)],
+            4.0,
+            0.0,
+        );
+        let (columns, rows, size) = laid_out(&grid, 2.0);
+        assert_eq!(columns, vec![100.0, 60.0], "50 and 30 logical pixels at a scale of 2");
+        assert_eq!(rows, vec![40.0]);
+        assert_eq!(size.width, 100.0 + 60.0 + 8.0, "and the 4 logical pixels between them");
+        assert_eq!(size.height, 40.0);
+    }
+
+    #[test]
+    fn at_a_scale_of_one_a_logical_pixel_is_a_device_pixel() {
+        let grid = grid_of(
+            vec![GridTrack::Px(50.0), GridTrack::Px(30.0)],
+            vec![GridTrack::Px(20.0), GridTrack::Px(10.0)],
+            4.0,
+            2.0,
+        );
+        let (columns, rows, size) = laid_out(&grid, 1.0);
+        assert_eq!((columns, rows), (vec![50.0, 30.0], vec![20.0, 10.0]));
+        assert_eq!((size.width, size.height), (84.0, 32.0));
+    }
+
+    #[test]
+    fn fractions_share_what_the_scaled_pixel_tracks_and_gaps_leave() {
+        // 400 device pixels, of which the 10 logical pixel track takes 30 and the gap 15: 355 are left for the fraction.
+        let grid = grid_of(
+            vec![GridTrack::Px(10.0), GridTrack::Fr(1.0)],
+            vec![GridTrack::Px(10.0)],
+            5.0,
+            0.0,
+        );
+        let (columns, _, size) = laid_out(&grid, 3.0);
+        assert_eq!(columns, vec![30.0, 355.0]);
+        assert_eq!(size.width, 400.0);
+    }
+
+    #[test]
+    fn the_cells_are_placed_by_the_scaled_gaps() {
+        let grid = grid_of(
+            vec![GridTrack::Px(50.0), GridTrack::Px(30.0)],
+            vec![GridTrack::Px(20.0), GridTrack::Px(10.0)],
+            4.0,
+            2.0,
+        );
+        let canvas = Box::leak(Box::new(InnerCanvas::new()));
+        let mut ctx = build_context(canvas);
+        ctx.scale = 2.0;
+        let layout = grid.layout_grid(&ctx).expect("a grid that can be laid out");
+        let (column_gap, row_gap) = (layout.column_gap, layout.row_gap);
+        assert_eq!((column_gap, row_gap), (8.0, 4.0));
+        // The second column starts after the first and one gap; the second row likewise.
+        assert_eq!(super::track_offset(&layout.columns, 1, column_gap), 100.0 + 8.0);
+        assert_eq!(super::track_offset(&layout.rows, 1, row_gap), 40.0 + 4.0);
+        assert_eq!(super::span_size(&layout.columns, 0, 2, column_gap), 100.0 + 8.0 + 60.0);
+    }
+
+    #[test]
+    fn the_same_grid_is_laid_out_again_when_only_the_scale_changes() {
+        let grid = grid_of(vec![GridTrack::Px(50.0)], vec![GridTrack::Px(20.0)], 0.0, 0.0);
+        assert_eq!(laid_out(&grid, 1.0).0, vec![50.0]);
+        assert_eq!(laid_out(&grid, 2.0).0, vec![100.0], "not what the cache has for the scale of 1");
+        assert_eq!(laid_out(&grid, 1.0).0, vec![50.0]);
+    }
+
+    #[test]
+    fn a_pixel_track_that_cannot_be_a_size_is_still_an_error_at_any_scale() {
+        let grid = grid_of(vec![GridTrack::Px(-1.0)], vec![GridTrack::Px(20.0)], 0.0, 0.0);
+        let canvas = Box::leak(Box::new(InnerCanvas::new()));
+        let mut ctx = build_context(canvas);
+        ctx.scale = 2.0;
+        assert!(grid.layout_grid(&ctx).is_err());
     }
 }
 

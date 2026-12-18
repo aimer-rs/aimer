@@ -273,9 +273,9 @@ impl<W: Widget + 'static> Widget for Grid<W> {
             .collect::<Vec<_>>();
         let validation = resolve_placements(&placements, self.columns.len(), self.rows.len())
             .and_then(|_| {
-                resolve_tracks(&self.columns, 1.0, self.column_gap, &[], "columns").map(|_| ())
+                resolve_tracks(&self.columns, 1.0, 1.0, self.column_gap, &[], "columns").map(|_| ())
             })
-            .and_then(|_| resolve_tracks(&self.rows, 1.0, self.row_gap, &[], "rows").map(|_| ()));
+            .and_then(|_| resolve_tracks(&self.rows, 1.0, 1.0, self.row_gap, &[], "rows").map(|_| ()));
 
         if let Err(error) = validation {
             return aimer_widget::ErrorWidget::new(format!("Grid layout error: {error}"))
