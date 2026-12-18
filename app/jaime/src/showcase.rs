@@ -64,6 +64,7 @@ use crate::selection_controls_example::selection_controls_example;
 use crate::shortcuts_example::ShortcutsExample;
 use crate::stack_positioned_example::stack_positioned_example;
 use crate::stateful::CounterWidget;
+use crate::sticky_box_example::sticky_box_example;
 use crate::live_activity_timer_example::LiveActivityTimerExample;
 use crate::notification_example::NotificationExample;
 use crate::tray_example::TrayExample;
@@ -753,6 +754,7 @@ fn build_example(example: ExampleId, app_theme: ThemeData) -> AnyWidget {
         ExampleId::Routing => state_router_widget().boxed(),
         ExampleId::Text => text_example(app_theme),
         ExampleId::Positioned => stack_positioned_example(app_theme).boxed(),
+        ExampleId::StickyBox => sticky_box_example().boxed(),
         ExampleId::Align => align_example(app_theme).boxed(),
         ExampleId::BorderOutline => border_outline_example(app_theme),
         ExampleId::AssetImage => asset_image_example(app_theme),

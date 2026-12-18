@@ -442,7 +442,7 @@ where
             );
         }
 
-        Box::new(EagerChildren(
+        Box::new(EagerChildren::new(
             self.items
                 .iter()
                 .map(|item| (self.builder)(item).to_element(ctx))

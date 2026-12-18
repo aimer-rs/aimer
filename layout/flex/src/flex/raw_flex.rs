@@ -250,7 +250,7 @@ impl<W: Widget + 'static> Widget for Flex<W> {
             horizontal_alignment: self.horizontal_alignment,
             justify_content: self.justify_content,
             gaps: self.gaps,
-            children: Box::new(EagerChildren(elements)),
+            children: Box::new(EagerChildren::new(elements)),
             cache: LayoutCache::scoped(),
             layout: FlexLayoutCache::new(),
             item_extent: None,
@@ -313,7 +313,7 @@ impl RawFlex {
             horizontal_alignment: Default::default(),
             justify_content: None,
             gaps: Default::default(),
-            children: Box::new(EagerChildren(children)),
+            children: Box::new(EagerChildren::new(children)),
             cache: LayoutCache::scoped(),
             layout: Default::default(),
             item_extent: None,
@@ -1123,6 +1123,12 @@ impl RawFlex {
             ctx.visible_rect()
                 .map(|(vx, vy, vw, vh)| (vx - offset.x, vy - offset.y, vw, vh)),
         );
+        if child.is_sticky() {
+            child_ctx.set_container_rect(self.container_rect_from(
+                layout.total(),
+                (offset.x, offset.y),
+            ));
+        }
         Some((offset, child_ctx))
     }
 
@@ -1132,6 +1138,47 @@ impl RawFlex {
     /// Without a visible rectangle every child is in range, which keeps an
     /// unclipped flex behaving exactly as before.
     fn painted_range(
+        &self,
+        ctx: &BuildContext,
+        layout: &FlexLayout,
+        distribution: (f32, f32),
+    ) -> Range<usize> {
+        let range = self.visible_range(ctx, layout, distribution);
+        // A sticky child is painted away from its slot, so the range that
+        // reaches it is the one that covers it as well as the screen. Without a
+        // scroll viewport nothing sticks and the range is the screen's.
+        let Some(hull) = self.children.sticky_hull() else {
+            return range;
+        };
+        if ctx.scroll_viewport().is_none() {
+            return range;
+        }
+        let hull = hull.start..hull.end.min(layout.len());
+        if hull.is_empty() {
+            return range;
+        }
+        if range.is_empty() {
+            return hull;
+        }
+        range.start.min(hull.start)..range.end.max(hull.end)
+    }
+
+    /// This flex's own box as seen from a child placed at `offset`, in the
+    /// child's space: the box a sticky child stays inside.
+    ///
+    /// The size is the content's, since the constraint along the main axis may
+    /// be unbounded under a scroll view.
+    #[inline]
+    fn container_rect_from(
+        &self,
+        total: ResolvedSize,
+        offset: (f32, f32),
+    ) -> (f32, f32, f32, f32) {
+        (-offset.0, -offset.1, total.width, total.height)
+    }
+
+    /// The children whose slots are on screen.
+    fn visible_range(
         &self,
         ctx: &BuildContext,
         layout: &FlexLayout,
@@ -1186,6 +1233,16 @@ fn retained_child_geometry(
         .unwrap_or_else(|| child.content_size(child_ctx));
     let position = child.pos().unwrap_or_default();
     let scale = ctx.scale;
+    // A sticky child's node sits where the child shows, not in its slot.
+    let offset = if child.is_sticky() {
+        let (x, y) = child.sticky_offset(child_ctx);
+        Vec2d {
+            x: offset.x + x,
+            y: offset.y + y,
+        }
+    } else {
+        offset
+    };
     (
         aimer_cupid::draw_cmd::Rect::new(
             (offset.x + position.x) / scale,
@@ -1424,10 +1481,14 @@ impl Drawable for RawFlex {
 
             // The index range only bounds the main axis, so a child can still
             // sit outside the viewport across it.
-            if !ctx.is_rect_visible(offset_x, offset_y, c_w, c_h) {
+            // A sticky child is painted away from its slot: where the slot is
+            // says nothing about whether it shows.
+            let sticky = child.is_sticky();
+            if !sticky && !ctx.is_rect_visible(offset_x, offset_y, c_w, c_h) {
                 return;
             }
             if let Some(window) = &on_screen
+                && !sticky
                 && !window.intersects(offset_x, offset_y, c_w, c_h)
                 && aimer_widget::retained_element_settled(child.id())
             {
@@ -1439,9 +1500,25 @@ impl Drawable for RawFlex {
                 ctx.visible_rect()
                     .map(|(vx, vy, vw, vh)| (vx - offset_x, vy - offset_y, vw, vh)),
             );
+            if sticky {
+                // The box a sticky child stays inside, in the child's own space.
+                draw_ctx.set_container_rect(self.container_rect_from(
+                    layout.total(),
+                    (offset_x, offset_y),
+                ));
+            }
 
             let rx = (offset_x * scale).round() / scale;
             let ry = (offset_y * scale).round() / scale;
+
+            if sticky && aimer_widget::has_active_v2_render_tree() {
+                // A scroll-only frame does not synchronize geometry, and the
+                // shift follows the scroll offset: move the node to where the
+                // child shows now.
+                let (bounds, clip) =
+                    retained_child_geometry(ctx, child, Vec2d { x: rx, y: ry }, &draw_ctx);
+                aimer_widget::update_v2_render_node_geometry(child.id(), bounds, clip);
+            }
 
             draw_ctx.canvas.save();
             draw_ctx.canvas.translate(Vec2d { x: rx, y: ry });
@@ -1467,6 +1544,30 @@ impl VisitorElement for RawFlex {
     }
 
 
+    /// Paint order for the retained tree, each child with its source index.
+    ///
+    /// A sticky child is painted above its siblings, wherever its slot is, so it
+    /// comes last; the index it is reported with does not change.
+    fn visit_retained_children<'a>(&'a self, visitor: &mut dyn FnMut(usize, &'a dyn Element)) {
+        let hull = self.children.sticky_hull();
+        let mut index = 0;
+        self.children.visit(&mut |child| {
+            if hull.is_none() || !child.is_sticky() {
+                visitor(index, child);
+            }
+            index += 1;
+        });
+        if let Some(hull) = hull {
+            for index in hull {
+                if let Some(child) = self.children.get(index)
+                    && child.is_sticky()
+                {
+                    visitor(index, child);
+                }
+            }
+        }
+    }
+
     /// The event and visual child views are the same retained source.
     #[inline]
     fn structural_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
@@ -1480,7 +1581,17 @@ impl VisitorElement for RawFlex {
     /// its live window — see the [sparse-children
     /// contract](crate::flex::children_source).
     fn event_children<'a>(&'a self, visitor: &mut dyn FnMut(&'a dyn Element)) {
-        self.children.visit(visitor);
+        let Some(hull) = self.children.sticky_hull() else {
+            return self.children.visit(visitor);
+        };
+        // A sticky child is painted above its siblings, so it is offered last,
+        // as a layered container does.
+        self.children.visit(&mut |child| {
+            if !child.is_sticky() {
+                visitor(child);
+            }
+        });
+        self.visit_sticky(hull, false, visitor);
     }
 
     /// Offers only the children the last frame actually painted.
@@ -1495,10 +1606,17 @@ impl VisitorElement for RawFlex {
         let Some(range) = self.layout.painted() else {
             return self.event_children(visitor);
         };
-        for index in range.start..range.end.min(self.children.len()) {
-            if let Some(child) = self.children.get(index) {
+        let range = range.start..range.end.min(self.children.len());
+        let hull = self.children.sticky_hull();
+        for index in range {
+            if let Some(child) = self.children.get(index)
+                && (hull.is_none() || !child.is_sticky())
+            {
                 visitor(child);
             }
+        }
+        if let Some(hull) = hull {
+            self.visit_sticky(hull, false, visitor);
         }
     }
 
@@ -1510,8 +1628,14 @@ impl VisitorElement for RawFlex {
         let Some(range) = self.layout.painted() else {
             return self.children.visit_reversed(visitor);
         };
+        let hull = self.children.sticky_hull();
+        if let Some(hull) = hull.clone() {
+            self.visit_sticky(hull, true, visitor);
+        }
         for index in (range.start..range.end.min(self.children.len())).rev() {
-            if let Some(child) = self.children.get(index) {
+            if let Some(child) = self.children.get(index)
+                && (hull.is_none() || !child.is_sticky())
+            {
                 visitor(child);
             }
         }
@@ -1576,8 +1700,70 @@ impl RawFlex {
             });
     }
 
+    /// The painted children that contain `pos`, topmost first when `reversed`.
+    ///
+    /// A sticky child is painted above its siblings, so it is offered first when
+    /// the order is topmost-first and last otherwise, wherever its slot is.
     #[inline]
     fn visit_painted_children_at<'a>(
+        &'a self,
+        pos: Vec2d,
+        reversed: bool,
+        visitor: &mut dyn FnMut(&'a dyn Element),
+    ) {
+        let hull = if self.layout.painted().is_some() {
+            self.children.sticky_hull()
+        } else {
+            None
+        };
+        let Some(hull) = hull else {
+            return self.visit_painted_plain(pos, reversed, visitor);
+        };
+        if reversed {
+            self.visit_sticky(hull.clone(), true, &mut |child| {
+                if hit_test_contains(child, pos) {
+                    visitor(child);
+                }
+            });
+        }
+        self.visit_painted_plain(pos, reversed, &mut |child| {
+            if !child.is_sticky() {
+                visitor(child);
+            }
+        });
+        if !reversed {
+            self.visit_sticky(hull, false, &mut |child| {
+                if hit_test_contains(child, pos) {
+                    visitor(child);
+                }
+            });
+        }
+    }
+
+    /// Offers the sticky children within `hull`, in index order or reversed.
+    #[inline]
+    fn visit_sticky<'a>(
+        &'a self,
+        hull: Range<usize>,
+        reversed: bool,
+        visitor: &mut dyn FnMut(&'a dyn Element),
+    ) {
+        let mut offer = |index: usize| {
+            if let Some(child) = self.children.get(index)
+                && child.is_sticky()
+            {
+                visitor(child);
+            }
+        };
+        if reversed {
+            hull.rev().for_each(&mut offer);
+        } else {
+            hull.for_each(&mut offer);
+        }
+    }
+
+    #[inline]
+    fn visit_painted_plain<'a>(
         &'a self,
         pos: Vec2d,
         reversed: bool,

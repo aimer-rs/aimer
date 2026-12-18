@@ -223,7 +223,7 @@ impl<W: Widget + 'static> Widget for Column<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let children = EagerChildren(
+        let children = EagerChildren::new(
             self.children
                 .into_iter()
                 .map(|c| c.to_element(ctx))
@@ -457,7 +457,7 @@ impl<W: Widget + 'static> Widget for Row<W> {
     }
 
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
-        let children = EagerChildren(
+        let children = EagerChildren::new(
             self.children
                 .into_iter()
                 .map(|c| c.to_element(ctx))

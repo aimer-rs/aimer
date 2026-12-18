@@ -143,6 +143,19 @@ pub trait LayoutElement: VisitorElement {
         false
     }
 
+    /// How far a sticky element is painted from its slot in `ctx`, in physical
+    /// pixels; `(0, 0)` for an element that is not
+    /// [sticky](LayoutElement::is_sticky) or has nothing to stick to.
+    ///
+    /// `ctx` is the context the container laid the element out in, its slot's.
+    /// A container that places the element's render node adds this to the slot's
+    /// position, so the node is where the element shows: a node left at its slot
+    /// would be clipped away with the slot while its content is on screen.
+    #[inline]
+    fn sticky_offset(&self, _ctx: &BuildContext) -> (f32, f32) {
+        (0.0, 0.0)
+    }
+
     /// Drops the measurements this element memoized of its own descendants.
     ///
     /// Called on each ancestor of a subtree replaced during a

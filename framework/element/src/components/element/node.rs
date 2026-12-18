@@ -570,6 +570,11 @@ impl<E: Element + 'static> LayoutElement for ElementNode<E> {
         self.element.is_sticky()
     }
 
+    #[inline]
+    fn sticky_offset(&self, ctx: &BuildContext) -> (f32, f32) {
+        self.element.sticky_offset(ctx)
+    }
+
     // A node retires its element's measurements itself, as the rebuild pass
     // returns through it (see `rebuild_if_dirty`); a parent forwarding to its
     // erased child has nothing left to do.
@@ -1258,6 +1263,11 @@ impl LayoutElement for AnyElement {
     }
 
     #[inline]
+    fn sticky_offset(&self, ctx: &BuildContext) -> (f32, f32) {
+        self.as_ref().sticky_offset(ctx)
+    }
+
+    #[inline]
     fn invalidate_own_layout(&self) {
         self.as_ref().invalidate_own_layout()
     }
@@ -1680,6 +1690,11 @@ impl LayoutElement for Box<dyn Element> {
     #[inline]
     fn is_sticky(&self) -> bool {
         self.as_ref().is_sticky()
+    }
+
+    #[inline]
+    fn sticky_offset(&self, ctx: &BuildContext) -> (f32, f32) {
+        self.as_ref().sticky_offset(ctx)
     }
 
     #[inline]

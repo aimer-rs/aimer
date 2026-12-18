@@ -75,6 +75,7 @@ mod selection_controls_example;
 mod showcase;
 mod shortcuts_example;
 mod stack_positioned_example;
+mod sticky_box_example;
 mod starter;
 pub mod stateful;
 mod stateful_2;

@@ -111,6 +111,9 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 (viewport_w, viewport_h),
                 Vec2d::ZERO,
             )));
+            // The window above is larger than what is shown; a sticky descendant
+            // follows the viewport itself.
+            child_ctx.set_scroll_viewport((-offset.x, -offset.y, viewport_w, viewport_h));
             return Some(child_ctx);
         }
 
@@ -279,6 +282,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         };
         let window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), Vec2d::ZERO);
         prepare_ctx.set_visible_rect(Some(window));
+        prepare_ctx.set_scroll_viewport((visible.x, visible.y, viewport_w, viewport_h));
         let mut prepared_extent = self.anchored(visible, window, || self.child.prepare_layout(&prepare_ctx)).0;
         let initial_content_size = self.content_size(ctx);
         let mut content_size = initial_content_size;
@@ -292,6 +296,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
             };
             let window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), Vec2d::ZERO);
             prepare_ctx.set_visible_rect(Some(window));
+            prepare_ctx.set_scroll_viewport((visible.x, visible.y, viewport_w, viewport_h));
             prepared_extent |= self.anchored(visible, window, || self.child.prepare_layout(&prepare_ctx)).0;
             let refined = self.child.computed_size(&prepare_ctx);
             if refined == content_size {
@@ -498,6 +503,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         };
         let child_window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), travel);
         child_ctx.set_visible_rect(Some(child_window));
+        child_ctx.set_scroll_viewport((visible.x, visible.y, viewport_w, viewport_h));
 
         if aimer_widget::has_active_v2_render_tree() {
             let scale = ctx.scale;
@@ -574,6 +580,7 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                     let window = cache_rect(self.ctrl.axis, visible, (viewport_w, viewport_h), Vec2d::ZERO);
                     let mut v2_child_ctx = child_ctx.clone();
                     v2_child_ctx.set_visible_rect(Some(window));
+                    v2_child_ctx.set_scroll_viewport((visible.x, visible.y, viewport_w, viewport_h));
                     v2_child_ctx.parent_pos().x += moved.x;
                     v2_child_ctx.parent_pos().y += moved.y;
                     shift += self.anchored(visible, window, || self.child.update(&v2_child_ctx)).1;

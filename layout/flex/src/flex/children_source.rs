@@ -179,6 +179,18 @@ pub(crate) trait ChildrenSource {
         self.live_start()
     }
 
+    /// The smallest index range holding every sticky child, or `None` when there
+    /// is none.
+    ///
+    /// A sticky child is painted away from its slot, so it has to stay in the
+    /// painted range even when its slot is off screen. Only a source that holds
+    /// all its children can say; a windowed one has no children outside its
+    /// window to stick, and answers `None`.
+    #[inline]
+    fn sticky_hull(&self) -> Option<Range<usize>> {
+        None
+    }
+
     /// Whether children are materialized on demand rather than up front.
     ///
     /// A container that measures its children cannot use a windowed source, so
@@ -275,7 +287,15 @@ pub(crate) trait ChildrenSource {
 ///
 /// This is the storage every widget-collection API produces, and it is a thin
 /// wrapper: `len`, `get`, and `visit` are the vector's own operations.
-pub(crate) struct EagerChildren(pub(crate) Vec<AnyElement>);
+pub(crate) struct EagerChildren(pub(crate) Vec<AnyElement>, std::cell::OnceCell<Option<Range<usize>>>);
+
+impl EagerChildren {
+    /// Wraps the children. Nothing is scanned until a container asks.
+    #[inline]
+    pub(crate) fn new(children: Vec<AnyElement>) -> Self {
+        Self(children, std::cell::OnceCell::new())
+    }
+}
 
 impl ChildrenSource for EagerChildren {
     #[inline]
@@ -305,6 +325,19 @@ impl ChildrenSource for EagerChildren {
     #[inline]
     fn live_start(&self) -> Option<usize> {
         (!self.0.is_empty()).then_some(0)
+    }
+
+    /// Scanned once: the children of an eager source never change identity, and
+    /// the answer is a property of the elements themselves.
+    #[inline]
+    fn sticky_hull(&self) -> Option<Range<usize>> {
+        self.1
+            .get_or_init(|| {
+                let first = self.0.iter().position(|child| child.is_sticky())?;
+                let last = self.0.iter().rposition(|child| child.is_sticky())?;
+                Some(first..last + 1)
+            })
+            .clone()
     }
 }
 
@@ -1146,7 +1179,7 @@ mod tests {
     fn eager_children_expose_everything() {
         let unused = Rc::new(Cell::new(0));
         let ctx = dummy_build_context(10.0, 10.0, None);
-        let children = EagerChildren(
+        let children = EagerChildren::new(
             (0..3)
                 .map(|_| CountingChild::boxed_new(10.0, 20.0, &unused, &unused))
                 .collect(),

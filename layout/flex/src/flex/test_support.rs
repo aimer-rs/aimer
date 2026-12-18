@@ -315,7 +315,7 @@ impl CountingSource {
     /// Wraps `children`, adding one to `asked` for every `get`.
     pub(crate) fn new(children: Vec<AnyElement>, asked: &Rc<Cell<usize>>) -> Self {
         Self {
-            inner: crate::flex::children_source::EagerChildren(children),
+            inner: crate::flex::children_source::EagerChildren::new(children),
             asked: asked.clone(),
         }
     }
