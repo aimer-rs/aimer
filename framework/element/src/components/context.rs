@@ -757,6 +757,32 @@ impl<'a> BuildContext<'a> {
         crate::safe_area::safe_area_insets_for(&self.window)
     }
 
+    /// Reads the region the on-screen keyboard covers and rebuilds the widget
+    /// currently building whenever its height changes.
+    ///
+    /// A phone's keyboard slides up over the application instead of resizing
+    /// it, so a widget that has to keep a field in view follows the height
+    /// reported here. Reading [`crate::keyboard_insets`] directly registers
+    /// nothing.
+    ///
+    /// Outside a build there is nothing to register and the insets are simply
+    /// returned.
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// fn build(&self, ctx: &BuildContext) -> impl Widget {
+    ///     let keyboard = ctx.watch_keyboard_insets();
+    ///     // ... this widget is rebuilt when the keyboard rises or falls
+    /// }
+    /// ```
+    pub fn watch_keyboard_insets(&self) -> crate::KeyboardInsets {
+        if let Some(consumer) = self.current_build_consumer() {
+            crate::keyboard_inset::subscribe(&consumer);
+        }
+        crate::keyboard_insets()
+    }
+
     /// Answers one question about the window and rebuilds the widget currently
     /// building only when that answer changes.
     ///

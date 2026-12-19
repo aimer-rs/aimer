@@ -24,4 +24,6 @@ jni.workspace = true
 ndk-context.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { workspace = true, features = ["Window", "Screen", "ScreenOrientation", "OrientationType"] }
+aimer_events.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["Window", "Screen", "ScreenOrientation", "OrientationType", "VisualViewport", "Event", "EventTarget"] }

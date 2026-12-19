@@ -28,7 +28,7 @@ fn scene() -> Scene<impl Widget + 'static> {
             labels: labels.clone(),
         }),
         HeadlessOptions {
-            size: PhysicalSize::new(1280, 4400),
+            size: PhysicalSize::new(1280, 4500),
             scale_factor: 1.0,
         },
     );

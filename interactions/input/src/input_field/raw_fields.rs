@@ -98,6 +98,7 @@ mod selection_paint;
 mod caret_marks_paint;
 use caret_marks_paint::*;
 mod hover_resolve;
+mod keyboard_handoff;
 mod platform;
 use platform::*;
 

@@ -1394,6 +1394,7 @@ impl RawTextField {
         self.cursor.blink().cancel_scheduled_toggle();
         if was_focused {
             self.clear_preedit();
+            aimer_widget::caret_reveal::clear_caret();
         }
         self.disable_platform_ime();
     }
@@ -1404,6 +1405,9 @@ impl RawTextField {
     /// state, because raising the keyboard and allowing IME are window-server
     /// round trips.
     pub(super) fn enable_platform_ime(&self) {
+        // A field that was blurred a moment ago asked for the keyboard to go; it stays.
+        #[cfg(any(target_os = "ios", target_os = "android"))]
+        super::keyboard_handoff::keep_keyboard();
         if self.ime_enabled.replace(true) {
             return;
         }
@@ -1452,10 +1456,12 @@ impl RawTextField {
         #[cfg(target_os = "ios")]
         {
             self.keyboard_pending.borrow().set(false);
-            ios_keyboard::dismiss_keyboard();
+            // Not at once: focus moving to another field blurs this one first, and the
+            // keyboard would drop and rise again between the two.
+            super::keyboard_handoff::dismiss_later(ios_keyboard::dismiss_keyboard);
         }
         #[cfg(target_os = "android")]
-        android_keyboard::dismiss_keyboard();
+        super::keyboard_handoff::dismiss_later(android_keyboard::dismiss_keyboard);
         #[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32")))]
         if let Some(w) = get_window() {
             w.set_ime_allowed(false);
@@ -1523,12 +1529,20 @@ impl RawTextField {
             return;
         }
         let scale = if scale > 0.0 { scale } else { 1.0 };
-        self.update_ime_cursor_area(ImeCaretArea {
+        let area = ImeCaretArea {
             x: (content_origin.0 + local_x) / scale,
             y: (content_origin.1 + local_y) / scale,
             width: Self::IME_CARET_WIDTH,
             height: height / scale,
-        });
+        };
+        // The scrollable holding this field brings the caret into view when asked to.
+        aimer_widget::caret_reveal::publish_caret(aimer_widget::caret_reveal::CaretRegion::new(
+            area.x,
+            area.y,
+            area.x + area.width,
+            area.y + area.height,
+        ));
+        self.update_ime_cursor_area(area);
     }
 
     /// Mirrors the controller's selection into the canvas cursor.
@@ -1543,6 +1557,9 @@ impl RawTextField {
         self.cursor
             .set_selection_anchor((anchor != focus).then_some(anchor));
         self.reveal_caret.set(true);
+        // Whatever moved the caret may have put it under the keyboard or below the fold of
+        // a scrollable around the field.
+        aimer_widget::caret_reveal::request_reveal();
         self.observed_revision.set(self.controller.revision());
         self.sync_selection_to_area();
         self.sync_visual();

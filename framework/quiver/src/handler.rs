@@ -2321,6 +2321,12 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         aimer_screen::set_change_waker(crate::aimer_app::wake_for_screen_change);
         aimer_screen::refresh();
 
+        // The on-screen keyboard slides over the window rather than resizing it,
+        // so widgets that keep clear of it follow what the platform reports. iOS
+        // posts a notification and a browser resizes its visual viewport; both
+        // are subscribed to here, after the waker above is registered.
+        aimer_screen::observe_keyboard();
+
         // A browser changes the reservation without winit hearing about it, so
         // its own resize notifications are subscribed to here.
         crate::system_safe_area::start_observing(window);

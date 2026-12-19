@@ -33,6 +33,22 @@
 //! reports a fold from a callback of its own (Android, and iOS for the hinge,
 //! which also needs [`set_change_waker`]). Nothing is polled per frame.
 //!
+//! # The on-screen keyboard
+//!
+//! A phone's software keyboard slides over the window instead of resizing it.
+//! [`KeyboardInsets`] says how tall the covered strip along the bottom is, in
+//! logical pixels, and `ctx.watch_keyboard_insets()` rebuilds a widget when it
+//! changes; `aimer_container::KeyboardAvoiding` is the widget that gives the
+//! strip up. [`observe_keyboard`] subscribes to the platform once, after the
+//! window exists.
+//!
+//! | Platform | Reported from |
+//! |----------|---------------|
+//! | iOS | `UIKeyboardWillChangeFrameNotification`, with the animation length |
+//! | Android | `AimerActivity.kt`, once per frame of the keyboard's own animation |
+//! | Web | `window.visualViewport` against the layout viewport |
+//! | Desktop | nothing (no software keyboard) |
+//!
 //! # Folds and hinges
 //!
 //! A [`DisplayFeature`] is a hinge (it hides the content under it, as on the
@@ -75,6 +91,7 @@
 mod android_screen;
 mod display_feature;
 mod hinge;
+mod keyboard_frame;
 mod media_query;
 #[cfg(target_os = "ios")]
 mod ios_screen;
@@ -125,14 +142,29 @@ pub fn refresh() -> usize {
     orientation + folds
 }
 
+/// Starts reporting the on-screen keyboard where the platform tells the
+/// application about it from a callback of its own.
+///
+/// iOS posts a notification, and the browser's visual viewport resizes; both are
+/// subscribed to here, once, after the window exists. Android reports from
+/// `AimerActivity.kt` and needs nothing from here, and a desktop has no software
+/// keyboard to report. Repeated calls are ignored. Call it on the thread that
+/// owns the widget tree; on iOS that must be the main thread.
+pub fn observe_keyboard() {
+    #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
+    platform::observe_keyboard();
+}
+
 pub use display_feature::{
     Bounds, DisplayFeature, DisplayFeatureKind, FoldState, Panes, Posture, split_panes,
 };
+pub use aimer_widget::{KeyboardInsets, keyboard_insets, set_keyboard_insets};
 pub use hinge::{HingeState, HingeStatus};
 pub use media_query::MediaQuery;
 pub use orientation::{DeviceOrientation, Orientation};
 pub use screen_inbox::{
-    apply_pending, post_device_orientation, post_display_features, post_hinge, set_change_waker,
+    apply_pending, post_device_orientation, post_display_features, post_hinge, post_keyboard_insets,
+    set_change_waker,
 };
 pub use screen_state::{
     device_orientation, display_features, hinge, set_device_orientation, set_display_features,

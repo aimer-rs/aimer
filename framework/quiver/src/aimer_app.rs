@@ -559,6 +559,35 @@ pub extern "system" fn Java_com_aimer_ScreenBridge_nativeDisplayFeatures<'caller
     .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
 }
 
+/// The area the soft keyboard covers, from `AimerActivity`.
+///
+/// `bottom_dp` is the height, in logical pixels, of the strip along the bottom
+/// of the native surface that the keyboard covers; `0` when it is away. Android
+/// reports the keyboard's animation frame by frame, so no duration comes with it
+/// and each value is applied as it arrives. Called on the JVM's UI thread, so it
+/// posts to a thread-safe inbox and wakes the event loop, which applies it on its
+/// own thread.
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_aimer_AimerActivity_nativeKeyboardInsets<'caller>(
+    _env: jni::EnvUnowned<'caller>,
+    _class: jni::objects::JClass<'caller>,
+    bottom_dp: f32,
+) {
+    aimer_screen::post_keyboard_insets(aimer_screen::KeyboardInsets::new(
+        bottom_dp,
+        std::time::Duration::ZERO,
+    ));
+    let Some(proxy) = EVENT_PROXY.get() else {
+        // Applied by the first `ScreenChanged` or refresh after start-up.
+        aimer_utils::debug!("nativeKeyboardInsets: EVENT_PROXY not initialized yet");
+        return;
+    };
+    if let Err(e) = proxy.send_event(AimerNativePlatformEvent::ScreenChanged) {
+        aimer_utils::error!("nativeKeyboardInsets: failed to send event: {:?}", e);
+    }
+}
+
 /// Wakes the event loop for a screen change UIKit reported from a callback of
 /// its own (the hinge), so it applies what `aimer_screen` posted.
 ///
@@ -1865,6 +1894,8 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     mod render_worker;
     mod resize_grab_area;
+    mod caret_reveal;
+    mod keyboard_avoiding;
     mod layout_sync;
     mod offscreen_sync;
     mod resize_live;

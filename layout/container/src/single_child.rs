@@ -5,6 +5,7 @@ pub mod container;
 pub mod custom_shape;
 pub mod glass;
 pub mod hug;
+pub mod keyboard_avoiding;
 pub mod liquid;
 pub mod opacity;
 pub mod resizable;

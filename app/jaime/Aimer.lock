@@ -3,6 +3,10 @@
 
 version = 1
 
+[steps."sync:builds/ios/jaime/Info.plist"]
+input = "0f412d7284b14ce0ffcb3df958f5859832b15a88b7dd751b0bbf59031b2cc3a8"
+output = "8f4da7ee3e30928c384e8bc26481493d004f7d6c252aa69315e932ce1a3f6904"
+
 [steps."sync:builds/macos/jaime/Info.plist"]
 input = "0f412d7284b14ce0ffcb3df958f5859832b15a88b7dd751b0bbf59031b2cc3a8"
 output = "da12d044ccb2e10ac8815d45cabdea8ee38b3bbec1974e62b10884c2bc8dba00"

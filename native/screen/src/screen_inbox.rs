@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use crate::{
-    DeviceOrientation, DisplayFeature, HingeState, set_device_orientation, set_display_features,
-    set_hinge,
+    DeviceOrientation, DisplayFeature, HingeState, KeyboardInsets, set_device_orientation,
+    set_display_features, set_hinge, set_keyboard_insets,
 };
 
 #[derive(Default)]
@@ -24,6 +24,7 @@ struct Pending {
     features: Option<Vec<DisplayFeature>>,
     /// `Some(None)` is a hinge that went away, distinct from nothing posted.
     hinge: Option<Option<HingeState>>,
+    keyboard: Option<KeyboardInsets>,
 }
 
 /// The mailbox. A type rather than two statics so a test owns its own.
@@ -40,6 +41,7 @@ impl Inbox {
                 orientation: None,
                 features: None,
                 hinge: None,
+                keyboard: None,
             }),
             has_pending: AtomicBool::new(false),
         }
@@ -55,6 +57,10 @@ impl Inbox {
 
     pub(crate) fn post_hinge(&self, hinge: Option<HingeState>) {
         self.post(|pending| pending.hinge = Some(hinge));
+    }
+
+    pub(crate) fn post_keyboard(&self, keyboard: KeyboardInsets) {
+        self.post(|pending| pending.keyboard = Some(keyboard));
     }
 
     fn post(&self, store: impl FnOnce(&mut Pending)) {
@@ -73,12 +79,14 @@ impl Inbox {
             orientation,
             features,
             hinge,
+            keyboard,
         } = std::mem::take(&mut *self.pending.lock().unwrap_or_else(PoisonError::into_inner));
         // Applied outside the lock: marking widgets runs arbitrary rebuild
         // bookkeeping, and a platform thread must never wait on that.
         orientation.map_or(0, set_device_orientation)
             + features.map_or(0, set_display_features)
             + hinge.map_or(0, set_hinge)
+            + keyboard.map_or(0, set_keyboard_insets)
     }
 }
 
@@ -104,6 +112,15 @@ pub fn post_display_features(features: Vec<DisplayFeature>) {
 /// See [`post_device_orientation`] for when it takes effect.
 pub fn post_hinge(hinge: Option<HingeState>) {
     INBOX.post_hinge(hinge);
+}
+
+/// Posts the area the on-screen keyboard covers, from any thread.
+///
+/// Only the latest report survives until the event loop applies it: a keyboard
+/// that rose and fell between two wake-ups never covered anything the widgets
+/// saw. See [`post_device_orientation`] for when it takes effect.
+pub fn post_keyboard_insets(keyboard: KeyboardInsets) {
+    INBOX.post_keyboard(keyboard);
 }
 
 static WAKER: OnceLock<fn()> = OnceLock::new();
@@ -248,6 +265,45 @@ mod tests {
         inbox.apply();
 
         assert_eq!(current_hinge(), Some(state));
+    }
+
+    #[test]
+    fn a_keyboard_posted_from_another_thread_lands_on_this_one() {
+        let inbox = Inbox::new();
+        let shown = KeyboardInsets::new(336.0, std::time::Duration::from_millis(250));
+        std::thread::scope(|scope| {
+            scope.spawn(|| inbox.post_keyboard(shown));
+        });
+        assert_eq!(aimer_widget::keyboard_insets(), KeyboardInsets::HIDDEN, "nothing applies before apply");
+
+        inbox.apply();
+
+        assert_eq!(aimer_widget::keyboard_insets(), shown);
+        set_keyboard_insets(KeyboardInsets::HIDDEN);
+    }
+
+    #[test]
+    fn only_the_latest_keyboard_report_survives() {
+        let inbox = Inbox::new();
+        inbox.post_keyboard(KeyboardInsets::new(336.0, std::time::Duration::ZERO));
+        inbox.post_keyboard(KeyboardInsets::HIDDEN);
+
+        inbox.apply();
+
+        assert_eq!(aimer_widget::keyboard_insets(), KeyboardInsets::HIDDEN);
+    }
+
+    #[test]
+    fn a_keyboard_report_is_applied_once() {
+        let inbox = Inbox::new();
+        inbox.post_keyboard(KeyboardInsets::new(300.0, std::time::Duration::ZERO));
+        inbox.apply();
+
+        // Changed by something else since; a second apply must not resurrect it.
+        set_keyboard_insets(KeyboardInsets::HIDDEN);
+        inbox.apply();
+
+        assert_eq!(aimer_widget::keyboard_insets(), KeyboardInsets::HIDDEN);
     }
 
     #[test]

@@ -51,6 +51,7 @@ pub(super) enum ExampleId {
     Notifications,
     LiveActivityTimer,
     TextArea,
+    KeyboardAvoiding,
     TextField,
     CustomTextFieldCaret,
     AnimatedTextField,
@@ -143,6 +144,7 @@ pub(super) const EXAMPLES: &[ExampleId] = &[
     ExampleId::Notifications,
     ExampleId::LiveActivityTimer,
     ExampleId::TextArea,
+    ExampleId::KeyboardAvoiding,
     ExampleId::TextField,
     ExampleId::CustomTextFieldCaret,
     ExampleId::AnimatedTextField,
@@ -212,6 +214,7 @@ pub(super) const EXAMPLE_CATEGORIES: &[ExampleCategory] = &[
             ExampleId::TextProperties,
             ExampleId::TextField,
             ExampleId::TextArea,
+            ExampleId::KeyboardAvoiding,
             ExampleId::CustomTextFieldCaret,
             ExampleId::AnimatedTextField,
             ExampleId::SelectableText,
@@ -405,6 +408,7 @@ impl ExampleId {
             Self::Notifications => "Notifications",
             Self::LiveActivityTimer => "Live activity timer",
             Self::TextArea => "TextArea",
+            Self::KeyboardAvoiding => "Keyboard avoiding",
             Self::TextField => "TextField",
             Self::CustomTextFieldCaret => "Custom TextField caret",
             Self::AnimatedTextField => "Animated TextField",
@@ -486,6 +490,7 @@ impl ExampleId {
             Self::TextProperties
             | Self::Text
             | Self::TextArea
+            | Self::KeyboardAvoiding
             | Self::TextField
             | Self::CustomTextFieldCaret
             | Self::AnimatedTextField => "T",
@@ -583,6 +588,7 @@ impl ExampleId {
             Self::Notifications => "notifications",
             Self::LiveActivityTimer => "live-activity-timer",
             Self::TextArea => "text-area",
+            Self::KeyboardAvoiding => "keyboard-avoiding",
             Self::TextField => "text-field",
             Self::CustomTextFieldCaret => "custom-text-field-caret",
             Self::AnimatedTextField => "animated-text-field",
@@ -741,6 +747,7 @@ impl ExampleId {
             Self::Notifications => "Ask permission, show and schedule system notifications and handle their clicks on the event loop.",
             Self::LiveActivityTimer => "Set a timeout, start a countdown and mirror the time left in a live activity.",
             Self::TextArea => "Edit multiline text with wrapping and bounded growth.",
+            Self::KeyboardAvoiding => "Keep a composer pinned above the on-screen keyboard with KeyboardAvoiding.",
             Self::TextField => "Edit a single line and submit it with Return.",
             Self::CustomTextFieldCaret => {
                 "Replace the builtin insertion cursor with a themed retained widget."

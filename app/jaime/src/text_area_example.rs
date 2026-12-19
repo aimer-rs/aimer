@@ -118,8 +118,11 @@ impl StatelessWidget for TextAreaExample {
 
         Container::new()
             .color(theme.background_color)
-            .padding(LayoutSpacing::all(32))
-            .child(Column::new().children(vec![
+            // Three tall areas outgrow a phone once the keyboard is up. A field the page cannot
+            // scroll cannot be brought above the keyboard, so the form scrolls. The padding is
+            // inside the scrollable: outside it, it would be a dead band the content is clipped
+            // at, short of the keyboard.
+            .child(Scrollable::new().child(Container::new().padding(LayoutSpacing::all(32)).child(Column::new().children(vec![
                     Text::new("TextArea")
                         .text_style(
                             TextStyle::new()
@@ -176,6 +179,6 @@ impl StatelessWidget for TextAreaExample {
                         .selection_color(theme.primary_color.with_alpha(0.28))
                         .padding(LayoutSpacing::all(12))
                         .boxed(),
-                ]))
+                ]))))
     }
 }

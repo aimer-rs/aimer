@@ -32,7 +32,8 @@
 //! hinge interaction reports a change, which is posted to the inbox and wakes
 //! the event loop through [`set_change_waker`](crate::set_change_waker).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::ffi::CStr;
 
 use block2::RcBlock;
 use objc2::encode::{Encode, Encoding, RefEncode};
@@ -41,10 +42,12 @@ use objc2::runtime::{AnyClass, AnyObject, Sel};
 use objc2::{MainThreadMarker, msg_send, sel};
 use objc2_ui_kit::UIDevice;
 
+use crate::keyboard_frame::{animation_duration, bottom_overlap, insets};
 use crate::reserved_region::{DivisionRegion, features_from_divisions};
 use crate::screen_inbox::wake;
 use crate::{
-    DeviceOrientation, HingeState, post_display_features, post_hinge, set_display_features,
+    DeviceOrientation, HingeState, post_display_features, post_hinge, post_keyboard_insets,
+    set_display_features,
 };
 
 thread_local! {
@@ -52,6 +55,9 @@ thread_local! {
 }
 
 aimer_tls::thread_local! {
+    /// The token of the keyboard observer, kept so it is installed once.
+    static KEYBOARD_OBSERVER: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
+
     /// The window the hinge interaction was added to, kept so it is added once
     /// per window and not once per resize.
     static HINGE_WINDOW: Cell<usize> = const { Cell::new(0) };
@@ -272,4 +278,121 @@ fn on_hinge_update(update: *mut AnyObject) {
         post_display_features(features_from_divisions(&division_regions(&window)));
     }
     wake();
+}
+
+// The keyboard.
+//
+// UIKit tells an application about its keyboard with notifications whose
+// `userInfo` carries the frame the keyboard is going to occupy, in *screen*
+// coordinates, and how long it takes to get there. That frame is converted to
+// the key window's own points — the logical pixels the rest of the framework
+// uses — and reduced to the strip along the bottom it covers. The names are
+// the string values of UIKit's `UIKeyboard...` constants, which are the
+// constants' own names.
+
+/// `UIKeyboardWillChangeFrameNotification`: posted for a keyboard that appears,
+/// moves, changes height (a suggestions bar, a different layout) or goes away.
+const WILL_CHANGE_FRAME: &CStr = c"UIKeyboardWillChangeFrameNotification";
+const FRAME_END_KEY: &CStr = c"UIKeyboardFrameEndUserInfoKey";
+const DURATION_KEY: &CStr = c"UIKeyboardAnimationDurationUserInfoKey";
+/// False for a keyboard that belongs to another app, as in Split View.
+const IS_LOCAL_KEY: &CStr = c"UIKeyboardIsLocalUserInfoKey";
+
+/// Starts reporting the keyboard, once.
+///
+/// Every change is posted to the inbox and the event loop is woken through
+/// [`set_change_waker`](crate::set_change_waker), as the hinge is: the
+/// notification arrives from the main run loop, outside the event loop's own
+/// handling. Does nothing off the main thread, which is the only one UIKit
+/// posts these on, and on a second call.
+pub(super) fn observe_keyboard() {
+    if MainThreadMarker::new().is_none()
+        || KEYBOARD_OBSERVER.with(|observer| observer.borrow().is_some())
+    {
+        return;
+    }
+    let (Some(center_class), Some(name)) = (AnyClass::get(c"NSNotificationCenter"), ns_string(WILL_CHANGE_FRAME))
+    else {
+        return;
+    };
+    let handler = RcBlock::new(|notification: *mut AnyObject| on_keyboard_frame(notification));
+    // SAFETY: main thread (checked above). `addObserverForName:object:queue:
+    // usingBlock:` takes a name, a nil object, a nil queue (the block runs on the
+    // posting thread, which is the main one) and an escaping
+    // `void (^)(NSNotification *)`, which `handler` is; the center copies it.
+    // The returned token is kept so the registration lives as long as the thread.
+    let token: Option<Retained<AnyObject>> = unsafe {
+        let center: Retained<AnyObject> = msg_send![center_class, defaultCenter];
+        msg_send![
+            &*center,
+            addObserverForName: &*name,
+            object: None::<&AnyObject>,
+            queue: None::<&AnyObject>,
+            usingBlock: &*handler
+        ]
+    };
+    KEYBOARD_OBSERVER.with(|observer| *observer.borrow_mut() = token);
+}
+
+/// Called by UIKit, on the main thread, as the keyboard is about to change.
+fn on_keyboard_frame(notification: *mut AnyObject) {
+    let Some(main) = MainThreadMarker::new() else {
+        return;
+    };
+    // SAFETY: UIKit passes a live `NSNotification` for the duration of the call.
+    let Some(notification) = (unsafe { notification.as_ref() }) else {
+        return;
+    };
+    // The window may not exist yet, or not any more: there is nothing to cover.
+    let Some(window) = key_window(main) else {
+        return;
+    };
+    // SAFETY: main thread; every selector is public API with the signature it
+    // is sent with, and `userInfo` values are the documented types (`NSValue`
+    // holding a `CGRect`, `NSNumber`).
+    let (overlap, seconds) = unsafe {
+        let Some(info): Option<Retained<AnyObject>> = msg_send![notification, userInfo] else {
+            return;
+        };
+        if let Some(local) = info_object(&info, IS_LOCAL_KEY) {
+            let is_local: bool = msg_send![&*local, boolValue];
+            if !is_local {
+                return;
+            }
+        }
+        let Some(frame) = info_object(&info, FRAME_END_KEY) else {
+            return;
+        };
+        let screen_frame: CGRect = msg_send![&*frame, CGRectValue];
+        // A nil window is the screen: the keyboard's frame is in screen space.
+        let frame: CGRect = msg_send![&*window, convertRect: screen_frame, fromWindow: None::<&AnyObject>];
+        let bounds: CGRect = msg_send![&*window, bounds];
+        let overlap = bottom_overlap(
+            bounds.size.height,
+            frame.origin.y,
+            frame.origin.y + frame.size.height,
+        );
+        let seconds = match info_object(&info, DURATION_KEY) {
+            Some(duration) => msg_send![&*duration, doubleValue],
+            None => 0.0,
+        };
+        (overlap, seconds)
+    };
+    post_keyboard_insets(insets(f64::from(overlap), animation_duration(seconds)));
+    wake();
+}
+
+/// `info[key]`, for one of the `userInfo` keys above.
+fn info_object(info: &AnyObject, key: &CStr) -> Option<Retained<AnyObject>> {
+    let key = ns_string(key)?;
+    // SAFETY: `info` is an `NSDictionary`; `objectForKey:` takes the key.
+    unsafe { msg_send![info, objectForKey: &*key] }
+}
+
+/// An `NSString` holding `text`.
+fn ns_string(text: &CStr) -> Option<Retained<AnyObject>> {
+    let class = AnyClass::get(c"NSString")?;
+    // SAFETY: `stringWithUTF8String:` takes a NUL-terminated UTF-8 C string,
+    // which `text` is, and copies it.
+    unsafe { msg_send![class, stringWithUTF8String: text.as_ptr()] }
 }

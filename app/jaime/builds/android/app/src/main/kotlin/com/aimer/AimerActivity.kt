@@ -11,6 +11,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.text.method.PasswordTransformationMethod
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
@@ -18,6 +19,9 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 
 /**
@@ -52,10 +56,13 @@ class AimerActivity : NativeActivity() {
     private var lastComposingEnd = -1
     private var secureEntry = false
     private var inputKind = INPUT_KIND_TEXT
+    private var keyboardHeightDp = -1f
+    private var nativeReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         runOnUiThread(::setupInputView)
+        setupKeyboardInsets()
         // The library is loaded by now, so Rust can be told what launched the app.
         openIncoming(intent)
     }
@@ -177,6 +184,69 @@ class AimerActivity : NativeActivity() {
 
         addContentView(view, ViewGroup.LayoutParams(1, 1))
         inputView = view
+    }
+
+    /**
+     * Tells Rust how much of the native surface the soft keyboard covers.
+     *
+     * The keyboard is reported as the strip of the surface that lies beneath its
+     * top edge, measured on screen, rather than as the raw IME inset. That is
+     * the same number whether the system also resizes the window for the
+     * keyboard (`adjustResize` before edge-to-edge) or leaves the surface as it
+     * is (edge-to-edge, which Android 15 enforces): when the surface already
+     * stops above the keyboard, nothing is covered and nothing is reported twice.
+     *
+     * It is re-measured when insets are dispatched, on every step of the
+     * keyboard's own animation, and after each layout, because a resized surface
+     * only reaches its new height once it has been laid out.
+     */
+    private fun setupKeyboardInsets() {
+        val decor = window.decorView
+        ViewCompat.setOnApplyWindowInsetsListener(decor) { view, insets ->
+            reportKeyboard(insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            // Keep the view's own handling of the insets.
+            ViewCompat.onApplyWindowInsets(view, insets)
+        }
+        ViewCompat.setWindowInsetsAnimationCallback(
+            decor,
+            object : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                override fun onProgress(
+                    insets: WindowInsetsCompat,
+                    runningAnimations: List<WindowInsetsAnimationCompat>,
+                ): WindowInsetsCompat {
+                    if (runningAnimations.any { it.typeMask and WindowInsetsCompat.Type.ime() != 0 }) {
+                        reportKeyboard(insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+                    }
+                    return insets
+                }
+            },
+        )
+        decor.viewTreeObserver.addOnGlobalLayoutListener {
+            val ime = ViewCompat.getRootWindowInsets(decor)
+                ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            reportKeyboard(ime)
+        }
+    }
+
+    /** Reports the covered strip, in dp, for a keyboard `imeBottom` px tall. */
+    private fun reportKeyboard(imeBottom: Int) {
+        val decor = window.decorView
+        val content = findViewById<View>(android.R.id.content) ?: return
+        val decorOrigin = IntArray(2).also { decor.getLocationOnScreen(it) }
+        val contentOrigin = IntArray(2).also { content.getLocationOnScreen(it) }
+        val keyboardTop = decorOrigin[1] + decor.height - imeBottom
+        val surfaceBottom = contentOrigin[1] + content.height
+        val covered = (surfaceBottom - keyboardTop).coerceIn(0, content.height)
+        val dp = covered / resources.displayMetrics.density
+        if (dp == keyboardHeightDp) {
+            return
+        }
+        if (!nativeReady) {
+            nativeReady = ensureNativeLibrary()
+            if (!nativeReady) return
+        }
+        keyboardHeightDp = dp
+        nativeKeyboardInsets(dp)
     }
 
     private fun reportDelta(replaceStart: Int, replaceEnd: Int, replacementText: String) {
@@ -406,6 +476,14 @@ class AimerActivity : NativeActivity() {
          */
         @JvmStatic
         external fun nativeOpenLink(url: String)
+
+        /**
+         * Reports how many dp of the bottom of the native surface the soft keyboard
+         * covers, `0` when it is away. Called on the UI thread, once per change,
+         * and on every step of the keyboard's animation.
+         */
+        @JvmStatic
+        external fun nativeKeyboardInsets(bottomDp: Float)
 
         /**
          * Reports a native editing transaction to Rust.

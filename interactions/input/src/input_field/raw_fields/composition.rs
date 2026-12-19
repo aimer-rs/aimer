@@ -36,6 +36,7 @@ impl RawTextField {
         let text_changed = self.with_preedit(|preedit| preedit != text);
         if text_changed {
             self.reveal_caret.set(true);
+            aimer_widget::caret_reveal::request_reveal();
             if text.is_empty() {
                 self.controller.cancel_composing();
             } else {

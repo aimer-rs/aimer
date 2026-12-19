@@ -14,6 +14,9 @@ use crate::scrollable::cache_extent::cache_rect;
 use crate::scrollable::constants::SNAP_EPSILON;
 use crate::scrollable::recovery_end::finish_overscroll_recovery;
 
+/// Logical pixels kept between a revealed caret and the edge of the view.
+const CARET_MARGIN: f32 = 16.0;
+
 fn snap_scroll_offset(offset: Vec2d) -> Vec2d {
     Vec2d {
         x: offset.x.round(),
@@ -331,7 +334,10 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         let transform = ctx.canvas.get_transform_translation();
         let layout_size = self.layout_size(ctx);
         let max_x = (range_content_size.width - viewport_w).max(0.0);
-        let max_y = (range_content_size.height - viewport_h).max(0.0);
+        // A keyboard floating over the bottom of the viewport hides that strip of content, so
+        // the strip counts as range: what would end up under the keyboard can be scrolled above it.
+        let covered = self.keyboard_cover(ctx, transform.1, viewport_h);
+        let max_y = (range_content_size.height - (viewport_h - covered)).max(0.0);
 
         self.bounds.save(
             ctx.scale,
@@ -384,6 +390,8 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         });
 
         self.ctrl.last_scale.set(ctx.scale);
+
+        self.reveal_caret(ctx, transform, (viewport_w, viewport_h));
 
         let mut offset = self.ctrl.scroll_offset.get();
 
@@ -550,6 +558,8 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
         // still updates its physics and bounds without walking its content.
         if ctx.is_rect_visible(0.0, 0.0, viewport_w, viewport_h) {
             let draw_content = || {
+                // A focused field painted in here reports its caret to this scrollable.
+                let _caret_scope = aimer_widget::caret_reveal::enter_scope(self.caret_scope());
                 // Rows above the viewport that the content corrects while it
                 // updates move the rows on screen. Follow them in this frame:
                 // the content is placed again before anything is presented.
@@ -695,6 +705,96 @@ impl<E: Element> RawScrollableContainer<E> {
     /// rectangle the content was handed, which begins at or before it. A reverse
     /// viewport keeps its distance from the end instead, so it anchors nothing
     /// and lets nothing inside it move a viewport around it.
+    /// Names this scrollable to `caret_reveal`, stable for as long as its state is.
+    #[inline]
+    fn caret_scope(&self) -> usize {
+        std::rc::Rc::as_ptr(&self.ctrl) as usize
+    }
+
+    /// Where the on-screen keyboard's top edge is, in logical window pixels, or `None` while
+    /// there is no keyboard.
+    #[inline]
+    fn keyboard_top(&self, ctx: &BuildContext) -> Option<f32> {
+        let keyboard = aimer_widget::keyboard_insets();
+        if !keyboard.is_visible() {
+            return None;
+        }
+        let window_height = aimer_widget::WindowMetrics::of(ctx.window()).logical_size().height;
+        Some(window_height - keyboard.bottom)
+    }
+
+    /// How much of the viewport's bottom the keyboard covers, in physical pixels.
+    ///
+    /// `origin_y` is the viewport's top in physical window pixels. Zero for a viewport that ends
+    /// above the keyboard (a `KeyboardAvoiding` around it already took the strip), for a reverse
+    /// scrollable, whose range is anchored at the other end, and for the horizontal axis.
+    #[inline]
+    fn keyboard_cover(&self, ctx: &BuildContext, origin_y: f32, viewport_h: f32) -> f32 {
+        if self.ctrl.reverse || !matches!(self.ctrl.axis, ScrollAxis::Vertical) {
+            return 0.0;
+        }
+        let Some(keyboard_top) = self.keyboard_top(ctx) else {
+            return 0.0;
+        };
+        (origin_y + viewport_h - keyboard_top * ctx.scale).clamp(0.0, viewport_h.max(0.0))
+    }
+
+    /// Scrolls to the focused field's caret when something asked for it and this is the
+    /// innermost scrollable around it.
+    ///
+    /// The caret is in logical window pixels and the viewport, once the keyboard's share of
+    /// the window is taken off, is compared against it in the same space. A user's drag
+    /// ends the request: looking away from the caret on purpose is not undone.
+    fn reveal_caret(&self, ctx: &BuildContext, origin: (f32, f32), viewport: (f32, f32)) {
+        let Some(region) = aimer_widget::caret_reveal::pending_for(self.caret_scope()) else {
+            return;
+        };
+        if self.ctrl.drag_mode.get() != DragMode::None {
+            aimer_widget::caret_reveal::cancel_reveal();
+            return;
+        }
+        let scale = ctx.scale.max(f32::EPSILON);
+        let vertical = matches!(self.ctrl.axis, ScrollAxis::Vertical);
+        let (start, extent, low, high) = if vertical {
+            (origin.1, viewport.1, region.top, region.bottom)
+        } else {
+            (origin.0, viewport.0, region.left, region.right)
+        };
+        let (view_start, mut view_end) = (start / scale, (start + extent) / scale);
+        if vertical {
+            // A scrollable that runs under the keyboard (nothing around it makes room)
+            // still must not leave the caret behind it.
+            if let Some(keyboard_top) = self.keyboard_top(ctx) {
+                if keyboard_top > view_start {
+                    view_end = view_end.min(keyboard_top);
+                }
+            }
+        }
+        let delta = aimer_widget::caret_reveal::reveal_delta(view_start, view_end, low, high, CARET_MARGIN);
+        if delta == 0.0 {
+            aimer_widget::caret_reveal::settled();
+            return;
+        }
+        let before = self.ctrl.scroll_offset.get();
+        let mut target = before;
+        // The internal offset is negative toward the content end.
+        if vertical {
+            target.y -= delta * scale;
+        } else {
+            target.x -= delta * scale;
+        }
+        let range_ready = !self.ctrl.awaiting_first_range();
+        let target = if range_ready { self.ctrl.clamp_offset(target) } else { before };
+        let moved = if vertical { before.y - target.y } else { before.x - target.x } / scale;
+        if target != before {
+            self.ctrl.cancel_fling();
+            self.ctrl.set_scroll_offset(target);
+        }
+        aimer_widget::caret_reveal::consume(vertical, moved);
+        // The next update answers the rest: the keyboard may still be making room.
+        self.ctrl.request_animation_frame();
+    }
+
     fn anchored<R>(&self, visible: Vec2d, window: (f32, f32, f32, f32), layout: impl FnOnce() -> R) -> (R, f32) {
         let (axis, margin) = match self.ctrl.axis {
             ScrollAxis::Vertical => (aimer_widget::AnchorAxis::Vertical, visible.y - window.1),

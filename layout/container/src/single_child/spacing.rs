@@ -312,9 +312,12 @@ macro_rules! impl_spacing_element {
             fn child_context<'a>(
                 &self,
                 ctx: &BuildContext<'a>,
-                _child: &dyn Element,
+                child: &dyn Element,
             ) -> Option<BuildContext<'a>> {
-                if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+                // A transparent wrapper (a stateful element) forwards the
+                // question with *itself* as the child; answering would offset
+                // this element by its own spacing a second time.
+                if !self.is_child(child) || !ctx.scale.is_finite() || ctx.scale <= 0.0 {
                     return None;
                 }
                 Some(translated_context(ctx, self.resolved(ctx)))
@@ -328,7 +331,7 @@ macro_rules! impl_spacing_element {
                 aimer_cupid::draw_cmd::Rect,
                 Option<aimer_cupid::draw_cmd::Rect>,
             )> {
-                if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+                if !self.is_child(child) || !ctx.scale.is_finite() || ctx.scale <= 0.0 {
                     return None;
                 }
                 let spacing = self.resolved(ctx);
@@ -466,6 +469,12 @@ macro_rules! impl_spacing_element {
         }
 
         impl $raw {
+            /// Whether `child` is the element this one wraps, by identity.
+            #[inline]
+            fn is_child(&self, child: &dyn Element) -> bool {
+                std::ptr::addr_eq(child, self.child.as_ref())
+            }
+
             #[inline]
             fn resolved(&self, ctx: &BuildContext) -> ResolvedSpacing {
                 resolve_spacing(
@@ -609,6 +618,50 @@ mod tests {
         assert_eq!(observed.max_height, f32::MAX - 16.0);
         assert_eq!(observed.translation_x, 8.0);
         assert_eq!(observed.translation_y, 8.0);
+    }
+
+    /// A wrapper that is transparent to layout, such as a stateful element,
+    /// forwards the question it was asked to the element it built. Whatever it
+    /// passes along is that wrapper's own child — the spacing element itself —
+    /// and the answer for it is "not mine": offsetting the spacing element by
+    /// its own spacing would apply the spacing twice.
+    #[tokio::test]
+    async fn spacing_only_answers_for_its_own_child() {
+        let observation = Rc::new(Cell::new(Observation::default()));
+        let draws = Rc::new(Cell::new(0));
+        let ctx = context(100.0, 80.0, 1.0);
+        let elements = [
+            Padding::new()
+                .padding(LayoutSpacing::all(8))
+                .child(probe(&observation, &draws))
+                .to_element(&ctx),
+            Margin::new()
+                .margin(LayoutSpacing::all(8))
+                .child(probe(&observation, &draws))
+                .to_element(&ctx),
+        ];
+
+        for element in &elements {
+            let mut own_child = Vec::new();
+            element.visit_children(&mut |child| {
+                own_child.push((
+                    element.child_context(&ctx, child).is_some(),
+                    element.child_geometry(&ctx, child).is_some(),
+                ));
+            });
+            assert_eq!(own_child, [(true, true)], "{}: its own child is placed", element.name());
+
+            assert!(
+                element.child_context(&ctx, element.as_ref()).is_none(),
+                "{}: derived a context for an element that is not its child",
+                element.name()
+            );
+            assert!(
+                element.child_geometry(&ctx, element.as_ref()).is_none(),
+                "{}: derived a geometry for an element that is not its child",
+                element.name()
+            );
+        }
     }
 
     #[tokio::test]

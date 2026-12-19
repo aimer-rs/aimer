@@ -31,6 +31,8 @@ pub mod pointer_occlusion;
 pub mod rebuild_stats;
 // #[doc(hidden)]
 pub mod reconciliation_plan;
+pub mod caret_reveal;
+pub mod keyboard_inset;
 pub mod relative_units;
 pub mod safe_area;
 pub mod scroll_anchor;
@@ -198,6 +200,7 @@ pub use crate::reconciliation_plan::{
     plan_element_reconciliation,
 };
 pub use crate::relative_units::RelativeUnitExt;
+pub use crate::keyboard_inset::{KeyboardInsets, keyboard_insets, set_keyboard_insets};
 pub use crate::safe_area::{SafeAreaInsets, safe_area_insets, set_safe_area_insets};
 pub use crate::window_metrics::{WindowMetrics, notify_window_metrics_changed};
 pub use aimer_canvas::{TextHorizontalAlign, TextOverflowMode};

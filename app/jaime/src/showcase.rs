@@ -77,6 +77,7 @@ use crate::svg_example::svg_example as svg_completion_example;
 use crate::svg_test::svg_example;
 use crate::system_theme::SystemThemeExample;
 use crate::test_animation::TestFadingAnimation;
+use crate::keyboard_avoiding_example::KeyboardAvoidingExample;
 use crate::text_area_example::TextAreaExample;
 use crate::text_field_example::TextFieldExample;
 use crate::text_properties_example::text_properties_example;
@@ -313,6 +314,9 @@ impl StatelessWidget for DetailScreen {
             .width(Dimension::Percent(100.0))
             .height(Dimension::Percent(100.0))
             .color(app_theme.background_color)
+            // No KeyboardAvoiding here: the keyboard floats over the page, and a Scrollable
+            // that runs under it gains the range to lift a field clear. Wrapping the page would
+            // shrink everything, background included, to end in a clipped edge above the keyboard.
             .child(Column::new().children(vec![
                 BackBar::new(app_theme).boxed(),
                 Expanded::new()
@@ -374,7 +378,7 @@ impl StatelessWidget for BackBar {
                 LayoutSpacing::new()
                     .left(8)
                     .right(8)
-                    .top(6),
+                    .top(56),
             )
             .child(
                 Button::new()
@@ -724,6 +728,9 @@ fn build_example(example: ExampleId, app_theme: ThemeData) -> AnyWidget {
         ExampleId::Notifications => NotificationExample::new().boxed(),
         ExampleId::LiveActivityTimer => LiveActivityTimerExample::new().boxed(),
         ExampleId::TextArea => TextAreaExample::new().boxed(),
+        // This demo pins its composer instead of scrolling it, so it is the one page that
+        // makes room for the keyboard rather than letting it float.
+        ExampleId::KeyboardAvoiding => KeyboardAvoiding::new().child(KeyboardAvoidingExample::new()).boxed(),
         ExampleId::TextField => TextFieldExample::new().boxed(),
         ExampleId::CustomTextFieldCaret => CustomTextFieldCaretExample::new().boxed(),
         ExampleId::AnimatedTextField => AnimatedTextFieldExample::new().boxed(),

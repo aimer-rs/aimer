@@ -12,6 +12,7 @@ pub use single_child::glass::{Glass, GlassMaterial, MaterialMotionPolicy};
 pub use single_child::hug::hugged_size;
 pub use single_child::liquid::{Liquid, LiquidMaterial};
 pub use single_child::opacity::Opacity;
+pub use single_child::keyboard_avoiding::KeyboardAvoiding;
 pub use single_child::resizable::band::ResizeBand;
 pub use single_child::resizable::direction::Direction;
 pub use single_child::resizable::handle::ResizeHandle;

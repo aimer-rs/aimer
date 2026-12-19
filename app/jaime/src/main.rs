@@ -86,6 +86,7 @@ mod svg_example;
 mod svg_test;
 mod system_theme;
 mod test_animation;
+pub mod keyboard_avoiding_example;
 pub mod text_area_example;
 pub mod text_field_example;
 mod text_properties_example;
