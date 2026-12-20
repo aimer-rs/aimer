@@ -545,7 +545,7 @@ fn dispatch_indexed_event(
             continue;
         };
         let root_id = root_entry.element_id();
-        let Some(root_element) = resolve_indexed_event_element(root, dispatcher, root_id) else {
+        let Some(root_element) = resolve_indexed_event_element(root, dispatcher, root_target, root_id) else {
             continue;
         };
         if !contains(root_element, pos) {
@@ -696,7 +696,7 @@ fn dispatch_indexed_event_subtree(
         };
     };
     let id = entry.element_id();
-    let Some(element) = resolve_indexed_event_element(path_root, dispatcher, id) else {
+    let Some(element) = resolve_indexed_event_element(path_root, dispatcher, target, id) else {
         return RoutedEventResult {
             result: EventResult::ignored(),
             capture_owner: None,
@@ -868,7 +868,7 @@ fn dispatch_indexed_target_inner(
         };
     };
     let id = target_element.element_id();
-    let Some(element) = resolve_indexed_event_element(path_root, dispatcher, id)
+    let Some(element) = resolve_indexed_event_element(path_root, dispatcher, target, id)
     else {
         return RoutedEventResult {
             result: EventResult::ignored(),
@@ -980,6 +980,7 @@ fn dispatch_indexed_target_inner(
 fn resolve_indexed_event_element<'a>(
     root: &'a dyn Element,
     dispatcher: &EventDispatcher,
+    target: EventTargetId,
     id: ElementId,
 ) -> Option<&'a dyn Element> {
     let root_id = root.element_id()?;
@@ -989,7 +990,7 @@ fn resolve_indexed_event_element<'a>(
     {
         return None;
     }
-    dispatcher.resolve_indexed_element(root, id)
+    dispatcher.resolve_indexed_slot(root, dispatcher.event_tree.path_slot(target), id)
 }
 
 pub(super) fn dispatch_cached_hit_chain_inner(
@@ -1152,7 +1153,11 @@ fn broadcast_indexed_target(
             event,
         ));
     }
-    if let Some(element) = dispatcher.resolve_indexed_element(root, entry.element_id()) {
+    if let Some(element) = dispatcher.resolve_indexed_slot(
+        root,
+        dispatcher.event_tree.path_slot(target),
+        entry.element_id(),
+    ) {
         result.merge(element.on_event(event))
     } else {
         result
