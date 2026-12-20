@@ -210,6 +210,32 @@ pub fn carry_candidate_keyed_state(old: &dyn Element, new: &dyn Element, ctx: &B
     carry_keyed_child_state(old, new, ctx);
 }
 
+/// [`carry_child_state`] for a `new` subtree that holds no keyed stateful element.
+///
+/// The keyed pass looks for the live state of each keyed element of `new`, so over a subtree
+/// without one it only walks, once per node, to find nothing. This carries the rest, the
+/// positional pairs and the runtime state beside the children, and leaves that walk out.
+///
+/// The caller must know the precondition: a build that made no keyed element did not put one in
+/// `new`, except by placing again a retained one, which is never paired with a different element.
+#[doc(hidden)]
+pub fn carry_child_state_skipping_keyed(old: &dyn Element, new: &dyn Element, ctx: &BuildContext) {
+    if same_element(old, new) {
+        return;
+    }
+    carry_unkeyed_child_state(old, new, ctx, Carry::Live);
+}
+
+/// [`carry_candidate_child_state`] for a `new` subtree that holds no keyed stateful element; see
+/// [`carry_child_state_skipping_keyed`].
+#[doc(hidden)]
+pub fn carry_candidate_child_state_skipping_keyed(old: &dyn Element, new: &dyn Element, ctx: &BuildContext) {
+    if same_element(old, new) {
+        return;
+    }
+    carry_unkeyed_child_state(old, new, ctx, Carry::Candidate);
+}
+
 fn carry_child_state_as(old: &dyn Element, new: &dyn Element, ctx: &BuildContext, carry: Carry) {
     if same_element(old, new) {
         return;

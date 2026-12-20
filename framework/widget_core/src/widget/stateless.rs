@@ -356,7 +356,9 @@ impl StatelessElement {
         // The elements the new child is converted into wait for the carry below
         // before they build; see `DeferredBuilds`.
         let deferred = crate::widget::stateful::DeferredBuilds::enter();
+        let keyed = crate::widget::stateful::KeyedWatch::start();
         let new_child = rebuild_fn(ctx);
+        let keyed_in_new = !keyed.made_none();
         // The old child is not rebuilt in place first: it is about to be replaced,
         // so what it would build is dropped, and the state of its dirty elements
         // reaches the new child through the carry below, which applies what
@@ -369,11 +371,19 @@ impl StatelessElement {
             // registered again below, so the index of dirty paths outside it
             // stays valid and the next pass walks the path to what changed.
             crate::components::element::preserving_dirty_paths(|| {
-                crate::components::element::reconcile_carried_tree(
-                    old_child.as_ref(),
-                    new_child.as_ref(),
-                    ctx,
-                );
+                if keyed_in_new {
+                    crate::components::element::reconcile_carried_tree(
+                        old_child.as_ref(),
+                        new_child.as_ref(),
+                        ctx,
+                    );
+                } else {
+                    crate::components::element::reconcile_carried_tree_skipping_keyed(
+                        old_child.as_ref(),
+                        new_child.as_ref(),
+                        ctx,
+                    );
+                }
             });
         }
 

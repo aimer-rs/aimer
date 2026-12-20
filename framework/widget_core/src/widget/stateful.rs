@@ -1218,6 +1218,42 @@ aimer_tls::thread_local! {
     static DEFERRED_BUILD_DEPTH: Cell<usize> = const { Cell::new(0) };
     /// Elements created under a [`DeferredBuilds`] scope that have not built yet.
     static DEFERRED_BUILD_PENDING: Cell<usize> = const { Cell::new(0) };
+    /// How many keyed stateful elements this thread has made; see [`KeyedWatch`].
+    static KEYED_STATEFUL_MADE: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Says whether a build made any keyed stateful element.
+///
+/// A state carry looks for keyed elements in the tree a rebuild produced, by key, and walks the
+/// whole tree to do so. When the build made none there is nothing for that pass to find, and the
+/// rebuild may skip it ([`reconcile_carried_tree_skipping_keyed`]).
+///
+/// Every keyed element passes one of two constructors in [`StatefulElement`]: the ordinary one,
+/// and the one that reuses a live state of the same key. Both count here, and a third must as
+/// well. An element that was alive before the build and is placed into the new tree again (a
+/// retained part) is not made by the build and is not counted. That is sound because the carry
+/// skips a pair that is one element twice over, and keys are unique among the live elements.
+///
+/// [`reconcile_carried_tree_skipping_keyed`]: crate::components::element::reconcile_carried_tree_skipping_keyed
+pub(crate) struct KeyedWatch(u64);
+
+impl KeyedWatch {
+    /// Starts watching; call it before the build.
+    #[inline]
+    pub(crate) fn start() -> Self {
+        Self(KEYED_STATEFUL_MADE.with(Cell::get))
+    }
+
+    /// Whether no keyed stateful element was made since [`start`](Self::start).
+    #[inline]
+    pub(crate) fn made_none(&self) -> bool {
+        KEYED_STATEFUL_MADE.with(Cell::get) == self.0
+    }
+}
+
+#[inline]
+fn note_keyed_stateful_made() {
+    KEYED_STATEFUL_MADE.with(|made| made.set(made.get() + 1));
 }
 
 /// While one is alive, a stateful element created from a widget creates its state
@@ -1450,6 +1486,8 @@ impl StatefulElement {
             // do is done. Left set, the pass over the replaced subtree built it again, and
             // then again for every level of keyed elements above.
             live.dirty_source.clear();
+            // The second way to make a keyed element; see `KeyedWatch`.
+            note_keyed_stateful_made();
             return recover_operation(debug_name, BuildPhase::KeyedState, || {
                 let element = StatefulElement {
                     child: SyncChild(UnsafeCell::new(child)),
@@ -1674,6 +1712,9 @@ impl StatefulElement {
         if defer_first_build {
             DEFERRED_BUILD_PENDING.with(|pending| pending.set(pending.get() + 1));
         }
+        if element.key.is_some() {
+            note_keyed_stateful_made();
+        }
 
         let element = if KeyedStateScope::is_active() {
             recover_operation(debug_name, BuildPhase::KeyedState, || {
@@ -1777,12 +1818,14 @@ impl StatefulElement {
         // Elements the new child is converted into wait for the carry below before
         // they build; see `DeferredBuilds`.
         let deferred = DeferredBuilds::enter();
+        let keyed = KeyedWatch::start();
         let new_child = {
             #[cfg(feature = "frame-stats")]
             crate::rebuild_stats::record_stateful_build();
             let rf = unsafe { &*self.rebuild_fn.0.get() };
             rf(ctx)
         };
+        let keyed_in_new = !keyed.made_none();
 
         // The nested dirty elements of the existing subtree are not rebuilt in
         // place first: the subtree is about to be replaced, so what they would
@@ -1804,11 +1847,19 @@ impl StatefulElement {
                 // it stays valid: the next pass then walks the path to what
                 // changed and not the whole tree.
                 crate::components::element::preserving_dirty_paths(|| {
-                    crate::components::element::reconcile_carried_tree(
-                        old_child.as_ref(),
-                        new_child.as_ref(),
-                        ctx,
-                    );
+                    if keyed_in_new {
+                        crate::components::element::reconcile_carried_tree(
+                            old_child.as_ref(),
+                            new_child.as_ref(),
+                            ctx,
+                        );
+                    } else {
+                        crate::components::element::reconcile_carried_tree_skipping_keyed(
+                            old_child.as_ref(),
+                            new_child.as_ref(),
+                            ctx,
+                        );
+                    }
                 });
             },
         );
@@ -2045,12 +2096,15 @@ impl StatefulElement {
         // the walk opened one, the elements this converts wait like any others and
         // that rebuild builds what is left once its carry is done; if none did, they
         // are built now, as they always were.
+        let keyed = KeyedWatch::start();
         let new_child = {
             let rf = unsafe { &*self.rebuild_fn.0.get() };
             // The child placed here is new content, so no placement may skip it;
             // see `without_placement_skip`.
             crate::components::element::without_placement_skip(|| rf(ctx))
         };
+        // A child that holds no keyed element has no keyed state to be handed anything.
+        let keyed_in_new = !keyed.made_none();
         // Carry what only the old subtree knows into the new one.
         //
         // If this element built its child when it was created, that child came from
@@ -2068,19 +2122,29 @@ impl StatefulElement {
             BuildPhase::ReconcileChildren,
             || {
                 if was_pending {
-                    let old_child = unsafe { &*old.child.0.get() };
-                    crate::components::element::carry_candidate_keyed_state(
-                        old_child.as_ref(),
-                        new_child.as_ref(),
-                        ctx,
-                    );
+                    if keyed_in_new {
+                        let old_child = unsafe { &*old.child.0.get() };
+                        crate::components::element::carry_candidate_keyed_state(
+                            old_child.as_ref(),
+                            new_child.as_ref(),
+                            ctx,
+                        );
+                    }
                 } else {
                     let old_child = unsafe { &*self.child.0.get() };
-                    crate::components::element::reconcile_carried_candidate_tree(
-                        old_child.as_ref(),
-                        new_child.as_ref(),
-                        ctx,
-                    );
+                    if keyed_in_new {
+                        crate::components::element::reconcile_carried_candidate_tree(
+                            old_child.as_ref(),
+                            new_child.as_ref(),
+                            ctx,
+                        );
+                    } else {
+                        crate::components::element::reconcile_carried_candidate_tree_skipping_keyed(
+                            old_child.as_ref(),
+                            new_child.as_ref(),
+                            ctx,
+                        );
+                    }
                 }
             },
         );
@@ -2201,20 +2265,20 @@ fn register_keyed_state(element: &StatefulElement) {
     });
 }
 
+/// Registers the live state of every keyed stateful element at or below `element`, in preorder.
+///
+/// The order decides which of two states of one key and equal revision is kept, so it is part of
+/// the contract. Children are visited in place: nothing here needs a list of them, and building
+/// one for every node of the subtree was a measurable share of a rebuild.
 fn register_keyed_subtree(element: &dyn Element) {
-    let mut pending = vec![element];
-
-    while let Some(current) = pending.pop() {
-        if current.is_stateful_element()
-            && let Some(stateful) = current
-                .option_any()
-                .and_then(|value| value.downcast_ref::<StatefulElement>())
-        {
-            register_keyed_state(stateful);
-        }
-
-        pending.extend(element_children(current).into_iter().rev());
+    if element.is_stateful_element()
+        && let Some(stateful) = element
+            .option_any()
+            .and_then(|value| value.downcast_ref::<StatefulElement>())
+    {
+        register_keyed_state(stateful);
     }
+    element.structural_children(&mut |child| register_keyed_subtree(child));
 }
 
 impl Drawable for StatefulElement {
@@ -2535,6 +2599,8 @@ impl Rebuildable for StatefulElement {
     }
 }
 
+#[cfg(test)]
+mod keyed_pass_tests;
 #[cfg(test)]
 mod rebuild_scope_tests;
 
