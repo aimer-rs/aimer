@@ -151,3 +151,46 @@ fn a_sibling_swapped_for_a_new_identity_does_not_leave_stale_entries() {
         "the index must know the element that replaced the dropped branch"
     );
 }
+
+/// A subtree that changes in place logs itself without advancing the tree generation, because
+/// nothing was added, dropped or replaced. Such an entry must not make the next patch give up:
+/// the generation then moves by less than the log holds, and a full rebuild of the index for
+/// every layout visit would cost far more than the patch it was meant to spare.
+#[test]
+fn an_in_place_change_logged_beside_a_replacement_does_not_force_a_rebuild() {
+    let (left, left_handle) = slot("PatchLeft", Leaf.boxed());
+    let (right, _) = slot("PatchRight", Leaf.boxed());
+    let right_id = right.id();
+    let root = IdentityBranch(vec![left, right]).boxed();
+    let mut dispatcher = EventDispatcher::new();
+    synchronize(&mut dispatcher, root.as_ref());
+    assert_eq!(dispatcher.path_index_work(), (1, 0));
+
+    notify_subtree_changed_in_place(right_id);
+    let _old = left_handle.replace(Leaf.boxed());
+    notify_subtree_changed_in_place(right_id);
+    synchronize(&mut dispatcher, root.as_ref());
+
+    assert_eq!(
+        dispatcher.path_index_work(),
+        (1, 1),
+        "the replacement is patched even with in-place entries in the log"
+    );
+}
+
+/// Only in-place entries after a generation that did not move: nothing needs patching, and the
+/// index must not be rebuilt for it either.
+#[test]
+fn only_in_place_changes_leave_the_index_alone() {
+    let (left, _) = slot("PatchLeft", Leaf.boxed());
+    let (right, _) = slot("PatchRight", Leaf.boxed());
+    let right_id = right.id();
+    let root = IdentityBranch(vec![left, right]).boxed();
+    let mut dispatcher = EventDispatcher::new();
+    synchronize(&mut dispatcher, root.as_ref());
+
+    notify_subtree_changed_in_place(right_id);
+    synchronize(&mut dispatcher, root.as_ref());
+
+    assert_eq!(dispatcher.path_index_work().0, 1, "no rebuild");
+}

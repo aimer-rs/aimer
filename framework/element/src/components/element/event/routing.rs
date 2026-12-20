@@ -38,8 +38,8 @@ pub(super) fn build_indexed_event_tree(
     parent: Option<EventTargetId>,
     parent_branch: Option<ElementId>,
     tree: &mut EventTree,
-    target_by_element: &mut HashMap<ElementId, EventTargetId>,
-    path_indices: &HashMap<ElementId, usize>,
+    target_by_element: &mut ElementMap<EventTargetId>,
+    path_indices: &ElementMap<usize>,
 ) {
     let role = element.event_tree_role();
 
@@ -112,7 +112,7 @@ pub(super) fn index_element_links(
     parent: Option<usize>,
     child_index: u32,
     links: &mut Vec<ElementPath>,
-    path_indices: &mut HashMap<ElementId, usize>,
+    path_indices: &mut ElementMap<usize>,
     indexed_elements: &mut Vec<IndexedElement>,
     scope: &mut Option<ElementId>,
 ) {
@@ -165,7 +165,7 @@ pub(super) fn index_element_links(
 struct SubtreeCheck<'a> {
     /// The position the next visited element must occupy.
     next: usize,
-    path_indices: &'a HashMap<ElementId, usize>,
+    path_indices: &'a ElementMap<usize>,
     links: &'a [ElementPath],
     indexed: &'a [IndexedElement],
     pointers: Vec<*const (dyn Element + 'static)>,
@@ -261,12 +261,17 @@ impl EventDispatcher {
         let Some(replaced) = scoped_rebuilds_since(self.scoped_cursor) else {
             return false;
         };
-        // The log must account for every change. A generation that moved with
-        // nothing logged, or that moved by more than the replacements logged,
-        // is a change nobody described.
+        // The log must account for every change. Every advance of the generation
+        // is either unscoped, which was ruled out above, or one logged
+        // replacement, so the generation may not have moved by more than the log
+        // holds. It may have moved by less: a subtree that changed in place is
+        // logged without advancing anything. Such an entry only names one more
+        // root to verify, and a verified root costs nothing when it kept its
+        // shape. A generation that moved with nothing logged is a change nobody
+        // described.
         if replaced.is_empty()
             || self.indexed_tree_generation.checked_add(replaced.len() as u64)
-                != Some(element_tree_generation())
+                < Some(element_tree_generation())
         {
             return false;
         }
@@ -375,7 +380,7 @@ struct Registration<'a> {
 fn collect_registrations<'a>(
     element: &'a dyn Element,
     parent: Option<usize>,
-    path_indices: &HashMap<ElementId, usize>,
+    path_indices: &ElementMap<usize>,
     out: &mut Vec<Registration<'a>>,
 ) -> Option<()> {
     let role = element.event_tree_role();
@@ -487,7 +492,7 @@ impl EventDispatcher {
 pub(super) fn resolve_element_path<'a>(
     root: &'a dyn Element,
     owner: ElementId,
-    path_indices: &HashMap<ElementId, usize>,
+    path_indices: &ElementMap<usize>,
     links: &[ElementPath],
 ) -> Option<&'a dyn Element> {
     let mut child_indexes: SmallVec<[u32; 16]> = SmallVec::new();
@@ -1198,7 +1203,7 @@ pub fn dispatch_focused_event(root: &dyn Element, event: &ElementEvent) -> Event
 fn dispatch_focused_indexed_target(
     root: &dyn Element,
     tree: &EventTree,
-    path_indices: &HashMap<ElementId, usize>,
+    path_indices: &ElementMap<usize>,
     path_links: &[ElementPath],
     target: EventTargetId,
     event: &ElementEvent,

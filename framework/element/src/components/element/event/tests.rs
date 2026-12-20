@@ -17,6 +17,7 @@ mod dispatch_profile;
 mod event_tree;
 mod event_tree_patch;
 mod focus;
+mod focus_walk;
 mod live_children;
 mod path_patch;
 mod registration;

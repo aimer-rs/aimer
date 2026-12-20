@@ -256,6 +256,18 @@ impl<Id: Copy + Eq + Hash> FocusManager<Id> {
             .then_some(sync)
     }
 
+    /// Whether nothing but the tree has moved since the last synchronization: no focus request
+    /// and no trap change has arrived, so `sync`, taken for this frame, carries the generations
+    /// that were recorded.
+    ///
+    /// A host that keeps its candidates between frames may keep them only while this holds, since
+    /// a request or a trap change is what makes focus look at the whole tree again.
+    #[inline]
+    pub fn only_tree_changed(&self, sync: &FocusSync) -> bool {
+        self.request_generation == sync.request_generation
+            && self.trap_generation == sync.trap_generation
+    }
+
     /// Returns whether a focus request or a trap change has arrived since the
     /// last synchronization.
     ///

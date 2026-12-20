@@ -1,6 +1,14 @@
 use super::*;
 use crate::event_tree::{EventTargetId, EventTree};
 
+/// A map keyed by element identity, on the in-house table rather than hashbrown's.
+///
+/// A full rebuild of the dispatcher's index inserts every element into two of these, and hashbrown's
+/// generic code runs unoptimised in this crate in a debug build, where the in-house table is
+/// measurably cheaper to fill (see `dispatch_phase_profile`). Identities are sequential integers
+/// the framework hands out, so the table's weaker hashing is not exposed to outside input.
+type ElementMap<V> = aimer_alloc::collections::HashMap<ElementId, V>;
+
 /// A compact link from an indexed element to its structural parent.
 ///
 /// The public name is retained for source compatibility, but the dispatcher no
@@ -430,7 +438,7 @@ pub struct EventDispatcher {
     /// target takes the press through the focus system and need not consume
     /// it, so this is what tells a host the press was taken.
     last_press_hit_focus_target: bool,
-    path_indices: HashMap<ElementId, usize>,
+    path_indices: ElementMap<usize>,
     path_links: Vec<ElementPath>,
     /// Preorder-aligned with `path_links`; stores direct pointers and child flags.
     indexed_elements: Vec<IndexedElement>,
@@ -467,8 +475,17 @@ pub struct EventDispatcher {
     focus_scope: Option<ElementId>,
     focus: FocusManager<ElementId>,
     focus_candidates: FocusCandidates<ElementId>,
+    /// How many times the whole tree was walked for focus candidates.
+    focus_walks: u64,
+    /// Path-index ranges replaced by patches since the candidates were last known to be right.
+    /// Positions survive patches, which keep the shape of what they refresh, so ranges from
+    /// several patches stay comparable.
+    focus_walk_ranges: Vec<(usize, usize)>,
+    /// The candidates cannot be trusted at all: nothing has walked yet, or the path index was
+    /// built in full, which may have changed any part of the tree.
+    focus_walk_stale: bool,
     event_tree: EventTree,
-    event_target_by_element: HashMap<ElementId, EventTargetId>,
+    event_target_by_element: ElementMap<EventTargetId>,
     indexed_root_address: Option<*const ()>,
     event_hit_frames: Vec<EventHitFrame>,
     event_hit_depth: Rc<Cell<usize>>,
@@ -491,7 +508,7 @@ impl EventDispatcher {
             nested_focus_owner: None,
             defers_focus: false,
             deferred_focus_owner: None,
-            path_indices: HashMap::new(),
+            path_indices: ElementMap::new(),
             path_links: Vec::new(),
             indexed_elements: Vec::new(),
             indexed_subtree_generation: u64::MAX,
@@ -516,8 +533,11 @@ impl EventDispatcher {
             last_press_hit_focus_target: false,
             focus: FocusManager::new(),
             focus_candidates: FocusCandidates::new(),
+            focus_walks: 0,
+            focus_walk_ranges: Vec::new(),
+            focus_walk_stale: true,
             event_tree: EventTree::new(),
-            event_target_by_element: HashMap::new(),
+            event_target_by_element: ElementMap::new(),
             indexed_root_address: None,
             event_hit_frames: Vec::new(),
             event_hit_depth: Rc::new(Cell::new(0)),
@@ -539,6 +559,12 @@ impl EventDispatcher {
     #[doc(hidden)]
     pub fn event_tree_work(&self) -> (u64, u64) {
         self.event_tree_work
+    }
+
+    /// How many times the whole tree was walked for focus candidates. For tests and diagnostics.
+    #[allow(dead_code)]
+    pub(crate) fn focus_walks(&self) -> u64 {
+        self.focus_walks
     }
 
     /// Turns patching of the path index off or on. Off, every synchronization
@@ -1791,6 +1817,7 @@ impl EventDispatcher {
             self.index_work.1 += 1;
             self.indexed_subtree_generation = generation;
             self.paths_dirty = false;
+            self.note_patched_for_focus();
             // What the patch refreshed are same-shaped replacements, which keep every identity
             // the event tree stores. It stays as it is when the replacements register the same
             // targets in the same places, and is built again when they do not.
@@ -1799,7 +1826,7 @@ impl EventDispatcher {
             }
             return;
         }
-        let mut next_path_indices = HashMap::with_capacity(self.path_indices.len());
+        let mut next_path_indices = ElementMap::with_capacity(self.path_indices.len());
         let mut next_path_links = Vec::with_capacity(self.path_links.len());
         let mut next_indexed_elements = Vec::with_capacity(self.indexed_elements.len());
         let mut next_focus_scope = None;
@@ -1836,6 +1863,8 @@ impl EventDispatcher {
         self.scoped_cursor = scoped_rebuild_cursor();
         self.paths_dirty = false;
         self.event_tree_stale = true;
+        self.focus_walk_stale = true;
+        self.focus_walk_ranges.clear();
     }
 
     /// Brings the event tree up to date with the path index and the layout.
@@ -1904,7 +1933,17 @@ impl EventDispatcher {
         };
 
         self.focus.set_scope(self.focus_scope);
-        self.collect_candidates(root);
+        if self.focus_walk_stale
+            || !self.focus.only_tree_changed(&request_generation)
+            || !self.candidates_survive_patches(root)
+        {
+            self.collect_candidates(root);
+            self.focus_walk_stale = false;
+        } else {
+            #[cfg(test)]
+            self.assert_kept_candidates_match_a_walk(root);
+        }
+        self.focus_walk_ranges.clear();
         let target = self.focus.resolve(&self.focus_candidates);
 
         let result = self.transition_focus(root, target);
@@ -1914,6 +1953,88 @@ impl EventDispatcher {
             request_generation,
         );
         result
+    }
+
+    /// Remembers the ranges a path patch replaced, so the next focus synchronization can look at
+    /// those and nothing else. Past a few ranges the bookkeeping costs more than a walk saves.
+    fn note_patched_for_focus(&mut self) {
+        const MAX_RANGES: usize = 16;
+        if self.focus_walk_stale {
+            return;
+        }
+        self.focus_walk_ranges.extend(self.patched_ranges.iter().copied());
+        if self.focus_walk_ranges.len() > MAX_RANGES {
+            self.focus_walk_stale = true;
+            self.focus_walk_ranges.clear();
+        }
+    }
+
+    /// Test builds only: walks the tree as the shortcut avoids doing, and requires the kept
+    /// candidates to be exactly what it finds. Every test that reaches the shortcut checks it.
+    #[cfg(test)]
+    fn assert_kept_candidates_match_a_walk(&self, root: &dyn Element) {
+        let scope = self
+            .focus_scope
+            .and_then(|scope| self.resolve_owner(root, scope))
+            .unwrap_or(root);
+        let mut walked: FocusCandidates<ElementId> = FocusCandidates::new();
+        collect_focus_candidates(scope, &mut walked);
+        assert_eq!(self.focus_candidates.len(), walked.len(), "kept candidates: count");
+        for (index, (kept, walked)) in self.focus_candidates.iter().zip(walked.iter()).enumerate() {
+            assert!(
+                kept.is_attached_to(walked.id, &walked.node) && kept.autofocus == walked.autofocus,
+                "kept candidate {index} is not what a walk finds"
+            );
+        }
+    }
+
+    /// Whether the candidates kept from the last walk are still what a walk would find, given
+    /// that the only changes since were the path patches recorded in `focus_walk_ranges`.
+    ///
+    /// A patch replaces a subtree by one of the same shape that keeps every identity, so
+    /// the elements outside the replaced ranges, and where the ranges sit among them, did not
+    /// move. What can differ is what the replaced elements hand to focus. That is found by walking
+    /// each replaced subtree alone and comparing it with the kept candidates that belong to it:
+    /// the same identities, the same nodes, the same autofocus, in the same order.
+    ///
+    /// Not covered: a replacement that changes how its *parent* orders its children for focus
+    /// (a layer, say) without the parent being rebuilt. Hit testing and the event tree rest on the
+    /// same assumption.
+    fn candidates_survive_patches(&self, _root: &dyn Element) -> bool {
+        if self.focus_walk_ranges.is_empty() {
+            return false;
+        }
+        let mut found: FocusCandidates<ElementId> = FocusCandidates::new();
+        for &(start, end) in &self.focus_walk_ranges {
+            let Some(indexed) = self.indexed_elements.get(start) else {
+                return false;
+            };
+            // SAFETY: the path patch refreshed every pointer in the range just now, and nothing
+            // has changed the index since, so each one is the element that stands there.
+            let range_root: &dyn Element = unsafe { &*indexed.element };
+            found.clear();
+            collect_focus_candidates(range_root, &mut found);
+
+            let mut kept = self.focus_candidates.iter().filter(|candidate| {
+                self.path_indices
+                    .get(&candidate.id)
+                    .is_some_and(|slot| (start..end).contains(slot))
+            });
+            for candidate in &found {
+                let Some(old) = kept.next() else {
+                    return false;
+                };
+                if !old.is_attached_to(candidate.id, &candidate.node)
+                    || old.autofocus != candidate.autofocus
+                {
+                    return false;
+                }
+            }
+            if kept.next().is_some() {
+                return false;
+            }
+        }
+        true
     }
 
     /// Gathers the focusable targets focus may be given to this frame.
@@ -1930,6 +2051,7 @@ impl EventDispatcher {
             .unwrap_or(root);
         self.focus_candidates.clear();
         collect_focus_candidates(scope, &mut self.focus_candidates);
+        self.focus_walks += 1;
     }
 
     /// Returns whether a press is allowed to change who owns focus.
