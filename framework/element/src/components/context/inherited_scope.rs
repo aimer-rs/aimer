@@ -43,6 +43,7 @@ impl InheritedScope {
         ctx: &BuildContext<'a>,
         callback: impl FnOnce(&BuildContext<'a>) -> R,
     ) -> R {
+        super::note_inherited_publication();
         let mut previous = Vec::with_capacity(self.states.iter().len());
         {
             let mut states = ctx.inherited_states.borrow_mut();
@@ -60,6 +61,7 @@ impl InheritedScope {
     /// A copy of `ctx` with the captured states in place over its own, for a
     /// child context that outlives this call.
     pub fn fork<'a>(&self, ctx: &BuildContext<'a>) -> BuildContext<'a> {
+        super::note_inherited_publication();
         let mut states = ctx.inherited_states.borrow().clone();
         for (type_id, state) in &self.states {
             states.insert(*type_id, state.clone());

@@ -1327,6 +1327,13 @@ pub struct DirtySource {
     /// Whether the element expects a finished task to rebuild it, and keeps the
     /// context a scoped frame revisits it with ready for that.
     expects_task_rebuild: Cell<bool>,
+    /// Whether something other than the element's own state updates marked it since its last
+    /// rebuild: a parent placing it again, a theme change, a resize, an explicit invalidation.
+    /// See [`DirtySource::begin_local_rebuild`].
+    foreign_mark: Cell<bool>,
+    /// While the element rebuilds from nothing but its own state, the count of inherited
+    /// publications when that rebuild began; `None` otherwise.
+    local_rebuild: Cell<Option<u64>>,
 }
 
 impl DirtySource {
@@ -1337,6 +1344,8 @@ impl DirtySource {
             indexed: Cell::new(false),
             reads_context: Cell::new(true),
             expects_task_rebuild: Cell::new(false),
+            foreign_mark: Cell::new(false),
+            local_rebuild: Cell::new(None),
         })
     }
 
@@ -1371,10 +1380,46 @@ impl DirtySource {
         self.reads_context.get()
     }
 
-    /// Marks the source dirty and returns whether it was clean before this
-    /// call.
+    /// Starts a rebuild of the element and says whether it is a local one: the element is
+    /// rebuilding because of its own state updates alone, since nothing else marked it after its
+    /// last rebuild. Returns the guard that ends the rebuild.
+    ///
+    /// During a local rebuild a part the element retains under an unchanged content hash may be
+    /// left alone instead of being marked for a rebuild, as long as nothing is published to the
+    /// inherited context meanwhile ([`local_rebuild_publications`](Self::local_rebuild_publications)):
+    /// the part has no new input from the element itself, and nothing marked the element for the
+    /// context it reads.
+    #[inline]
+    pub fn begin_local_rebuild(self: &Rc<Self>) -> LocalRebuild {
+        let local = !self.foreign_mark.replace(false);
+        self.local_rebuild
+            .set(local.then(crate::components::context::inherited_publications));
+        LocalRebuild(self.clone())
+    }
+
+    /// The count of inherited publications when the local rebuild in progress began, if the
+    /// element is rebuilding from its own state alone.
+    #[inline]
+    pub fn local_rebuild_publications(&self) -> Option<u64> {
+        self.local_rebuild.get()
+    }
+
+    /// Marks the source dirty because something other than the element's own state changed,
+    /// and returns whether it was clean before this call.
+    ///
+    /// Every mark that is not a state update goes through here: whoever it is that marks, the
+    /// element can no longer tell that its inputs are the same as at its last build. State
+    /// updates use [`mark_local`](Self::mark_local).
     #[inline]
     pub fn mark(&self) -> bool {
+        self.foreign_mark.set(true);
+        self.mark_local()
+    }
+
+    /// Marks the source dirty because the element's own state was updated, and returns whether
+    /// it was clean before this call.
+    #[inline]
+    pub fn mark_local(&self) -> bool {
         if self.dirty.get() {
             if let Some(path) = self.path.borrow().clone() {
                 queue_element_invalidation(Some(path), ElementChangeKind::Unknown);
@@ -1496,6 +1541,17 @@ impl DirtySource {
 pub fn set_rebuild_source_path(element: &dyn Element, path: &[ElementId]) {
     if let Some(source) = element.self_rebuilding() {
         source.set_rebuild_path_if_missing(path);
+    }
+}
+
+/// Ends the local rebuild [`DirtySource::begin_local_rebuild`] began, however it ends.
+#[doc(hidden)]
+pub struct LocalRebuild(Rc<DirtySource>);
+
+impl Drop for LocalRebuild {
+    #[inline]
+    fn drop(&mut self) {
+        self.0.local_rebuild.set(None);
     }
 }
 

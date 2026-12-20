@@ -6,6 +6,8 @@
 //! the new inherited context. That is only needed by a build that *read*
 //! inherited context; a build that read none cannot differ from last time.
 
+use std::cell::RefCell;
+
 use super::*;
 use crate::{State, StateView, StateUpdater, StatefulElement, StatelessElement};
 
@@ -506,4 +508,324 @@ async fn content_placed_while_adopting_live_state_is_rebuilt() {
         2,
         "content placed during adoption is new, so its stateful elements rebuild"
     );
+}
+
+/// How an owner of a hashed part behaves in these tests.
+#[derive(Clone, Copy, Default)]
+struct OwnerShape {
+    /// The part reads [`Published`].
+    part_reads_context: bool,
+    /// The owner publishes [`Published`] with `insert_state` in its own build.
+    publishes: bool,
+    /// The owner reads [`Published`] itself, so a parent's placement rebuilds it.
+    reads_context: bool,
+    /// The owner wraps the part in a stateful widget whose own build publishes
+    /// [`Published`] before it places the part, as a provider with a state does.
+    publishes_before_placing: bool,
+    /// The owner wraps the part in a widget that publishes [`Published`] only after the part
+    /// was turned into an element, which is the order a placement cannot see.
+    publishes_after_placing: bool,
+}
+
+/// An owner that describes its part again on every build, under a content hash.
+struct HashedHost {
+    builds: Rc<Cell<usize>>,
+    seen: Rc<Cell<u32>>,
+    shape: OwnerShape,
+    /// What the owner's own build saw, when it reads [`Published`].
+    owner_seen: Rc<Cell<u32>>,
+    /// Where the owner leaves its build consumer, for a test to mark it from outside the way a
+    /// subscription does.
+    consumer: Rc<RefCell<Option<Rc<aimer_element::components::context::BuildConsumer>>>>,
+}
+
+struct HashedHostState {
+    builds: Rc<Cell<usize>>,
+    seen: Rc<Cell<u32>>,
+    owner_seen: Rc<Cell<u32>>,
+    consumer: Rc<RefCell<Option<Rc<aimer_element::components::context::BuildConsumer>>>>,
+    shape: OwnerShape,
+    version: u32,
+}
+
+impl Widget for HashedHost {
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        StatefulElement::from_widget::<Self, HashedHostState>(self, ctx, "HashedHost", None)
+    }
+}
+
+impl State<HashedHost> for HashedHostState {
+    fn create(widget: HashedHost) -> Self {
+        HashedHostState {
+            builds: widget.builds,
+            seen: widget.seen,
+            owner_seen: widget.owner_seen,
+            consumer: widget.consumer,
+            shape: widget.shape,
+            version: 0,
+        }
+    }
+
+    fn adopt_config_from(&mut self, new: Self) {
+        self.shape = new.shape;
+    }
+
+    fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
+        use crate::BuildContextRetain;
+        *this.consumer.borrow_mut() = ctx.current_build_consumer();
+        if this.shape.reads_context {
+            if let Some(published) = ctx.get_state::<Published>() {
+                this.owner_seen.set(published.0);
+            }
+        }
+        if this.shape.publishes {
+            ctx.insert_state(Published(this.version));
+        }
+        let part = ctx.retain_hashed(
+            "part",
+            HashedSubject(Subject {
+                builds: this.builds.clone(),
+                seen: this.seen.clone(),
+                reads_context: this.shape.part_reads_context,
+            }),
+        );
+        if this.shape.publishes_before_placing {
+            PublishThenPlace { version: this.version, child: part }.boxed()
+        } else if this.shape.publishes_after_placing {
+            PlaceThenPublish { version: this.version, child: part }.boxed()
+        } else {
+            part.boxed()
+        }
+    }
+}
+
+/// A stateful widget that publishes [`Published`] in its own build, then places its child.
+struct PublishThenPlace {
+    version: u32,
+    child: ChildBuilder,
+}
+
+struct PublishThenPlaceState {
+    version: u32,
+    child: ChildBuilder,
+}
+
+impl Widget for PublishThenPlace {
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        StatefulElement::from_widget::<Self, PublishThenPlaceState>(self, ctx, "PublishThenPlace", None)
+    }
+}
+
+impl State<PublishThenPlace> for PublishThenPlaceState {
+    fn create(widget: PublishThenPlace) -> Self {
+        PublishThenPlaceState { version: widget.version, child: widget.child }
+    }
+
+    fn adopt_config_from(&mut self, new: Self) {
+        self.version = new.version;
+        self.child = new.child;
+    }
+
+    fn build(this: StateView<Self>, ctx: &BuildContext) -> impl Widget {
+        ctx.insert_state(Published(this.version));
+        this.child.clone()
+    }
+}
+
+/// Turns its child into an element, and publishes [`Published`] only afterwards.
+struct PlaceThenPublish {
+    version: u32,
+    child: ChildBuilder,
+}
+
+impl Widget for PlaceThenPublish {
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        let element = self.child.to_element(ctx);
+        ctx.insert_state(Published(self.version));
+        element
+    }
+}
+
+/// A [`Subject`] whose content hash never changes, as a part that is configured the same way
+/// every time.
+struct HashedSubject(Subject);
+
+impl Widget for HashedSubject {
+    fn hash(&self) -> Option<crate::content_hash::ContentHash> {
+        crate::content_hash::ContentHasher::named("HashedSubject").finish_hash()
+    }
+
+    fn to_element(self, ctx: &BuildContext) -> AnyElement {
+        self.0.to_element(ctx)
+    }
+}
+
+struct HashedScene {
+    ctx: BuildContext<'static>,
+    element: StatefulElement,
+    host: StateUpdater<HashedHostState>,
+    builds: Rc<Cell<usize>>,
+    seen: Rc<Cell<u32>>,
+    owner_seen: Rc<Cell<u32>>,
+    consumer: Rc<RefCell<Option<Rc<aimer_element::components::context::BuildConsumer>>>>,
+}
+
+fn hashed_scene(shape: OwnerShape) -> HashedScene {
+    let ctx = context();
+    let builds = Rc::new(Cell::new(0));
+    let seen = Rc::new(Cell::new(0));
+    let owner_seen = Rc::new(Cell::new(0));
+    let consumer = Rc::new(RefCell::new(None));
+    let (element, host) = StatefulElement::new_with_name::<HashedHost, HashedHostState>(
+        HashedHost {
+            builds: builds.clone(),
+            seen: seen.clone(),
+            shape,
+            owner_seen: owner_seen.clone(),
+            consumer: consumer.clone(),
+        },
+        &ctx,
+        "HashedHost",
+        None,
+    );
+    HashedScene {
+        ctx,
+        element,
+        host,
+        builds,
+        seen,
+        owner_seen,
+        consumer,
+    }
+}
+
+impl HashedScene {
+    fn bump(&self) {
+        self.host.set_state(|state| state.version += 1);
+        self.element.rebuild_if_dirty(&self.ctx);
+    }
+}
+
+/// The reason to skip: an owner that rebuilds from its own state, and publishes nothing, leaves
+/// an unchanged part alone even when the part reads inherited context. Without this the part's
+/// whole subtree is marked and walked on every rebuild of the owner.
+#[tokio::test]
+async fn an_unchanged_part_is_left_alone_when_its_owner_rebuilds_from_its_own_state() {
+    let scene = hashed_scene(OwnerShape { part_reads_context: true, ..OwnerShape::default() });
+    assert_eq!(scene.builds.get(), 1);
+
+    for _ in 0..4 {
+        scene.bump();
+    }
+
+    assert_eq!(scene.builds.get(), 1, "the part was marked and built again");
+}
+
+/// The part reads what its owner publishes in the same build, and nothing but the placement
+/// tells it that the value moved.
+#[tokio::test]
+async fn an_unchanged_part_that_reads_what_its_owner_publishes_sees_the_new_value() {
+    let scene = hashed_scene(OwnerShape {
+        part_reads_context: true,
+        publishes: true,
+        ..OwnerShape::default()
+    });
+    assert_eq!(scene.seen.get(), 0);
+
+    scene.bump();
+
+    assert_eq!(scene.seen.get(), 1, "the unchanged part kept showing the value it first read");
+}
+
+/// An owner that rebuilds because its parent placed it again, since it reads context, is not
+/// rebuilding from its own state: what its part reads may have moved.
+#[tokio::test]
+async fn an_unchanged_part_sees_a_value_published_above_an_owner_that_a_placement_rebuilt() {
+    let ctx = context();
+    let builds = Rc::new(Cell::new(0));
+    let seen = Rc::new(Cell::new(0));
+    let owner_seen = Rc::new(Cell::new(0));
+    let owner = ChildBuilder::from_widget(HashedHost {
+        builds: builds.clone(),
+        seen: seen.clone(),
+        shape: OwnerShape {
+            part_reads_context: true,
+            reads_context: true,
+            ..OwnerShape::default()
+        },
+        owner_seen: owner_seen.clone(),
+        consumer: Rc::new(RefCell::new(None)),
+    });
+    let (element, host) =
+        StatefulElement::new_with_name::<Host, HostState>(Host { child: owner }, &ctx, "Host", None);
+    assert_eq!(seen.get(), 0);
+
+    host.set_state(|state| state.version += 1);
+    element.rebuild_if_dirty(&ctx);
+
+    assert_eq!(owner_seen.get(), 1, "the owner was not rebuilt by the placement");
+    assert_eq!(seen.get(), 1, "the part kept the value it read before its owner was placed again");
+}
+
+/// An owner whose own rebuild reads nothing new and publishes nothing still lets a part that
+/// reads no context go untouched, however often it rebuilds.
+#[tokio::test]
+async fn an_unchanged_part_that_reads_no_context_is_not_built_again() {
+    let scene = hashed_scene(OwnerShape::default());
+
+    for _ in 0..4 {
+        scene.bump();
+    }
+
+    assert_eq!(scene.builds.get(), 1);
+}
+
+/// A subscription marks its owner from outside, through the build consumer, and nothing forwards
+/// that mark to the owner's parts. The context the owner and its part read has changed under
+/// them, so the part must run again although its hash did not move.
+#[tokio::test]
+async fn an_unchanged_part_sees_what_changed_around_an_owner_marked_from_outside() {
+    let scene = hashed_scene(OwnerShape { part_reads_context: true, ..OwnerShape::default() });
+    assert_eq!(scene.seen.get(), 0);
+
+    scene.ctx.insert_state(Published(7));
+    scene
+        .consumer
+        .borrow()
+        .as_ref()
+        .expect("the owner built once")
+        .mark_needs_rebuild();
+    scene.element.rebuild_if_dirty(&scene.ctx);
+
+    assert_eq!(scene.seen.get(), 7, "the part was skipped for a rebuild its owner did not start itself");
+}
+
+/// A widget between the owner and the part publishes in its own build, which runs after the
+/// owner's build returned and before the part is placed. The owner published nothing itself.
+#[tokio::test]
+async fn an_unchanged_part_sees_what_a_stateful_widget_around_it_publishes() {
+    let scene = hashed_scene(OwnerShape {
+        part_reads_context: true,
+        publishes_before_placing: true,
+        ..OwnerShape::default()
+    });
+
+    scene.bump();
+
+    assert_eq!(scene.seen.get(), 1, "the part kept the value it read before the widget around it published");
+}
+
+/// The publication comes after the part was placed, so the placement could not see it. The
+/// marks that were skipped are made when the owner's rebuild ends.
+#[tokio::test]
+async fn an_unchanged_part_sees_what_is_published_after_it_was_placed() {
+    let scene = hashed_scene(OwnerShape {
+        part_reads_context: true,
+        publishes_after_placing: true,
+        ..OwnerShape::default()
+    });
+
+    scene.bump();
+
+    assert_eq!(scene.seen.get(), 1, "the skipped mark was not made up for");
 }

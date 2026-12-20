@@ -90,6 +90,17 @@ pub trait BuildContextRetain {
     ///   same limits as [`retain`](BuildContextRetain::retain), and a widget
     ///   that reads such state either belongs under a key that includes it or
     ///   should report `None`.
+    /// - An unchanged part is not marked again when its owner rebuilds from its own state
+    ///   alone. [`retain`](BuildContextRetain::retain) re-marks a retained part on every
+    ///   placement so that builds which read inherited context run again; for a part kept under
+    ///   an equal hash that mark is skipped when the owner is rebuilding only because of its own
+    ///   `set_state` (nothing else marked it since its last rebuild) and nothing was published to
+    ///   the inherited context while it rebuilt. The part is then left entirely alone, however
+    ///   large it is. If the owner was marked for any other reason, or anything was published
+    ///   during its rebuild (`insert_state`, `with_state`, a provider, an inherited scope), the
+    ///   part is marked as before. What this cannot see is a context that changes without being
+    ///   published through those: a part that reads such a value belongs under a key that
+    ///   includes it, or should report `None`.
     /// - A changed hash is the same part reconfigured, not a different one: it is
     ///   built from the new widget and reconciled against the old subtree like
     ///   any rebuild, so the state below it is carried across and handed the new
@@ -144,6 +155,7 @@ impl BuildContextRetain for BuildContext<'_> {
         if let Some((held, child)) = consumer.retained_part::<(ContentHash, ChildBuilder)>(&key)
             && held == hash
         {
+            child.vouch_unchanged(consumer.dirty_source().local_rebuild_publications());
             return child;
         }
         // The part is described outside the borrow, as `retain` does. Not a slot:

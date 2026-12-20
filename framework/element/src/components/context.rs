@@ -211,6 +211,29 @@ impl Drop for BuildConsumer {
     }
 }
 
+thread_local! {
+    /// How many times inherited state was published on this thread; see
+    /// [`inherited_publications`].
+    static INHERITED_PUBLICATIONS: Cell<u64> = const { Cell::new(0) };
+}
+
+/// How many times this thread has published inherited state.
+///
+/// Counts `insert_state`, `with_state`, `fork_with_state` and the application of an
+/// [`InheritedScope`]. The scope every build opens for its own bookkeeping is not a publication:
+/// nothing reads it but the build itself. A caller that wants to know whether anything was
+/// published while it ran compares the count before and after.
+#[doc(hidden)]
+#[inline]
+pub fn inherited_publications() -> u64 {
+    INHERITED_PUBLICATIONS.with(Cell::get)
+}
+
+#[inline]
+pub(crate) fn note_inherited_publication() {
+    INHERITED_PUBLICATIONS.with(|count| count.set(count.get() + 1));
+}
+
 #[derive(Clone)]
 struct CurrentBuildConsumer(Rc<BuildConsumer>);
 
@@ -459,6 +482,7 @@ impl<'a> BuildContext<'a> {
     }
 
     pub fn insert_state<T: Any>(&self, state: T) {
+        note_inherited_publication();
         self.inherited_states
             .borrow_mut()
             .insert(TypeId::of::<T>(), Rc::new(state));
@@ -492,6 +516,13 @@ impl<'a> BuildContext<'a> {
     }
 
     pub fn with_state<T: Any, R>(&self, state: T, callback: impl FnOnce(&Self) -> R) -> R {
+        note_inherited_publication();
+        self.with_state_unannounced(state, callback)
+    }
+
+    /// [`with_state`](Self::with_state) for a scope nothing but the code opening it reads, which
+    /// is not a publication to anyone else.
+    fn with_state_unannounced<T: Any, R>(&self, state: T, callback: impl FnOnce(&Self) -> R) -> R {
         let type_id = TypeId::of::<T>();
         let previous = self
             .inherited_states
@@ -514,6 +545,7 @@ impl<'a> BuildContext<'a> {
     /// their own `Rc`-backed state.
     #[doc(hidden)]
     pub fn fork_with_state<T: Any>(&self, state: T) -> Self {
+        note_inherited_publication();
         let mut context = self.clone();
         let mut inherited_states = self.inherited_states.borrow().clone();
         inherited_states.insert(TypeId::of::<T>(), Rc::new(state));
@@ -663,7 +695,7 @@ impl<'a> BuildContext<'a> {
     ) -> R {
         consumer.begin_build();
         let _scope = current::BuildScope::enter(self);
-        let result = self.with_state(CurrentBuildConsumer(consumer.clone()), callback);
+        let result = self.with_state_unannounced(CurrentBuildConsumer(consumer.clone()), callback);
         let released = consumer.retained.borrow_mut().end_build();
         drop(released);
         result
@@ -986,6 +1018,41 @@ mod tests {
                 assert_eq!(node_origin(&forked), Some((1.0, 2.0)));
             });
         });
+    }
+
+    /// What counts as publishing inherited state: anything another build could read.
+    #[test]
+    fn every_way_of_publishing_inherited_state_is_counted() {
+        let context = context();
+        let before = inherited_publications();
+
+        context.insert_state(1_u32);
+        assert_eq!(inherited_publications() - before, 1);
+
+        context.with_state(2_u32, |_| {});
+        assert_eq!(inherited_publications() - before, 2);
+
+        let _ = context.fork_with_state(3_u32);
+        assert_eq!(inherited_publications() - before, 3);
+
+        let scope = InheritedScope::capture(&context);
+        scope.with(&context, |_| {});
+        let _ = scope.fork(&context);
+        assert_eq!(inherited_publications() - before, 5);
+    }
+
+    /// Every build opens a scope of its own for its bookkeeping, and nothing else reads it: it
+    /// must not look like a publication, or no build could ever be told to have published
+    /// nothing.
+    #[test]
+    fn opening_a_build_is_not_a_publication() {
+        let context = context();
+        let consumer = BuildConsumer::new(Rc::new(Cell::new(false)));
+        let before = inherited_publications();
+
+        context.with_build_consumer(consumer, |_| {});
+
+        assert_eq!(inherited_publications(), before);
     }
 
     #[test]

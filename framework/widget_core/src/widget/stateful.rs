@@ -542,7 +542,7 @@ impl<S: 'static> StateUpdater<S> {
             inner.tx.push(Box::new(f));
             // Only request a redraw if this is the first set_state since the last rebuild.
             // This coalesces multiple set_state calls into a single redraw request.
-            if inner.dirty_source.mark() {
+            if inner.dirty_source.mark_local() {
                 {
                     crate::components::element::note_state_update_marked();
                     request_state_frame(inner.window);
@@ -590,7 +590,7 @@ impl<S: 'static> StateUpdater<S> {
             // Safety: the native rendering pipeline is single-threaded.
             unsafe { (&*inner.state.0.get()).as_ref() }?;
             inner.tx.push(Box::new(mutation));
-            if inner.dirty_source.mark() {
+            if inner.dirty_source.mark_local() {
                 {
                     crate::components::element::note_state_update_marked();
                     request_state_frame(inner.window);
@@ -621,7 +621,7 @@ impl<S: 'static> StateUpdater<S> {
         unsafe {
             slot.resolve_unchecked(|inner| {
                 inner.tx.push(Box::new(mutation));
-                if inner.dirty_source.mark() {
+                if inner.dirty_source.mark_local() {
                     {
                         crate::components::element::note_state_update_marked();
                         request_state_frame(inner.window);
@@ -1819,6 +1819,12 @@ impl StatefulElement {
         // they build; see `DeferredBuilds`.
         let deferred = DeferredBuilds::enter();
         let keyed = KeyedWatch::start();
+        // Only this rebuild may leave a retained part with an unchanged hash alone, and only
+        // when nothing but this element's own state updates asked for it; see
+        // `DirtySource::begin_local_rebuild`. An adoption or a first build never gets here. What
+        // was skipped is made up for below if anything was published meanwhile.
+        let skipped_marks = crate::widget::child_builder::SkippedMarks::open();
+        let _local = self.dirty_source.borrow().begin_local_rebuild();
         let new_child = {
             #[cfg(feature = "frame-stats")]
             crate::rebuild_stats::record_stateful_build();
@@ -1897,6 +1903,8 @@ impl StatefulElement {
         // Whatever the carry left unbuilt is built before this returns.
         let installed = unsafe { &*self.child.0.get() };
         deferred.finish(installed.as_ref(), ctx);
+        // Before the pass below, which rebuilds what these marks reach.
+        skipped_marks.finish();
         crate::components::element::rebuild_replaced_subtree(installed.as_ref(), ctx);
     }
 

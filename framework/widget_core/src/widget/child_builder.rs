@@ -1,7 +1,7 @@
 //! A child subtree a parent can place into the tree more than once.
 
 use std::any::TypeId;
-use std::cell::{Cell, OnceCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
 use aimer_attribute::position::Vec2d;
@@ -100,6 +100,84 @@ struct Child {
     /// The chain of elements above this child when the rebuild pass last
     /// descended it inside a replaced subtree; see `rebuild_retained_child`.
     placed_at: Cell<u64>,
+    /// Set by [`ChildBuilder::vouch_unchanged`] for the next placement only: the count of
+    /// inherited publications when the owner began rebuilding from its own state.
+    unchanged_since: Cell<Option<u64>>,
+}
+
+aimer_tls::thread_local! {
+    /// Placements whose mark was skipped during the rebuild windows that are open, oldest first.
+    static SKIPPED_MARKS: RefCell<Vec<Rc<Child>>> = const { RefCell::new(Vec::new()) };
+    /// How many [`SkippedMarks`] windows are open.
+    static SKIPPED_MARK_WINDOWS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// The window in which an owner that rebuilds from its own state alone may skip marking a part
+/// it hands over unchanged; see [`ChildBuilder::vouch_unchanged`].
+///
+/// A skip is judged when the part is placed, by what was published until then. Something can be
+/// published after that, still before the owner's rebuild ends: a widget that publishes once its
+/// child is built, or a provider reached while the new tree is carried and reconciled. So the
+/// placements that skipped are remembered, and [`finish`](Self::finish) makes their marks after
+/// all if anything was published meanwhile. A mark made then is the one the placement would have
+/// made, and the rebuild pass the owner runs next picks it up.
+pub(crate) struct SkippedMarks {
+    from: usize,
+    publications: u64,
+    finished: bool,
+}
+
+impl SkippedMarks {
+    /// Opens the window for the rebuild about to start.
+    pub(crate) fn open() -> Self {
+        SKIPPED_MARK_WINDOWS.with(|open| open.set(open.get() + 1));
+        Self {
+            from: SKIPPED_MARKS.with(|skipped| skipped.borrow().len()),
+            publications: aimer_element::components::context::inherited_publications(),
+            finished: false,
+        }
+    }
+
+    /// Whether a window is open to remember a skip in.
+    fn is_open() -> bool {
+        SKIPPED_MARK_WINDOWS.with(|open| open.get() != 0)
+    }
+
+    /// Remembers that `child` skipped its mark. False, so that the mark is made, when no window
+    /// is open to make it up in later.
+    fn record(child: &Rc<Child>) -> bool {
+        if !Self::is_open() {
+            return false;
+        }
+        SKIPPED_MARKS.with(|skipped| skipped.borrow_mut().push(Rc::clone(child)));
+        true
+    }
+
+    /// Ends the window at the point the owner's new tree is in place. When anything was
+    /// published since it opened, marks the placements that skipped theirs.
+    pub(crate) fn finish(mut self) {
+        self.finished = true;
+        let skipped: Vec<Rc<Child>> = SKIPPED_MARKS.with(|skipped| skipped.borrow_mut().drain(self.from..).collect());
+        if self.publications == aimer_element::components::context::inherited_publications() {
+            return;
+        }
+        for child in skipped {
+            if let Some(element) = child.element.get() {
+                crate::components::element::with_placement_mark(|| element.mark_needs_rebuild());
+            }
+        }
+    }
+}
+
+impl Drop for SkippedMarks {
+    fn drop(&mut self) {
+        SKIPPED_MARK_WINDOWS.with(|open| open.set(open.get() - 1));
+        if !self.finished {
+            // The rebuild did not complete; what it skipped belongs to a tree that was not
+            // installed, or is marked in full by whatever recovers from it.
+            SKIPPED_MARKS.with(|skipped| skipped.borrow_mut().truncate(self.from));
+        }
+    }
 }
 
 /// How a [`Child`] produces its widget.
@@ -136,7 +214,14 @@ impl Child {
                     // Only builds that observed inherited context can differ now, so
                     // the mark is a placement's, which spares the others.
                     Some(element) => {
-                        if !crate::components::element::placement_marks_suspended() {
+                        // An owner that rebuilt from its own state alone, and published nothing
+                        // since, handed this part over unchanged: nothing it could read has
+                        // moved, so there is nothing to mark it for. The vouch is good for one
+                        // placement.
+                        let unchanged = self.unchanged_since.take().is_some_and(|since| {
+                            since == aimer_element::components::context::inherited_publications()
+                        }) && SkippedMarks::record(self);
+                        if !unchanged && !crate::components::element::placement_marks_suspended() {
                             crate::components::element::with_placement_mark(|| {
                                 element.mark_needs_rebuild()
                             })
@@ -156,6 +241,20 @@ impl Child {
 }
 
 impl ChildBuilder {
+    /// Says the owner is placing this part again exactly as it was.
+    ///
+    /// `since` is the count of inherited publications when the owner began a rebuild from its own
+    /// state alone ([`aimer_element::DirtySource::begin_local_rebuild`]). The next placement then
+    /// skips the mark that re-runs builds which read inherited context, unless something was
+    /// published after `since`, in which case the part may read it. With `None`, or no placement
+    /// following, nothing changes.
+    #[inline]
+    pub(crate) fn vouch_unchanged(&self, since: Option<u64>) {
+        if let Some(child) = &self.source {
+            child.unchanged_since.set(since);
+        }
+    }
+
     /// Stores a widget as a subtree that can be placed repeatedly.
     ///
     /// The widget is moved in, and moved out again by the first build. Attaching
@@ -181,6 +280,7 @@ impl ChildBuilder {
                 element: OnceCell::new(),
                 slot: false,
                 placed_at: Cell::new(0),
+                unchanged_since: Cell::new(None),
             })),
             key,
             debug_name,
@@ -228,6 +328,7 @@ impl ChildBuilder {
                 element: OnceCell::new(),
                 slot: false,
                 placed_at: Cell::new(0),
+                unchanged_since: Cell::new(None),
             })),
             key: None,
             debug_name: "ChildBuilder",
