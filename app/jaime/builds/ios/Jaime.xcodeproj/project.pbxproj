@@ -167,7 +167,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastSwiftUpdateCheck = 1600;
-				LastUpgradeCheck = 2720;
+				LastUpgradeCheck = 2730;
 			};
 			buildConfigurationList = 2387A685D112612CDD6DD78D /* Build configuration list for PBXProject "jaime" */;
 			compatibilityVersion = "Xcode 3.2";
@@ -250,7 +250,7 @@
 					"-lc++",
 					"$(AIMER_RUST_LDFLAGS)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = dev.aimers.jaime;
+				PRODUCT_BUNDLE_IDENTIFIER = rs.aimer.jaime;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -383,21 +383,22 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				DEVELOPMENT_TEAM = YCLCW25V8V;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = jaimeLiveActivity/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = dev.aimers.jaime.LiveActivity;
+				PRODUCT_BUNDLE_IDENTIFIER = rs.aimer.jaime.LiveActivity;
 				PRODUCT_MODULE_NAME = jaimeLiveActivity;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
-				WRAPPER_NAME = "jaimeLiveActivity.appex";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				WRAPPER_NAME = jaimeLiveActivity.appex;
 			};
 			name = Debug;
 		};
@@ -405,21 +406,22 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				DEVELOPMENT_TEAM = YCLCW25V8V;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = jaimeLiveActivity/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = dev.aimers.jaime.LiveActivity;
+				PRODUCT_BUNDLE_IDENTIFIER = rs.aimer.jaime.LiveActivity;
 				PRODUCT_MODULE_NAME = jaimeLiveActivity;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
-				WRAPPER_NAME = "jaimeLiveActivity.appex";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				WRAPPER_NAME = jaimeLiveActivity.appex;
 			};
 			name = Release;
 		};
@@ -443,7 +445,7 @@
 					"-lc++",
 					"$(AIMER_RUST_LDFLAGS)",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = dev.aimers.jaime;
+				PRODUCT_BUNDLE_IDENTIFIER = rs.aimer.jaime;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;

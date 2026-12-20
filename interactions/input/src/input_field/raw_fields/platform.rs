@@ -720,6 +720,45 @@ mod ime_caret_area_tests {
         );
     }
 
+    /// Publishes the caret of `field` at `y` inside its content as one paint would, with the
+    /// whole field at `origin_y` in the window, and says whether a scrollable around it has
+    /// been asked to follow.
+    fn paint_caret_asks_to_follow(field: &super::RawTextField, y: f32, origin_y: f32) -> bool {
+        let _scope = aimer_widget::caret_reveal::enter_scope(7);
+        aimer_widget::caret_reveal::cancel_reveal();
+        field.publish_ime_caret(10.0, y, 20.0, (0.0, origin_y), 1.0);
+        aimer_widget::caret_reveal::pending_for(7).is_some()
+    }
+
+    #[test]
+    fn a_caret_that_moves_inside_its_field_asks_the_scrollable_to_follow() {
+        let field = focused_field(TextFieldController::new());
+        assert!(!paint_caret_asks_to_follow(&field, 4.0, 300.0), "the first paint moves nothing");
+
+        // A new line: the caret is lower inside the same field.
+        assert!(paint_caret_asks_to_follow(&field, 28.0, 300.0));
+    }
+
+    #[test]
+    fn a_field_that_only_scrolled_does_not_ask_to_be_followed_again() {
+        let field = focused_field(TextFieldController::new());
+        paint_caret_asks_to_follow(&field, 4.0, 300.0);
+
+        // The scrollable moved the whole field: the caret is at the same place inside it.
+        assert!(!paint_caret_asks_to_follow(&field, 4.0, 120.0));
+        assert!(!paint_caret_asks_to_follow(&field, 4.2, 119.8), "float noise is not movement");
+    }
+
+    #[test]
+    fn a_field_refocused_starts_over_without_asking() {
+        let field = focused_field(TextFieldController::new());
+        paint_caret_asks_to_follow(&field, 4.0, 300.0);
+        field.set_focused(false);
+        field.set_focused(true);
+
+        assert!(!paint_caret_asks_to_follow(&field, 40.0, 300.0), "a new focus is not a caret move");
+    }
+
     #[test]
     fn an_unfocused_field_reports_no_caret_area() {
         let field = focused_field(TextFieldController::new());

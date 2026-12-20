@@ -161,11 +161,10 @@ impl<W: Widget + 'static> State<KeyboardAvoiding<W>> for KeyboardAvoidingState<W
         let keyboard = ctx.watch_keyboard_insets();
         let bottom = keyboard.bottom_beyond(this.reserved_below);
         let child = this.child.clone();
-        if keyboard.duration.is_zero() {
-            // Nothing to ease: the platform either has no keyboard or hands over
-            // each frame of its own animation as it happens.
-            return padded(bottom, child).boxed();
-        }
+        // One shape for every duration. A platform that hands over each frame of its own
+        // animation (Android, the web) reports none, and a zero duration is an instant jump;
+        // switching to a different widget for it would mount the child again, and a field
+        // inside would lose focus the moment the keyboard it asked for arrived.
         ImplicitAnimatedBuilder::new(bottom, keyboard.duration, curves::EASE_OUT, move |bottom| {
             padded(*bottom, child.clone())
         })

@@ -118,3 +118,34 @@ fn a_keyboard_that_animates_settles_on_the_same_height() {
     assert_eq!(filler_height(&app), WINDOW_HEIGHT as f32 - 120.0);
     report(KeyboardInsets::HIDDEN);
 }
+
+/// The id of the first element named `SizedBox`.
+fn filler_id(app: &HeadlessAimerApp<impl Widget + 'static>) -> ElementId {
+    fn go(element: &dyn Element, found: &mut Option<ElementId>) {
+        if found.is_none() && element.name() == "SizedBox" {
+            *found = Some(element.id());
+        }
+        element.visit_retained_children(&mut |_, child| go(child, found));
+    }
+    let mut found = None;
+    go(app.app.widget_root.as_ref().expect("mounted").as_ref(), &mut found);
+    found.expect("the filler is mounted")
+}
+
+#[test]
+fn the_child_is_not_remounted_when_the_keyboard_starts_to_animate() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    // A hidden keyboard reports no animation, a rising one on iOS reports its own. If the widget
+    // changes shape between the two, the child is mounted again: a focused field loses focus the
+    // moment the keyboard it asked for appears, which dismisses the keyboard.
+    let mut app = start(KeyboardAvoiding::new().child(filler()));
+    let before = filler_id(&app);
+
+    report(KeyboardInsets::new(120.0, Duration::from_millis(250)));
+    app.pump_frames(3);
+    assert_eq!(filler_id(&app), before, "the child was mounted again as the keyboard rose");
+
+    report(KeyboardInsets::HIDDEN);
+    app.pump_frames(3);
+    assert_eq!(filler_id(&app), before, "the child was mounted again as the keyboard left");
+}

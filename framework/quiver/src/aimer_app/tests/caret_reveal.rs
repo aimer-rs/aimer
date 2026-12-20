@@ -183,3 +183,31 @@ fn a_scrollable_the_keyboard_does_not_reach_gets_no_extra_range() {
     assert!(content > 0.0 && content <= 200.0, "range was counted twice: {content}");
     report(KeyboardInsets::HIDDEN);
 }
+
+#[test]
+fn a_field_that_takes_focus_with_the_keyboard_already_up_is_scrolled_clear() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    // On a device the keyboard announces itself inside the event that focused the field, before
+    // the field has painted anything to reveal. The keyboard is therefore up first here.
+    report(KeyboardInsets::new(200.0, Duration::ZERO));
+    let controller = ScrollController::new();
+    let mut app = AimerApp::start_headless_with(
+        Scrollable::new().controller(controller.clone()).child(Column::new().children([
+            SizedBox::new().height(FIELD_TOP).boxed(),
+            TextField::new().auto_focus(true).boxed(),
+            SizedBox::new().height(500.0).boxed(),
+        ])),
+        HeadlessOptions {
+            size: PhysicalSize::new(300, WINDOW_HEIGHT),
+            scale_factor: 1.0,
+        },
+    );
+    app.pump_frames(10);
+
+    assert!(
+        controller.offset().y >= FIELD_TOP + 20.0 - 200.0,
+        "the field that took focus is still behind the keyboard: scrolled {}",
+        controller.offset().y
+    );
+    report(KeyboardInsets::HIDDEN);
+}

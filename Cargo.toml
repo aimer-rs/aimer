@@ -541,6 +541,8 @@ console_error_panic_hook = "0.1.7"
 winit = { version = "0.30.13", features = ["android-native-activity"] }
 raw-window-handle = "0.6.2"
 hashbrown = "0.17.1"
+# Benchmarks only (dev-dependencies). No plotting or rayon: reports are printed, not rendered.
+criterion = { version = "0.5.1", default-features = false }
 tokio = "1.52.3"
 smallvec = { version = "1.13.2", features = ["const_new"] }
 # WebAuthn JSON for `aimer_passkey` on Android, where Credential Manager takes and

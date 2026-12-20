@@ -8,6 +8,9 @@ pub mod content_hash;
 pub mod element_invalidation;
 // #[doc(hidden)]
 pub mod event_tree;
+#[cfg(feature = "bench-support")]
+#[doc(hidden)]
+pub mod event_tree_bench;
 // #[doc(hidden)]
 pub mod frame_work_stats;
 // #[doc(hidden)]

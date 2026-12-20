@@ -1681,6 +1681,19 @@ impl EventDispatcher {
         root: &'a dyn Element,
         id: ElementId,
     ) -> Option<&'a dyn Element> {
+        self.resolve_indexed_slot(root, None, id)
+    }
+
+    /// [`Self::resolve_indexed_element`] when the caller may already know where `id` sits in the
+    /// path index. The slot is only a hint: it is used when the element standing there is `id`,
+    /// and otherwise the identity is looked up, so a stale slot costs a lookup, never a wrong
+    /// element.
+    fn resolve_indexed_slot<'a>(
+        &self,
+        root: &'a dyn Element,
+        slot: Option<usize>,
+        id: ElementId,
+    ) -> Option<&'a dyn Element> {
         if self.indexed_subtree_generation != root.subtree_generation()
             || self.indexed_root != root.element_id()
             || self.indexed_root_address != Some(root as *const dyn Element as *const ())
@@ -1690,13 +1703,19 @@ impl EventDispatcher {
             return None;
         }
 
+        // SAFETY (both dereferences below): `synchronize_paths` rebuilds
+        // `indexed_elements` from this exact root address and subtree
+        // generation. Reconciliation retires the index before its elements can
+        // move or be replaced, and event dispatch is synchronous on the UI
+        // thread without concurrent tree mutation.
+        if let Some(entry) = slot.and_then(|slot| self.indexed_elements.get(slot)) {
+            let element: &'a dyn Element = unsafe { &*entry.element };
+            if element.element_id() == Some(id) {
+                return Some(element);
+            }
+        }
         let index = *self.path_indices.get(&id)?;
         let element = self.indexed_elements.get(index)?.element;
-        // SAFETY: `synchronize_paths` rebuilds `indexed_elements` from this
-        // exact root address and subtree generation. Reconciliation retires
-        // the index before its elements can move or be replaced, and event
-        // dispatch is synchronous on the UI thread without concurrent tree
-        // mutation.
         let element: &'a dyn Element = unsafe { &*element };
         (element.element_id() == Some(id)).then_some(element)
     }
@@ -1849,11 +1868,17 @@ impl EventDispatcher {
         } else if !self.event_tree.elements().is_empty() {
             // Taken out while the elements are resolved through `self`.
             let mut event_tree = std::mem::take(&mut self.event_tree);
-            for (element_id, target) in &self.event_target_by_element {
+            // Walked by target index: the targets are a dense run, so this reads the entries in
+            // order instead of iterating the hash table that maps elements to them.
+            for index in 0..event_tree.elements().len() {
+                let target = EventTargetId::from_index(index);
+                let Some(entry) = event_tree.get(target) else {
+                    continue;
+                };
                 let bounds = self
-                    .resolve_indexed_element(root, *element_id)
+                    .resolve_indexed_slot(root, event_tree.path_slot(target), entry.element_id())
                     .and_then(bounds_from_element);
-                event_tree.update_bounds(*target, bounds);
+                event_tree.update_bounds(target, bounds);
             }
             self.event_tree = event_tree;
         }

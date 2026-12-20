@@ -49,15 +49,16 @@ pub(super) fn build_indexed_event_tree(
     );
     let mut child_branch = parent_branch;
     let parent = if is_indexed_target {
-        let id = element
+        let (id, path_slot) = element
             .element_id()
-            .filter(|id| path_indices.contains_key(id))
+            .and_then(|id| path_indices.get(&id).map(|&slot| (id, slot)))
             .expect("event participants must belong to the retained structural tree");
         assert!(
             parent.is_none() || parent_branch.is_some(),
             "indexed event descendants must be reachable through an event branch"
         );
         let target = tree.register_under(id, parent, parent_branch);
+        tree.set_path_slot(target, path_slot);
         target_by_element.insert(id, target);
         let bounds = bounds_from_element(element);
         tree.update_bounds(target, bounds);

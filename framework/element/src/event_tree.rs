@@ -85,7 +85,14 @@ pub(super) struct EventTree {
     roots: Vec<EventTargetId>,
     boundary_branches: HashMap<(EventTargetId, ElementId), Range<usize>>,
     bounds: TargetBounds,
+    /// Where each target's element sits in the dispatcher's path index, by target. A refresh
+    /// reaches the element through this slot instead of hashing its identity; `NO_SLOT` until
+    /// the build records one.
+    path_slots: Vec<usize>,
 }
+
+/// A target whose path-index slot was never recorded.
+const NO_SLOT: usize = usize::MAX;
 
 /// Where every target is: one column for each edge, indexed by target.
 ///
@@ -166,7 +173,25 @@ impl EventTree {
             children: Vec::new(),
         });
         self.bounds.push_unbounded();
+        self.path_slots.push(NO_SLOT);
         target
+    }
+
+    /// Records where `target`'s element sits in the path index.
+    ///
+    /// The slot holds as long as the path index keeps its shape, which is exactly when the event
+    /// tree is kept: a rebuilt path index marks the tree stale, and a patch keeps every position.
+    #[inline]
+    pub(super) fn set_path_slot(&mut self, target: EventTargetId, slot: usize) {
+        if let Some(entry) = self.path_slots.get_mut(target.index()) {
+            *entry = slot;
+        }
+    }
+
+    /// The path-index slot recorded for `target`, if it has one.
+    #[inline]
+    pub(super) fn path_slot(&self, target: EventTargetId) -> Option<usize> {
+        self.path_slots.get(target.index()).copied().filter(|&slot| slot != NO_SLOT)
     }
 
     pub(super) fn finish_subtree(&mut self, target: EventTargetId) {
@@ -401,6 +426,21 @@ mod tests {
         for x in [-5.0, 0.0, 5.0] {
             assert_eq!(hits(&tree, x, 5.0), [0usize; 0], "{x}");
         }
+    }
+
+    #[test]
+    fn a_path_slot_is_only_reported_once_recorded() {
+        let mut tree = tree_of(&[None, None]);
+        let (first, second) = (EventTargetId::from_index(0), EventTargetId::from_index(1));
+
+        assert_eq!(tree.path_slot(first), None);
+        tree.set_path_slot(second, 41);
+        assert_eq!(tree.path_slot(first), None);
+        assert_eq!(tree.path_slot(second), Some(41));
+        // A target that does not exist is neither written nor reported.
+        let missing = EventTargetId::from_index(9);
+        tree.set_path_slot(missing, 3);
+        assert_eq!(tree.path_slot(missing), None);
     }
 
     #[test]

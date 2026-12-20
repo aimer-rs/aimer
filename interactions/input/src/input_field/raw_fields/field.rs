@@ -794,6 +794,9 @@ pub(crate) struct RawTextField {
     #[cfg(target_os = "ios")]
     keyboard_pending: RefCell<Rc<Cell<bool>>>,
     pub ime_cursor_area: Cell<Option<ImeCaretArea>>,
+    /// Where the caret was inside the field's own content the last time it painted, used to tell
+    /// a caret that moved (typing, arrows, a new line) from a field that was only scrolled.
+    pub(super) last_caret_local: Cell<Option<(f32, f32)>>,
     pub padding: LayoutSpacing,
     /// Shared presentation state consumed by the retained caret child.
     pub(crate) caret_context: CaretContext,
@@ -948,6 +951,10 @@ impl RawTextField {
     /// Smallest caret movement, in logical pixels, that is worth reporting to
     /// the platform input method.
     const IME_AREA_EPSILON: f32 = 0.1;
+
+    /// Smallest movement of the caret inside its field, in canvas pixels, that counts as the
+    /// caret having moved rather than the layout having been rounded differently.
+    const CARET_MOVE_EPSILON: f32 = 0.5;
 
     /// Logical width of the caret rectangle reported to the platform input
     /// method.
@@ -1120,6 +1127,7 @@ impl RawTextField {
             #[cfg(target_os = "ios")]
             keyboard_pending: RefCell::new(Rc::new(Cell::new(false))),
             ime_cursor_area: Cell::new(None),
+            last_caret_local: Cell::new(None),
             padding: config.padding,
             caret_context,
             caret_scope,
@@ -1395,6 +1403,7 @@ impl RawTextField {
         if was_focused {
             self.clear_preedit();
             aimer_widget::caret_reveal::clear_caret();
+            self.last_caret_local.set(None);
         }
         self.disable_platform_ime();
     }
@@ -1535,13 +1544,24 @@ impl RawTextField {
             width: Self::IME_CARET_WIDTH,
             height: height / scale,
         };
-        // The scrollable holding this field brings the caret into view when asked to.
+        // The scrollable holding this field brings the caret into view when asked to. It is asked
+        // whenever the caret moved inside the field: typing, arrow keys and a new line all arrive by
+        // different routes (the iOS keyboard types without touching the selection), but every one
+        // of them ends up here as a different position in the content. A scroll moves the whole
+        // field and leaves that position alone, so it does not ask.
+        let moved = self
+            .last_caret_local
+            .replace(Some((local_x, local_y)))
+            .is_some_and(|(x, y)| (x - local_x).abs() > Self::CARET_MOVE_EPSILON || (y - local_y).abs() > Self::CARET_MOVE_EPSILON);
         aimer_widget::caret_reveal::publish_caret(aimer_widget::caret_reveal::CaretRegion::new(
             area.x,
             area.y,
             area.x + area.width,
             area.y + area.height,
         ));
+        if moved {
+            aimer_widget::caret_reveal::request_reveal();
+        }
         self.update_ime_cursor_area(area);
     }
 

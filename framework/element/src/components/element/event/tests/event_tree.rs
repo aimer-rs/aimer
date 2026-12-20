@@ -609,6 +609,62 @@ fn indexed_bounds_rebuild_after_layout_invalidation() {
     assert_eq!(target_events.get(), 2);
 }
 
+/// A target carries the slot its element holds in the path index, so a bounds refresh reaches the
+/// element without hashing its identity.
+#[test]
+fn event_targets_carry_their_path_index_slot() {
+    let leaf = |bounds| {
+        TreeElement {
+            children: Vec::new(),
+            events: Rc::new(Cell::new(0)),
+            role: EventTreeRole::IndexedTarget,
+            bounds,
+        }
+        .boxed()
+    };
+    let inner = TreeElement {
+        children: vec![leaf(None)],
+        events: Rc::new(Cell::new(0)),
+        role: EventTreeRole::IndexedTarget,
+        bounds: None,
+    }
+    .boxed();
+    let root = TreeElement {
+        children: vec![inner, leaf(None)],
+        events: Rc::new(Cell::new(0)),
+        role: EventTreeRole::Transparent,
+        bounds: None,
+    }
+    .boxed();
+    let mut dispatcher = EventDispatcher::new();
+    let event = ElementEvent::DragOver {
+        pos: Vec2d { x: 5.0, y: 5.0 },
+        source: PointerSource::Touch,
+        id: 2,
+    };
+    let assert_slots = |dispatcher: &EventDispatcher| {
+        let targets = dispatcher.event_tree.elements().len();
+        assert_eq!(targets, 3, "inner, its leaf and the sibling leaf");
+        for index in 0..targets {
+            let target = EventTargetId::from_index(index);
+            let id = dispatcher.event_tree.get(target).expect("registered").element_id();
+            assert_eq!(
+                dispatcher.event_tree.path_slot(target),
+                dispatcher.path_indices.get(&id).copied(),
+                "target {index}"
+            );
+        }
+    };
+
+    dispatcher.dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event);
+    assert_slots(&dispatcher);
+
+    // A layout change refreshes bounds in place; the slots stay where they were.
+    advance_layout_invalidation_generation();
+    dispatcher.dispatch(root.as_ref(), Vec2d { x: 5.0, y: 5.0 }, &event);
+    assert_slots(&dispatcher);
+}
+
 #[test]
 fn indexed_event_tree_rebuilds_after_a_subtree_replacement() {
     let first_events = Rc::new(Cell::new(0));

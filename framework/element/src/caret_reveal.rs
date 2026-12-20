@@ -171,16 +171,25 @@ pub fn enter_scope(id: usize) -> ScopeGuard {
 
 /// Records where the focused field's caret is, and which scopes enclose it.
 ///
-/// Called from the field's paint. It asks for nothing on its own: a caret that
-/// moved because something scrolled must not make the scroll start over.
+/// Called from the field's paint. A caret that merely moved because something
+/// scrolled asks for nothing, or the scroll would start over; only the first
+/// caret after there was none asks, and only while a keyboard is up.
 pub fn publish_caret(region: CaretRegion) {
-    CARET.with(|caret| {
+    let first = CARET.with(|caret| {
         let mut caret = caret.borrow_mut();
+        let first = !caret.present;
         caret.region = region;
         caret.present = true;
         caret.ancestors.clear();
         SCOPES.with(|scopes| caret.ancestors.extend_from_slice(&scopes.borrow()));
+        first
     });
+    // A field that takes focus while the keyboard is up. The keyboard may even have announced
+    // itself inside the event that focused the field, before there was a caret for that
+    // announcement to reveal, so the first caret asks for itself.
+    if first && crate::keyboard_inset::keyboard_insets().is_visible() {
+        request_reveal();
+    }
 }
 
 /// Forgets the caret, because the field lost focus, and any request for it.
@@ -469,6 +478,47 @@ mod tests {
         request_reveal();
         assert_eq!(pending_for(1), None);
         assert_eq!(pending_for(2), None);
+        reset();
+    }
+
+    #[test]
+    fn a_caret_that_first_shows_while_the_keyboard_is_up_asks_to_be_revealed() {
+        reset();
+        // The keyboard can announce itself inside the very event that focused the field, before
+        // the field has painted a caret to reveal: the request has nothing to act on yet.
+        crate::set_keyboard_insets(crate::KeyboardInsets::new(300.0, std::time::Duration::ZERO));
+        assert!(!is_pending());
+
+        caret_in(&[7], CaretRegion::new(0.0, 600.0, 1.0, 620.0));
+
+        assert!(pending_for(7).is_some());
+        crate::set_keyboard_insets(crate::KeyboardInsets::HIDDEN);
+        reset();
+    }
+
+    #[test]
+    fn a_caret_that_first_shows_without_a_keyboard_asks_for_nothing() {
+        reset();
+        crate::set_keyboard_insets(crate::KeyboardInsets::HIDDEN);
+
+        caret_in(&[7], CaretRegion::new(0.0, 600.0, 1.0, 620.0));
+
+        assert_eq!(pending_for(7), None);
+        reset();
+    }
+
+    #[test]
+    fn repainting_a_caret_that_is_already_shown_asks_for_nothing() {
+        reset();
+        crate::set_keyboard_insets(crate::KeyboardInsets::new(300.0, std::time::Duration::ZERO));
+        caret_in(&[7], CaretRegion::new(0.0, 600.0, 1.0, 620.0));
+        cancel_reveal();
+
+        // A scroll moves it and the field paints again: that is not a new caret.
+        caret_in(&[7], CaretRegion::new(0.0, 500.0, 1.0, 520.0));
+
+        assert_eq!(pending_for(7), None);
+        crate::set_keyboard_insets(crate::KeyboardInsets::HIDDEN);
         reset();
     }
 
