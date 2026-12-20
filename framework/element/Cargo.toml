@@ -51,6 +51,14 @@ name = "event_tree"
 harness = false
 required-features = ["bench-support"]
 
+[[bench]]
+name = "element_walk"
+harness = false
+
+[[bench]]
+name = "element_edges"
+harness = false
+
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio = {workspace = true, features = ["rt-multi-thread", "macros"]}
 

@@ -565,10 +565,20 @@ impl<T: ?Sized + 'static, const WORDS: usize> Deref for Rubick<T, WORDS> {
 
     #[inline(always)]
     fn deref(&self) -> &Self::Target {
-        let data = self.data();
+        // Written out in one body instead of through `data()`: this is generic, so it is
+        // compiled at the caller's opt-level, and in a debug build every helper layer is
+        // its own stack traffic. The walks of the element tree pay it once per child.
+        let operations = self.operations;
+        let data = if operations.inline {
+            self.storage.as_ptr()
+        } else {
+            // SAFETY: Heap mode initializes the pointer word with the block
+            // header address; its operation table carries the payload offset.
+            unsafe { self.storage.pointer().add(operations.heap_data_offset) as *const u8 }
+        };
         // SAFETY: The projection was installed for the concrete initialized
         // value in this storage, and the returned borrow is bounded by `self`.
-        unsafe { &*self.operations.projection.shared(data) }
+        unsafe { &*operations.projection.shared(data) }
     }
 }
 
