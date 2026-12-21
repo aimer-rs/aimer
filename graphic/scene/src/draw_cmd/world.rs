@@ -139,7 +139,10 @@ impl DrawCommandList {
             return Some(WorldFrame::root());
         };
         #[cfg(test)]
-        NODE_LOOKUPS.with(|count| count.set(count.get() + 1));
+        {
+            NODE_LOOKUPS.with(|count| count.set(count.get() + 1));
+            super::PARENT_FRAME_QUERIES.with(|count| count.set(count.get() + 1));
+        }
         self.frame_at(*self.indices.get(&parent)?)
     }
 

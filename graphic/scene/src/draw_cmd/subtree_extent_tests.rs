@@ -357,3 +357,29 @@ fn choosing_a_paint_source_damages_what_the_subtree_covered() {
         }
     }
 }
+
+#[test]
+fn a_presentation_asks_for_the_frame_above_the_node_once() {
+    // Placing a node does not change what is above it, so the frame its parent hands down is the
+    // same before and after the edit and one query serves the damage taken on either side of it.
+    let (tree, ids) = nested_wrappers(6);
+    let inner = *ids.last().expect("the tree has nodes");
+    tree.set_presentation(inner, Mat3::translate(1.0, 0.0), 1.0).unwrap();
+
+    reset_node_lookups();
+    tree.set_presentation(inner, Mat3::translate(2.0, 0.0), 0.5).unwrap();
+
+    assert_eq!(parent_frame_queries(), 1);
+}
+
+#[test]
+fn an_unchanged_presentation_asks_for_no_frame() {
+    let (tree, ids) = nested_wrappers(6);
+    let inner = *ids.last().expect("the tree has nodes");
+    tree.set_presentation(inner, Mat3::translate(1.0, 0.0), 1.0).unwrap();
+
+    reset_node_lookups();
+    tree.set_presentation(inner, Mat3::translate(1.0, 0.0), 1.0).unwrap();
+
+    assert_eq!(parent_frame_queries(), 0);
+}

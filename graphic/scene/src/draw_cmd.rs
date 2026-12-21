@@ -715,6 +715,13 @@ aimer_tls::thread_local! {
     static INDEX_HASH_LOOKUPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+// Counts how often the frame a node's children inherit is asked for by node id, so tests can show
+// an edit asks for it once. Compiled out of every non-test build.
+#[cfg(test)]
+aimer_tls::thread_local! {
+    static PARENT_FRAME_QUERIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 // Counts how many node frames are derived from their parents, so tests can
 // bound the work world-space queries repeat. Compiled out of every non-test
 // build.
@@ -760,6 +767,11 @@ fn general_rect_transforms() -> usize {
 }
 
 #[cfg(test)]
+fn parent_frame_queries() -> usize {
+    PARENT_FRAME_QUERIES.with(std::cell::Cell::get)
+}
+
+#[cfg(test)]
 fn frame_derivations() -> usize {
     FRAME_DERIVATIONS.with(std::cell::Cell::get)
 }
@@ -769,6 +781,7 @@ fn reset_node_lookups() {
     NODE_LOOKUPS.with(|count| count.set(0));
     INDEX_HASH_LOOKUPS.with(|count| count.set(0));
     FRAME_DERIVATIONS.with(|count| count.set(0));
+    PARENT_FRAME_QUERIES.with(|count| count.set(0));
     GENERAL_RECT_TRANSFORMS.with(|count| count.set(0));
     PLAN_GEOMETRY_RUNS.with(|count| count.set(0));
     PLAN_NODES_DERIVED.with(|count| count.set(0));
@@ -1659,12 +1672,7 @@ impl RenderTree {
         element: RenderNodeId,
         transform: Mat3,
     ) -> Result<(), RenderTreeError> {
-        if !transform
-            .cols
-            .iter()
-            .flatten()
-            .all(|value| value.is_finite())
-        {
+        if !transform.is_finite() {
             return Err(RenderTreeError::InvalidTransform);
         }
         let mut tree = self.draw_cmd.borrow_mut();
@@ -1698,12 +1706,7 @@ impl RenderTree {
         transform: Mat3,
         opacity: f32,
     ) -> Result<(), RenderTreeError> {
-        if !transform
-            .cols
-            .iter()
-            .flatten()
-            .all(|value| value.is_finite())
-        {
+        if !transform.is_finite() {
             return Err(RenderTreeError::InvalidTransform);
         }
         if !opacity.is_finite() || !(0.0..=1.0).contains(&opacity) {
@@ -1718,13 +1721,19 @@ impl RenderTree {
         }
         let old_transform = node.presentation_transform;
         let old_opacity = node.presentation_opacity;
-        let old_bounds = tree.damage_footprint(element);
+        // Presenting a node places it and nothing else: what is above it and what it holds are
+        // the same on both sides of the edit, so they are looked up once and only the placement
+        // is mapped again.
+        let base = tree.extent_base(element);
+        let old_mapped = base.as_ref().and_then(|base| tree.map_extent(base));
+        let old_bounds = tree.footprint_of(element, old_mapped);
         let node = tree
             .node_mut_placement(element)
             .ok_or(RenderTreeError::UnknownNode(element))?;
         node.presentation_transform = transform;
         node.presentation_opacity = opacity;
-        if !tree.subtree_is_finite(element) {
+        let new_mapped = base.as_ref().and_then(|base| tree.map_extent(base));
+        if new_mapped.is_none() && tree.subtree_bounds(element).is_none() {
             let node = tree
                 .node_mut_placement(element)
                 .ok_or(RenderTreeError::UnknownNode(element))?;
@@ -1732,7 +1741,7 @@ impl RenderTree {
             node.presentation_opacity = old_opacity;
             return Err(RenderTreeError::InvalidTransform);
         }
-        let new_bounds = tree.damage_footprint(element);
+        let new_bounds = tree.footprint_of(element, new_mapped);
         if let Some(damage) = old_bounds.into_iter().chain(new_bounds).reduce(Rect::union) {
             tree.push_damage(damage);
         }
@@ -1915,12 +1924,7 @@ impl RenderTree {
         opacity: f32,
         clip: Option<Rect>,
     ) -> Result<(), RenderTreeError> {
-        if !transform
-            .cols
-            .iter()
-            .flatten()
-            .all(|value| value.is_finite())
-        {
+        if !transform.is_finite() {
             return Err(RenderTreeError::InvalidTransform);
         }
         if !opacity.is_finite() || !(0.0..=1.0).contains(&opacity) {

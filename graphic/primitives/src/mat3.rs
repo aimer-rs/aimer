@@ -32,6 +32,28 @@ impl Mat3 {
             && w[2] == 1.0
     }
 
+    /// Whether all nine entries are finite: no `NaN` and no infinity.
+    ///
+    /// `v - v` is `0.0` for every finite `v` and `NaN` for a `NaN` or an infinity, and `NaN` stays
+    /// `NaN` through the sum, so one comparison answers for all nine. It is spelled this way, and
+    /// not as `cols.iter().flatten().all(f32::is_finite)`, because the geometry paths ask this of
+    /// every presented node on every frame and an unoptimized build pays a call for each adapter
+    /// layer and each entry of the iterator form.
+    #[inline(always)]
+    pub fn is_finite(&self) -> bool {
+        let [x, y, w] = &self.cols;
+        let spread = (x[0] - x[0])
+            + (x[1] - x[1])
+            + (x[2] - x[2])
+            + (y[0] - y[0])
+            + (y[1] - y[1])
+            + (y[2] - y[2])
+            + (w[0] - w[0])
+            + (w[1] - w[1])
+            + (w[2] - w[2]);
+        spread == 0.0
+    }
+
     pub const fn translate(tx: f32, ty: f32) -> Self {
         Self {
             cols: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [tx, ty, 1.0]],
@@ -133,6 +155,25 @@ impl Default for Mat3 {
 #[cfg(test)]
 mod tests {
     use super::Mat3;
+
+    #[test]
+    fn a_matrix_of_finite_numbers_is_finite() {
+        assert!(Mat3::identity().is_finite());
+        assert!(Mat3::translate(1.0e30, -1.0e30).mul(&Mat3::scale(2.0, 3.0)).is_finite());
+    }
+
+    #[test]
+    fn one_non_finite_entry_anywhere_makes_a_matrix_not_finite() {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            for column in 0..3 {
+                for row in 0..3 {
+                    let mut matrix = Mat3::identity();
+                    matrix.cols[column][row] = bad;
+                    assert!(!matrix.is_finite(), "{bad} at column {column}, row {row}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn pixel_alignment_rounds_only_translation() {

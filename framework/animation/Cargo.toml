@@ -25,3 +25,8 @@ aimer_utils.workspace = true
 [dev-dependencies]
 aimer_cupid = {workspace = true, features = ["native"]}
 tokio = { workspace = true, features = ["full"] }
+criterion.workspace = true
+
+[[bench]]
+name = "animation_step"
+harness = false

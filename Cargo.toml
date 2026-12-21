@@ -131,6 +131,8 @@ reqwest.workspace = true
 tokio = { workspace = true, features = ["rt", "time"] }
 wgpu.workspace = true
 winit.workspace = true
+# `benches/animated_paint_frame.rs`.
+criterion.workspace = true
 
 [features]
 default = ["native", "web"]
@@ -271,6 +273,10 @@ full = [
     "bundled-fonts",
     "raster-thread",
 ]
+
+[[bench]]
+name = "animated_paint_frame"
+harness = false
 
 [[test]]
 name = "glass_backdrop"

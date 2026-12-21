@@ -105,3 +105,63 @@ impl Vec2d {
 }
 
 pub type TextureId = u32;
+
+#[cfg(test)]
+mod tests {
+    use super::Rect;
+
+    /// Every rectangle on a coarse grid, with quarter-unit positions and sizes, so that edges
+    /// meet, cross and nest in every combination. All of them are valid and non-empty.
+    fn grid() -> Vec<Rect> {
+        let steps = |count: u32| (0..count).map(|step| step as f32 * 0.5);
+        let mut rects = Vec::new();
+        for x in steps(6) {
+            for y in steps(6) {
+                for width in steps(5).skip(1) {
+                    for height in steps(5).skip(1) {
+                        rects.push(Rect::new(x, y, width, height));
+                    }
+                }
+            }
+        }
+        rects
+    }
+
+    #[test]
+    fn overlaps_agrees_with_intersection_for_every_pair_on_the_grid() {
+        let rects = grid();
+        for &a in &rects {
+            for &b in &rects {
+                assert_eq!(a.overlaps(b), a.intersection(b).is_some(), "{a:?} and {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn overlap_is_symmetric() {
+        let rects = grid();
+        for &a in rects.iter().step_by(7) {
+            for &b in rects.iter().step_by(5) {
+                assert_eq!(a.overlaps(b), b.overlaps(a), "{a:?} and {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn rectangles_that_only_share_an_edge_or_a_corner_do_not_overlap() {
+        let a = Rect::new(0.0, 0.0, 10.0, 10.0);
+        assert!(!a.overlaps(Rect::new(10.0, 0.0, 5.0, 10.0)), "right edge");
+        assert!(!a.overlaps(Rect::new(0.0, 10.0, 10.0, 5.0)), "bottom edge");
+        assert!(!a.overlaps(Rect::new(10.0, 10.0, 5.0, 5.0)), "corner");
+    }
+
+    #[test]
+    fn nested_identical_and_crossing_rectangles_overlap() {
+        let a = Rect::new(0.0, 0.0, 10.0, 10.0);
+        assert!(a.overlaps(a), "identical");
+        assert!(a.overlaps(Rect::new(2.0, 2.0, 3.0, 3.0)), "nested");
+        assert!(Rect::new(2.0, 2.0, 3.0, 3.0).overlaps(a), "containing");
+        assert!(a.overlaps(Rect::new(9.0, 9.0, 5.0, 5.0)), "a corner inside");
+        assert!(Rect::new(0.0, 4.0, 10.0, 2.0).overlaps(Rect::new(4.0, 0.0, 2.0, 10.0)), "a cross");
+    }
+}

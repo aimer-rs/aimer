@@ -411,11 +411,7 @@ fn valid_rect(rect: Rect) -> bool {
 }
 
 fn valid_transform(transform: Mat3) -> bool {
-    transform
-        .cols
-        .iter()
-        .flatten()
-        .all(|value| value.is_finite())
+    transform.is_finite()
 }
 
 /// Lowers one retained item's local list into the renderer's command
@@ -432,12 +428,7 @@ pub fn lower_retained_v2_commands(
     if !valid_rect(item.bounds)
         || !item.origin.0.is_finite()
         || !item.origin.1.is_finite()
-        || !item
-            .transform
-            .cols
-            .iter()
-            .flatten()
-            .all(|value| value.is_finite())
+        || !item.transform.is_finite()
         || item.clip.is_some_and(|clip| !valid_rect(clip))
     {
         return Err(V2FrameAdapterError::InvalidRenderItemGeometry { element });

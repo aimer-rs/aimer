@@ -58,11 +58,13 @@ fn a_glide_arrives_exactly_on_the_target_and_then_stops() {
 }
 
 #[test]
-fn undisturbed_it_follows_the_straight_line_and_never_goes_backwards() {
+fn undisturbed_it_stays_near_the_straight_line_and_never_goes_backwards() {
     let mut motion = gliding((0.0, 0.0), (600.0, 300.0), None);
     let (path, _) = run(&mut motion);
     for (x, y) in &path {
-        assert!((y - x / 2.0).abs() < 0.6, "({x}, {y}) is off the line");
+        // Distance from the line y = x / 2.
+        let off = (y - x / 2.0).abs() / 1.25f32.sqrt();
+        assert!(off <= MAX_BOW + 1.0, "({x}, {y}) is {off} px off the line");
     }
     assert!(path.windows(2).all(|w| w[0].0 <= w[1].0), "never backwards");
 }
@@ -181,4 +183,119 @@ fn the_braking_curve_never_asks_for_more_than_the_pointer_can_do() {
         d = next;
     }
     assert!(brake_speed(0.0) == 0.0 && brake_speed(0.4) < 10.0, "it settles into the target");
+}
+
+/// The speed at every step of a glide, in pixels a second.
+fn speeds(motion: &mut Motion) -> Vec<f32> {
+    let mut last = motion.position().expect("placed");
+    let mut out = Vec::new();
+    while let Some(at) = motion.step(DT) {
+        out.push(dist(last, at) / DT);
+        last = at;
+        assert!(out.len() < 1200, "it never arrived");
+    }
+    out
+}
+
+/// The middle half of a glide, where it is cruising and neither starting nor braking.
+fn cruise_of(speeds: &[f32]) -> &[f32] {
+    &speeds[speeds.len() / 4..speeds.len() * 3 / 4]
+}
+
+#[test]
+fn a_hand_does_not_hold_one_speed_while_it_cruises() {
+    let mut motion = gliding((0.0, 0.0), (1600.0, 0.0), Some(1200));
+    let all = speeds(&mut motion);
+    let cruise = cruise_of(&all);
+    let (low, high) = cruise.iter().fold((f32::MAX, 0.0f32), |(l, h), &s| (l.min(s), h.max(s)));
+    let mean = cruise.iter().sum::<f32>() / cruise.len() as f32;
+    assert!((high - low) / mean > 0.1, "cruise speed is flat: {low}..{high}");
+    assert!(low > mean * 0.6 && high < mean * 1.4, "uneven, not erratic: {low}..{high} around {mean}");
+}
+
+#[test]
+fn the_speed_changes_gradually_not_in_jerks() {
+    let mut motion = gliding((0.0, 0.0), (1600.0, 0.0), Some(1200));
+    let all = speeds(&mut motion);
+    let cruise = cruise_of(&all);
+    for pair in cruise.windows(2) {
+        let accel = (pair[1] - pair[0]).abs() / DT;
+        assert!(accel <= ACCEL, "speed changed at {accel} px/s²");
+    }
+}
+
+#[test]
+fn every_glide_has_its_own_pace_but_the_same_run_repeats_exactly() {
+    let path_of = |motion: &mut Motion| run(motion).0;
+    // The same history gives the same paths: nothing here is left to chance.
+    let (mut a, mut b) = (gliding((0.0, 0.0), (900.0, 0.0), None), gliding((0.0, 0.0), (900.0, 0.0), None));
+    let (first, again) = (path_of(&mut a), path_of(&mut b));
+    assert_eq!(first, again, "repeatable");
+    // The next glide over the same ground is not a copy of the last.
+    a.place(Some((0.0, 0.0)));
+    a.glide((900.0, 0.0), None);
+    assert_ne!(first, path_of(&mut a), "a hand never repeats itself");
+}
+
+#[test]
+fn the_wobble_does_not_change_how_long_a_glide_takes_by_much() {
+    for glide in 0..12 {
+        let mut motion = placed((0.0, 0.0));
+        for _ in 0..glide {
+            // Burn through glides so each run draws a different pace.
+            motion.glide((10.0, 0.0), None);
+            motion.place(Some((0.0, 0.0)));
+        }
+        motion.glide((1000.0, 0.0), Some(1000));
+        let seconds = run(&mut motion).1;
+        assert!((0.75..=1.45).contains(&seconds), "glide {glide} took {seconds}s");
+        assert_eq!(motion.position(), Some((1000.0, 0.0)), "and it still lands on the target");
+    }
+}
+
+/// The furthest the path strays from the x axis, signed, over a glide along it.
+fn bow_of(motion: &mut Motion) -> f32 {
+    run(motion).0.iter().map(|p| p.1).fold(0.0, |far: f32, y| if y.abs() > far.abs() { y } else { far })
+}
+
+#[test]
+fn a_hand_bows_a_little_on_the_way_and_comes_back_to_the_target() {
+    let mut motion = gliding((0.0, 0.0), (1000.0, 0.0), None);
+    let (path, _) = run(&mut motion);
+    let far = path.iter().map(|p| p.1.abs()).fold(0.0, f32::max);
+    assert!((6.0..=MAX_BOW + 1.0).contains(&far), "a slight curve, not a line and not a swerve: {far}");
+    assert_eq!(path.last(), Some(&(1000.0, 0.0)), "it still lands on the target");
+    let start = path[..path.len() / 8].iter().map(|p| p.1.abs()).fold(0.0, f32::max);
+    assert!(start < far * 0.6, "it leaves along the line and bends later: {start} vs {far}");
+    let end = path[path.len() * 7 / 8..].iter().map(|p| p.1.abs()).fold(0.0, f32::max);
+    assert!(end < far * 0.6, "and comes back onto it: {end} vs {far}");
+}
+
+#[test]
+fn the_curve_bends_one_way_and_does_not_wiggle() {
+    let mut motion = gliding((0.0, 0.0), (1000.0, 0.0), None);
+    let (path, _) = run(&mut motion);
+    let side = path.iter().map(|p| p.1).fold(0.0, |far: f32, y| if y.abs() > far.abs() { y } else { far }).signum();
+    assert!(path.iter().all(|p| p.1 * side >= -0.5), "it never crosses to the other side of the line");
+}
+
+#[test]
+fn glides_bow_to_either_side_by_different_amounts() {
+    let mut motion = placed((0.0, 0.0));
+    let mut bows = Vec::new();
+    for _ in 0..16 {
+        motion.place(Some((0.0, 0.0)));
+        motion.glide((1000.0, 0.0), None);
+        bows.push(bow_of(&mut motion));
+    }
+    assert!(bows.iter().any(|b| *b > 3.0) && bows.iter().any(|b| *b < -3.0), "both sides: {bows:?}");
+    assert!(bows.iter().all(|b| b.abs() <= MAX_BOW + 1.0), "{bows:?}");
+    let first = bows[0];
+    assert!(bows.iter().any(|b| (b - first).abs() > 2.0), "not all the same size: {bows:?}");
+}
+
+#[test]
+fn a_short_hop_stays_straight() {
+    let mut motion = gliding((0.0, 0.0), (24.0, 0.0), None);
+    assert!(bow_of(&mut motion).abs() < 1.0);
 }

@@ -56,6 +56,16 @@ pub(super) enum Extent {
     },
 }
 
+/// A node's extent and the frame above it, held apart from the node's own placement. See
+/// [`DrawCommandList::extent_base`].
+#[derive(Clone, Copy)]
+pub(super) struct ExtentBase {
+    index: usize,
+    parent: WorldFrame,
+    visible: Option<Rect>,
+    total: Rect,
+}
+
 #[derive(Clone, Copy)]
 enum Slot {
     /// Must be measured again before it is read.
@@ -198,25 +208,44 @@ impl DrawCommandList {
         Extent::Known { visible, total }
     }
 
-    /// The node's frame together with its extent, when the extent describes
-    /// the subtree and the subtree can be mapped to finite bounds.
-    fn mapped_extent(&self, id: RenderNodeId) -> Option<(WorldFrame, Option<Rect>)> {
+    /// What [`Self::mapped_extent`] needs that an edit to the node's own transform or presentation
+    /// leaves alone: the frame its parent hands down, which comes from the ancestors, and the node's
+    /// extent, which is taken before its own placement. `None` where `mapped_extent` is `None` for
+    /// lack of either.
+    ///
+    /// An edit that places a node can ask for this once, then map the extent through the node's
+    /// placement from before the edit and from after it with [`Self::map_extent`]: it is the same
+    /// value both times.
+    pub(super) fn extent_base(&self, id: RenderNodeId) -> Option<ExtentBase> {
         let index = *self.indices.get(&id)?;
         let node = self.nodes.get(index)?;
         let parent = self.frame_below(node.parent)?;
         let Extent::Known { visible, total } = self.extent_of(index) else {
             return None;
         };
-        let frame = node.frame(&parent);
+        Some(ExtentBase { index, parent, visible, total })
+    }
+
+    /// `base` placed by the node's placement as it is now: the node's frame together with its
+    /// visible extent, when the subtree can be mapped to finite bounds.
+    pub(super) fn map_extent(&self, base: &ExtentBase) -> Option<(WorldFrame, Option<Rect>)> {
+        let node = self.nodes.get(base.index)?;
+        let frame = node.frame(&base.parent);
         let (x, y) = frame.origin;
         // A bound that does not map to a finite rectangle is for the walk to
         // judge, node by node: some of the nodes below may still be finite.
-        transform_rect(frame.transform, total.translated(x, y))?;
-        let visible = match visible {
+        transform_rect(frame.transform, base.total.translated(x, y))?;
+        let visible = match base.visible {
             Some(visible) => Some(transform_rect(frame.transform, visible.translated(x, y))?),
             None => None,
         };
-        Some((parent, visible))
+        Some((base.parent, visible))
+    }
+
+    /// The node's frame together with its extent, when the extent describes
+    /// the subtree and the subtree can be mapped to finite bounds.
+    fn mapped_extent(&self, id: RenderNodeId) -> Option<(WorldFrame, Option<Rect>)> {
+        self.map_extent(&self.extent_base(id)?)
     }
 
     /// A rectangle covering [`Self::visible_subtree_bounds`] of `id`.
@@ -226,7 +255,17 @@ impl DrawCommandList {
     /// depth of the node, not the size of its subtree, once the subtree has
     /// been measured.
     pub(super) fn damage_footprint(&self, id: RenderNodeId) -> Option<Rect> {
-        match self.mapped_extent(id) {
+        self.footprint_of(id, self.mapped_extent(id))
+    }
+
+    /// [`Self::damage_footprint`] for a `mapped` extent the caller already has, which must be
+    /// `mapped_extent(id)` or what [`Self::map_extent`] gives for it.
+    pub(super) fn footprint_of(
+        &self,
+        id: RenderNodeId,
+        mapped: Option<(WorldFrame, Option<Rect>)>,
+    ) -> Option<Rect> {
+        match mapped {
             Some((parent, visible)) => visible.and_then(|visible| parent.clip.intersect_bounds(visible)),
             None => self.visible_subtree_bounds(id),
         }

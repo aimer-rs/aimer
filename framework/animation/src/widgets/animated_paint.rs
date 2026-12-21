@@ -60,7 +60,7 @@ impl PaintPresentation {
         self.opacity.is_finite()
             && self.corner_radius.is_finite()
             && self.corner_radius >= 0.0
-            && self.transform.cols.iter().flatten().all(|value| value.is_finite())
+            && self.transform.is_finite()
             && self.reveal.is_none_or(|reveal| reveal.is_valid())
     }
 
