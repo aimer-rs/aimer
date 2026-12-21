@@ -120,10 +120,7 @@ pub(crate) fn apply_scroll_frame(
     // not every target trusts with a rubber band.
     ctrl.set_overscroll_source(OverscrollSource::Wheel);
 
-    let scroll_delta = match ctrl.axis {
-        ScrollAxis::Vertical => Vec2d { x: 0.0, y: delta.y },
-        ScrollAxis::Horizontal => Vec2d { x: delta.x, y: 0.0 },
-    };
+    let scroll_delta = ctrl.axis.mask(delta);
 
     // Platforms that cannot report a lift have it reconstructed from the raw
     // stream, so the rest of this function reads one contact signal whatever
@@ -183,10 +180,8 @@ pub(crate) fn apply_scroll_frame(
 
     ctrl.last_event_time.set(Some(AnimInstant::now()));
     let offset_after = ctrl.scroll_offset.get();
-    match ctrl.axis {
-        ScrollAxis::Vertical => offset_after.y != offset.y,
-        ScrollAxis::Horizontal => offset_after.x != offset.x,
-    }
+    (ctrl.axis.scrolls_vertically() && offset_after.y != offset.y)
+        || (ctrl.axis.scrolls_horizontally() && offset_after.x != offset.x)
 }
 
 #[cfg(test)]

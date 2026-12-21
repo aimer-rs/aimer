@@ -164,10 +164,17 @@ impl State<ScrollBar> for ScrollBarState {
         // hovering it means the pointer is over the bar and not merely over
         // the content it floats above. A standalone bar has no scroll state to
         // report to and keeps a private cell.
+        let vertical = matches!(this.config.axis, ScrollAxis::Vertical);
         let pointer = this.config
             .ctrl
             .as_ref()
-            .map(|ctrl| ctrl.bar.pointer.clone())
+            .map(|ctrl| {
+                if vertical {
+                    ctrl.bar.pointer.clone()
+                } else {
+                    ctrl.bar.horizontal_pointer.clone()
+                }
+            })
             .unwrap_or_default();
         // Presses and drags on the strip are recognised by a detector, and what
         // they mean for the bar is decided by the scroll state.
@@ -176,7 +183,7 @@ impl State<ScrollBar> for ScrollBarState {
             GestureDetector::new()
                 .on_gesture(move |event: GestureEvent| {
                     if let Some(ctrl) = &ctrl {
-                        ctrl.on_bar_gesture(event);
+                        ctrl.on_bar_gesture(vertical, event);
                     }
                 })
                 .child(RawScrollBar {
@@ -394,15 +401,33 @@ pub(crate) fn reserved_viewport(
     bar_extent: f32,
     placement: ScrollBarPlacement,
 ) -> (f32, f32) {
-    let bar_extent = if placement.reserves_space() {
-        bar_extent.max(0.0)
-    } else {
-        0.0
+    let (vertical_bar, horizontal_bar) = match axis {
+        ScrollAxis::Vertical => (bar_extent, 0.0),
+        ScrollAxis::Horizontal => (0.0, bar_extent),
+        ScrollAxis::Both => (bar_extent, bar_extent),
     };
-    match axis {
-        ScrollAxis::Vertical => ((width - bar_extent).max(0.0), height),
-        ScrollAxis::Horizontal => (width, (height - bar_extent).max(0.0)),
+    reserved_viewport_2d(width, height, vertical_bar, horizontal_bar, placement)
+}
+
+/// The viewport left once each bar has taken its strip: the vertical bar's
+/// width off the right, the horizontal bar's height off the bottom.
+///
+/// A bar for an axis that does not scroll passes `0.0`. Floating bars reserve
+/// nothing.
+pub(crate) fn reserved_viewport_2d(
+    width: f32,
+    height: f32,
+    vertical_bar_width: f32,
+    horizontal_bar_height: f32,
+    placement: ScrollBarPlacement,
+) -> (f32, f32) {
+    if !placement.reserves_space() {
+        return (width, height);
     }
+    (
+        (width - vertical_bar_width.max(0.0)).max(0.0),
+        (height - horizontal_bar_height.max(0.0)).max(0.0),
+    )
 }
 
 pub(crate) fn track_width(
@@ -554,7 +579,17 @@ fn scrollbar_geometry(
     }
     let (viewport_w, viewport_h) = ctrl.cached_viewport.get();
     let offset = ctrl.visual_offset(ctrl.scroll_offset.get());
-    let is_vertical = matches!(ctrl.axis, ScrollAxis::Vertical);
+    // A bar belongs to one axis, and is nothing at all on a viewport that does
+    // not scroll along it.
+    let is_vertical = matches!(scroll_bar.axis, ScrollAxis::Vertical);
+    let scrolls = if is_vertical {
+        ctrl.axis.scrolls_vertically()
+    } else {
+        ctrl.axis.scrolls_horizontally()
+    };
+    if !scrolls {
+        return Ok(None);
+    }
     let track_width = track_width(
         scroll_bar,
         if is_vertical { viewport_w } else { viewport_h },
@@ -562,10 +597,11 @@ fn scrollbar_geometry(
         ctrl.scroll_bar_placement,
     );
     let content_size = ctrl.cached_content_size.get();
+    // Bars floating over one corner stop short of each other.
     let (track_length, content_extent, scroll_pos) = if is_vertical {
-        (viewport_h, content_size.height, -offset.y)
+        (ctrl.vertical_bar_length(viewport_h), content_size.height, -offset.y)
     } else {
-        (viewport_w, content_size.width, -offset.x)
+        (ctrl.horizontal_bar_length(viewport_w), content_size.width, -offset.x)
     };
     if [
         viewport_w,
@@ -818,7 +854,12 @@ fn prepare_scrollbar_paint(
     let now = aimer_utils::AnimInstant::now();
     // A finger that has taken the thumb makes it grow, and letting go shrinks it
     // back; both are frames' work.
-    let grabbed = ctrl.thumb_armed();
+    let own_mode = if matches!(scroll_bar.axis, ScrollAxis::Vertical) {
+        DragMode::VerticalScrollbar
+    } else {
+        DragMode::HorizontalScrollbar
+    };
+    let grabbed = ctrl.thumb_armed_on(own_mode);
     let grab_mix = runtime.grab_mix(grabbed, now);
     if runtime.grab_changing(grabbed) {
         ctrl.request_animation_frame();
@@ -827,8 +868,9 @@ fn prepare_scrollbar_paint(
         Ok(Some(paint)) => paint,
         Ok(None) => {
             runtime.hide();
-            ctrl.bar.opacity.set(0.0);
-            if matches!(ctrl.axis, ScrollAxis::Vertical) {
+            let vertical = matches!(scroll_bar.axis, ScrollAxis::Vertical);
+            ctrl.set_bar_opacity(vertical, 0.0);
+            if vertical {
                 ctrl.bar.v_thumb_rect.set(None);
             } else {
                 ctrl.bar.h_thumb_rect.set(None);
@@ -850,20 +892,20 @@ fn prepare_scrollbar_paint(
         ctrl.bar.h_thumb_rect.set(Some(paint.hit_rect));
     }
 
-    let dragging = matches!(
-        ctrl.drag_mode.get(),
-        DragMode::VerticalScrollbar | DragMode::HorizontalScrollbar
-    );
+    // Only this bar's own drag, hover and held thumb keep it showing: the other
+    // bar of a viewport scrolling both ways has its own.
+    let dragging = ctrl.drag_mode.get() == own_mode;
+    let hovered = ctrl.scroll_bar_hovered_on(paint.is_vertical);
     let alpha = runtime.update(
         ctrl.scroll_offset.get(),
         ctrl.session.active.get(),
-        dragging || ctrl.scroll_bar_hovered() || ctrl.thumb_holding(),
+        dragging || hovered || ctrl.thumb_holding_on(own_mode),
         aimer_utils::AnimInstant::now(),
     );
-    ctrl.bar.opacity.set(alpha);
+    ctrl.set_bar_opacity(paint.is_vertical, alpha);
     // The strip lights the track whether or not the pointer is on the thumb, and
     // a thumb drag keeps it lit however far the pointer strays from the strip.
-    let track_hovered = dragging || ctrl.scroll_bar_hovered();
+    let track_hovered = dragging || hovered;
     // Nothing is painted for the track on a touch device, so there is no fade to
     // advance and no frame to ask for.
     let track_mix = if MOBILE {
@@ -1043,6 +1085,27 @@ mod tests {
                 fade_start + Duration::from_millis(SCROLLBAR_HIDE_DURATION_MS),
             ),
             0.0
+        );
+    }
+
+    #[test]
+    fn two_reserved_bars_each_take_a_strip_off_their_own_side() {
+        assert_eq!(
+            reserved_viewport_2d(200.0, 100.0, 12.0, 8.0, ScrollBarPlacement::Inline),
+            (188.0, 92.0)
+        );
+        assert_eq!(
+            reserved_viewport(ScrollAxis::Both, 200.0, 100.0, 12.0, ScrollBarPlacement::Inline),
+            (188.0, 88.0),
+            "the single-bar form gives both bars the same strip"
+        );
+    }
+
+    #[test]
+    fn floating_bars_take_no_room_from_a_viewport() {
+        assert_eq!(
+            reserved_viewport_2d(200.0, 100.0, 12.0, 8.0, ScrollBarPlacement::Floating),
+            (200.0, 100.0)
         );
     }
 

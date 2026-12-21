@@ -16,7 +16,6 @@ use aimer_attribute::position::Vec2d;
 use aimer_events::pointer::{PointerButton, PointerSource};
 use aimer_input::gesture::GestureEvent;
 
-use crate::ScrollAxis;
 use crate::scrollable::controller::{DragMode, ScrollState};
 use crate::scrollable::overscroll_source::OverscrollSource;
 
@@ -27,7 +26,7 @@ pub(crate) enum BarHit {
     Track,
 }
 
-/// The active bar's thumb along its axis, in viewport-relative device pixels.
+/// One bar's thumb along its axis, in viewport-relative device pixels.
 struct BarAxis {
     vertical: bool,
     thumb_start: f32,
@@ -36,8 +35,7 @@ struct BarAxis {
 }
 
 impl ScrollState {
-    fn bar_axis(&self) -> Option<BarAxis> {
-        let vertical = matches!(self.axis, ScrollAxis::Vertical);
+    fn bar_axis(&self, vertical: bool) -> Option<BarAxis> {
         let (start, length, multiplier) = if vertical {
             let (_, y, _, h) = self.bar.v_thumb_rect.get()?;
             (y, h, self.v_scroll_multiplier.get())
@@ -53,10 +51,10 @@ impl ScrollState {
         })
     }
 
-    /// Whether `p` (window logical pixels) is on the active bar's thumb or track.
-    pub(crate) fn bar_hit(&self, p: Vec2d) -> Option<BarHit> {
+    /// Whether `p` (window logical pixels) is on the vertical (`vertical`) or
+    /// the horizontal bar's thumb or track.
+    pub(crate) fn bar_hit(&self, p: Vec2d, vertical: bool) -> Option<BarHit> {
         let (viewport_w, viewport_h) = self.cached_viewport.get();
-        let vertical = matches!(self.axis, ScrollAxis::Vertical);
         let (thumb, track) = if vertical {
             (
                 self.hit_test_v_thumb(p),
@@ -79,8 +77,8 @@ impl ScrollState {
 
     /// The internal offset that puts the thumb's centre on `p` along the bar,
     /// not yet clamped to the content.
-    fn thumb_centred_offset(&self, p: Vec2d) -> Option<Vec2d> {
-        let bar = self.bar_axis()?;
+    fn thumb_centred_offset(&self, p: Vec2d, vertical: bool) -> Option<Vec2d> {
+        let bar = self.bar_axis(vertical)?;
         let device = self.to_device(p);
         let along = if bar.vertical { device.y } else { device.x };
         let mut offset = self.scroll_offset.get();
@@ -94,8 +92,8 @@ impl ScrollState {
     }
 
     /// Glides to the spot `p` on the track, the thumb ending up centred there.
-    fn scroll_smoothly_to(&self, p: Vec2d) {
-        let Some(target) = self.thumb_centred_offset(p) else {
+    fn scroll_smoothly_to(&self, p: Vec2d, vertical: bool) {
+        let Some(target) = self.thumb_centred_offset(p, vertical) else {
             return;
         };
         // The content cannot travel past its ends, so neither does the push.
@@ -115,8 +113,8 @@ impl ScrollState {
     ///
     /// A drag that starts on the track has to have the thumb under the pointer
     /// from its first update, so it cannot wait for an animation.
-    fn centre_thumb_on(&self, p: Vec2d) {
-        let Some(offset) = self.thumb_centred_offset(p) else {
+    fn centre_thumb_on(&self, p: Vec2d, vertical: bool) {
+        let Some(offset) = self.thumb_centred_offset(p, vertical) else {
             return;
         };
         // A click is a deliberate jump: nothing that was in flight carries on.
@@ -131,14 +129,14 @@ impl ScrollState {
         self.request_animation_frame();
     }
 
-    fn begin_bar_drag(&self, p: Vec2d) {
-        let Some(hit) = self.bar_hit(p) else {
+    fn begin_bar_drag(&self, p: Vec2d, vertical: bool) {
+        let Some(hit) = self.bar_hit(p, vertical) else {
             return;
         };
         if hit == BarHit::Track {
-            self.centre_thumb_on(p);
+            self.centre_thumb_on(p, vertical);
         }
-        let Some(bar) = self.bar_axis() else {
+        let Some(bar) = self.bar_axis(vertical) else {
             return;
         };
         let device = self.to_device(p);
@@ -204,19 +202,20 @@ impl ScrollState {
         self.request_animation_frame();
     }
 
-    /// Reacts to one gesture recognised on the bar strip.
-    pub(crate) fn on_bar_gesture(&self, event: GestureEvent) {
+    /// Reacts to one gesture recognised on the strip of the vertical
+    /// (`vertical`) or the horizontal bar.
+    pub(crate) fn on_bar_gesture(&self, vertical: bool, event: GestureEvent) {
         match event {
             GestureEvent::Tap { pointer }
                 if pointer.source == PointerSource::Mouse
                     && pointer.button == PointerButton::Primary =>
             {
-                if self.bar_hit(pointer.pos) == Some(BarHit::Track) {
-                    self.scroll_smoothly_to(pointer.pos);
+                if self.bar_hit(pointer.pos, vertical) == Some(BarHit::Track) {
+                    self.scroll_smoothly_to(pointer.pos, vertical);
                 }
             }
             GestureEvent::DragStart { pointer } if pointer.source == PointerSource::Mouse => {
-                self.begin_bar_drag(pointer.pos);
+                self.begin_bar_drag(pointer.pos, vertical);
             }
             GestureEvent::DragUpdate { pointer, .. } if pointer.source == PointerSource::Mouse => {
                 self.update_bar_drag(pointer.pos);

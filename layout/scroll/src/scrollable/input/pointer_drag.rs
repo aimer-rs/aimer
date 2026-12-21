@@ -9,7 +9,6 @@ use aimer_widget::{Element, EventResult, PointerKey};
 
 use super::thumb_grab::HoldTrigger;
 use super::handle_scroll::{Flow, active_axis_changed, axis_velocity, pointer_drag_delta};
-use crate::ScrollAxis;
 use crate::raw_scroll::{DragMode, RawScrollableContainer};
 use crate::scrollable::constants::*;
 
@@ -128,11 +127,9 @@ impl<E: Element> RawScrollableContainer<E> {
                         // uses: resistance grows with the stretch, so a
                         // finger held past the edge stops pulling the
                         // content further out.
-                        let step =
-                            self.ctrl.resisted_overscroll_delta(match self.ctrl.axis {
-                                ScrollAxis::Vertical => Vec2d { x: 0.0, y: dy },
-                                ScrollAxis::Horizontal => Vec2d { x: dx, y: 0.0 },
-                            });
+                        let step = self
+                            .ctrl
+                            .resisted_overscroll_delta(self.ctrl.axis.mask(Vec2d { x: dx, y: dy }));
                         offset.x += step.x;
                         offset.y += step.y;
                     }

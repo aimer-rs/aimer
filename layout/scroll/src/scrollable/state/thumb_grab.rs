@@ -81,6 +81,22 @@ impl ScrollState {
         matches!(self.bar.grab.get(), ThumbGrab::Armed { .. })
     }
 
+    /// Whether a finger is holding `thumb` specifically, as opposed to the
+    /// other bar's thumb.
+    #[inline]
+    pub(crate) fn thumb_holding_on(&self, thumb: DragMode) -> bool {
+        matches!(self.bar.grab.get(), ThumbGrab::Holding { thumb: held, .. } if held == thumb)
+    }
+
+    /// Whether the finger has taken `thumb` specifically.
+    ///
+    /// Taking a thumb makes it the drag, so which one it is can be read from
+    /// the drag mode.
+    #[inline]
+    pub(crate) fn thumb_armed_on(&self, thumb: DragMode) -> bool {
+        self.thumb_armed() && self.drag_mode.get() == thumb
+    }
+
     /// Folds the finger's new position into a hold, returning whether it is
     /// still one.
     ///

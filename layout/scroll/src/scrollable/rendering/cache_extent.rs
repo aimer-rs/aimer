@@ -98,11 +98,11 @@ pub(crate) fn cache_window(visible_start: f32, viewport_extent: f32, travel: f32
 }
 
 /// The rectangle a viewport hands its child: the visible rectangle widened
-/// along the axis it scrolls.
+/// along each axis it scrolls.
 ///
 /// `visible` is the top-left of the visible content and `viewport` its size,
 /// both in the child's coordinates; `travel` is how far that top-left moved
-/// since the previous drawn frame. Only the scrolled axis is widened — the
+/// since the previous drawn frame. Only a scrolled axis is widened — the
 /// cross axis cannot bring new content into view, so a margin there would be
 /// work that is never needed.
 pub(crate) fn cache_rect(
@@ -112,16 +112,19 @@ pub(crate) fn cache_rect(
     travel: Vec2d,
 ) -> (f32, f32, f32, f32) {
     let (viewport_w, viewport_h) = viewport;
-    match axis {
-        ScrollAxis::Vertical => {
-            let window = cache_window(visible.y, viewport_h, travel.y);
-            (visible.x, window.start, viewport_w, window.extent)
-        }
-        ScrollAxis::Horizontal => {
-            let window = cache_window(visible.x, viewport_w, travel.x);
-            (window.start, visible.y, window.extent, viewport_h)
-        }
-    }
+    let (x, width) = if axis.scrolls_horizontally() {
+        let window = cache_window(visible.x, viewport_w, travel.x);
+        (window.start, window.extent)
+    } else {
+        (visible.x, viewport_w)
+    };
+    let (y, height) = if axis.scrolls_vertically() {
+        let window = cache_window(visible.y, viewport_h, travel.y);
+        (window.start, window.extent)
+    } else {
+        (visible.y, viewport_h)
+    };
+    (x, y, width, height)
 }
 
 #[cfg(test)]
@@ -129,6 +132,50 @@ mod tests {
     use super::*;
 
     const VIEWPORT: f32 = 800.0;
+
+    #[test]
+    fn a_viewport_scrolling_both_ways_widens_the_window_on_both_axes() {
+        let visible = Vec2d { x: 1000.0, y: 2000.0 };
+
+        let (x, y, width, height) = cache_rect(ScrollAxis::Both, visible, (800.0, 600.0), Vec2d::ZERO);
+
+        let across = cache_window(1000.0, 800.0, 0.0);
+        let down = cache_window(2000.0, 600.0, 0.0);
+        assert_eq!((x, width), (across.start, across.extent));
+        assert_eq!((y, height), (down.start, down.extent));
+        assert!(width > 800.0 && height > 600.0);
+    }
+
+    #[test]
+    fn a_single_axis_viewport_leaves_the_other_extent_exact() {
+        let visible = Vec2d { x: 1000.0, y: 2000.0 };
+
+        let (x, _, width, _) = cache_rect(ScrollAxis::Vertical, visible, (800.0, 600.0), Vec2d::ZERO);
+        let (_, y, _, height) = cache_rect(ScrollAxis::Horizontal, visible, (800.0, 600.0), Vec2d::ZERO);
+
+        assert_eq!((x, width), (1000.0, 800.0));
+        assert_eq!((y, height), (2000.0, 600.0));
+    }
+
+    #[test]
+    fn each_axis_leads_toward_its_own_direction_of_travel() {
+        let visible = Vec2d { x: 1000.0, y: 2000.0 };
+        let travel = Vec2d { x: -20.0, y: 20.0 };
+
+        let (x, y, width, height) = cache_rect(ScrollAxis::Both, visible, (800.0, 600.0), travel);
+
+        let left = cache_window(1000.0, 800.0, -20.0);
+        let down = cache_window(2000.0, 600.0, 20.0);
+        assert_eq!((x, width), (left.start, left.extent));
+        assert_eq!((y, height), (down.start, down.extent));
+        // Travelling left reaches further to the left than an idle viewport
+        // does, and travelling down reaches further down.
+        let idle_x = cache_window(1000.0, 800.0, 0.0);
+        let idle_y = cache_window(2000.0, 600.0, 0.0);
+        assert!(x < idle_x.start);
+        assert_eq!(y, idle_y.start);
+        assert!(height > idle_y.extent);
+    }
 
     #[test]
     fn an_idle_viewport_prepares_the_same_margin_on_both_sides() {

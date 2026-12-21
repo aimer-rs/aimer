@@ -9,7 +9,6 @@ pub mod state;
 // organized by responsibility below `scrollable/`.
 use aimer_widget::CreatedAt;
 pub use core::raw_scroll;
-use std::mem;
 pub use input::{bar_gesture, device_contact, handle_scroll, scroll_frame};
 pub use physics::{constants, overscroll_source, scroll_behavior, spring, velocity_history};
 pub use platform::recovery_end;
@@ -17,24 +16,25 @@ pub use platform::recovery_end;
 pub use platform::{web_overscroll, web_recovery_end};
 pub use rendering::{cache_extent, draw_scroll, scroll_bar};
 pub use state::{controller, scroll_storage};
+use std::mem;
 
 use aimer_widget::{ContentHash, ContentHasher};
-use std::hash::Hash;
 use std::cell::{Cell, RefCell};
+use std::hash::Hash;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
 use crate::scrollable::raw_scroll::RawScrollableContainer;
 pub use crate::scrollable::scroll_bar::*;
-use crate::scrollable::scroll_bar::{reserved_viewport, track_width};
+use crate::scrollable::scroll_bar::{reserved_viewport_2d, track_width};
 use aimer_attribute::position::Vec2d;
 #[allow(unused)]
 use aimer_macro::key;
 use aimer_widget::InteractionBounds;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{
-    AnyElement, AnyWidget, ChildBuilder, Element, Key, RequiredChild, State, StateView, StateUpdater,
-    StatefulElement, Widget,
+    AnyElement, AnyWidget, ChildBuilder, Element, Key, RequiredChild, State, StateUpdater, StateView, StatefulElement,
+    Widget,
 };
 use controller::ScrollState;
 pub use controller::{DragMode, ScrollController};
@@ -54,11 +54,15 @@ fn resolved_parent_extent(min: f32, max: f32, parent: f32) -> f32 {
     extent.clamp(min, max)
 }
 
-/// A single-child viewport that scrolls overflowing content along one axis.
+/// A single-child viewport that scrolls overflowing content along one axis, or
+/// along both.
 ///
-/// The child receives an unbounded constraint on the selected [`ScrollAxis`]
-/// and the viewport clips and translates that content according to
-/// [`ScrollBehavior`]. The default axis is vertical, both scroll bars are
+/// The child receives an unbounded constraint on each scrolled direction of the
+/// selected [`ScrollAxis`] and the viewport clips and translates that content
+/// according to [`ScrollBehavior`]. With [`ScrollAxis::Both`] one viewport
+/// scrolls freely in every direction, so a table or canvas wider and taller
+/// than its window needs no second `Scrollable` wrapped around the first. The
+/// default axis is vertical, both scroll bars are
 /// enabled, teardown persistence is disabled, and no external
 /// [`ScrollController`] is attached. Scrollbars float over the viewport by
 /// default; call [`Scrollable::scroll_bar_placement`] to reserve inline space
@@ -191,16 +195,14 @@ impl Scrollable {
             marker: PhantomData,
         }
     }
-    
+
     /// Toggle the bounce when overscroll
-    /// 
+    ///
     /// This is a shorthand of `Scrollable::scroll_behavior( ScrollBehavior::no_bounce())`
     #[inline]
     pub fn no_scroll_bounce(mut self) -> Self {
         self.scroll_behavior(ScrollBehavior::no_bounce())
     }
-    
-    
 
     /// Replaces the scrolling physics and initial offset configuration.
     ///
@@ -239,10 +241,31 @@ impl Scrollable {
         self
     }
 
-    /// Sets the single axis along which content may overflow and scroll.
+    /// Sets the axis along which content may overflow and scroll.
     ///
-    /// The default is [`ScrollAxis::Vertical`]. The child is made unbounded
-    /// only on this axis and remains constrained on the cross axis.
+    /// The default is [`ScrollAxis::Vertical`]. The child is made unbounded on
+    /// the scrolled direction and remains constrained on the cross axis.
+    ///
+    /// [`ScrollAxis::Both`] scrolls in both directions at once: the child is
+    /// unbounded in width and height, the wheel, trackpad and touch move the
+    /// content diagonally, and each direction gets its own scroll bar
+    /// ([`Scrollable::vertical_scroll_bar`] and
+    /// [`Scrollable::horizontal_scroll_bar`]; pass `None` to hide either).
+    /// Floating bars stop short of each other at the corner. Features that
+    /// follow one position — scroll anchoring for windowed lists,
+    /// [`Scrollable::reverse`] pinning, the page keys and Home/End — follow the
+    /// vertical direction.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use aimer_container::SizedBox;
+    /// use aimer_scroll::{ScrollAxis, Scrollable};
+    ///
+    /// // A 2000 x 1500 canvas in a window of any size.
+    /// let canvas = Scrollable::new().axis(ScrollAxis::Both)
+    ///                               .child(SizedBox::new().width(2000).height(1500));
+    /// ```
     #[inline]
     pub fn axis(mut self, axis: ScrollAxis) -> Self {
         self.axis = axis;
@@ -260,7 +283,8 @@ impl Scrollable {
     /// Replaces the vertical scroll-bar configuration.
     ///
     /// A default bar is enabled initially. Pass `None` to hide it. This setting
-    /// controls presentation and does not change [`Scrollable::axis`].
+    /// controls presentation and does not change [`Scrollable::axis`]. The bar
+    /// is only shown when the axis scrolls vertically.
     #[inline]
     pub fn vertical_scroll_bar(mut self, scroll_bar: Option<ScrollBar>) -> Self {
         self.vertical_scroll_bar = scroll_bar;
@@ -270,7 +294,8 @@ impl Scrollable {
     /// Replaces the horizontal scroll-bar configuration.
     ///
     /// A default bar is enabled initially. Pass `None` to hide it. This setting
-    /// controls presentation and does not change [`Scrollable::axis`].
+    /// controls presentation and does not change [`Scrollable::axis`]. The bar
+    /// is only shown when the axis scrolls horizontally.
     #[inline]
     pub fn horizontal_scroll_bar(mut self, scroll_bar: Option<ScrollBar>) -> Self {
         self.horizontal_scroll_bar = scroll_bar;
@@ -299,7 +324,7 @@ impl Scrollable {
     /// platform does, so touch scrolling bounces there normally. Its `wheel`
     /// stream reports neither: it appends a momentum tail of its own after the
     /// user has let go, and an edge fed by that stream stretches on deltas
-    /// nobody is producing. Only the wheel is therefore clamped by default —
+    /// nobody is producing. Only the wheel is therefore clamped by default
     /// [`OverscrollSources::WEB_DEFAULT`].
     ///
     /// The bitmap only removes the bounce; it never adds one. A behavior that
@@ -462,16 +487,15 @@ impl<W: Widget + 'static> State<Scrollable<W>> for ScrollableState<W> {
             (Some(current), Some(new)) => !current.shares_identity_with(new),
             (None, Some(_)) => true,
         };
-        let engine_config_changed =
-            !same_scroll_behavior(self.scroll_behavior, new.scroll_behavior)
-                || !same_scroll_axis(self.axis, new.axis)
-                || self.scroll_bar_placement != new.scroll_bar_placement
-                || self.web_overscroll != new.web_overscroll
-                || self.reverse != new.reverse
-                || self.key != new.key
-                || self.remember_scroll_offset != new.remember_scroll_offset
-                || controller_changed;
-        
+        let engine_config_changed = !same_scroll_behavior(self.scroll_behavior, new.scroll_behavior)
+            || !same_scroll_axis(self.axis, new.axis)
+            || self.scroll_bar_placement != new.scroll_bar_placement
+            || self.web_overscroll != new.web_overscroll
+            || self.reverse != new.reverse
+            || self.key != new.key
+            || self.remember_scroll_offset != new.remember_scroll_offset
+            || controller_changed;
+
         std::mem::replace(&mut self.child, new.child);
         std::mem::replace(&mut self.scroll_behavior, new.scroll_behavior);
         mem::replace(&mut self.axis, new.axis);
@@ -509,9 +533,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
     #[inline]
     fn live_scroll_state(&self, ctx: &BuildContext) -> Rc<ScrollState> {
         let mut live = self.scroll_state.borrow_mut();
-        let scale_changed = live
-            .as_ref()
-            .is_some_and(|state| state.last_scale.get() != ctx.scale);
+        let scale_changed = live.as_ref().is_some_and(|state| state.last_scale.get() != ctx.scale);
         let refresh_scroll_state = self.refresh_scroll_state.replace(false);
         if live.is_none() || scale_changed || refresh_scroll_state {
             let next = self.create_scroll_state(ctx);
@@ -523,9 +545,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
                 // saved offset, so carrying the previous list's position across
                 // would share one offset between the two. Only adopt the live
                 // interaction state when the key is unchanged.
-                if previous.storage_key == self.key
-                    && previous.remember_scroll_offset == self.remember_scroll_offset
-                {
+                if previous.storage_key == self.key && previous.remember_scroll_offset == self.remember_scroll_offset {
                     next.adopt_scroll_state(previous);
                 }
             }
@@ -614,8 +634,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
 
         // Which devices the target trusts with a rubber band is fixed for the
         // life of the engine; only the device currently scrolling changes.
-        let overscroll_sources =
-            resolved_overscroll_sources(self.web_overscroll, cfg!(target_arch = "wasm32"));
+        let overscroll_sources = resolved_overscroll_sources(self.web_overscroll, cfg!(target_arch = "wasm32"));
 
         Rc::new(ScrollState {
             key_scroll_strength: self.key_scroll_strength,
@@ -665,10 +684,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
 /// friction stay exactly as declared, so a device that keeps its bounce keeps
 /// the tuning the app asked for.
 #[inline]
-const fn resolved_overscroll_sources(
-    web_overscroll: OverscrollSources,
-    target_web: bool,
-) -> OverscrollSources {
+const fn resolved_overscroll_sources(web_overscroll: OverscrollSources, target_web: bool) -> OverscrollSources {
     if target_web {
         web_overscroll
     } else {
@@ -678,11 +694,7 @@ const fn resolved_overscroll_sources(
 
 #[inline]
 fn same_scroll_axis(current: ScrollAxis, new: ScrollAxis) -> bool {
-    matches!(
-        (current, new),
-        (ScrollAxis::Vertical, ScrollAxis::Vertical)
-            | (ScrollAxis::Horizontal, ScrollAxis::Horizontal)
-    )
+    current == new
 }
 
 #[inline]
@@ -720,7 +732,7 @@ impl Widget for ScrollableFrame {
             ctx.box_constraint.max_height,
             ctx.parent_size.height,
         );
-        let vertical_bar_width = if matches!(self.ctrl.axis, ScrollAxis::Vertical) {
+        let vertical_bar_width = if self.ctrl.axis.scrolls_vertically() {
             self.vertical_scroll_bar
                 .as_ref()
                 .map(|bar| track_width(bar, full_width, ctx.scale, self.ctrl.scroll_bar_placement))
@@ -728,7 +740,7 @@ impl Widget for ScrollableFrame {
         } else {
             0.0
         };
-        let horizontal_bar_height = if matches!(self.ctrl.axis, ScrollAxis::Horizontal) {
+        let horizontal_bar_height = if self.ctrl.axis.scrolls_horizontally() {
             self.horizontal_scroll_bar
                 .as_ref()
                 .map(|bar| track_width(bar, full_height, ctx.scale, self.ctrl.scroll_bar_placement))
@@ -736,15 +748,11 @@ impl Widget for ScrollableFrame {
         } else {
             0.0
         };
-        let (viewport_w, viewport_h) = reserved_viewport(
-            self.ctrl.axis,
+        let (viewport_w, viewport_h) = reserved_viewport_2d(
             full_width,
             full_height,
-            if matches!(self.ctrl.axis, ScrollAxis::Vertical) {
-                vertical_bar_width
-            } else {
-                horizontal_bar_height
-            },
+            vertical_bar_width,
+            horizontal_bar_height,
             self.ctrl.scroll_bar_placement,
         );
 
@@ -757,10 +765,7 @@ impl Widget for ScrollableFrame {
             width: viewport_w,
             height: viewport_h,
         };
-        match self.ctrl.axis {
-            ScrollAxis::Vertical => child_ctx.box_constraint.max_height = f32::MAX,
-            ScrollAxis::Horizontal => child_ctx.box_constraint.max_width = f32::MAX,
-        }
+        self.ctrl.axis.unbound(&mut child_ctx.box_constraint);
         let child = self.child.build(&child_ctx);
         let vertical_scroll_bar = self.vertical_scroll_bar.map(|bar| {
             bar.for_scrollable(self.ctrl.clone(), ScrollAxis::Vertical)
@@ -782,13 +787,7 @@ impl Widget for ScrollableFrame {
             horizontal_bar_height,
             bounds: {
                 let bounds = InteractionBounds::new();
-                bounds.save(
-                    1.0,
-                    child_ctx.parent_pos().x,
-                    child_ctx.parent_pos().y,
-                    0.0,
-                    0.0,
-                );
+                bounds.save(1.0, child_ctx.parent_pos().x, child_ctx.parent_pos().y, 0.0, 0.0);
                 bounds
             },
             event_dispatcher: RefCell::new(aimer_widget::EventDispatcher::new()),
@@ -801,16 +800,15 @@ impl Widget for ScrollableFrame {
 
 #[cfg(test)]
 mod tests {
+    use super::ScrollableState;
     use aimer_widget::BuildElement;
     use aimer_widget::CreateState;
-    use super::ScrollableState;
     use std::cell::Cell;
     use std::rc::Rc;
 
     use super::{
-        BuildContext, OverscrollSource, OverscrollSources, ScrollAxis, ScrollBarPlacement,
-        ScrollBehavior, ScrollController, Scrollable, resolved_overscroll_sources,
-        resolved_parent_extent, scroll_storage,
+        BuildContext, OverscrollSource, OverscrollSources, ScrollAxis, ScrollBarPlacement, ScrollBehavior,
+        ScrollController, Scrollable, resolved_overscroll_sources, resolved_parent_extent, scroll_storage,
     };
     use crate::controller::ScrollState;
     use aimer_attribute::position::Vec2d;
@@ -852,14 +850,8 @@ mod tests {
     fn scrollable_defaults_to_floating_scroll_bars() {
         let scrollable = Scrollable::new();
 
-        assert_eq!(
-            scrollable.scroll_bar_placement,
-            ScrollBarPlacement::Floating
-        );
-        assert_eq!(
-            scrollable.scroll_bar_placement,
-            ScrollBarPlacement::Floating
-        );
+        assert_eq!(scrollable.scroll_bar_placement, ScrollBarPlacement::Floating);
+        assert_eq!(scrollable.scroll_bar_placement, ScrollBarPlacement::Floating);
     }
 
     #[test]
@@ -917,7 +909,8 @@ mod tests {
             .child(ConstraintProbe {
                 max_width: floating_width.clone(),
             })
-            .create_state::<ScrollableState<_>>().build_element(&ctx);
+            .create_state::<ScrollableState<_>>()
+            .build_element(&ctx);
         assert_eq!(floating_width.get(), 320.0);
 
         let inline_width = Rc::new(Cell::new(0.0));
@@ -926,7 +919,8 @@ mod tests {
             .child(ConstraintProbe {
                 max_width: inline_width.clone(),
             })
-            .create_state::<ScrollableState<_>>().build_element(&ctx);
+            .create_state::<ScrollableState<_>>()
+            .build_element(&ctx);
         assert_eq!(inline_width.get(), 308.0);
     }
 
@@ -993,11 +987,7 @@ mod tests {
         state.build_element(&ctx);
         state.build_element(&ctx);
 
-        assert_eq!(
-            builds.get(),
-            1,
-            "scrolling must reuse the content, not rebuild it"
-        );
+        assert_eq!(builds.get(), 1, "scrolling must reuse the content, not rebuild it");
     }
 
     #[test]
@@ -1032,20 +1022,13 @@ mod tests {
 
     #[test]
     fn only_the_wheel_is_clamped_on_the_web_by_default() {
+        assert_eq!(Scrollable::new().web_overscroll, OverscrollSources::WEB_DEFAULT);
         assert_eq!(
-            Scrollable::new().web_overscroll,
-            OverscrollSources::WEB_DEFAULT
-        );
-        assert_eq!(
-            Scrollable::new()
-                .web_overscroll(OverscrollSources::ALL)
-                .web_overscroll,
+            Scrollable::new().web_overscroll(OverscrollSources::ALL).web_overscroll,
             OverscrollSources::ALL
         );
         assert_eq!(
-            Scrollable::new()
-                .web_overscroll(OverscrollSource::Touch)
-                .web_overscroll,
+            Scrollable::new().web_overscroll(OverscrollSource::Touch).web_overscroll,
             OverscrollSources::from(OverscrollSource::Touch),
             "a single source names the set that holds just it"
         );
@@ -1090,15 +1073,59 @@ mod tests {
     }
 
     #[test]
+    fn a_parent_rebuild_that_widens_the_axis_to_both_refreshes_the_engine() {
+        let current = Scrollable::new().child(ErrorWidget::new("current"));
+        let next = Scrollable::new().axis(ScrollAxis::Both).child(ErrorWidget::new("next"));
+        let mut state = current.create_state::<ScrollableState<_>>();
+
+        state.adopt_config_from(next.create_state::<ScrollableState<_>>());
+
+        assert_eq!(state.axis, ScrollAxis::Both);
+        assert!(state.refresh_scroll_state.get());
+    }
+
+    #[tokio::test]
+    async fn a_both_axis_engine_starts_at_the_declared_offset_on_both_axes() {
+        let ctx = context();
+        let behavior = ScrollBehavior {
+            scroll_offset: Vec2d { x: 12.0, y: 34.0 },
+            ..ScrollBehavior::default()
+        };
+        let state = Scrollable::new()
+            .axis(ScrollAxis::Both)
+            .scroll_behavior(behavior)
+            .child(ErrorWidget::new("content"))
+            .create_state::<ScrollableState<_>>();
+
+        let engine = state.create_scroll_state(&ctx);
+
+        assert_eq!(engine.axis, ScrollAxis::Both);
+        assert_eq!(engine.scroll_offset.get(), Vec2d { x: 12.0 * ctx.scale, y: 34.0 * ctx.scale });
+    }
+
+    #[tokio::test]
+    async fn a_single_axis_engine_still_drops_the_other_declared_offset() {
+        let ctx = context();
+        let behavior = ScrollBehavior {
+            scroll_offset: Vec2d { x: 12.0, y: 34.0 },
+            ..ScrollBehavior::default()
+        };
+        let state = Scrollable::new()
+            .scroll_behavior(behavior)
+            .child(ErrorWidget::new("content"))
+            .create_state::<ScrollableState<_>>();
+
+        let engine = state.create_scroll_state(&ctx);
+
+        assert_eq!(engine.scroll_offset.get().x, 0.0);
+    }
+
+    #[test]
     fn equivalent_parent_rebuild_keeps_the_live_scroll_engine() {
         // `Scrollable::new` keys by call site, so pin an explicit key to model
         // a parent rebuild that produces the *same* scrollable.
-        let current = Scrollable::new()
-            .key("equivalent")
-            .child(ErrorWidget::new("current"));
-        let next = Scrollable::new()
-            .key("equivalent")
-            .child(ErrorWidget::new("next"));
+        let current = Scrollable::new().key("equivalent").child(ErrorWidget::new("current"));
+        let next = Scrollable::new().key("equivalent").child(ErrorWidget::new("next"));
         let mut state = current.create_state::<ScrollableState<_>>();
         let next_state = next.create_state::<ScrollableState<_>>();
 

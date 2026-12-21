@@ -58,6 +58,9 @@ fn pending_content_drag_wins(
         ScrollAxis::Horizontal => {
             dx.abs() > threshold && dx.abs() > dy.abs() * AXIS_DOMINANCE_RATIO
         }
+        // Either direction is a scroll, so travelling far enough in any
+        // direction is the start of one.
+        ScrollAxis::Both => dx.abs() > threshold || dy.abs() > threshold,
     }
 }
 
@@ -101,24 +104,12 @@ pub(super) fn pointer_drag_delta(
 /// component through would seed a fling the viewport cannot show.
 #[inline]
 pub(super) fn axis_velocity(axis: ScrollAxis, velocity: Vec2d) -> Vec2d {
-    match axis {
-        ScrollAxis::Vertical => Vec2d {
-            x: 0.0,
-            y: velocity.y,
-        },
-        ScrollAxis::Horizontal => Vec2d {
-            x: velocity.x,
-            y: 0.0,
-        },
-    }
+    axis.mask(velocity)
 }
 
 #[inline]
 pub(super) fn active_axis_changed(axis: ScrollAxis, before: Vec2d, after: Vec2d) -> bool {
-    match axis {
-        ScrollAxis::Vertical => before.y != after.y,
-        ScrollAxis::Horizontal => before.x != after.x,
-    }
+    (axis.scrolls_vertically() && before.y != after.y) || (axis.scrolls_horizontally() && before.x != after.x)
 }
 
 /// Whether this scrollable's axis matches the dominant direction of a
@@ -130,6 +121,8 @@ fn scroll_axis_matches_intent(axis: ScrollAxis, delta: Vec2d) -> bool {
     match axis {
         ScrollAxis::Vertical => delta.y.abs() > delta.x.abs() * AXIS_DOMINANCE_RATIO,
         ScrollAxis::Horizontal => delta.x.abs() > delta.y.abs() * AXIS_DOMINANCE_RATIO,
+        // Every direction is this scrollable's to take.
+        ScrollAxis::Both => true,
     }
 }
 
@@ -189,18 +182,19 @@ impl<E: Element> RawScrollableContainer<E> {
         }
     }
 
-    /// Offers a mouse event to the active scroll bar, and says whether the bar
-    /// took it.
+    /// Offers a mouse event to the active scroll bars, and says whether one of
+    /// them took it.
     ///
-    /// The bar strip holds a hover region and a gesture detector, but is not part
-    /// of the content subtree `event_dispatcher` is rooted at, so it has its own
-    /// dispatcher. Every mouse move reaches it, since a region needs to see the
-    /// cursor leave as much as arrive. A press reaches it only on the bar's
-    /// thumb or track, where it belongs to the bar and not to the content under
-    /// it. From then on the bar owns the pointer until it lets go: a drag that
-    /// leaves the viewport keeps following, and the release lands on the bar.
+    /// A bar strip holds a hover region and a gesture detector, but is not part
+    /// of the content subtree `event_dispatcher` is rooted at, so each bar has
+    /// its own dispatcher. Every mouse move reaches them all, since a region
+    /// needs to see the cursor leave as much as arrive. A press reaches a bar
+    /// only on its thumb or track, where it belongs to the bar and not to the
+    /// content under it. From then on the bar owns the pointer until it lets
+    /// go: a drag that leaves the viewport keeps following, and the release
+    /// lands on the bar.
     ///
-    /// Returns `Some` with the result to hand back when the bar owns the event.
+    /// Returns `Some` with the result to hand back when a bar owns the event.
     fn route_to_scroll_bar(&self, event: &ElementEvent, cursor: Vec2d) -> Option<EventResult> {
         let pointer = match event {
             ElementEvent::PointerDown(info)
@@ -216,16 +210,45 @@ impl<E: Element> RawScrollableContainer<E> {
             ElementEvent::Cancel => None,
             _ => return None,
         };
-        let bar = match self.ctrl.axis {
-            ScrollAxis::Vertical => &self.vertical_scroll_bar,
-            ScrollAxis::Horizontal => &self.horizontal_scroll_bar,
+        let mut owned: Option<EventResult> = None;
+        for vertical in [true, false] {
+            let active = if vertical {
+                self.ctrl.axis.scrolls_vertically()
+            } else {
+                self.ctrl.axis.scrolls_horizontally()
+            };
+            if !active {
+                continue;
+            }
+            if let Some(result) = self.route_to_bar(vertical, event, cursor, pointer) {
+                owned = Some(match owned {
+                    Some(earlier) => earlier.merge(result),
+                    None => result,
+                });
+            }
+        }
+        owned
+    }
+
+    /// [`route_to_scroll_bar`](Self::route_to_scroll_bar) for one bar.
+    fn route_to_bar(
+        &self,
+        vertical: bool,
+        event: &ElementEvent,
+        cursor: Vec2d,
+        pointer: Option<PointerKey>,
+    ) -> Option<EventResult> {
+        let bar = if vertical {
+            &self.vertical_scroll_bar
+        } else {
+            &self.horizontal_scroll_bar
         }
         .as_ref()?;
         // A press beside the bar is the content's.
-        if matches!(event, ElementEvent::PointerDown(_)) && self.ctrl.bar_hit(cursor).is_none() {
+        if matches!(event, ElementEvent::PointerDown(_)) && self.ctrl.bar_hit(cursor, vertical).is_none() {
             return None;
         }
-        let mut dispatcher = self.bar_dispatcher.borrow_mut();
+        let mut dispatcher = self.bar_dispatcher.for_bar(vertical).borrow_mut();
         let was_captured = pointer.is_some_and(|pointer| dispatcher.is_captured(pointer));
         if matches!(event, ElementEvent::Cancel) && dispatcher.capture_count() == 0 {
             return None;
@@ -552,6 +575,42 @@ mod tests {
         owns_pointer, pending_content_drag_wins, pointer_drag_delta,
     };
     use crate::ScrollAxis;
+
+    #[test]
+    fn a_both_axis_drag_wins_along_either_direction() {
+        let threshold = drag_start_threshold();
+        let past = threshold + 1.0;
+        let wins = |dx: f32, dy: f32| {
+            pending_content_drag_wins(ScrollAxis::Both, Vec2d::default(), Vec2d { x: dx, y: dy }, threshold)
+        };
+
+        assert!(wins(past, 0.0), "straight sideways");
+        assert!(wins(0.0, past), "straight down");
+        assert!(wins(past, past), "diagonally");
+        assert!(!wins(threshold, threshold), "exactly at the threshold stays pending");
+        assert!(!wins(threshold / 2.0, threshold / 2.0));
+    }
+
+    #[test]
+    fn a_both_axis_scrollable_keeps_the_velocity_of_both_axes() {
+        let velocity = Vec2d { x: 3.0, y: -4.0 };
+
+        assert_eq!(super::axis_velocity(ScrollAxis::Both, velocity), velocity);
+        assert_eq!(super::axis_velocity(ScrollAxis::Vertical, velocity), Vec2d { x: 0.0, y: -4.0 });
+    }
+
+    #[test]
+    fn either_axis_moving_counts_as_scrolling_for_a_both_axis_scrollable() {
+        let before = Vec2d::ZERO;
+
+        assert!(super::active_axis_changed(ScrollAxis::Both, before, Vec2d { x: 1.0, y: 0.0 }));
+        assert!(super::active_axis_changed(ScrollAxis::Both, before, Vec2d { x: 0.0, y: 1.0 }));
+        assert!(!super::active_axis_changed(ScrollAxis::Both, before, before));
+        assert!(
+            !super::active_axis_changed(ScrollAxis::Vertical, before, Vec2d { x: 1.0, y: 0.0 }),
+            "a vertical scroller does not care about sideways drift"
+        );
+    }
 
     #[test]
     fn move_exactly_at_drag_threshold_remains_pending() {

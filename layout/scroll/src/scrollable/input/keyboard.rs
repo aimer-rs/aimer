@@ -6,7 +6,6 @@ use aimer_events::element::{ElementEvent, KeyAction, NamedKey};
 use aimer_widget::{Element, EventResult};
 
 use super::handle_scroll::Flow;
-use crate::ScrollAxis;
 use crate::raw_scroll::RawScrollableContainer;
 use crate::scrollable::constants::*;
 use crate::scrollable::overscroll_source::OverscrollSource;
@@ -38,26 +37,49 @@ impl<E: Element> RawScrollableContainer<E> {
         // Steps glide: a push that carries the content on and settles.
         // Home and End name a destination, so they ease to it.
         let max = self.ctrl.cached_max_scroll.get();
-        let vertical = matches!(self.ctrl.axis, ScrollAxis::Vertical);
-        let (step, destination) = match (&self.ctrl.axis, key) {
-            (ScrollAxis::Vertical, NamedKey::ArrowUp) => (Some(Vec2d { x: 0.0, y: line }), None),
-            (ScrollAxis::Vertical, NamedKey::ArrowDown) => (Some(Vec2d { x: 0.0, y: -line }), None),
-            (ScrollAxis::Vertical, NamedKey::PageUp) => (Some(Vec2d { x: 0.0, y: page_v }), None),
-            (ScrollAxis::Vertical, NamedKey::PageDown) => (Some(Vec2d { x: 0.0, y: -page_v }), None),
-            (ScrollAxis::Horizontal, NamedKey::ArrowLeft) => (Some(Vec2d { x: line, y: 0.0 }), None),
-            (ScrollAxis::Horizontal, NamedKey::ArrowRight) => (Some(Vec2d { x: -line, y: 0.0 }), None),
-            (ScrollAxis::Horizontal, NamedKey::PageUp) => (Some(Vec2d { x: page_h, y: 0.0 }), None),
-            (ScrollAxis::Horizontal, NamedKey::PageDown) => (Some(Vec2d { x: -page_h, y: 0.0 }), None),
-            // Top: offset 0. Bottom: -max_scroll.
-            (_, NamedKey::Home) => (None, Some(Vec2d::ZERO)),
-            (_, NamedKey::End) => (
-                None,
-                Some(if vertical {
-                    Vec2d { x: 0.0, y: -max.y }
-                } else {
-                    Vec2d { x: -max.x, y: 0.0 }
-                }),
-            ),
+        let axis = self.ctrl.axis;
+        let (vertical, horizontal) = (axis.scrolls_vertically(), axis.scrolls_horizontally());
+        // The page keys, Home and End follow the vertical axis when there is
+        // one, as they do in a browser, and the horizontal axis otherwise.
+        let (step, destination) = match key {
+            NamedKey::ArrowUp if vertical => (Some(Vec2d { x: 0.0, y: line }), None),
+            NamedKey::ArrowDown if vertical => (Some(Vec2d { x: 0.0, y: -line }), None),
+            NamedKey::ArrowLeft if horizontal => (Some(Vec2d { x: line, y: 0.0 }), None),
+            NamedKey::ArrowRight if horizontal => (Some(Vec2d { x: -line, y: 0.0 }), None),
+            NamedKey::PageUp if vertical => (Some(Vec2d { x: 0.0, y: page_v }), None),
+            NamedKey::PageDown if vertical => (Some(Vec2d { x: 0.0, y: -page_v }), None),
+            NamedKey::PageUp if horizontal => (Some(Vec2d { x: page_h, y: 0.0 }), None),
+            NamedKey::PageDown if horizontal => (Some(Vec2d { x: -page_h, y: 0.0 }), None),
+            // Top: offset 0. Bottom: -max_scroll. The position across the
+            // axis a viewport scrolling both ways does not move along stays.
+            NamedKey::Home => {
+                let here = self.ctrl.scroll_offset.get();
+                (
+                    None,
+                    Some(if vertical {
+                        Vec2d {
+                            x: if horizontal { here.x } else { 0.0 },
+                            y: 0.0,
+                        }
+                    } else {
+                        Vec2d::ZERO
+                    }),
+                )
+            }
+            NamedKey::End => {
+                let here = self.ctrl.scroll_offset.get();
+                (
+                    None,
+                    Some(if vertical {
+                        Vec2d {
+                            x: if horizontal { here.x } else { 0.0 },
+                            y: -max.y,
+                        }
+                    } else {
+                        Vec2d { x: -max.x, y: 0.0 }
+                    }),
+                )
+            }
             _ => (None, None),
         };
 

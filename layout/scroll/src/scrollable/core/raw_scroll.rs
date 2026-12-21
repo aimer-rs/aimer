@@ -50,6 +50,22 @@ pub(crate) struct ScrollLayoutCache {
     snapshot: Cell<Option<CachedScrollLayout>>,
 }
 
+/// The dispatchers that carry pointer events to the vertical and the
+/// horizontal scroll bar.
+#[derive(Default)]
+pub(crate) struct BarDispatchers {
+    vertical: RefCell<EventDispatcher>,
+    horizontal: RefCell<EventDispatcher>,
+}
+
+impl BarDispatchers {
+    /// The dispatcher for the vertical (`vertical`) or the horizontal bar.
+    #[inline]
+    pub(crate) fn for_bar(&self, vertical: bool) -> &RefCell<EventDispatcher> {
+        if vertical { &self.vertical } else { &self.horizontal }
+    }
+}
+
 pub struct RawScrollableContainer<E: Element> {
     pub(crate) child: E,
     /// The live scroll engine. Held behind an `Rc` so an app-supplied
@@ -64,14 +80,14 @@ pub struct RawScrollableContainer<E: Element> {
     pub(crate) horizontal_bar_height: f32,
     pub(crate) bounds: InteractionBounds,
     pub(crate) event_dispatcher: RefCell<EventDispatcher>,
-    /// Routes mouse moves and exits to the active scroll bar.
+    /// Routes mouse moves and exits to the active scroll bars.
     ///
-    /// The bar is not part of the content subtree `event_dispatcher` is rooted
+    /// A bar is not part of the content subtree `event_dispatcher` is rooted
     /// at, so without this its [`MouseRegion`](aimer_input::mouse_region::MouseRegion)
-    /// would never hear the pointer. It is a separate dispatcher because
-    /// alternating roots on one would rebuild the content's path index on every
+    /// would never hear the pointer. Each bar has a dispatcher of its own
+    /// because alternating roots on one would rebuild its path index on every
     /// move that crosses between them.
-    pub(crate) bar_dispatcher: RefCell<EventDispatcher>,
+    pub(crate) bar_dispatcher: BarDispatchers,
     pub(crate) layout_cache: ScrollLayoutCache,
 }
 
@@ -206,14 +222,14 @@ impl<E: Element> RawScrollableContainer<E> {
     /// a settled frame.
     fn content_cross_extent(&self, ctx: &BuildContext) -> f32 {
         let mut child_ctx = ctx.clone();
-        match self.ctrl.axis {
-            crate::ScrollAxis::Vertical => child_ctx.box_constraint.max_height = f32::MAX,
-            crate::ScrollAxis::Horizontal => child_ctx.box_constraint.max_width = f32::MAX,
-        }
+        self.ctrl.axis.unbound(&mut child_ctx.box_constraint);
         let size = self.child.computed_size(&child_ctx);
         match self.ctrl.axis {
             crate::ScrollAxis::Vertical => size.width,
             crate::ScrollAxis::Horizontal => size.height,
+            // Every extent scrolls, so nothing is left to wrap; `resolved_extents`
+            // never asks.
+            crate::ScrollAxis::Both => 0.0,
         }
     }
 
@@ -269,6 +285,24 @@ impl<E: Element> RawScrollableContainer<E> {
                     constraint.max_height,
                 ),
             ),
+            // Both extents scroll, so both fill what they are given and each
+            // gives up its strip to the bar beside it.
+            crate::ScrollAxis::Both => (
+                Self::constrained_extent(
+                    self.viewport_w,
+                    vertical_bar_extent,
+                    constraint.min_width,
+                    constraint.max_width,
+                    ctx.parent_size.width,
+                ),
+                Self::constrained_extent(
+                    self.viewport_h,
+                    horizontal_bar_extent,
+                    constraint.min_height,
+                    constraint.max_height,
+                    ctx.parent_size.height,
+                ),
+            ),
         }
     }
 
@@ -312,10 +346,7 @@ impl<E: Element> RawScrollableContainer<E> {
             width: viewport_w,
             height: viewport_h,
         };
-        match self.ctrl.axis {
-            crate::ScrollAxis::Vertical => child_ctx.box_constraint.max_height = f32::MAX,
-            crate::ScrollAxis::Horizontal => child_ctx.box_constraint.max_width = f32::MAX,
-        }
+        self.ctrl.axis.unbound(&mut child_ctx.box_constraint);
         self.child.computed_size(&child_ctx)
     }
 
@@ -371,13 +402,13 @@ impl<E: Element> RawScrollableContainer<E> {
         }
 
         // What the frame just painted was drawn against this range. Only the
-        // axis the container scrolls along can show a difference, so a
-        // correction that leaves it as it was needs no frame to display it.
+        // axes the container scrolls along can show a difference, so a
+        // correction that leaves them as they were needs no frame to display it.
         let axis = self.ctrl.axis;
         let painted_range = self.ctrl.cached_content_size_valid.get().then(|| {
             (
-                Self::along(axis, self.ctrl.cached_content_size.get()),
-                Self::along(axis, self.ctrl.cached_max_scroll.get()),
+                axis.mask(size_as_vec(self.ctrl.cached_content_size.get())),
+                axis.mask(self.ctrl.cached_max_scroll.get()),
             )
         });
 
@@ -401,9 +432,11 @@ impl<E: Element> RawScrollableContainer<E> {
 
         if preserve_content_end {
             let mut offset = self.ctrl.scroll_offset.get();
-            match self.ctrl.axis {
-                crate::ScrollAxis::Vertical => offset.y = -max_scroll.y,
-                crate::ScrollAxis::Horizontal => offset.x = -max_scroll.x,
+            // A viewport that scrolls both ways pins the bottom edge only.
+            if self.ctrl.axis.scrolls_vertically() {
+                offset.y = -max_scroll.y;
+            } else {
+                offset.x = -max_scroll.x;
             }
             self.ctrl.set_scroll_offset(offset);
         }
@@ -420,23 +453,11 @@ impl<E: Element> RawScrollableContainer<E> {
             self.layout_cache.snapshot.set(None);
         }
 
-        let corrected_range = (
-            Self::along(axis, content_size),
-            Self::along(axis, max_scroll),
-        );
+        let corrected_range = (axis.mask(size_as_vec(content_size)), axis.mask(max_scroll));
         if preserve_content_end || followed_range || painted_range != Some(corrected_range) {
             // The child may have changed the extent without owning a redraw source
             // (RawFlex requests one itself, but custom elements need this fallback).
             ctx.window().request_redraw();
-        }
-    }
-
-    /// The component of `value` along the scroll axis.
-    #[inline]
-    fn along<T: AxisComponents>(axis: crate::ScrollAxis, value: T) -> f32 {
-        match axis {
-            crate::ScrollAxis::Vertical => value.vertical(),
-            crate::ScrollAxis::Horizontal => value.horizontal(),
         }
     }
 
@@ -454,33 +475,12 @@ impl<E: Element> RawScrollableContainer<E> {
     }
 }
 
-/// A two-dimensional value whose components can be read by axis.
-trait AxisComponents: Copy {
-    fn horizontal(self) -> f32;
-    fn vertical(self) -> f32;
-}
-
-impl AxisComponents for ResolvedSize {
-    #[inline]
-    fn horizontal(self) -> f32 {
-        self.width
-    }
-
-    #[inline]
-    fn vertical(self) -> f32 {
-        self.height
-    }
-}
-
-impl AxisComponents for Vec2d {
-    #[inline]
-    fn horizontal(self) -> f32 {
-        self.x
-    }
-
-    #[inline]
-    fn vertical(self) -> f32 {
-        self.y
+/// `size` as a vector, so it can be masked by axis like an offset.
+#[inline]
+fn size_as_vec(size: ResolvedSize) -> Vec2d {
+    Vec2d {
+        x: size.width,
+        y: size.height,
     }
 }
 
@@ -497,6 +497,7 @@ mod tests {
 
     use super::*;
 
+    mod both_axes;
     mod layout_scope;
     mod redraw_after_refresh;
     mod reverse;

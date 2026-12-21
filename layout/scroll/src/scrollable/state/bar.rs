@@ -7,6 +7,7 @@ use aimer_attribute::position::Vec2d;
 
 use super::controller::*;
 use aimer_input::mouse_region::{PointerState, SharedPointerState};
+use crate::scrollable::ScrollAxis;
 use crate::scrollable::constants::*;
 
 /// Scroll bar state published by the bar and read by input.
@@ -27,6 +28,10 @@ pub struct BarState {
     /// Published by the bar as it paints. Touch reads it so a finger cannot grab
     /// a thumb that is not on screen.
     pub(crate) opacity: Cell<f32>,
+    /// What each bar last painted, `(vertical, horizontal)`, of which
+    /// [`opacity`](Self::opacity) is the larger: touch needs *a* thumb on
+    /// screen, and one bar hiding must not hide the other from it.
+    pub(crate) opacities: Cell<(f32, f32)>,
     /// Where the viewport's top-left corner is in the window, in logical pixels.
     ///
     /// The bar's geometry is published relative to the viewport while pointers
@@ -40,6 +45,16 @@ pub struct BarState {
     /// writes, so hover is decided by the same bounds and edge detection as any
     /// other region instead of by a second hit test of the container's own.
     pub(crate) pointer: SharedPointerState,
+    /// The same for the horizontal bar's strip. A viewport that scrolls both
+    /// ways has two strips, and one shared cell would let each region
+    /// overwrite what the other just saw.
+    pub(crate) horizontal_pointer: SharedPointerState,
+    /// How much each bar gives up of its far end to the other one, as
+    /// `(vertical bar's, horizontal bar's)`, in device pixels.
+    ///
+    /// Only bars that float over the same corner of a viewport scrolling both
+    /// ways share it; see [`set_bar_corner`](ScrollState::set_bar_corner).
+    pub(crate) corner: Cell<(f32, f32)>,
     /// Where a thumb drag took hold: the pointer's position along the bar and
     /// the scroll offset at that moment. The drag is measured from these, not
     /// accumulated, so the thumb stays under the pointer for the whole drag.
@@ -126,7 +141,7 @@ impl ScrollState {
     /// side, against the margins that apply. Uses the same zone as
     /// [`thumb_at`](Self::thumb_at), so the two cannot disagree.
     pub(crate) fn describe_touch_miss(&self, p: Vec2d) -> String {
-        let vertical = matches!(self.axis, crate::scrollable::ScrollAxis::Vertical);
+        let vertical = self.axis.scrolls_vertically();
         let rect = if vertical {
             self.bar.v_thumb_rect.get()
         } else {
@@ -169,11 +184,67 @@ impl ScrollState {
         )
     }
 
-    /// Whether a mouse is over the scroll bar strip, as its `MouseRegion`
+    /// Whether a mouse is over either scroll bar strip, as its `MouseRegion`
     /// last decided.
     #[inline]
     pub(crate) fn scroll_bar_hovered(&self) -> bool {
-        matches!(self.bar.pointer.get(), PointerState::Inside)
+        self.scroll_bar_hovered_on(true) || self.scroll_bar_hovered_on(false)
+    }
+
+    /// Whether a mouse is over the vertical (`vertical`) or the horizontal
+    /// bar's strip.
+    #[inline]
+    pub(crate) fn scroll_bar_hovered_on(&self, vertical: bool) -> bool {
+        let pointer = if vertical {
+            &self.bar.pointer
+        } else {
+            &self.bar.horizontal_pointer
+        };
+        matches!(pointer.get(), PointerState::Inside)
+    }
+
+    /// Records what the vertical (`vertical`) or the horizontal bar painted, and
+    /// publishes the larger of the two as the bar opacity.
+    #[inline]
+    pub(crate) fn set_bar_opacity(&self, vertical: bool, alpha: f32) {
+        let (v, h) = self.bar.opacities.get();
+        let (v, h) = if vertical { (alpha, h) } else { (v, alpha) };
+        self.bar.opacities.set((v, h));
+        self.bar.opacity.set(v.max(h));
+    }
+
+    /// Works out how much of its far end each bar gives up to the other.
+    ///
+    /// Two bars floating over a viewport that scrolls both ways would meet in
+    /// the bottom-right corner, so each stops short by the other's thickness —
+    /// but only while the other has something to scroll, since a bar that is
+    /// not drawn takes no room. Reserved bars sit in strips of their own and
+    /// never meet. `max` is the scroll range, and the thicknesses are the
+    /// strips the container laid out.
+    pub(crate) fn set_bar_corner(&self, max: Vec2d, vertical_bar_width: f32, horizontal_bar_height: f32) {
+        let shared = self.axis == ScrollAxis::Both && !self.scroll_bar_placement.reserves_space();
+        let corner = if shared {
+            (
+                if max.x > SNAP_EPSILON { horizontal_bar_height } else { 0.0 },
+                if max.y > SNAP_EPSILON { vertical_bar_width } else { 0.0 },
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        self.bar.corner.set(corner);
+    }
+
+    /// The length of the vertical bar's strip in a viewport `viewport_h` tall.
+    #[inline]
+    pub(crate) fn vertical_bar_length(&self, viewport_h: f32) -> f32 {
+        (viewport_h - self.bar.corner.get().0).max(0.0)
+    }
+
+    /// The length of the horizontal bar's strip in a viewport `viewport_w`
+    /// wide.
+    #[inline]
+    pub(crate) fn horizontal_bar_length(&self, viewport_w: f32) -> f32 {
+        (viewport_w - self.bar.corner.get().1).max(0.0)
     }
 
     /// Reconciles the remembered hover state of a mouse at `p` with the thumb,
@@ -212,7 +283,7 @@ impl ScrollState {
                 .scroll_bar_placement
                 .cross_offset(viewport_w, track_width);
             let in_track_x = p.x >= track_left && p.x <= track_left + track_width;
-            let in_track_y = p.y >= 0.0 && p.y <= viewport_h;
+            let in_track_y = p.y >= 0.0 && p.y <= self.vertical_bar_length(viewport_h);
             let on_thumb = p.y >= y && p.y <= y + h;
             in_track_x && in_track_y && !on_thumb
         } else {
@@ -235,7 +306,7 @@ impl ScrollState {
                 .scroll_bar_placement
                 .cross_offset(viewport_h, track_width);
             let in_track_y = p.y >= track_top && p.y <= track_top + track_width;
-            let in_track_x = p.x >= 0.0 && p.x <= viewport_w;
+            let in_track_x = p.x >= 0.0 && p.x <= self.horizontal_bar_length(viewport_w);
             let on_thumb = p.x >= x && p.x <= x + w;
             in_track_y && in_track_x && !on_thumb
         } else {

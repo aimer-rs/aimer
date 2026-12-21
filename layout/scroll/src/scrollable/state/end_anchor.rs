@@ -14,7 +14,6 @@
 use aimer_attribute::position::Vec2d;
 
 use super::controller::*;
-use crate::ScrollAxis;
 
 impl ScrollState {
     /// Moves a reverse engine's offset by however much the scroll range changed,
@@ -32,9 +31,11 @@ impl ScrollState {
             return false;
         }
         let mut offset = self.scroll_offset.get();
-        match self.axis {
-            ScrollAxis::Vertical => offset.y -= max.y - previous_max.y,
-            ScrollAxis::Horizontal => offset.x -= max.x - previous_max.x,
+        if self.axis.scrolls_vertically() {
+            offset.y -= max.y - previous_max.y;
+        }
+        if self.axis.scrolls_horizontally() {
+            offset.x -= max.x - previous_max.x;
         }
         if offset == self.scroll_offset.get() {
             return false;
@@ -52,16 +53,10 @@ impl ScrollState {
         }
         let (viewport_w, viewport_h) = self.cached_viewport.get();
         let content = self.cached_content_size.get();
-        match self.axis {
-            ScrollAxis::Vertical => Vec2d {
-                x: 0.0,
-                y: (viewport_h - content.height).max(0.0),
-            },
-            ScrollAxis::Horizontal => Vec2d {
-                x: (viewport_w - content.width).max(0.0),
-                y: 0.0,
-            },
-        }
+        self.axis.mask(Vec2d {
+            x: (viewport_w - content.width).max(0.0),
+            y: (viewport_h - content.height).max(0.0),
+        })
     }
 
 

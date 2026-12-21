@@ -181,3 +181,56 @@ fn adopting_a_seed_into_an_engine_that_has_a_range_keeps_the_distance() {
     assert_eq!(old.scroll_offset.get().y, -150.0, "still 100 px from the end");
     assert_eq!(old.logical_offset().y, 100.0);
 }
+
+/// A reverse engine over 400 x 400 of content in a 100 x 100 viewport,
+/// scrolling `axis`.
+fn reversed(axis: crate::scrollable::ScrollAxis, offset: Vec2d) -> ScrollState {
+    let mut state = ScrollState::for_test_at(offset);
+    state.axis = axis;
+    state.reverse = true;
+    state.cached_viewport.set((100.0, 100.0));
+    state
+}
+
+#[test]
+fn a_both_axis_engine_keeps_its_distance_from_both_ends_as_the_range_grows() {
+    use crate::scrollable::ScrollAxis;
+    let state = reversed(ScrollAxis::Both, Vec2d { x: -150.0, y: -200.0 });
+
+    let moved = state.follow_range_change(Vec2d { x: 100.0, y: 250.0 }, Vec2d { x: 140.0, y: 310.0 });
+
+    assert!(moved);
+    assert_eq!(state.scroll_offset.get(), Vec2d { x: -190.0, y: -260.0 });
+}
+
+#[test]
+fn a_vertical_engine_ignores_a_change_of_the_sideways_range() {
+    use crate::scrollable::ScrollAxis;
+    let state = reversed(ScrollAxis::Vertical, Vec2d { x: 0.0, y: -200.0 });
+
+    let moved = state.follow_range_change(Vec2d { x: 100.0, y: 250.0 }, Vec2d { x: 140.0, y: 250.0 });
+
+    assert!(!moved);
+    assert_eq!(state.scroll_offset.get(), Vec2d { x: 0.0, y: -200.0 });
+}
+
+#[test]
+fn a_both_axis_engine_hugs_the_end_in_both_directions_when_content_is_short() {
+    use crate::scrollable::ScrollAxis;
+    let state = reversed(ScrollAxis::Both, Vec2d::ZERO);
+    state.cached_content_size.set(ResolvedSize {
+        width: 60.0,
+        height: 30.0,
+    });
+
+    assert_eq!(state.end_inset(), Vec2d { x: 40.0, y: 70.0 });
+}
+
+#[test]
+fn a_both_axis_engine_reports_both_components_of_its_position() {
+    use crate::scrollable::ScrollAxis;
+    let state = reversed(ScrollAxis::Both, Vec2d { x: -50.0, y: -120.0 });
+    state.cached_max_scroll.set(Vec2d { x: 300.0, y: 300.0 });
+
+    assert_eq!(state.logical_position(state.scroll_offset.get()), Vec2d { x: 250.0, y: 180.0 });
+}

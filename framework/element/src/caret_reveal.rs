@@ -234,18 +234,28 @@ pub fn pending_for(id: usize) -> Option<CaretRegion> {
 /// that is believed to be where it was would be revealed twice. Spends one frame
 /// of the request's budget.
 pub fn consume(vertical: bool, moved: f32) {
+    if vertical {
+        consume_by(0.0, moved);
+    } else {
+        consume_by(moved, 0.0);
+    }
+}
+
+/// Like [`consume`], for a scope that moved its content along both axes in the
+/// same update: `dx` logical pixels toward its right end and `dy` toward its
+/// bottom end.
+///
+/// A single call spends one frame of the request's budget, however many axes
+/// moved.
+pub fn consume_by(dx: f32, dy: f32) {
     PENDING.set(PENDING.get().saturating_sub(1));
     QUIET.set(0);
-    if !moved.is_finite() {
+    if !dx.is_finite() || !dy.is_finite() {
         return;
     }
     CARET.with(|caret| {
         let mut caret = caret.borrow_mut();
-        caret.region = if vertical {
-            caret.region.shifted(0.0, -moved)
-        } else {
-            caret.region.shifted(-moved, 0.0)
-        };
+        caret.region = caret.region.shifted(-dx, -dy);
     });
 }
 
@@ -366,6 +376,19 @@ mod tests {
         assert_eq!(pending_for(7), Some(CaretRegion::new(10.0, 520.0, 11.0, 540.0)));
         consume(false, 5.0);
         assert_eq!(pending_for(7), Some(CaretRegion::new(5.0, 520.0, 6.0, 540.0)));
+        reset();
+    }
+
+    #[test]
+    fn consuming_both_axes_shifts_the_caret_and_spends_one_frame() {
+        reset();
+        caret_in(&[7], CaretRegion::new(10.0, 600.0, 11.0, 620.0));
+        request_reveal();
+
+        consume_by(4.0, 80.0);
+
+        assert_eq!(pending_for(7), Some(CaretRegion::new(6.0, 520.0, 7.0, 540.0)));
+        assert_eq!(PENDING.get(), REQUEST_FRAMES - 1);
         reset();
     }
 

@@ -42,6 +42,7 @@ fn scrollable_hashes_every_setting_and_its_child() {
         base(),
         &[
             scrollable(|s| s.axis(ScrollAxis::Horizontal), leaf(1.0)),
+            scrollable(|s| s.axis(ScrollAxis::Both), leaf(1.0)),
             scrollable(|s| s.reverse(true), leaf(1.0)),
             scrollable(|s| s.scroll_bar_placement(ScrollBarPlacement::Inline), leaf(1.0)),
             scrollable(|s| s.scroll_behavior(ScrollBehavior::no_bounce()), leaf(1.0)),

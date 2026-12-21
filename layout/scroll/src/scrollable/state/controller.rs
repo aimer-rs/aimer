@@ -34,10 +34,7 @@ impl ScrollState {
     /// Keep scroll state on the axis this engine owns.
     #[inline]
     pub(crate) fn axis_only(axis: ScrollAxis, value: Vec2d) -> Vec2d {
-        match axis {
-            ScrollAxis::Vertical => Vec2d { x: 0.0, y: value.y },
-            ScrollAxis::Horizontal => Vec2d { x: value.x, y: 0.0 },
-        }
+        axis.mask(value)
     }
 
     pub fn offset(&self) -> Vec2d {

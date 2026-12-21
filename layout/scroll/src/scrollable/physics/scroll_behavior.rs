@@ -59,11 +59,108 @@ impl ScrollBehavior {
     }
 }
 
+/// The axes along which a [`Scrollable`](crate::Scrollable) lets its content
+/// overflow and scroll.
+///
+/// An axis that scrolls hands its child an unbounded constraint; an axis that
+/// does not stays constrained to the viewport.
 #[derive(Default, Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ScrollAxis {
+    /// Content scrolls up and down. This is the default.
     #[default]
     Vertical,
+    /// Content scrolls left and right.
     Horizontal,
+    /// Content scrolls freely in both directions, with one scroll bar per
+    /// axis.
+    ///
+    /// Features that follow a single position ~ scroll anchoring for windowed
+    /// lists, pinning a [`reverse`](crate::Scrollable::reverse) viewport to
+    /// its end, the page keys, and Home/End ~ follow the vertical axis.
+    Both,
+}
+
+impl ScrollAxis {
+    /// Whether content can scroll up and down.
+    ///
+    /// True for [`Vertical`](Self::Vertical) and [`Both`](Self::Both).
+    #[inline]
+    pub const fn scrolls_vertically(self) -> bool {
+        matches!(self, Self::Vertical | Self::Both)
+    }
+
+    /// Whether content can scroll left and right.
+    ///
+    /// True for [`Horizontal`](Self::Horizontal) and [`Both`](Self::Both).
+    #[inline]
+    pub const fn scrolls_horizontally(self) -> bool {
+        matches!(self, Self::Horizontal | Self::Both)
+    }
+
+    /// Keeps the components of `value` this axis can scroll along and zeroes
+    /// the rest.
+    #[inline]
+    pub(crate) fn mask(self, value: Vec2d) -> Vec2d {
+        Vec2d {
+            x: if self.scrolls_horizontally() { value.x } else { 0.0 },
+            y: if self.scrolls_vertically() { value.y } else { 0.0 },
+        }
+    }
+
+    /// Lifts the cap on every extent this axis scrolls along, so the child can
+    /// be as large as its content needs.
+    #[inline]
+    pub(crate) fn unbound(self, constraint: &mut aimer_attribute::BoxConstraint) {
+        if self.scrolls_vertically() {
+            constraint.max_height = f32::MAX;
+        }
+        if self.scrolls_horizontally() {
+            constraint.max_width = f32::MAX;
+        }
+    }
+}
+
+#[cfg(test)]
+mod axis_tests {
+    use super::ScrollAxis;
+    use aimer_attribute::BoxConstraint;
+    use aimer_attribute::position::Vec2d;
+
+    const VALUE: Vec2d = Vec2d { x: 3.0, y: -7.0 };
+
+    #[test]
+    fn each_axis_reports_the_directions_it_scrolls() {
+        assert!(ScrollAxis::Vertical.scrolls_vertically());
+        assert!(!ScrollAxis::Vertical.scrolls_horizontally());
+        assert!(!ScrollAxis::Horizontal.scrolls_vertically());
+        assert!(ScrollAxis::Horizontal.scrolls_horizontally());
+        assert!(ScrollAxis::Both.scrolls_vertically());
+        assert!(ScrollAxis::Both.scrolls_horizontally());
+    }
+
+    #[test]
+    fn mask_zeroes_only_the_components_the_axis_cannot_scroll() {
+        assert_eq!(ScrollAxis::Vertical.mask(VALUE), Vec2d { x: 0.0, y: -7.0 });
+        assert_eq!(ScrollAxis::Horizontal.mask(VALUE), Vec2d { x: 3.0, y: 0.0 });
+        assert_eq!(ScrollAxis::Both.mask(VALUE), VALUE);
+    }
+
+    #[test]
+    fn unbound_lifts_the_cap_on_scrolled_extents_only() {
+        let bounded = BoxConstraint {
+            max_width: 100.0,
+            max_height: 200.0,
+            ..Default::default()
+        };
+        let lifted = |axis: ScrollAxis| {
+            let mut constraint = bounded;
+            axis.unbound(&mut constraint);
+            (constraint.max_width, constraint.max_height)
+        };
+        assert_eq!(lifted(ScrollAxis::Vertical), (100.0, f32::MAX));
+        assert_eq!(lifted(ScrollAxis::Horizontal), (f32::MAX, 200.0));
+        assert_eq!(lifted(ScrollAxis::Both), (f32::MAX, f32::MAX));
+    }
 }
 
 impl std::hash::Hash for ScrollBehavior {
