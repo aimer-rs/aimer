@@ -338,6 +338,26 @@ fn the_difference_between_two_snapshots_is_what_an_edit_changed() {
 }
 
 
+/// Texts that share no chunks, differing in one byte at every distance from the end that a
+/// comparison in blocks could get wrong: the difference is that byte and nothing else.
+#[test]
+fn the_difference_between_texts_built_apart_is_exact_however_long_the_common_end_is() {
+    let base = "abcdefghij".repeat(1000);
+    let lengths = [0, 1, 2, 15, 16, 17, 255, 256, 257, 511, 512, 513, 4095, 4096, 4097, 8192, 9000];
+    for after in lengths {
+        let at = base.len() - 1 - after;
+        let mut changed = base.clone();
+        changed.replace_range(at..at + 1, "#");
+        let found = TextSnapshot::from_text(&base).diff(&TextSnapshot::from_text(&changed));
+        assert_eq!(found, Some((at..at + 1, at..at + 1)), "{after} bytes follow the change");
+        // And with a byte added, so the two ends are at different places.
+        let mut longer = base.clone();
+        longer.insert(at, '#');
+        let found = TextSnapshot::from_text(&base).diff(&TextSnapshot::from_text(&longer));
+        assert_eq!(found, Some((at..at, at..at + 1)), "{after} bytes follow the insertion");
+    }
+}
+
 // ── Chunks that are slices of a text held elsewhere ─────────────────────────────
 
 use crate::SharedText;

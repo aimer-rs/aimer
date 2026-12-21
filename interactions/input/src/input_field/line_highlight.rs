@@ -17,7 +17,7 @@ use aimer_text::StyledRange;
 
 /// One line of the text as last highlighted.
 struct Line<S> {
-    hash: u64,
+    /// The bytes of the line, its line feed included.
     len: usize,
     /// The state the line was highlighted in and the one it left behind.
     start: S,
@@ -26,39 +26,48 @@ struct Line<S> {
     ranges: Rc<[StyledRange]>,
 }
 
-impl<S: Clone> Clone for Line<S> {
-    fn clone(&self) -> Self {
-        Self {
-            hash: self.hash,
-            len: self.len,
-            start: self.start.clone(),
-            end: self.end.clone(),
-            ranges: Rc::clone(&self.ranges),
-        }
-    }
+/// The text last highlighted, and what each of its lines was given.
+struct Previous<S> {
+    text: String,
+    lines: Vec<Line<S>>,
 }
 
 /// A highlighter of lines that remembers its last text.
 pub(crate) struct LineHighlighter<S, F> {
     initial: S,
     line: F,
-    previous: RefCell<Vec<Line<S>>>,
+    previous: RefCell<Previous<S>>,
 }
 
-#[inline]
-fn hash_line(line: &str) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    let mut words = line.as_bytes().chunks_exact(8);
-    for word in &mut words {
-        let word = u64::from_le_bytes(word.try_into().expect("a chunk of eight bytes"));
-        hash = (hash.rotate_left(5) ^ word).wrapping_mul(0x517c_c1b7_2722_0a95);
+/// Blocks compared at once: a slice comparison is one `memcmp`, where a byte loop is slow in a
+/// debug build.
+const BLOCK: usize = 256;
+
+/// How many bytes `a` and `b` start with in common.
+fn common_prefix(a: &[u8], b: &[u8]) -> usize {
+    let limit = a.len().min(b.len());
+    let mut at = 0;
+    while at + BLOCK <= limit && a[at..at + BLOCK] == b[at..at + BLOCK] {
+        at += BLOCK;
     }
-    let mut tail = 0u64;
-    for (index, byte) in words.remainder().iter().enumerate() {
-        tail |= u64::from(*byte) << (8 * index);
+    while at < limit && a[at] == b[at] {
+        at += 1;
     }
-    hash = (hash.rotate_left(5) ^ tail).wrapping_mul(0x517c_c1b7_2722_0a95);
-    (hash.rotate_left(5) ^ line.len() as u64).wrapping_mul(0x517c_c1b7_2722_0a95)
+    at
+}
+
+/// How many bytes `a` and `b` end with in common.
+fn common_suffix(a: &[u8], b: &[u8]) -> usize {
+    let limit = a.len().min(b.len());
+    let (a, b) = (&a[a.len() - limit..], &b[b.len() - limit..]);
+    let mut end = limit;
+    while end >= BLOCK && a[end - BLOCK..end] == b[end - BLOCK..end] {
+        end -= BLOCK;
+    }
+    while end > 0 && a[end - 1] == b[end - 1] {
+        end -= 1;
+    }
+    limit - end
 }
 
 impl<S, F> LineHighlighter<S, F>
@@ -67,72 +76,93 @@ where
     F: Fn(&str, &S) -> (Vec<StyledRange>, S),
 {
     pub(crate) fn new(initial: S, line: F) -> Self {
-        Self { initial, line, previous: RefCell::new(Vec::new()) }
+        let previous = Previous { text: String::new(), lines: Vec::new() };
+        Self { initial, line, previous: RefCell::new(previous) }
     }
 
     /// The ranges of `text`, taken from the last text's lines where they are the
     /// same lines in the same state.
     pub(crate) fn highlight(&self, text: &str) -> Vec<StyledRange> {
-        let lines = text.split_inclusive('\n').collect::<Vec<_>>();
-        let hashes = lines.iter().map(|line| hash_line(line)).collect::<Vec<_>>();
-        let old = std::mem::take(&mut *self.previous.borrow_mut());
-        let same = |old: &Line<S>, at: usize| old.hash == hashes[at] && old.len == lines[at].len();
+        let mut previous = self.previous.borrow_mut();
+        let Previous { text: old_text, lines } = &mut *previous;
+        // Taken out, so that a highlighter that panics leaves nothing behind to be trusted.
+        let mut old_text = std::mem::take(old_text);
+        let mut now = std::mem::take(lines);
+        let (old, new) = (old_text.as_bytes(), text.as_bytes());
 
-        let shorter = old.len().min(lines.len());
-        let mut prefix = 0;
-        while prefix < shorter && same(&old[prefix], prefix) {
-            prefix += 1;
+        // The lines the two texts start with: those that end inside what is common, on a line
+        // feed, so that they end at the same place in both.
+        let same_start = common_prefix(old, new);
+        let identical = same_start == old.len() && same_start == new.len();
+        let (mut prefix, mut prefix_bytes) = (0, 0);
+        if identical {
+            (prefix, prefix_bytes) = (now.len(), new.len());
+        } else {
+            while let Some(line) = now.get(prefix) {
+                let end = prefix_bytes + line.len;
+                if end > same_start || old[end - 1] != b'\n' {
+                    break;
+                }
+                (prefix, prefix_bytes) = (prefix + 1, end);
+            }
         }
-        let mut suffix = 0;
-        while suffix < shorter - prefix
-            && same(&old[old.len() - 1 - suffix], lines.len() - 1 - suffix)
-        {
-            suffix += 1;
-        }
-
-        let mut now: Vec<Line<S>> = Vec::with_capacity(lines.len());
-        now.extend(old[..prefix].iter().cloned());
-        let mut state = match prefix.checked_sub(1) {
-            Some(last) => old[last].end.clone(),
-            None => self.initial.clone(),
-        };
-        let mut run = |at: usize, state: &mut S, now: &mut Vec<Line<S>>| {
-            let (ranges, end) = (self.line)(lines[at], state);
-            now.push(Line {
-                hash: hashes[at],
-                len: lines[at].len(),
-                start: state.clone(),
-                end: end.clone(),
-                ranges: ranges.into(),
-            });
-            *state = end;
-        };
-
-        let changed_end = lines.len() - suffix;
-        for at in prefix..changed_end {
-            run(at, &mut state, &mut now);
-        }
-        // The lines that were the same: they come out as they did unless the state
-        // reaching them is not the one they had.
-        let old_suffix = old.len() - suffix;
-        for (k, old_line) in old[old_suffix..].iter().enumerate() {
-            if old_line.start == state {
-                now.extend(old[old_suffix + k..].iter().cloned());
+        // The lines they end with: whole lines of what is common that also start a line in the
+        // new text, and that the start has not taken already.
+        let same_end = common_suffix(&old[prefix_bytes..], &new[prefix_bytes..]);
+        let (mut suffix, mut suffix_bytes) = (0, 0);
+        while prefix + suffix < now.len() {
+            let bytes = suffix_bytes + now[now.len() - 1 - suffix].len;
+            if bytes > same_end {
                 break;
             }
-            run(changed_end + k, &mut state, &mut now);
+            let start = new.len() - bytes;
+            if start > 0 && new[start - 1] != b'\n' {
+                break;
+            }
+            (suffix, suffix_bytes) = (suffix + 1, bytes);
         }
-        debug_assert_eq!(now.len(), lines.len());
+
+        let mut state = match prefix.checked_sub(1) {
+            Some(last) => now[last].end.clone(),
+            None => self.initial.clone(),
+        };
+        let run = |line: &str, state: &mut S| {
+            let (ranges, end) = (self.line)(line, state);
+            let start = std::mem::replace(state, end.clone());
+            Line { len: line.len(), start, end, ranges: ranges.into() }
+        };
+
+        let changed = text[prefix_bytes..new.len() - suffix_bytes]
+            .split_inclusive('\n')
+            .map(|line| run(line, &mut state))
+            .collect::<Vec<_>>();
+        let changed_end = prefix + changed.len();
+        now.splice(prefix..now.len() - suffix, changed);
+
+        // The lines that were the same: they come out as they did unless the state
+        // reaching them is not the one they had.
+        let mut offset = new.len() - suffix_bytes;
+        for entry in &mut now[changed_end..] {
+            if entry.start == state {
+                break;
+            }
+            let line = &text[offset..offset + entry.len];
+            offset += entry.len;
+            *entry = run(line, &mut state);
+        }
 
         let mut ranges = Vec::new();
         let mut offset = 0;
-        for (line, entry) in lines.iter().zip(&now) {
+        for entry in &now {
             ranges.extend(entry.ranges.iter().map(|range| {
                 StyledRange::new(range.range.start + offset..range.range.end + offset, range.style.clone())
             }));
-            offset += line.len();
+            offset += entry.len;
         }
-        *self.previous.borrow_mut() = now;
+        debug_assert_eq!(offset, text.len());
+        old_text.clear();
+        old_text.push_str(text);
+        *previous = Previous { text: old_text, lines: now };
         ranges
     }
 }
@@ -291,5 +321,50 @@ in the block
         assert_same(&highlighter.highlight(&edited), &fresh(&edited), "a fence inserted");
         let total = edited.split_inclusive('\n').count();
         assert_eq!(calls.get() - before, total - 12, "the new line and every line after it");
+    }
+
+    /// Edits that leave the bytes of a line alone and still change what line it is:
+    /// the text around it decides where it starts and ends.
+    #[test]
+    fn an_edit_at_the_edge_of_a_line_gives_what_a_fresh_highlighter_gives() {
+        let cases = [
+            ("# a\n# b", "# a\n# bc"),
+            ("# a\n# bc", "# a\n# b"),
+            ("# a", "# a\n"),
+            ("# a\n", "# a"),
+            ("x\n# b\n", "x# b\n"),
+            ("x# b\n", "x\n# b\n"),
+            ("\n\n\n", "\n\n"),
+            ("# a\n# a\n# a\n", "# a\n# a\n# a\n# a\n"),
+            ("ab\nab\n", "ab\n"),
+            ("", "# a\n"),
+        ];
+        for (before, after) in cases {
+            let (highlighter, _) = counting();
+            let _ = highlighter.highlight(before);
+            assert_same(&highlighter.highlight(after), &fresh(after), &format!("{before:?} -> {after:?}"));
+        }
+    }
+
+    #[test]
+    fn a_long_run_of_random_edits_stays_what_a_fresh_highlighter_gives() {
+        let pieces = ["a", "\n", "# ", "```", "```\n", "é", "line of text\n"];
+        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = move |limit: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % limit as u64) as usize
+        };
+        let (highlighter, _) = counting();
+        let mut text = note();
+        for step in 0..600 {
+            let boundaries = text.char_indices().map(|(at, _)| at).chain([text.len()]).collect::<Vec<_>>();
+            let from = next(boundaries.len());
+            let to = (from + next(4) * next(8)).min(boundaries.len() - 1);
+            let with = if next(3) == 0 { "" } else { pieces[next(pieces.len())] };
+            text.replace_range(boundaries[from]..boundaries[to], with);
+            assert_same(&highlighter.highlight(&text), &fresh(&text), &format!("step {step}: {text:?}"));
+        }
     }
 }

@@ -502,6 +502,21 @@ fn block_common_prefix(a: &[u8], b: &[u8]) -> usize {
     at
 }
 
+/// [`block_common_prefix`] from the other end.
+fn block_common_suffix(a: &[u8], b: &[u8]) -> usize {
+    const BLOCK: usize = 256;
+    let limit = a.len().min(b.len());
+    let (a, b) = (&a[a.len() - limit..], &b[b.len() - limit..]);
+    let mut end = limit;
+    while end >= BLOCK && a[end - BLOCK..end] == b[end - BLOCK..end] {
+        end -= BLOCK;
+    }
+    while end > 0 && a[end - 1] == b[end - 1] {
+        end -= 1;
+    }
+    limit - end
+}
+
 /// How many bytes the ends of `a` (in `a_range`) and `b` (in `b_range`) have in common, a
 /// bounded piece at a time from the end.
 fn common_suffix(a: &TextSnapshot, a_range: Range<usize>, b: &TextSnapshot, b_range: Range<usize>) -> usize {
@@ -512,7 +527,7 @@ fn common_suffix(a: &TextSnapshot, a_range: Range<usize>, b: &TextSnapshot, b_ra
         let take = STEP.min(limit - common);
         let left = a.bytes(a_range.end - common - take..a_range.end - common);
         let right = b.bytes(b_range.end - common - take..b_range.end - common);
-        let same = (0..take).rev().take_while(|&index| left[index] == right[index]).count();
+        let same = block_common_suffix(&left, &right);
         common += same;
         if same < take {
             break;
