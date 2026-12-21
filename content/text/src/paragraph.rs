@@ -596,11 +596,17 @@ impl Paragraph {
                 canvas.set_italic(true);
             }
             let mut draw_run = |text: &str, x: f32| {
+                // Snap each fragment's local offset to whole device pixels before adding
+                // `origin_offset`. The text pipeline snaps each DrawText run's final world
+                // position to whole device pixels (`glyph_placement::span_origin`), so
+                // rounding the local offset here ensures every fragment in the paragraph
+                // rounds in lockstep when the paragraph moves by a fraction of a pixel
+                // (e.g. during sidebar resize or smooth scrolling).
                 canvas.draw_text_styled(
                     std::sync::Arc::<str>::from(text),
                     aimer_cupid::utilities::Vec2d::new(
-                        x / scale + origin_offset.x,
-                        fragment.baseline / scale + origin_offset.y,
+                        x.round() / scale + origin_offset.x,
+                        fragment.baseline.round() / scale + origin_offset.y,
                     ),
                     font_size,
                     color.into(),
@@ -2454,6 +2460,78 @@ mod tests {
 
                 assert_eq!(layout.fragments[1].width, 0.0);
                 assert!(layout.size.height.is_finite() && layout.size.height > 0.0);
+            });
+        }
+
+        // The defect this guards: syntax-highlighted lines emit one DrawText per token.
+        // If each fragment's fractional local x is added to the paragraph's origin before
+        // the text pipeline rounds to whole device pixels, moving the paragraph by a
+        // fraction of a pixel (e.g. resizing a sidebar) makes tokens cross the 0.5 boundary
+        // at different times and jitter against each other by 1-2 px.
+        #[test]
+        fn multi_fragment_spacing_stays_stable_across_fractional_origin_shifts() {
+            use aimer_cupid::draw_cmd::DrawCommand;
+
+            with_context(2.0, |context| {
+                // Fractional inline-box widths guarantee distinct fractional fragment.x values.
+                let para = paragraph(vec![
+                    boxed("A", InlineBox::new(10.15, 16.0)),
+                    text("pub "),
+                    boxed("B", InlineBox::new(10.35, 16.0)),
+                    text("enum "),
+                    boxed("C", InlineBox::new(10.2, 16.0)),
+                    text("Error"),
+                ]);
+                let layout = para.prepare(context);
+                let scale = context.scale;
+
+                let painted_xs = |origin_x: f32| -> Vec<f32> {
+                    use aimer_cupid::draw_cmd::RenderTree;
+                    use aimer_cupid::utilities::Rect;
+
+                    let tree = RenderTree::new();
+                    let root = tree
+                        .add_root(Rect::new(0.0, 0.0, 400.0, 100.0))
+                        .expect("root node");
+                    let retained = tree.context(root).expect("root context");
+                    context.with_local_v2_paint_context(retained, |ctx| {
+                        let canvas = super::super::Canvas::of(ctx);
+                        para.record_retained_v2_foreground(
+                            &canvas,
+                            &layout,
+                            scale,
+                            Vec2d { x: origin_x, y: 0.0 },
+                            None,
+                            None,
+                            false,
+                        );
+                    });
+                    tree.draw_list_snapshot(root)
+                        .expect("draw list")
+                        .commands
+                        .iter()
+                        .filter_map(|cmd| match cmd {
+                            DrawCommand::DrawText { position, .. } => {
+                                Some((position.x * scale).round())
+                            }
+                            _ => None,
+                        })
+                        .collect()
+                };
+
+                let base = painted_xs(0.0);
+                assert!(base.len() >= 3, "expected multiple DrawText fragments, got {base:?}");
+                let base_deltas: Vec<f32> = base.iter().map(|&x| x - base[0]).collect();
+
+                for step in 1..=20 {
+                    let origin_x = step as f32 * 0.07;
+                    let xs = painted_xs(origin_x);
+                    let deltas: Vec<f32> = xs.iter().map(|&x| x - xs[0]).collect();
+                    assert_eq!(
+                        deltas, base_deltas,
+                        "fragment spacing drifted at origin_x={origin_x}: {xs:?} vs base {base:?}"
+                    );
+                }
             });
         }
     }

@@ -569,13 +569,20 @@ impl<E: Element> RawResizable<E> {
         let _ = self.show_cursor(None);
     }
 
-    /// The current size in physical pixels.
+    /// The current size in physical pixels, snapped to whole device pixels so
+    /// neighbouring panes (such as a code editor beside a resizable sidebar)
+    /// never receive a fractional origin that makes rects and snapped glyphs
+    /// drift against each other during a drag.
     #[inline]
     fn scaled_size(&self, scale: f32) -> ResolvedSize {
         let size = self.size.get();
+        let snap = |logical: f32| {
+            let scaled = logical * scale;
+            if scaled.is_finite() { scaled.round() } else { scaled }
+        };
         ResolvedSize {
-            width: size.width * scale,
-            height: size.height * scale,
+            width: snap(size.width),
+            height: snap(size.height),
         }
     }
 
@@ -1689,6 +1696,23 @@ mod tests {
 
         assert!(!down.is_consumed());
         assert!(element.active.get().is_none());
+    }
+
+    #[test]
+    fn fractional_drag_sizes_snap_to_whole_device_pixels() {
+        let element = resizable(Callback::default());
+        let _ = element.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
+            Vec2d { x: 200.0, y: 50.0 },
+            PointerButton::Primary,
+        )));
+        let _ = element.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
+            Vec2d { x: 203.17, y: 50.0 },
+            PointerButton::Primary,
+        )));
+
+        let scaled = element.scaled_size(2.0);
+        assert_eq!(scaled.width, scaled.width.round());
+        assert_eq!(scaled.width, 406.0);
     }
 }
 

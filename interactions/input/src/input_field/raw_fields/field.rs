@@ -1263,8 +1263,11 @@ impl RawTextField {
                 .into_iter()
                 .map(|rect| PublishedEmbed {
                     key: rect.key,
-                    x: (origin_x + rect.x - scroll_x) / scale,
-                    y: (origin_y + base_y + rect.top - scroll_y) / scale,
+                    // Snap the embed's local offset to whole device pixels so it rounds in
+                    // lockstep with code fragments in `Paragraph` when the field moves by a
+                    // fraction of a pixel (e.g. during sidebar resize).
+                    x: (origin_x + rect.x.round() - scroll_x) / scale,
+                    y: (origin_y + base_y + rect.top.round() - scroll_y) / scale,
                     width: rect.width / scale,
                     height: rect.height / scale,
                     clip,

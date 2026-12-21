@@ -115,7 +115,7 @@ impl RawTextField {
                     line_end = line_end.max(inlay_end);
                 }
             }
-            let mut left = text_left + line_end + labels.gap * scale;
+            let mut left = text_left + line_end.round() + (labels.gap * scale).round();
             for part in &label.parts {
                 let width = ctx
                     .canvas

@@ -29,13 +29,18 @@ impl RawTextField {
     }
 
     /// The width of the margin of line numbers, in physical pixels: none without line numbers.
+    /// Rounded to whole device pixels so the text origin shares the same pixel phase as the
+    /// field's outer edge and gutter numbers.
     pub(super) fn gutter_width(&self, scale: f32) -> f32 {
         let Some(numbers) = self.line_numbers else {
             return 0.0;
         };
         let digits = digits_of(self.controller.value().line_count()).max(numbers.min_digits);
         let digit = self.scaled_font_size(&self.text_style, scale) * DIGIT_ADVANCE;
-        (numbers.gap_before + numbers.gap_after) * scale + digits as f32 * digit + self.marker_column_width(scale)
+        ((numbers.gap_before + numbers.gap_after) * scale
+            + digits as f32 * digit
+            + self.marker_column_width(scale))
+        .round()
     }
 
     /// Which line (counted from zero) the pointer is vertically over, using the row bands recorded
@@ -384,7 +389,7 @@ impl RawTextField {
             for bar in &list {
                 let (red, green, blue, alpha) = bar.color.to_rgba();
                 canvas.fill_rect(
-                    Rect::new((text_left + bar.offset * scale) / scale, top / scale, bar.width.unwrap_or(bars.width), height / scale),
+                    Rect::new((text_left + (bar.offset * scale).round()) / scale, top / scale, bar.width.unwrap_or(bars.width), height / scale),
                     [red, green, blue, alpha],
                 );
             }
