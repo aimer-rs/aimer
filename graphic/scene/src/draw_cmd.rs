@@ -1029,15 +1029,22 @@ impl DrawCommandList {
         if !rect.is_valid() || rect.width == 0.0 || rect.height == 0.0 {
             return;
         }
-        if let Some(existing) = self
-            .pending_damage
-            .iter_mut()
-            .find(|existing| existing.intersection(rect).is_some())
-        {
-            *existing = existing.union(rect);
-        } else {
-            self.pending_damage.push(rect);
+        // Every rectangle held, and `rect`, is valid and non-empty (the guard above, and a union
+        // of such rectangles is one), so overlap is the bare comparison. The list grows with the
+        // number of separate regions damaged in a frame and most pushes overlap nothing, so this
+        // scan runs to its end for most of them: it is the cost to keep small. An index loop, not
+        // `iter_mut().find(..)`, whose adapters are calls in an unoptimized build.
+        let len = self.pending_damage.len();
+        let mut at = 0;
+        while at < len {
+            let existing = &self.pending_damage[at];
+            if existing.overlaps(&rect) {
+                self.pending_damage[at] = existing.union(rect);
+                return;
+            }
+            at += 1;
         }
+        self.pending_damage.push(rect);
     }
 
     /// Runs `apply`, which edits the geometry of nodes at or inside `tops`, and

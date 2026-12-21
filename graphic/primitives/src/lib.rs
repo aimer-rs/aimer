@@ -75,6 +75,27 @@ impl Rect {
         (right > x && bottom > y).then(|| Self::new(x, y, right - x, bottom - y))
     }
 
+    /// Whether two rectangles overlap by area: the answer of `self.intersection(other).is_some()`
+    /// without validating either again or building the overlap, which is what a scan over many
+    /// rectangles needs.
+    ///
+    /// Both rectangles must be valid and non-empty (see [`Self::is_valid`]); the answer for an
+    /// empty or invalid rectangle is unspecified, though it never panics. Rectangles that only
+    /// share an edge or a corner do not overlap.
+    ///
+    /// Takes both by reference, unlike the rest of this type, because it is made for a scan: an
+    /// unoptimized build copies each `Rect` passed by value, and with a list of them that copy
+    /// was a measurable share of the scan.
+    #[inline(always)]
+    pub fn overlaps(&self, other: &Self) -> bool {
+        // Comparisons on the fields, not `max` and `min` calls: an unoptimized build pays a call
+        // for each, and a scan makes this test once per rectangle it holds.
+        self.x < other.x + other.width
+            && other.x < self.x + self.width
+            && self.y < other.y + other.height
+            && other.y < self.y + self.height
+    }
+
     /// Tests whether a point lies within the rectangle's half-open bounds.
     #[inline]
     pub fn contains_point(self, x: f32, y: f32) -> bool {
@@ -132,7 +153,7 @@ mod tests {
         let rects = grid();
         for &a in &rects {
             for &b in &rects {
-                assert_eq!(a.overlaps(b), a.intersection(b).is_some(), "{a:?} and {b:?}");
+                assert_eq!(a.overlaps(&b), a.intersection(b).is_some(), "{a:?} and {b:?}");
             }
         }
     }
@@ -142,7 +163,7 @@ mod tests {
         let rects = grid();
         for &a in rects.iter().step_by(7) {
             for &b in rects.iter().step_by(5) {
-                assert_eq!(a.overlaps(b), b.overlaps(a), "{a:?} and {b:?}");
+                assert_eq!(a.overlaps(&b), b.overlaps(&a), "{a:?} and {b:?}");
             }
         }
     }
@@ -150,18 +171,18 @@ mod tests {
     #[test]
     fn rectangles_that_only_share_an_edge_or_a_corner_do_not_overlap() {
         let a = Rect::new(0.0, 0.0, 10.0, 10.0);
-        assert!(!a.overlaps(Rect::new(10.0, 0.0, 5.0, 10.0)), "right edge");
-        assert!(!a.overlaps(Rect::new(0.0, 10.0, 10.0, 5.0)), "bottom edge");
-        assert!(!a.overlaps(Rect::new(10.0, 10.0, 5.0, 5.0)), "corner");
+        assert!(!a.overlaps(&Rect::new(10.0, 0.0, 5.0, 10.0)), "right edge");
+        assert!(!a.overlaps(&Rect::new(0.0, 10.0, 10.0, 5.0)), "bottom edge");
+        assert!(!a.overlaps(&Rect::new(10.0, 10.0, 5.0, 5.0)), "corner");
     }
 
     #[test]
     fn nested_identical_and_crossing_rectangles_overlap() {
         let a = Rect::new(0.0, 0.0, 10.0, 10.0);
-        assert!(a.overlaps(a), "identical");
-        assert!(a.overlaps(Rect::new(2.0, 2.0, 3.0, 3.0)), "nested");
-        assert!(Rect::new(2.0, 2.0, 3.0, 3.0).overlaps(a), "containing");
-        assert!(a.overlaps(Rect::new(9.0, 9.0, 5.0, 5.0)), "a corner inside");
-        assert!(Rect::new(0.0, 4.0, 10.0, 2.0).overlaps(Rect::new(4.0, 0.0, 2.0, 10.0)), "a cross");
+        assert!(a.overlaps(&a), "identical");
+        assert!(a.overlaps(&Rect::new(2.0, 2.0, 3.0, 3.0)), "nested");
+        assert!(Rect::new(2.0, 2.0, 3.0, 3.0).overlaps(&a), "containing");
+        assert!(a.overlaps(&Rect::new(9.0, 9.0, 5.0, 5.0)), "a corner inside");
+        assert!(Rect::new(0.0, 4.0, 10.0, 2.0).overlaps(&Rect::new(4.0, 0.0, 2.0, 10.0)), "a cross");
     }
 }

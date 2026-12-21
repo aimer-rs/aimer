@@ -129,3 +129,61 @@ fn damage_covers_every_node_that_moved_even_when_ancestors_and_descendants_chang
         }
     }
 }
+
+/// A tree with no pending damage, to push rectangles into directly.
+fn damage_list() -> RenderTree {
+    let tree = RenderTree::new();
+    tree.add_root(Rect::new(0.0, 0.0, 100.0, 100.0)).unwrap();
+    let _ = tree.take_damage();
+    tree
+}
+
+fn push(tree: &RenderTree, rect: Rect) {
+    tree.draw_cmd.borrow_mut().push_damage(rect);
+}
+
+#[test]
+fn damage_that_overlaps_nothing_is_kept_apart() {
+    let tree = damage_list();
+    let (a, b, c) = (Rect::new(0.0, 0.0, 10.0, 10.0), Rect::new(20.0, 0.0, 10.0, 10.0), Rect::new(0.0, 20.0, 10.0, 10.0));
+    for rect in [a, b, c] {
+        push(&tree, rect);
+    }
+    assert_eq!(tree.take_damage(), [a, b, c]);
+}
+
+#[test]
+fn damage_that_only_touches_an_edge_is_not_merged() {
+    let tree = damage_list();
+    let (a, b) = (Rect::new(0.0, 0.0, 10.0, 10.0), Rect::new(10.0, 0.0, 10.0, 10.0));
+    push(&tree, a);
+    push(&tree, b);
+    assert_eq!(tree.take_damage(), [a, b]);
+}
+
+#[test]
+fn damage_joins_the_first_rectangle_it_overlaps_and_leaves_the_rest() {
+    let tree = damage_list();
+    let (a, b) = (Rect::new(0.0, 0.0, 10.0, 10.0), Rect::new(20.0, 0.0, 10.0, 10.0));
+    push(&tree, a);
+    push(&tree, b);
+    // Overlaps both; it is merged into the first only, as the list has always done.
+    let bridge = Rect::new(5.0, 2.0, 20.0, 4.0);
+    push(&tree, bridge);
+    assert_eq!(tree.take_damage(), [a.union(bridge), b]);
+}
+
+#[test]
+fn empty_and_invalid_damage_is_ignored() {
+    let tree = damage_list();
+    for rect in [
+        Rect::new(0.0, 0.0, 0.0, 10.0),
+        Rect::new(0.0, 0.0, 10.0, 0.0),
+        Rect::new(0.0, 0.0, -1.0, 10.0),
+        Rect::new(f32::NAN, 0.0, 10.0, 10.0),
+        Rect::new(0.0, 0.0, f32::INFINITY, 10.0),
+    ] {
+        push(&tree, rect);
+    }
+    assert!(tree.take_damage().is_empty());
+}
