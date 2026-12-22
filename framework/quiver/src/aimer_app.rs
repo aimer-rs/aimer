@@ -1921,6 +1921,7 @@ mod tests {
     mod force_press_handover;
     mod text_field_caret;
     mod text_field_in_scrollable;
+    mod field_scroll_sync;
     mod text_field_chrome;
     mod text_follows_resize;
     mod stack_occlusion;

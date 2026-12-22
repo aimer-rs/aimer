@@ -1020,6 +1020,12 @@ impl EditableGeometryCache {
         geometry
     }
 
+    /// Whether `geometry` is the one [`Self::latest`] answers with.
+    #[inline]
+    pub(crate) fn is_latest(&self, geometry: &Rc<EditableGeometry>) -> bool {
+        self.cached.borrow().as_ref().is_some_and(|(_, latest)| Rc::ptr_eq(latest, geometry))
+    }
+
     pub(crate) fn latest(&self) -> Option<Rc<EditableGeometry>> {
         self.cached
             .borrow()

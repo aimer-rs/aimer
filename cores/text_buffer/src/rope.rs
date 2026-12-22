@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::Arc;
 
-use aimer_simd::kernels::{count_byte, find_byte};
+use aimer_simd::kernels::{count_byte, find_byte, find_nth_byte};
 use aimer_sum_tree::{Bias, Items, SumTree};
 
 use crate::summary::{ByteAndLines, Chunk, LinesAndBytes, SharedText};
@@ -22,6 +22,12 @@ impl std::fmt::Debug for TextSnapshot {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("TextSnapshot").field("len", &self.len()).field("lines", &self.line_count()).finish()
     }
+}
+
+/// Where the `count`-th line feed of `bytes` ends, which has at least that many, and at least one.
+#[inline]
+fn after_line_feed(bytes: &[u8], count: usize) -> usize {
+    find_nth_byte(bytes, b'\n', count - 1).expect("the chunk has that many line feeds") + 1
 }
 
 /// `text` cut into chunks of about [`CHUNK_TARGET`] bytes, each on a character boundary and none
@@ -359,22 +365,28 @@ impl TextSnapshot {
         // The chunk that holds the `line`-th line feed.
         let position = self.rope.seek(&LinesAndBytes { lines: line, bytes: 0 }, Bias::Left);
         let chunk = self.rope.get(position.index).expect("a chunk holds that line feed");
-        let mut remaining = line - position.start.lines;
-        let bytes = chunk.as_bytes();
-        let mut at = 0;
-        loop {
-            let found = find_byte(&bytes[at..], b'\n').expect("the chunk has that many line feeds");
-            at += found + 1;
-            remaining -= 1;
-            if remaining == 0 {
-                return position.start.bytes + at;
-            }
-        }
+        position.start.bytes + after_line_feed(chunk.as_bytes(), line - position.start.lines)
     }
 
     /// The bytes of line `line`, with its line feed if it has one; empty past the last line.
     pub fn line_range(&self, line: usize) -> Range<usize> {
-        self.line_to_byte(line)..self.line_to_byte(line + 1)
+        if line > self.rope.summary().lines {
+            return self.len()..self.len();
+        }
+        // The chunk the line starts in, and where in it.
+        let (chunk, chunk_start, at) = if line == 0 {
+            (self.rope.get(0), 0, 0)
+        } else {
+            let position = self.rope.seek(&LinesAndBytes { lines: line, bytes: 0 }, Bias::Left);
+            let chunk = self.rope.get(position.index).expect("a chunk holds the line feed before the line");
+            (Some(chunk), position.start.bytes, after_line_feed(chunk.as_bytes(), line - position.start.lines))
+        };
+        let start = chunk_start + at;
+        // Most lines end in the chunk they start in, and then the text is not searched again.
+        match chunk.and_then(|chunk| find_byte(&chunk.as_bytes()[at..], b'\n')) {
+            Some(length) => start..start + length + 1,
+            None => start..self.line_to_byte(line + 1),
+        }
     }
 
     #[track_caller]

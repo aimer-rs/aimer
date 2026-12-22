@@ -1,5 +1,7 @@
 use aimer_events::pointer::{PointerButton, PointerInfo};
 
+use aimer_cupid::draw_cmd::Rect;
+
 use super::*;
 
 /// Where an embedded widget is drawn, in physical pixels relative to the field's
@@ -15,6 +17,17 @@ struct EmbedPlacement {
 }
 
 impl EmbedPlacement {
+    /// Where the render node of an embed placed here goes: its bounds, in logical pixels local to the
+    /// field, and the clip to the box of the text, in logical pixels local to the embed. `scale` is
+    /// finite and positive.
+    fn node_place(&self, scale: f32) -> (Rect, Rect) {
+        let (offset, size, clip) = (self.offset, self.size, self.clip);
+        (
+            Rect::new(offset.x / scale, offset.y / scale, size.width / scale, size.height / scale),
+            Rect::new((clip.0 - offset.x) / scale, (clip.1 - offset.y) / scale, clip.2 / scale, clip.3 / scale),
+        )
+    }
+
     /// The part of the field the widget can be seen in, in the field's space: what is within both the box of the text,
     /// which is all the field draws the widget in, and `visible`, what is seen of the field itself.
     fn seen(&self, visible: Option<(f32, f32, f32, f32)>) -> Option<(f32, f32, f32, f32)> {
@@ -173,6 +186,21 @@ struct EmbedChild {
     placement: Rc<Cell<EmbedPlacement>>,
 }
 
+impl EmbedChild {
+    /// Moves the render node of the widget from where it was placed to where it is now, if it is the
+    /// size it was. Returns whether it did.
+    fn move_node(&self, from: EmbedPlacement, to: EmbedPlacement, scale: f32) -> bool {
+        if from.size != to.size || !scale.is_finite() {
+            return false;
+        }
+        let place = |placement: EmbedPlacement| {
+            let (bounds, clip) = placement.node_place(scale);
+            (bounds, Some(clip))
+        };
+        aimer_widget::move_v2_render_node(self.wrapper.id(), place(from), place(to))
+    }
+}
+
 /// A press on an embedded widget. The release that comes next need not be its own: a menu that the press opens takes
 /// the release of it, and the press of the click that closes the menu, so the field sees one half of each.
 #[derive(Clone, Copy)]
@@ -217,6 +245,9 @@ pub(crate) struct EmbedStore {
     /// Heights found by measuring, by embed key and measured width (see [`Self::measured_key`]). Asked
     /// many times a frame, so its hasher is the one for keys that are digests, not the general one.
     measured: RefCell<std::collections::HashMap<u128, f32, aimer_cupid::utilities::IdBuildHasher>>,
+    /// How many times widgets were let go of. One that is built again under the key of one that was let
+    /// go of can be another height, and a height does not change otherwise.
+    drops: Cell<u64>,
     /// The press that landed on an embedded widget and whose release the field has not seen.
     pressed: Cell<Option<EmbedPress>>,
 }
@@ -227,6 +258,7 @@ impl Default for EmbedStore {
             children: std::cell::UnsafeCell::new(Vec::new()),
             published: RefCell::new(Vec::new()),
             measured: RefCell::new(std::collections::HashMap::default()),
+            drops: Cell::new(0),
             pressed: Cell::new(None),
         }
     }
@@ -318,6 +350,12 @@ impl EmbedStore {
         height
     }
 
+    /// What the heights of the embeds are known by: another once one of them can be another height.
+    #[inline]
+    pub(crate) fn heights_version(&self) -> u64 {
+        self.drops.get()
+    }
+
     /// Records where the field laid its embeds out this frame.
     pub(crate) fn publish(&self, embeds: Vec<PublishedEmbed>) {
         *self.published.borrow_mut() = embeds;
@@ -331,7 +369,9 @@ impl EmbedStore {
     }
 
     /// Moves every embedded widget to its published rectangle and drops the ones
-    /// the field no longer shows. Returns whether anything moved or went.
+    /// the field no longer shows. Returns whether the render tree has to place them again: it does
+    /// not for those that only moved, as they do in a field that scrolls, since their nodes are moved
+    /// here.
     pub(crate) fn sync(&self, scale: f32) -> bool {
         let scale = if scale > 0.0 { scale } else { 1.0 };
         let published = self.published.borrow();
@@ -346,7 +386,8 @@ impl EmbedStore {
                     clip: (embed.clip.0 * scale, embed.clip.1 * scale, embed.clip.2 * scale, embed.clip.3 * scale),
                 })
                 .unwrap_or_default();
-            if child.placement.replace(placement) != placement {
+            let previous = child.placement.replace(placement);
+            if previous != placement && !child.move_node(previous, placement, scale) {
                 changed = true;
             }
         }
@@ -363,6 +404,7 @@ impl EmbedStore {
             self.measured
                 .borrow_mut()
                 .retain(|measured, _| published.iter().any(|embed| u128::from(embed.key) == measured >> 32));
+            self.drops.set(self.drops.get() + 1);
             aimer_widget::notify_live_children_changed();
             changed = true;
         }
@@ -382,16 +424,12 @@ impl EmbedStore {
         &self,
         child: &dyn Element,
         scale: f32,
-    ) -> Option<(aimer_cupid::draw_cmd::Rect, aimer_cupid::draw_cmd::Rect)> {
-        use aimer_cupid::draw_cmd::Rect;
+    ) -> Option<(Rect, Rect)> {
         let placement = self.children().iter().find(|embed| embed.wrapper.id() == child.id())?.placement.get();
         if !(scale.is_finite() && scale > 0.0) {
             return None;
         }
-        let (offset, size, clip) = (placement.offset, placement.size, placement.clip);
-        let bounds = Rect::new(offset.x / scale, offset.y / scale, size.width / scale, size.height / scale);
-        let clip = Rect::new((clip.0 - offset.x) / scale, (clip.1 - offset.y) / scale, clip.2 / scale, clip.3 / scale);
-        Some((bounds, clip))
+        Some(placement.node_place(scale))
     }
 
     /// Notes the press that landed on an embedded widget, or that there is none to wait for.

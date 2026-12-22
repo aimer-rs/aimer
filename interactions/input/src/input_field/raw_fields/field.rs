@@ -581,6 +581,10 @@ pub(crate) struct RawTextField {
     /// editor's own deltas.
     pub native_mirror_revision: Cell<u64>,
     pub geometry_cache: EditableGeometryCache,
+    /// The last layout, and what it was made of; see [`RawTextField::local_v2_layout`].
+    pub(super) layout_memo: RefCell<Option<LayoutMemo>>,
+    /// The last geometry of the text, and what it was made of; see [`RawTextField::editable_geometry`].
+    pub(super) geometry_memo: RefCell<Option<GeometryMemo>>,
     /// Styles ranges of the displayed text; ignored by a secure field.
     pub highlighter: Option<TextHighlighter>,
     pub highlights: HighlightCache,
@@ -753,6 +757,8 @@ pub(crate) struct RawTextField {
     /// The last [`HighlightContext`], with the state it was built from, so the
     /// many geometry requests of one frame walk the text for it once.
     highlight_context_memo: RefCell<Option<(HighlightKey, HighlightContext)>>,
+    /// The bars of lines that need not be asked for again; see [`LineBars::steady`].
+    pub(super) steady_bars: RefCell<SteadyBars>,
     /// The last [`DisplayText`], with the revision and obscuring it was built for.
     /// Building it walks every grapheme of the text, and the geometry requests of
     /// a frame ask for it before the geometry cache can answer, so without this
@@ -1012,6 +1018,8 @@ impl RawTextField {
             native_base_revision: Cell::new(0),
             native_mirror_revision: Cell::new(0),
             geometry_cache: EditableGeometryCache::default(),
+            layout_memo: RefCell::new(None),
+            geometry_memo: RefCell::new(None),
             highlighter: config.highlighter,
             highlights: HighlightCache::default(),
             embedder: config.embedder,
@@ -1107,6 +1115,7 @@ impl RawTextField {
             shift_press: Cell::new(None),
             pending_click: Cell::new(None),
             highlight_context_memo: RefCell::new(None),
+            steady_bars: RefCell::default(),
             display_memo: RefCell::new(None),
             pending_click_geometry: RefCell::new(None),
             window_threshold: crate::editable_text::WINDOWED_MIN_BYTES,
@@ -2414,7 +2423,8 @@ impl RawTextField {
         HighlightContext::new(&display, byte(from)..byte(to))
     }
 
-    pub(super) fn editable_geometry(
+    /// Finds the geometry of the text anew; see [`RawTextField::editable_geometry`], which remembers it.
+    pub(super) fn compute_editable_geometry(
         &self,
         ctx: &BuildContext,
         content_width: f32,

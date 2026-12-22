@@ -103,7 +103,7 @@ pub use crate::components::element::{
 // #[doc(hidden)]
 pub use crate::components::element::{
     KeepReachable, ScopedCursor, VisibleWindow, animation_only_targets, await_wake, remember_rebuild_context, wake,
-    has_scoped_rebuilds_since,
+    has_scoped_rebuilds_since, move_v2_render_node, take_moved_render_nodes,
     is_animation_only_frame, keep_element_reachable, may_escape_ancestor_clips,
     may_skip_settled_offscreen, note_state_update_marked, preserving_dirty_paths,
     rebuild_descent_count, rebuild_dirty_children, rebuild_keepalive_count,

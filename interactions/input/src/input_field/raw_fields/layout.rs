@@ -33,6 +33,39 @@ pub(super) struct LocalFieldLayout {
     decoration: LocalFieldDecoration,
 }
 
+#[cfg(test)]
+impl LocalFieldLayout {
+    /// Whether two layouts are the same in everything that is painted from them.
+    pub(super) fn is_same_as(&self, other: &Self) -> bool {
+        let numbers = |layout: &Self| {
+            [
+                layout.scale,
+                layout.box_width,
+                layout.box_height,
+                layout.outline_left,
+                layout.outline_top,
+                layout.padding_left,
+                layout.padding_top,
+                layout.content_width,
+                layout.content_height,
+                layout.line_height,
+                layout.base_y,
+                layout.scroll_x,
+                layout.scroll_y,
+                layout.kept_scroll_y,
+            ]
+        };
+        numbers(self) == numbers(other)
+            && Rc::ptr_eq(&self.geometry, &other.geometry)
+            && self.decoration.background == other.decoration.background
+            && self.decoration.border_color == other.decoration.border_color
+            && self.decoration.border_width == other.decoration.border_width
+            && self.decoration.outline_color == other.decoration.outline_color
+            && self.decoration.outline_width == other.decoration.outline_width
+            && self.decoration.radii == other.decoration.radii
+    }
+}
+
 /// Where the text of a field is cut at the top and the bottom: from where, and for how many pixels. By default it is the content, inside
 /// the padding; a field that does not clip to its padding shows its text over the padding as well, vertically, so that what is
 /// scrolled past the first and the last line passes through the margins and is not cut off in front of them.
@@ -350,7 +383,8 @@ impl RawTextField {
         )
     }
 
-    pub(super) fn local_v2_layout(&self, ctx: &BuildContext) -> Option<LocalFieldLayout> {
+    /// Lays the field out anew; see [`RawTextField::local_v2_layout`], which remembers it.
+    pub(super) fn compute_local_v2_layout(&self, ctx: &BuildContext) -> Option<LocalFieldLayout> {
         let measurement_canvas = ctx.canvas.fork_for_recording();
         measurement_canvas.set_text_language(self.controller.input_language());
         let mut measurement_ctx = ctx.clone();
@@ -622,7 +656,8 @@ impl Drawable for RawTextField {
         }
 
         let content_ctx = field_text_context(ctx, content_width, content_height);
-        let mut geometry = self.editable_geometry(&content_ctx, content_width);
+        // Asked for as the layout asks for it, so that it is found once for both.
+        let mut geometry = self.editable_geometry(ctx, content_width);
         let mut line_height = geometry
             .interaction
             .as_ref()
@@ -748,7 +783,7 @@ impl Drawable for RawTextField {
             self.sync_preedit_from_controller();
         }
 
-        geometry = self.editable_geometry(&content_ctx, content_width);
+        geometry = self.editable_geometry(ctx, content_width);
         line_height = geometry
             .interaction
             .as_ref()
@@ -1543,8 +1578,9 @@ impl Drawable for RawTextField {
         // The band behind the caret's line, and the margin of line numbers, are under the text and
         // outside its clip.
         self.paint_current_line(&canvas, &layout);
-        self.paint_line_bars(&canvas, &layout);
-        self.paint_gutter(&canvas, ctx, &layout);
+        let rows = self.rows_in_view(&layout);
+        self.paint_line_bars(&canvas, &layout, &rows);
+        self.paint_gutter(&canvas, ctx, &layout, &rows);
 
         let (clip_top, clip_height) = self.clip_rows(&layout);
         canvas.push_clip(

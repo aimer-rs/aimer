@@ -152,7 +152,7 @@ impl RawTextFieldHost {
             CaretPlacement::default()
         };
         let previous = self.caret_placement.replace(placement);
-        if previous != placement {
+        if previous != placement && !self.move_caret_node(previous, placement, scale) {
             // The caret node's transform is read from `pos()` when the render
             // tree synchronizes, and a synchronization is skipped while nothing
             // it depends on has moved. The field publishes the caret while it
@@ -168,6 +168,21 @@ impl RawTextFieldHost {
 }
 
 impl RawTextFieldHost {
+    /// Moves the render node of the caret from where it was placed to where it is now, if it is the
+    /// size it was, as it is when the field scrolls. Returns whether it did.
+    fn move_caret_node(&self, from: CaretPlacement, to: CaretPlacement, scale: f32) -> bool {
+        use aimer_cupid::draw_cmd::Rect;
+        if from.size != to.size || !scale.is_finite() {
+            return false;
+        }
+        // What the synchronization makes of `RawCaretPlacement::pos` and `content_size`.
+        let place = |placement: CaretPlacement| {
+            let (offset, size) = (placement.offset, placement.size);
+            (Rect::new(offset.x / scale, offset.y / scale, size.width / scale, size.height / scale), None)
+        };
+        aimer_widget::move_v2_render_node(self.caret.id(), place(from), place(to))
+    }
+
     /// Learns who the walk in progress is, which is this element when it is updated.
     #[inline]
     fn learn_identity(&self) {

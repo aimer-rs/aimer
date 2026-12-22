@@ -217,6 +217,10 @@ pub(crate) struct WindowRenderTree {
     postponed: std::collections::HashSet<ElementId, aimer_cupid::utilities::IdBuildHasher>,
     /// The geometry revision `postponed` was last checked against.
     postponed_checked: Option<u64>,
+    /// Has every synchronization collect the whole tree, which is what a test holds the shorter ways
+    /// against.
+    #[cfg(test)]
+    pub(crate) always_collect: bool,
     /// What the last frame was drawn from. A frame that finds any of it moved
     /// cannot be animation-only.
     animation_baseline: Option<AnimationBaseline>,
@@ -303,6 +307,10 @@ impl WindowRenderTree {
         }
         let stamp = Self::sync_stamp(root, target_size, scale);
         self.catch_up_postponed(target_size, scale);
+        #[cfg(test)]
+        if self.always_collect {
+            self.synced = None;
+        }
         if self.synced == Some(stamp) {
             if !aimer_widget::has_scoped_rebuilds_since(self.scoped_cursor) {
                 return Ok(RenderTreeSyncResult::default());
@@ -1882,6 +1890,7 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
             }
             aimer_widget::set_frame_rebuilt_roots(&[]);
         }
+        self.window_render_tree.note_moved(aimer_widget::take_moved_render_nodes());
         aimer_utils::frame_trace("draw_updated", 0.0, 0.0);
         #[cfg(feature = "frame-stats")]
         let slow_drawn = slow_frame.elapsed();
@@ -3207,6 +3216,70 @@ mod tests {
             window_tree.tree().element_bounds(render_id).unwrap(),
             Rect::new(2.0, 3.0, 36.0, 12.0)
         );
+    }
+
+    /// A leaf its parent places, as a text field does what is embedded in its text.
+    struct PlacedLeaf {
+        x: Rc<Cell<f32>>,
+    }
+
+    impl VisitorElement for PlacedLeaf {}
+
+    impl Element for PlacedLeaf {
+        fn name(&self) -> &'static str {
+            "PlacedLeaf"
+        }
+    }
+
+    impl EventElement for PlacedLeaf {}
+    impl Rebuildable for PlacedLeaf {}
+
+    impl LayoutElement for PlacedLeaf {
+        fn pos(&self) -> Option<Vec2d> {
+            Some(Vec2d { x: self.x.get(), y: 0.0 })
+        }
+
+        fn content_size(&self, _ctx: &BuildContext) -> ResolvedSize {
+            ResolvedSize { width: 10.0, height: 10.0 }
+        }
+    }
+
+    impl Drawable for PlacedLeaf {
+        fn update(&self, _ctx: &BuildContext) {}
+    }
+
+    /// The walk moves a node from where the last synchronization left it, and the element goes back
+    /// there before the next one, which must not take the node to be there still.
+    #[test]
+    fn a_node_that_was_moved_in_the_walk_is_brought_back_by_a_synchronization() {
+        let canvas = aimer_canvas::InnerCanvas::new();
+        let (_runtime, context) = build_context(&canvas, 1.0);
+        let x = Rc::new(Cell::new(1.0));
+        let leaf = PlacedLeaf { x: x.clone() }.boxed();
+        let leaf_id = leaf.id();
+        let root = V2Parent { child: leaf, paints: Rc::default() }.boxed();
+        let mut window_tree = WindowRenderTree::default();
+        window_tree.sync(Some(&root), &context, (100, 80), 1.0).unwrap();
+        let node = window_tree.node_for_element(leaf_id).unwrap();
+        let left = |window_tree: &WindowRenderTree| window_tree.tree().node_state(node).unwrap().bounds.x;
+        let place = |x: f32| (Rect::new(x, 0.0, 10.0, 10.0), None);
+
+        x.set(7.0);
+        let (tree, nodes) = (window_tree.tree.clone(), window_tree.element_nodes.clone());
+        let moved = aimer_widget::with_v2_render_tree_context(tree, nodes, None, || {
+            aimer_widget::move_v2_render_node(leaf_id, place(1.0), place(7.0))
+        });
+        window_tree.note_moved(aimer_widget::take_moved_render_nodes());
+        assert!(moved);
+        assert_eq!(left(&window_tree), 7.0);
+
+        x.set(1.0);
+        aimer_widget::notify_subtree_changed_in_place(root.id());
+        let scoped = window_tree.sync_counts.scoped;
+        window_tree.sync(Some(&root), &context, (100, 80), 1.0).unwrap();
+
+        assert_eq!(window_tree.sync_counts.scoped, scoped + 1, "premise: only the subtree was collected");
+        assert_eq!(left(&window_tree), 1.0);
     }
 
     #[test]

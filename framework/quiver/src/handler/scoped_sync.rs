@@ -452,6 +452,29 @@ impl WindowRenderTree {
         Scoped::Done
     }
 
+    /// Learns where the walk moved the nodes of `moved`.
+    ///
+    /// Later synchronizations write what differs from the stored geometry. A node that was moved
+    /// without one and then goes back to where the last one left it would otherwise not be written.
+    pub(super) fn note_moved(&mut self, moved: Vec<ElementId>) {
+        if moved.is_empty() {
+            return;
+        }
+        let Some(cache) = &mut self.sync_cache else {
+            return;
+        };
+        for element in moved {
+            let Some(&position) = cache.index().position.get(&element) else {
+                continue;
+            };
+            if let Ok(state) = self.tree.node_state(cache.render_ids[position]) {
+                cache.specs[position].bounds = state.bounds;
+                cache.clips[position] = state.clip;
+                cache.clip_radii[position] = state.clip_radius;
+            }
+        }
+    }
+
     /// Remembers the elements a synchronization left the subtrees of, to bring
     /// them up to date when they show.
     fn note_postponed(&mut self, postponed: Vec<ElementId>) {

@@ -91,6 +91,10 @@ use windowing::rich_window_layouts;
 mod navigation;
 use navigation::*;
 mod gutter_paint;
+mod rows_in_view;
+mod steady_bars;
+use steady_bars::SteadyBars;
+use rows_in_view::RowInView;
 use gutter_paint::*;
 mod label_paint;
 use label_paint::*;
@@ -109,7 +113,9 @@ mod semantics;
 
 mod event;
 mod layout;
+mod layout_memo;
 use layout::*;
+use layout_memo::{GeometryMemo, LayoutMemo};
 
 #[cfg(test)]
 mod caret_marks_tests;

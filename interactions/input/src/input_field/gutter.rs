@@ -242,6 +242,9 @@ impl GutterMarkers {
 /// is styled with, so a bar can follow what the caret is on the way a highlighter does. A bar is as
 /// tall as the rows of its line, so the bars of consecutive lines make one rule.
 ///
+/// Bars that follow from the text and the caret alone need not be asked about at each step of a scroll:
+/// give the function of those to [`steady`](Self::steady).
+///
 /// # Examples
 ///
 /// ```
@@ -257,6 +260,7 @@ impl GutterMarkers {
 #[derive(Clone)]
 pub struct LineBars {
     pub(crate) of_line: Rc<dyn Fn(usize, &HighlightContext, &mut Vec<LineBar>)>,
+    pub(crate) steady: Option<Rc<dyn Fn(usize, &HighlightContext, &mut Vec<LineBar>)>>,
     pub(crate) width: f32,
 }
 
@@ -308,7 +312,35 @@ impl LineBars {
     /// # let _ = guides;
     /// ```
     pub fn many(width: u32, of_line: impl Fn(usize, &HighlightContext, &mut Vec<LineBar>) + 'static) -> Self {
-        Self { of_line: Rc::new(of_line), width: width as f32 }
+        Self { of_line: Rc::new(of_line), steady: None, width: width as f32 }
+    }
+
+    /// The same bars, and under them those `of_line` puts in the list for each line, whose answers are kept: a line is asked
+    /// about once, and not again while the area is scrolled, until the text, the selection or the focus changes.
+    ///
+    /// What `of_line` answers must depend on nothing but the line, the text and the [`HighlightContext`], and on what it was
+    /// made with. A bar that follows anything else that changes, such as what a language server found, would be shown out of
+    /// date: it belongs in the function given to [`new`](Self::new) or [`many`](Self::many), which is asked at each drawing. A
+    /// text area that is built again asks its lines again. Calling this again replaces the function.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use aimer_input::input::{LineBar, LineBars};
+    /// use aimer_widget::base::Color;
+    ///
+    /// // What the bars of changed lines are can change at any time; the guides are the same until the text is not.
+    /// let bars = LineBars::new(2, |_line, _context| None).steady(|line, _context, bars| {
+    ///     for level in 0..line.min(4) {
+    ///         bars.push(LineBar::new(Color::Rgba(120, 120, 140, 120), level as u32 * 28).width(1.0));
+    ///     }
+    /// });
+    /// # let _ = bars;
+    /// ```
+    #[must_use]
+    pub fn steady(mut self, of_line: impl Fn(usize, &HighlightContext, &mut Vec<LineBar>) + 'static) -> Self {
+        self.steady = Some(Rc::new(of_line));
+        self
     }
 }
 

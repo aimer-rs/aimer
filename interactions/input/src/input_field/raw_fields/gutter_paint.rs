@@ -133,7 +133,7 @@ impl RawTextField {
     /// Draws the line numbers in the margin: each on the first row of its line, standing on that
     /// row's baseline. A row's height is its own (a rendered heading is taller than the code around
     /// it), so each number is placed by the row it belongs to and not by counting rows of one height.
-    pub(super) fn paint_gutter(&self, canvas: &Canvas, ctx: &BuildContext, layout: &LocalFieldLayout) {
+    pub(super) fn paint_gutter(&self, canvas: &Canvas, ctx: &BuildContext, layout: &LocalFieldLayout, rows_in_view: &[RowInView]) {
         let Some(numbers) = self.line_numbers else {
             return;
         };
@@ -201,12 +201,10 @@ impl RawTextField {
         // The rows' offsets are of the whole text, and an embed's range is from the start of the window.
         let byte_base = layout.geometry.window.as_ref().map_or(0, |window| window.byte_base);
         let rows: Vec<(usize, f32, f32, f32, bool)> = match layout.geometry.interaction.as_ref() {
-            Some(interaction) if !layout.geometry.visual_lines.is_empty() => layout
-                .geometry
-                .visual_lines
+            Some(interaction) if !layout.geometry.visual_lines.is_empty() => rows_in_view
                 .iter()
-                .zip(&interaction.lines)
-                .filter_map(|(row, line)| {
+                .filter_map(|&RowInView { row, line: number, starts_line }| {
+                    let (row, line) = (&layout.geometry.visual_lines[row], &interaction.lines[row]);
                     // The row's own box: its top, from the baseline, and how tall it is.
                     let row_height = (line.ascent - line.descent + line.line_gap).max(1.0);
                     // Where the row's box starts, above its baseline.
@@ -215,16 +213,13 @@ impl RawTextField {
                     let band_bottom = band_top + row_height;
                     let band_visible = band_bottom > clip_top && band_top < clip_top + clip_height;
                     let may_be_tall = row_height > plain_line * 1.3;
-                    // A window holds many more rows than are in view. What is out of view is left before
-                    // anything is asked of the text, which is a walk of its tree for each row.
                     if !band_visible && !in_view(plain_top(line.baseline)) && !(may_be_tall && in_view(tall_top(row_top))) {
                         return None;
                     }
-                    let number = text.byte_to_line(row.byte_start.min(text.len()));
                     if band_visible {
                         bands.push((number, band_top / scale, band_bottom / scale));
                     }
-                    (text.line_range(number).start == row.byte_start).then_some((
+                    starts_line.then_some((
                         number,
                         line.baseline,
                         row_height,
@@ -346,7 +341,7 @@ impl RawTextField {
     /// Draws the bars beside the lines that have one: a bar for each row of the line, as tall as the
     /// row, so the bars of a line's rows and of the lines after it are one rule. They are under the
     /// text, and scroll sideways with it.
-    pub(super) fn paint_line_bars(&self, canvas: &Canvas, layout: &LocalFieldLayout) {
+    pub(super) fn paint_line_bars(&self, canvas: &Canvas, layout: &LocalFieldLayout, rows_in_view: &[RowInView]) {
         let Some(bars) = self.line_bars.as_ref() else {
             return;
         };
@@ -372,17 +367,22 @@ impl RawTextField {
         // line, and is made empty before each is asked.
         let mut asked: Option<usize> = None;
         let mut list: Vec<LineBar> = Vec::new();
-        for (row, line) in layout.geometry.visual_lines.iter().zip(&interaction.lines) {
-            // A window holds many more rows than are in view, and a row that is clipped away is not
-            // asked about: finding its line and its bar is for nothing.
+        // Taken while it is used, since what is asked is the application's and may do anything.
+        let mut kept = self.steady_bars.take();
+        kept.keep_for(self.controller.revision(), &context);
+        for &RowInView { row, line: number, .. } in rows_in_view {
+            let line = &interaction.lines[row];
+            // A row that is clipped away is not asked about: its bar would be found for nothing.
             let height = (line.ascent - line.descent + line.line_gap).max(1.0);
             let top = text_top + line.baseline - line.ascent - line.line_gap * 0.5;
             if top + height <= clip_top || top >= clip_top + clip_height {
                 continue;
             }
-            let number = text.byte_to_line(row.byte_start.min(text.len()));
             if asked != Some(number) {
                 list.clear();
+                if let Some(steady) = &bars.steady {
+                    kept.extend_with(number, &mut list, |list| steady(number, &context, list));
+                }
                 (bars.of_line)(number, &context, &mut list);
                 asked = Some(number);
             }
@@ -394,6 +394,7 @@ impl RawTextField {
                 );
             }
         }
+        *self.steady_bars.borrow_mut() = kept;
         canvas.pop_clip();
     }
 }

@@ -56,6 +56,7 @@ mod mass_mark_tests;
 #[cfg(test)]
 mod structural_children_tests;
 mod live_children;
+mod moved_nodes;
 mod node;
 #[cfg(test)]
 mod paint_invalidation_tests;
@@ -99,6 +100,7 @@ use layout_scope::{
     advance_layout_tree_generation, begin_layout_scope, end_layout_scope,
     note_layout_subtree_replaced,
 };
+pub use moved_nodes::{NodePlace, move_v2_render_node, take_moved_render_nodes};
 use node::ElementNode;
 pub(crate) use scoped_rebuild::rename_scoped_rebuilds_since;
 pub use scoped_rebuild::{

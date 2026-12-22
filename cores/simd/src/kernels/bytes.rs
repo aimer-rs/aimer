@@ -288,6 +288,68 @@ pub fn count_byte(haystack: &[u8], needle: u8) -> usize {
     }
 }
 
+/// Returns the index of the `nth` byte of `haystack` equal to `needle`, counted from zero, or `None`
+/// when there are not that many.
+///
+/// One scan, whatever `nth` is: a block is passed over by how many matches it has, and only the
+/// block the match is in is looked into. Asking [`find_byte`] again after each match costs a call
+/// for every match on the way.
+///
+/// # Examples
+///
+/// ```
+/// use aimer_simd::kernels::find_nth_byte;
+///
+/// let text = b"one\ntwo\nthree\n";
+/// assert_eq!(find_nth_byte(text, b'\n', 0), Some(3));
+/// assert_eq!(find_nth_byte(text, b'\n', 2), Some(13));
+/// assert_eq!(find_nth_byte(text, b'\n', 3), None);
+/// ```
+// An `#[inline]` function is compiled in the crate that calls it, at that crate's optimization
+// level, so in a debug build the profile that optimizes this crate would not reach it. Not
+// inlining it there makes it a function of this crate's own, compiled once, optimized.
+#[cfg_attr(debug_assertions, inline(never))]
+#[cfg_attr(not(debug_assertions), inline)]
+pub fn find_nth_byte(haystack: &[u8], needle: u8, nth: usize) -> Option<usize> {
+    #[cfg(all(
+        not(feature = "force-scalar"),
+        any(target_arch = "aarch64", target_arch = "x86_64")
+    ))]
+    {
+        let target = <Backend as Simd<u8, LANES>>::splat(needle);
+        let vector_end = haystack.len() / LANES * LANES;
+        let mut left = nth;
+        let mut index = 0;
+        while index < vector_end {
+            // SAFETY: index + 16 <= vector_end <= haystack.len(), so the block is sixteen
+            // valid, initialized bytes; a [u8; 16] needs no more alignment than a byte.
+            let block = unsafe { &*haystack.as_ptr().add(index).cast::<[u8; LANES]>() };
+            let mut bits = <Backend as SimdMask<u8, LANES>>::bitmask(<Backend as SimdEq<u8, LANES>>::eq(
+                <Backend as Simd<u8, LANES>>::load(block),
+                target,
+            ));
+            let matches = bits.count_ones() as usize;
+            if left < matches {
+                for _ in 0..left {
+                    // Clears the lowest match, which there is: fewer were cleared than there are.
+                    bits &= bits - 1;
+                }
+                return Some(index + bits.trailing_zeros() as usize);
+            }
+            left -= matches;
+            index += LANES;
+        }
+        haystack[index..].iter().enumerate().filter(|&(_, &byte)| byte == needle).nth(left).map(|(found, _)| index + found)
+    }
+    #[cfg(any(
+        feature = "force-scalar",
+        not(any(target_arch = "aarch64", target_arch = "x86_64"))
+    ))]
+    {
+        haystack.iter().enumerate().filter(|&(_, &byte)| byte == needle).nth(nth).map(|(found, _)| found)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -325,6 +387,11 @@ mod tests {
         );
         assert_eq!(is_ascii(bytes), bytes.is_ascii(), "is_ascii, {what}");
         assert_eq!(count_byte(bytes, needle), bytes.iter().filter(|&&b| b == needle).count(), "count_byte, {what}");
+        let every: Vec<usize> = bytes.iter().enumerate().filter(|&(_, &b)| b == needle).map(|(at, _)| at).collect();
+        for nth in 0..=every.len() {
+            assert_eq!(find_nth_byte(bytes, needle, nth), every.get(nth).copied(), "find_nth_byte {nth}, {what}");
+        }
+        assert_eq!(find_nth_byte(bytes, needle, usize::MAX), None, "find_nth_byte, {what}");
     }
 
     #[test]
@@ -375,6 +442,18 @@ mod tests {
         }
         assert_eq!(find_byte(&bytes, b'\n'), Some(37));
         assert_eq!(count_byte(&bytes, b'\n'), 5);
+    }
+
+    /// Matches as thick as they come: several in a block, blocks full of them, and each asked for.
+    #[test]
+    fn every_match_is_found_by_its_number() {
+        let mut random = Random(0x0123_4567_89AB_CDEF);
+        for len in (0..=70).chain([128, 200, 333]) {
+            for thinness in [1, 2, 5, 30] {
+                let bytes: Vec<u8> = (0..len).map(|_| if random.byte() % thinness == 0 { b'\n' } else { b'a' }).collect();
+                assert_all_agree(&bytes, b'\n', 0x80, b' ', b'~');
+            }
+        }
     }
 
     #[test]
