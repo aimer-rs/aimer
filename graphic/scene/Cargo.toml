@@ -22,3 +22,10 @@ aimer_time.workspace = true
 aimer_tls.workspace = true
 hashbrown.workspace = true
 smallvec.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "render_order_plan"
+harness = false

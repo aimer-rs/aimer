@@ -1,5 +1,8 @@
-use std::rc::Rc;
+use std::cell::Cell;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
+
+use aimer_widget::{PaintRevisionSource, note_paint_revision_changed};
 
 use crate::local_cell::LocalCell;
 use crate::primitives::curve::{AnyCurve, Curve};
@@ -16,6 +19,16 @@ pub enum AnimationStatus {
     Completed,
     /// Animation completed in the reverse direction (value = 0.0).
     Dismissed,
+}
+
+/// How many times a controller was changed from outside, for the framework's watchers.
+#[derive(Default)]
+struct Revision(Cell<u64>);
+
+impl PaintRevisionSource for Revision {
+    fn revision(&self) -> u64 {
+        self.0.get()
+    }
 }
 
 /// A trait for observing animation status changes.
@@ -42,6 +55,8 @@ pub trait StatusListener: Send + Sync {
 pub struct AnimationController {
     state: Rc<LocalCell<ControllerState>>,
     listeners: Rc<LocalCell<Vec<Rc<dyn StatusListener>>>>,
+    /// Advances when playback is started or the value or curve set from outside [`Self::tick`].
+    revision: Rc<Revision>,
 }
 
 #[derive(Debug)]
@@ -95,6 +110,7 @@ impl AnimationController {
                 auto_reverse: false,
             })),
             listeners: Rc::new(LocalCell::new(Vec::new())),
+            revision: Rc::default(),
         }
     }
 
@@ -117,6 +133,7 @@ impl AnimationController {
             state.start_time = Some(AnimInstant::now());
             Self::set_status(state, AnimationStatus::Forward)
         });
+        self.changed();
         self.notify_if_changed(changed, AnimationStatus::Forward);
     }
 
@@ -129,6 +146,7 @@ impl AnimationController {
             state.start_time = None;
             Self::set_status(state, AnimationStatus::Forward)
         });
+        self.changed();
         self.notify_if_changed(changed, AnimationStatus::Forward);
     }
 
@@ -139,18 +157,41 @@ impl AnimationController {
             state.start_time = Some(AnimInstant::now());
             Self::set_status(state, AnimationStatus::Reverse)
         });
+        self.changed();
         self.notify_if_changed(changed, AnimationStatus::Reverse);
     }
 
     /// Reset the animation to the beginning (value = 0, dismissed).
     pub fn reset(&self) {
+        let mut moved = false;
         let changed = self.state.with_mut(|state| {
+            moved = state.value != 0.0;
             state.value = 0.0;
             state.start_value = 0.0;
             state.start_time = None;
             Self::set_status(state, AnimationStatus::Dismissed)
         });
+        if moved || changed {
+            self.changed();
+        }
         self.notify_if_changed(changed, AnimationStatus::Dismissed);
+    }
+
+    /// Lets the subtrees that follow this controller, and no others, know that it was changed.
+    #[inline]
+    fn changed(&self) {
+        self.revision.0.set(self.revision.0.get().wrapping_add(1));
+        note_paint_revision_changed();
+    }
+
+    #[inline]
+    pub(super) fn revision(&self) -> u64 {
+        self.revision.0.get()
+    }
+
+    pub(super) fn revision_source(&self) -> Weak<dyn PaintRevisionSource> {
+        let source: Rc<dyn PaintRevisionSource> = self.revision.clone();
+        Rc::downgrade(&source)
     }
 
     /// Returns `true` if the animation is currently running (Forward or
@@ -179,6 +220,7 @@ impl AnimationController {
     pub fn set_curve(&self, curve: impl Curve) {
         let curve = curve.into_any();
         self.state.with_mut(|state| state.curve = curve);
+        self.changed();
     }
 
     pub fn value(&self) -> f32 {
@@ -186,10 +228,15 @@ impl AnimationController {
     }
 
     pub fn set_value(&self, value: f32) {
-        self.state.with_mut(|state| {
+        let moved = self.state.with_mut(|state| {
+            let before = state.value;
             state.value = value.clamp(0.0, 1.0);
             state.start_value = state.value;
+            state.value != before
         });
+        if moved {
+            self.changed();
+        }
     }
 
     pub fn status(&self) -> AnimationStatus {

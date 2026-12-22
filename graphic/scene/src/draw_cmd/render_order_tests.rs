@@ -620,3 +620,66 @@ fn an_edit_that_moves_a_child_out_of_its_clip_shrinks_the_ancestors_visible_boun
 fn states_of(tree: &RenderTree) -> Vec<render_order::NodeFrameState> {
     tree.draw_cmd.borrow().render_workspace.borrow().states().to_vec()
 }
+
+/// How many nodes lie at or below any node of `edited`, each counted once: the most a plan
+/// that replays those edits has reason to derive.
+fn covered_by(tree: &RenderTree, edited: &[RenderNodeId]) -> usize {
+    let tree = tree.draw_cmd.borrow();
+    let mut covered = std::collections::HashSet::new();
+    let mut pending = edited.to_vec();
+    while let Some(id) = pending.pop() {
+        if covered.insert(id)
+            && let Some(node) = tree.node(id)
+        {
+            pending.extend(node.children.iter().copied());
+        }
+    }
+    covered.len()
+}
+
+/// Many edits land between two plans: repeated ones, and ones below or above other edited
+/// nodes. The replayed plan must be the one a full derivation gives, and no node may be
+/// derived more than once.
+#[test]
+fn a_batch_of_nested_and_repeated_edits_replays_to_the_full_derivation() {
+    for seed in [1_u64, 7, 42, 1_009, 0x5eed] {
+        let mut rng = super::world_tests::Lcg(seed);
+        let tree = RenderTree::new();
+        let root = tree.add_root(Rect::new(0.0, 0.0, 800.0, 800.0)).unwrap();
+        let mut ids = vec![root];
+        for _ in 0..80 {
+            // Mostly below the newest node, so that chains grow deep.
+            let parent = if rng.chance(70) { *ids.last().unwrap() } else { ids[(rng.next() as usize) % ids.len()] };
+            ids.push(tree.add_child(parent, Rect::new(1.0, 1.0, 400.0, 400.0)).unwrap());
+        }
+        tree.render_all();
+
+        for step in 0..150 {
+            // Past the log's capacity now and then, which forces the full derivation.
+            let edits = 1 + (rng.next() as usize) % 40;
+            let mut edited = Vec::with_capacity(edits);
+            for _ in 0..edits {
+                let id = if !edited.is_empty() && rng.chance(25) {
+                    edited[(rng.next() as usize) % edited.len()]
+                } else {
+                    ids[(rng.next() as usize) % ids.len()]
+                };
+                tree.set_bounds(id, Rect::new(rng.range(0.0, 20.0), rng.range(0.0, 20.0), rng.range(1.0, 400.0), 400.0))
+                    .unwrap();
+                edited.push(id);
+            }
+            let replayable = edits <= 32;
+
+            reset_node_lookups();
+            let reused = described(tree.render_all());
+            let derived = plan_nodes_derived();
+            if replayable {
+                let most = covered_by(&tree, &edited);
+                assert!(derived <= most, "seed {seed} step {step}: derived {derived} nodes, {most} are at or below an edit");
+            }
+            let reused_states = states_of(&tree);
+            assert_eq!(reused, described(tree.render_all_from_scratch()), "seed {seed} step {step}");
+            assert!(reused_states == states_of(&tree), "seed {seed} step {step}: node states differ from a full derivation");
+        }
+    }
+}

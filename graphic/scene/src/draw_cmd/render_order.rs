@@ -248,6 +248,9 @@ pub(super) struct RenderWorkspace {
     states: Vec<NodeFrameState>,
     visit_stack: Vec<usize>,
     node_order: Vec<usize>,
+    /// [`NOT_EDITED`], [`EDITED`] or [`REPLAYED`] for each node position, so that asking
+    /// about a node does not search the edit log. All [`NOT_EDITED`] between plans.
+    edit_marks: Vec<u8>,
     render_stack: Vec<RenderTraversal>,
 }
 
@@ -273,6 +276,11 @@ impl Default for NodeFrameState {
         }
     }
 }
+
+const NOT_EDITED: u8 = 0;
+const EDITED: u8 = 1;
+/// Edited, and already taken from the log, which may list it again.
+const REPLAYED: u8 = 2;
 
 /// What a root inherits: nothing offset, transformed or clipped.
 const ROOT_STATE: NodeFrameState = NodeFrameState {
@@ -389,11 +397,18 @@ impl RenderWorkspace {
             return false;
         }
 
-        for (position, &edited) in edits.nodes.iter().enumerate() {
+        self.edit_marks.resize(count, NOT_EDITED);
+        for &edited in &edits.nodes {
+            self.edit_marks[edited] = EDITED;
+        }
+
+        for &edited in &edits.nodes {
             // Listed twice, or below another edited node, whose walk covers it.
-            if edits.nodes[..position].contains(&edited)
-                || Self::has_edited_ancestor(topology, &edits.nodes, edited)
-            {
+            if self.edit_marks[edited] == REPLAYED {
+                continue;
+            }
+            self.edit_marks[edited] = REPLAYED;
+            if self.has_edited_ancestor(topology, edited) {
                 continue;
             }
             // Under a node that is clipped out entirely nothing can be seen, so
@@ -418,6 +433,9 @@ impl RenderWorkspace {
             // The edited node's own bounds join its parent below, not here.
             self.union_visible_bounds(topology, 1);
             self.refresh_ancestor_bounds(topology, edited);
+        }
+        for &edited in &edits.nodes {
+            self.edit_marks[edited] = NOT_EDITED;
         }
         true
     }
@@ -456,13 +474,13 @@ impl RenderWorkspace {
         matches!(clip, ClipState::Empty) && pruning_clipped_out() && !tree.escapes_below(index)
     }
 
-    fn has_edited_ancestor(topology: &Topology, edited: &[usize], mut index: usize) -> bool {
+    fn has_edited_ancestor(&self, topology: &Topology, mut index: usize) -> bool {
         loop {
             index = topology.parent[index];
             if index == NO_PARENT || index == ORPHAN_PARENT {
                 return false;
             }
-            if edited.contains(&index) {
+            if self.edit_marks[index] != NOT_EDITED {
                 return true;
             }
         }

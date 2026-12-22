@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use aimer_animation::{AnimInstant, AnimationController, AnyCurve, Curve, RotationTransition, curves};
+use aimer_animation::{AnimInstant, AnimationController, AnyCurve, Curve, PlaybackWatch, RotationTransition, curves};
 use aimer_canvas::Canvas;
 use aimer_container::Container;
 use aimer_cupid::svg::{SvgColor, SvgNodeStyleOverride, SvgScene, parse_svg_document};
@@ -132,6 +132,7 @@ impl<T: Widget + 'static> Widget for AnimatedCollapse<T> {
         AnimatedCollapseElement {
             child: self.child.to_element(ctx),
             controller: self.controller,
+            watch: PlaybackWatch::default(),
             last_progress: Cell::new(None),
             bounds: InteractionBounds::new(),
         }
@@ -147,6 +148,7 @@ impl<T: Widget + 'static> Widget for AnimatedCollapse<T> {
 struct AnimatedCollapseElement {
     child: AnyElement,
     controller: AnimationController,
+    watch: PlaybackWatch,
     last_progress: Cell<Option<u32>>,
     bounds: InteractionBounds,
 }
@@ -264,6 +266,7 @@ impl Drawable for AnimatedCollapseElement {
 
     fn update(&self, ctx: &BuildContext) {
         let progress = self.progress();
+        self.watch.walked(&self.controller);
         let natural = self.natural_size(ctx);
         let size = ResolvedSize {
             width: nonnegative_extent(natural.width),
@@ -305,6 +308,7 @@ impl Drawable for AnimatedCollapseElement {
 
     fn update_retained(&self, ctx: &BuildContext) {
         let progress = self.progress();
+        self.watch.walked(&self.controller);
         let natural = self.natural_size(ctx);
         let size = ResolvedSize {
             width: nonnegative_extent(natural.width),

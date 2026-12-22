@@ -7,6 +7,8 @@
 
 use super::*;
 
+use aimer_animation::{Animated, AnimationController, AnimationEffect, RotationTransition};
+use aimer_collapsible::AnimatedCollapse;
 use aimer_flex::Row;
 
 const WIDTH: u32 = 400;
@@ -135,27 +137,59 @@ struct Window {
     counters: Rc<Counters>,
     /// Makes one repeatable leaf of the static column break its promise.
     lie: bool,
+    /// Puts every leaf of the static repeatable column in its own `Animated`, fading it, when
+    /// given.
+    fade: Option<(Wrap, AnimationController)>,
+    /// Puts the second static column's leaves, made repeatable, in `Animated`s of their own
+    /// controller when given.
+    other_fade: Option<AnimationController>,
+}
+
+/// The widgets that stay repeatable at rest while following a controller.
+#[derive(Clone, Copy, Debug)]
+enum Wrap {
+    Fade,
+    Rotation,
+    Collapse,
+}
+
+impl Wrap {
+    fn around(self, controller: &AnimationController, leaf: Leaf) -> aimer_widget::AnyWidget {
+        match self {
+            Self::Fade => Animated::new(
+                controller.clone(),
+                AnimationEffect::Opacity { from: 1.0, to: 0.25 },
+                leaf,
+            )
+            .boxed(),
+            Self::Rotation => RotationTransition::new(controller.clone(), leaf).boxed(),
+            Self::Collapse => AnimatedCollapse::new(controller.clone(), leaf).boxed(),
+        }
+    }
 }
 
 impl Widget for Window {
     fn to_element(self, ctx: &BuildContext) -> AnyElement {
         let lie = self.lie;
-        let column = |cells: &[Rc<Cell<usize>>], reusable: bool| {
+        let column = |cells: &[Rc<Cell<usize>>], reusable: bool, fade: Option<(Wrap, &AnimationController)>| {
             Column::new()
                 .children(
                     cells
                         .iter()
                         .enumerate()
                         .map(|(index, updates)| {
-                            Leaf {
+                            let leaf = Leaf {
                                 updates: updates.clone(),
                                 shade: 30 + ((index * 20) % 200) as u8,
                                 reusable,
                                 lies: lie && reusable && index == 3,
                                 width: LEFT / 2.0,
                                 height: LEAF_HEIGHT,
+                            };
+                            match fade {
+                                Some((wrap, controller)) => wrap.around(controller, leaf),
+                                None => leaf.boxed(),
                             }
-                            .boxed()
                         })
                         .collect::<Vec<_>>(),
                 )
@@ -179,17 +213,21 @@ impl Widget for Window {
             })
             .collect::<Vec<_>>();
         // The tall repeatable list comes after the rows, below the first screen.
-        rows.push(column(&self.counters.moving, true));
+        rows.push(column(&self.counters.moving, true, None));
         Row::new()
             .children(vec![
                 SizedBox::new()
                     .width(Dimension::Px(LEFT / 2.0))
                     .height(Dimension::Px(HEIGHT as f32))
-                    .box_child(column(&self.counters.pure, true)),
+                    .box_child(column(&self.counters.pure, true, self.fade.as_ref().map(|(wrap, controller)| (*wrap, controller)))),
                 SizedBox::new()
                     .width(Dimension::Px(LEFT / 2.0))
                     .height(Dimension::Px(HEIGHT as f32))
-                    .box_child(column(&self.counters.impure, false)),
+                    .box_child(column(
+                        &self.counters.impure,
+                        self.other_fade.is_some(),
+                        self.other_fade.as_ref().map(|controller| (Wrap::Fade, controller)),
+                    )),
                 SizedBox::new()
                     .width(Dimension::Px(WIDTH as f32 - LEFT))
                     .height(Dimension::Px(HEIGHT as f32))
@@ -223,7 +261,39 @@ impl Scene {
         Self::build(true, true)
     }
 
+    /// A scene whose static repeatable leaves each sit inside an `Animated`. The duration is zero,
+    /// so playback finishes on its first tick and no test depends on the clock.
+    fn faded(skip: bool) -> (Self, AnimationController) {
+        Self::wrapped(skip, Wrap::Fade)
+    }
+
+    fn wrapped(skip: bool, wrap: Wrap) -> (Self, AnimationController) {
+        let controller = Self::controller();
+        (Self::build_with(skip, false, Some((wrap, controller.clone())), None), controller)
+    }
+
+    fn controller() -> AnimationController {
+        let controller = AnimationController::new(std::time::Duration::ZERO, aimer_animation::curves::LINEAR);
+        controller.set_value(1.0);
+        controller
+    }
+
+    fn pure_walks(&mut self) -> usize {
+        let before: usize = self.counts().pure.iter().sum();
+        self.app.render_frame();
+        self.counts().pure.iter().sum::<usize>() - before
+    }
+
     fn build(skip: bool, lie: bool) -> Self {
+        Self::build_with(skip, lie, None, None)
+    }
+
+    fn build_with(
+        skip: bool,
+        lie: bool,
+        fade: Option<(Wrap, AnimationController)>,
+        other_fade: Option<AnimationController>,
+    ) -> Self {
         aimer_widget::set_clean_subtree_skip(skip);
         aimer_widget::set_clean_skip_blocker_probe(true);
         aimer_widget::reset_clean_subtree_skip_stats();
@@ -234,6 +304,8 @@ impl Scene {
                 controller: controller.clone(),
                 counters: counters.clone(),
                 lie,
+                fade,
+                other_fade,
             },
             HeadlessOptions {
                 size: PhysicalSize::new(WIDTH, HEIGHT),
@@ -1045,4 +1117,102 @@ fn a_steady_subtree_is_not_asked_what_the_tree_shows_while_the_tree_holds_still(
         stats.tree_queries, asked,
         "the tree was asked again although nothing in it moved"
     );
+}
+
+#[test]
+fn a_resting_animated_subtree_is_left_alone() {
+    let (mut scene, _controller) = Scene::faded(true);
+
+    assert_eq!(
+        scene.pure_walks(),
+        0,
+        "blockers {:?}",
+        aimer_widget::clean_skip_blockers()
+    );
+}
+
+/// Starting or moving a controller from outside names no element, so the subtree holding the
+/// animation has to be walked again all the same.
+#[test]
+fn a_controller_changed_from_outside_is_seen_by_the_next_frame() {
+    type Change = fn(&AnimationController);
+    let changes: [(&str, Change); 6] = [
+        ("forward", AnimationController::forward),
+        ("reverse", AnimationController::reverse),
+        ("set_value", |controller| controller.set_value(0.5)),
+        ("reset", AnimationController::reset),
+        ("forward_from_first_tick", AnimationController::forward_from_first_tick),
+        ("set_curve", |controller| controller.set_curve(aimer_animation::curves::EASE_OUT)),
+    ];
+    for wrap in [Wrap::Fade, Wrap::Rotation, Wrap::Collapse] {
+        let (mut scene, controller) = Scene::wrapped(true, wrap);
+        for (name, change) in changes {
+            // These shut a collapsible, and nothing inside a shut one is walked.
+            if matches!(wrap, Wrap::Collapse) && matches!(name, "reverse" | "reset") {
+                continue;
+            }
+            for _ in 0..6 {
+                scene.app.render_frame();
+            }
+            assert_eq!(scene.pure_walks(), 0, "{wrap:?} before {name}: the column never came to rest");
+            change(&controller);
+            assert_eq!(scene.pure_walks(), LEAVES, "{wrap:?} after {name}");
+        }
+    }
+}
+
+/// A change to one controller walks what follows it and nothing that follows another.
+#[test]
+fn a_changed_controller_leaves_the_subtrees_of_other_controllers_alone() {
+    let (changed, other) = (Scene::controller(), Scene::controller());
+    let mut scene = Scene::build_with(true, false, Some((Wrap::Fade, changed.clone())), Some(other));
+    for _ in 0..6 {
+        scene.app.render_frame();
+    }
+
+    changed.set_value(0.5);
+    let before = scene.counts();
+    scene.app.render_frame();
+    let after = scene.counts();
+
+    let walks = |before: &[usize], after: &[usize]| after.iter().sum::<usize>() - before.iter().sum::<usize>();
+    assert_eq!(walks(&before.pure, &after.pure), LEAVES, "the subtree that follows it");
+    assert_eq!(walks(&before.impure, &after.impure), 0, "the subtree that follows another");
+}
+
+/// Any order of playback changes, scrolls and plain frames draws the same with the skip on as
+/// with it off.
+#[test]
+fn a_faded_subtree_draws_the_same_with_and_without_the_skip() {
+    fn run(seed: u64, skip: bool) -> Vec<Vec<String>> {
+        let (mut scene, controller) = Scene::faded(skip);
+        let mut state = seed;
+        let mut next = move || {
+            state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            state >> 33
+        };
+        (0..60)
+            .map(|_| {
+                aimer_widget::set_clean_subtree_skip(skip);
+                match next() % 8 {
+                    0 => controller.forward(),
+                    1 => controller.reverse(),
+                    2 => controller.reset(),
+                    3 => controller.set_value((next() % 5) as f32 / 4.0),
+                    // A jump, not a wheel notch: smooth scrolling follows the real clock.
+                    4 | 5 => scene.controller.jump_to(Vec2d { x: 0.0, y: (next() % 8) as f32 * 40.0 }),
+                    _ => {}
+                }
+                scene.app.render_frame();
+                scene.plan()
+            })
+            .collect()
+    }
+
+    for seed in [1, 7, 42, 1_009] {
+        let (skipping, walking) = (run(seed, true), run(seed, false));
+        for (step, (skipping, walking)) in skipping.iter().zip(&walking).enumerate() {
+            assert_eq!(skipping, walking, "seed {seed} step {step}");
+        }
+    }
 }

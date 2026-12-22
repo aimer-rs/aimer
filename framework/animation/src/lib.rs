@@ -9,6 +9,8 @@ pub mod widgets;
 
 // Core primitives
 // Animation orchestration
+#[doc(hidden)]
+pub use control::PlaybackWatch;
 pub use control::{
     AnimationController, AnimationStatus, DEFAULT_MAX_DT, Keyframe, KeyframeAnimation, KeyframeBuilder,
     KeyframeError, KeyframeTimeline, KeyframeTrack, ParallelAnimation, SdfAnimation, SdfFrame,

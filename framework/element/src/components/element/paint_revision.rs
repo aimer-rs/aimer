@@ -59,7 +59,7 @@ pub fn watch_paint_revision(
 
 /// Marks every watching element whose source moved since it recorded as
 /// invalidated. Does nothing unless a revision was reported changed since the last
-/// call, and forgets watchers whose source is gone.
+/// call, and forgets watchers whose source or element is gone.
 pub(crate) fn sync_paint_revision_watchers() {
     let epoch = paint_revision_epoch();
     if POLLED_EPOCH.with(|polled| polled.replace(epoch)) == epoch {
@@ -68,7 +68,9 @@ pub(crate) fn sync_paint_revision_watchers() {
     let mut stale = Vec::new();
     WATCHERS.with(|watchers| {
         for (element, watch) in watchers.borrow().iter() {
-            match watch.source.upgrade() {
+            // An element shares what it recorded with its watcher: alone, the watcher outlived it.
+            let source = (Rc::strong_count(&watch.recorded) > 1).then(|| watch.source.upgrade()).flatten();
+            match source {
                 None => stale.push(*element),
                 Some(source) => {
                     if watch.recorded.get() != Some(source.revision()) {

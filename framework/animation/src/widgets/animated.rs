@@ -14,6 +14,7 @@ use aimer_widget::{
     VisitorElement, Widget,
 };
 
+use crate::control::PlaybackWatch;
 use crate::control::controller::AnimationController;
 use crate::primitives::time::AnimInstant;
 
@@ -259,6 +260,7 @@ impl<T: Widget + 'static> Widget for Animated<T> {
             controller,
             effect: self.effect,
             animating,
+            watch: PlaybackWatch::default(),
             window,
         }
         .boxed()
@@ -275,6 +277,7 @@ struct AnimatedElement {
     controller: AnimationController,
     effect: AnimationEffect,
     animating: Cell<bool>,
+    watch: PlaybackWatch,
     window: WindowHandle,
 }
 
@@ -283,8 +286,16 @@ unsafe impl Send for AnimatedElement {}
 unsafe impl Sync for AnimatedElement {}
 
 impl Drawable for AnimatedElement {
+    // What it shows follows the controller, so it is repeatable only at rest. The flag covers the
+    // walk that notices the controller has stopped.
+    #[inline]
+    fn reusable_walk(&self) -> bool {
+        !self.controller.is_animating() && !self.animating.get()
+    }
+
     fn update(&self, ctx: &BuildContext) {
         let frame = self.sample_frame(ctx);
+        self.watch.walked(&self.controller);
         self.child.update(ctx);
         if frame.active {
             request_animation_frame();
@@ -301,6 +312,7 @@ impl Drawable for AnimatedElement {
 
     #[inline]
     fn update_retained(&self, ctx: &BuildContext) {
+        self.watch.walked(&self.controller);
         self.child.update(ctx);
     }
 

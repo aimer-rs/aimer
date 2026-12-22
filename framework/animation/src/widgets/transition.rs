@@ -13,6 +13,7 @@ use aimer_widget::{
     Widget,
 };
 
+use crate::control::PlaybackWatch;
 use crate::control::controller::AnimationController;
 use crate::primitives::time::AnimInstant;
 
@@ -653,6 +654,7 @@ impl<T: Widget + 'static> Widget for RotationTransition<T> {
             begin_turns: self.begin_turns,
             end_turns: self.end_turns,
             animating,
+            watch: PlaybackWatch::default(),
         }
         .boxed()
         .created_at(self.created_at)
@@ -665,6 +667,7 @@ struct RotationTransitionElement {
     begin_turns: f32,
     end_turns: f32,
     animating: Cell<bool>,
+    watch: PlaybackWatch,
 }
 
 unsafe impl Send for RotationTransitionElement {}
@@ -679,7 +682,9 @@ impl Drawable for RotationTransitionElement {
     }
 
     fn update(&self, ctx: &BuildContext) {
-        update_transition_frame(ctx, self.child.as_ref(), self.sample_frame(ctx));
+        let frame = self.sample_frame(ctx);
+        self.watch.walked(&self.controller);
+        update_transition_frame(ctx, self.child.as_ref(), frame);
     }
 
     #[inline]
@@ -692,6 +697,7 @@ impl Drawable for RotationTransitionElement {
 
     #[inline]
     fn update_retained(&self, ctx: &BuildContext) {
+        self.watch.walked(&self.controller);
         self.child.update(ctx);
     }
 
