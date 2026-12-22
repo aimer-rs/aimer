@@ -15,6 +15,7 @@ pub use aimer_cupid_font::{glyph_rasterizer, text_layout};
 mod alpha_ramp;
 mod cache_key;
 mod deferred_preparation;
+mod frame_motion;
 pub mod glyph_atlas;
 mod glyph_placement;
 mod layout_cache;
@@ -23,6 +24,7 @@ mod preparation_batch;
 mod recency_cache;
 mod shaping_cache;
 pub use self::alpha_ramp::{AlphaRamp, MAX_RAMP_STOPS};
+pub use self::deferred_preparation::text_is_near_view;
 pub use self::text_layout::{TextHorizontalAlign, TextWritingMode};
 #[cfg(test)]
 mod phase6_verification;
@@ -43,9 +45,10 @@ use crate::cache_key::{
     span_layout_keys_with_writing_mode,
 };
 use crate::deferred_preparation::{
-    PREPARATION_BUDGET, PREPARATION_CHUNK, PreparationBudget, prepare_ahead_of_view,
-    request_is_on_screen,
+    PREPARATION_BUDGET, PREPARATION_CHUNK, PreparationBudget, grow, ink_overhang,
+    prepare_ahead_of_view, request_is_on_screen,
 };
+use crate::frame_motion::FrameMotion;
 use crate::font_resolver::warm_fallbacks_in_background;
 use crate::glyph_atlas::{BatchCapacityPlan, ColorGlyphAtlas, GlyphAtlas};
 use crate::glyph_placement::{glyph_place, span_origin};
@@ -789,6 +792,12 @@ pub struct TextPreparationProfile {
     pub request_analysis: Duration,
     /// All `SpanLayoutKeys` construction done by the call.
     pub key_construction: Duration,
+    /// Number of times the layout keys of a span were built by this call. A span on
+    /// screen whose layout is cached owes one.
+    pub span_keys_built: usize,
+    /// Whether the call kept a copy of its inputs, for an identical next frame to
+    /// be answered from. A frame that moved keeps none: what follows it moves too.
+    pub frame_stored: bool,
     /// Owner-side fallback resolution, selected-face snapshot, and Aimer
     /// prewarming.
     pub fallback_resolution: Duration,
@@ -877,6 +886,8 @@ pub struct TextPipelineV2<B: crate::backend::GpuBackend> {
     frame_generation: u64,
     prepared_frame_generation: u64,
     prepared_frame: Option<PreparedFrameCache>,
+    /// Whether text is moving, and a copy of the frame for `prepared_frame` is not worth making.
+    frame_motion: FrameMotion,
 }
 
 // ── Backend-generic text preparation and rendering ─────────────────────────
@@ -1193,6 +1204,7 @@ impl<B: crate::backend::GpuBackend> TextPipelineV2<B> {
             frame_generation: 0,
             prepared_frame_generation: 0,
             prepared_frame: None,
+            frame_motion: FrameMotion::new(),
         }
     }
 

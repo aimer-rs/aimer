@@ -55,6 +55,7 @@ mod frame_recovery;
 mod group_cache;
 mod morph_group;
 mod ramped_fades;
+mod text_culling;
 use ramped_fades::{RampedFades, SliceRole};
 
 /// What the fade-group cache has done so far; see [`Renderer::group_cache_stats`].
@@ -90,6 +91,14 @@ mod text_cache_tests;
 #[cfg(all(test, target_os = "macos", feature = "native"))]
 #[path = "generic_renderer/text_fallback_tests.rs"]
 mod text_fallback_tests;
+
+#[cfg(all(test, target_os = "macos", feature = "native"))]
+#[path = "generic_renderer/text_scroll_cost.rs"]
+mod text_scroll_cost;
+
+#[cfg(all(test, target_os = "macos", feature = "native"))]
+#[path = "generic_renderer/text_scroll_tests.rs"]
+mod text_scroll_tests;
 
 /// GPU memory and cache measurements exposed by the generic renderer.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -188,6 +197,9 @@ pub struct Renderer<B: GpuBackend = crate::backend::DefaultGpuBackend> {
     format: B::TextureFormat,
     resolved: Vec<ResolvedCommand<B>>,
     text_requests: Vec<TextDrawRequest>,
+    /// Makes a request of all text, near the view or not: what culling is compared with.
+    #[cfg(test)]
+    keeps_far_text: bool,
     decoration_requests: Vec<TextDecorationDraw>,
     svg_items: Vec<SvgRenderItem>,
     deferred_outlines: Vec<RectInstance>,
@@ -448,6 +460,8 @@ impl<B: GpuBackend> Renderer<B> {
             format,
             resolved: Vec::new(),
             text_requests: Vec::new(),
+            #[cfg(test)]
+            keeps_far_text: false,
             decoration_requests: Vec::new(),
             svg_items: Vec::new(),
             deferred_outlines: Vec::new(),
@@ -3170,6 +3184,20 @@ impl<B: GpuBackend> Renderer<B> {
                     draw_glyphs,
                 } => {
                     let (x, y) = current_transform.transform_point(position.x, position.y);
+                    let clip_rect = clip_to_array(self.clip_stack.last());
+                    let view = text_culling::TextView::new(frame_size, clip_rect);
+                    #[cfg(test)]
+                    let view = view.keeping_all(self.keeps_far_text);
+                    let bounds_width = bounds_width
+                        .unwrap_or(frame_size.0 as f32 - target_offset.0 as f32 - x);
+                    let rest = frame_size.1 as f32 - target_offset.1 as f32 - y;
+                    let bounds_height = bounds_height.unwrap_or_else(|| {
+                        view.undeclared_height(y, text, *font_size, *overflow, rest)
+                    });
+                    let bounds = [x, y, bounds_width, bounds_height];
+                    if !view.is_near(bounds, *font_size, *shadow) {
+                        continue;
+                    }
                     let request_index = self.text_requests.len();
                     self.text_requests.push(TextDrawRequest {
                         x,
@@ -3180,10 +3208,8 @@ impl<B: GpuBackend> Renderer<B> {
                             color.to_array(),
                             alpha_state.current(),
                         )),
-                        bounds_width: bounds_width
-                            .unwrap_or(frame_size.0 as f32 - target_offset.0 as f32 - x),
-                        bounds_height: bounds_height
-                            .unwrap_or(frame_size.1 as f32 - target_offset.1 as f32 - y),
+                        bounds_width,
+                        bounds_height,
                         overflow: *overflow,
                         horizontal_align: *horizontal_align,
                         writing_mode: TextWritingMode::HorizontalTb,
@@ -3197,7 +3223,7 @@ impl<B: GpuBackend> Renderer<B> {
                         font_weight: Some(*font_weight),
                         language: current_language,
                         italic: current_italic,
-                        clip_rect: clip_to_array(self.clip_stack.last()),
+                        clip_rect,
                         clip_border_radius: clip_border_radius(self.clip_stack.last()),
                         spans: Vec::new(),
                         alpha_ramp: text_ramp,
@@ -3214,6 +3240,21 @@ impl<B: GpuBackend> Renderer<B> {
                     overflow,
                 } => {
                     let (x, y) = current_transform.transform_point(position.x, position.y);
+                    let clip_rect = clip_to_array(self.clip_stack.last());
+                    let view = text_culling::TextView::new(frame_size, clip_rect);
+                    #[cfg(test)]
+                    let view = view.keeping_all(self.keeps_far_text);
+                    let bounds_width = bounds_width
+                        .unwrap_or(frame_size.0 as f32 - target_offset.0 as f32 - x);
+                    let rest = frame_size.1 as f32 - target_offset.1 as f32 - y;
+                    let bounds_height = bounds_height.unwrap_or(rest);
+                    let largest = spans
+                        .iter()
+                        .filter_map(|span| span.font_size)
+                        .fold(*font_size, f32::max);
+                    if !view.is_near([x, y, bounds_width, bounds_height], largest, None) {
+                        continue;
+                    }
                     let request_index = self.text_requests.len();
                     self.text_requests.push(TextDrawRequest {
                         x,
@@ -3228,10 +3269,8 @@ impl<B: GpuBackend> Renderer<B> {
                             color.to_array(),
                             alpha_state.current(),
                         )),
-                        bounds_width: bounds_width
-                            .unwrap_or(frame_size.0 as f32 - target_offset.0 as f32 - x),
-                        bounds_height: bounds_height
-                            .unwrap_or(frame_size.1 as f32 - target_offset.1 as f32 - y),
+                        bounds_width,
+                        bounds_height,
                         overflow: *overflow,
                         horizontal_align: TextHorizontalAlign::Left,
                         writing_mode: TextWritingMode::HorizontalTb,
@@ -3243,7 +3282,7 @@ impl<B: GpuBackend> Renderer<B> {
                         font_weight: None,
                         language: current_language,
                         italic: false,
-                        clip_rect: clip_to_array(self.clip_stack.last()),
+                        clip_rect,
                         clip_border_radius: clip_border_radius(self.clip_stack.last()),
                         spans: spans
                             .iter()

@@ -75,13 +75,23 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         })
     }
 
+    /// Prepares the shaping, layouts and glyph bitmaps of `requests`.
+    ///
+    /// `span_keys` is filled with the layout keys of every span, in order, a request
+    /// without spans having one. They stay the keys the span is drawn under: building
+    /// them hashes the text and asks the shaping cache about it, so the frame does it
+    /// here once and not again where it draws.
     fn prepare_content_generic(
         &mut self,
         requests: &[&TextDrawRequest],
+        span_keys: &mut Vec<SpanLayoutKeys>,
         mut profile: Option<&mut TextPreparationProfile>,
     ) -> bool {
         let mut shaping_batch = PreparationBatch::new();
         let mut layout_batch = PreparationBatch::new();
+        span_keys.clear();
+        // The spans whose text was not shaped yet when their keys were built.
+        let mut unshaped: Vec<usize> = Vec::new();
         let key_started = profile.is_some().then(Instant::now);
         for req in requests {
             let synthesized: [RichTextSpan; 1];
@@ -99,6 +109,9 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     .or(req.font_weight)
                     .unwrap_or(FontWeight::Normal.numeric());
                 let (layout_width, layout_height) = span_layout_bounds(req);
+                if let Some(profile) = profile.as_deref_mut() {
+                    profile.span_keys_built += 1;
+                }
                 let keys = span_layout_keys_with_writing_mode(
                     &self.shaping_cache,
                     &span.text,
@@ -118,10 +131,12 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     // The layout is reused, but the shaping behind it is what a
                     // resize re-lays out from: keep it in the working set.
                     self.shaping_cache.touch(&keys.shaping_key);
+                    span_keys.push(keys);
                     continue;
                 }
 
                 if !self.shaping_cache.touch(&keys.shaping_key) {
+                    unshaped.push(span_keys.len());
                     shaping_batch.push(
                         keys.shaping_key.clone(),
                         ShapingInput {
@@ -136,13 +151,14 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     );
                 }
                 layout_batch.push(
-                    keys.primary,
+                    keys.primary.clone(),
                     LayoutInput {
-                        shaping_key: keys.shaping_key,
+                        shaping_key: keys.shaping_key.clone(),
                         layout_width: keys.layout_width,
                         layout_height: keys.layout_height,
                     },
                 );
+                span_keys.push(keys);
             }
         }
 
@@ -282,65 +298,37 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         let mut fresh_glyphs = Vec::new();
         let mut queued_glyphs = HashSet::new();
         let glyph_key_started = profile.is_some().then(Instant::now);
-        for req in requests {
-            let synthesized: [RichTextSpan; 1];
-            let spans: &[RichTextSpan] = if req.spans.is_empty() {
-                synthesized = [RichTextSpan::new(req.text.clone())];
-                &synthesized
-            } else {
-                &req.spans
-            };
-
-            for span in spans {
-                let font_size = span.font_size.unwrap_or(req.font_size);
-                let font_weight = span
-                    .font_weight
-                    .or(req.font_weight)
-                    .unwrap_or(FontWeight::Normal.numeric());
-                let (layout_width, layout_height) = span_layout_bounds(req);
-                let keys = span_layout_keys_with_writing_mode(
-                    &self.shaping_cache,
-                    &span.text,
-                    font_size,
-                    req.font_family,
-                    req.font_style,
-                    font_weight,
-                    req.language,
-                    layout_width,
-                    layout_height,
-                    req.writing_mode,
-                );
-                // A layout laid out just now is looked through glyph by glyph, once. One that
-                // was already cached is asked about by its distinct glyphs: a line of text is a
-                // few dozen glyphs drawn some hundreds of times, and the answer is the same for
-                // each drawing.
-                if let Some(layout) = prepared_layouts.get(&keys.primary) {
-                    for glyph in &layout.glyphs {
-                        let key = glyph.glyph_key;
-                        let needs_bitmap = self.atlas.get(&key).is_none()
-                            && self.color_atlas.get(&key).is_none();
-                        if self.rasterizer.needs_prepared_glyph(key, needs_bitmap)
-                            && queued_glyphs.insert(key)
-                        {
-                            fresh_glyphs.push((key, glyph.font_size));
-                        }
-                    }
-                    continue;
-                }
-                let Some(distinct) = self
-                    .layout_cache
-                    .peek_distinct_glyphs_with_fallback(&keys.primary, keys.fallback.as_ref())
-                else {
-                    return false;
-                };
-                for &(key, font_size) in distinct {
-                    let needs_bitmap =
-                        self.atlas.get(&key).is_none() && self.color_atlas.get(&key).is_none();
+        for keys in span_keys.iter() {
+            // A layout laid out just now is looked through glyph by glyph, once. One that
+            // was already cached is asked about by its distinct glyphs: a line of text is a
+            // few dozen glyphs drawn some hundreds of times, and the answer is the same for
+            // each drawing.
+            if let Some(layout) = prepared_layouts.get(&keys.primary) {
+                for glyph in &layout.glyphs {
+                    let key = glyph.glyph_key;
+                    let needs_bitmap = self.atlas.get(&key).is_none()
+                        && self.color_atlas.get(&key).is_none();
                     if self.rasterizer.needs_prepared_glyph(key, needs_bitmap)
                         && queued_glyphs.insert(key)
                     {
-                        fresh_glyphs.push((key, font_size));
+                        fresh_glyphs.push((key, glyph.font_size));
                     }
+                }
+                continue;
+            }
+            let Some(distinct) = self
+                .layout_cache
+                .peek_distinct_glyphs_with_fallback(&keys.primary, keys.fallback.as_ref())
+            else {
+                return false;
+            };
+            for &(key, font_size) in distinct {
+                let needs_bitmap =
+                    self.atlas.get(&key).is_none() && self.color_atlas.get(&key).is_none();
+                if self.rasterizer.needs_prepared_glyph(key, needs_bitmap)
+                    && queued_glyphs.insert(key)
+                {
+                    fresh_glyphs.push((key, font_size));
                 }
             }
         }
@@ -375,6 +363,9 @@ impl<B: GpuBackend> TextPipelineV2<B> {
 
         self.shaping_cache.extend(prepared_shaping);
         self.layout_cache.extend(prepared_layouts);
+        for index in unshaped {
+            span_keys[index].settle(&self.shaping_cache);
+        }
         for (_, glyphs) in prepared_glyphs {
             for (key, glyph) in glyphs {
                 self.rasterizer.commit_prepared_glyph(key, glyph);
@@ -619,36 +610,18 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         let mut ahead_of_view = Vec::new();
         let mut visible = vec![true; requests.len()];
         for (index, req) in requests.iter().enumerate() {
-            // Glyphs can render slightly outside the box the request declares:
-            // an ascender or italic left-bearing reaches above/left of the
-            // origin, and a tight box can clip glyphs that overflow it. The
-            // coarse on-screen test below would then drop a request whose
-            // glyphs have already scrolled into (or not yet out of) the clip.
-            // Inflate the box by the request's largest font size so the test
-            // only ever errs toward keeping text — `glyph_intersects_clip`
-            // does the precise per-glyph check afterwards. Non-positive extents
-            // are left alone so `known_extent` still reads them as unbounded.
-            let glyph_pad = req
+            // The coarse test errs toward keeping text, by as far as its glyphs
+            // can reach outside the box it declares; `glyph_intersects_clip`
+            // does the precise per-glyph check afterwards.
+            let font_size = req
                 .spans
                 .iter()
                 .map(|span| span.font_size.unwrap_or(req.font_size))
                 .fold(req.font_size, f32::max);
-            let shadow_pad = req.shadow.map_or(0.0, shadow_padding);
-            let pad = glyph_pad + shadow_pad;
-            let bounds = [
-                req.x - pad,
-                req.y - pad,
-                if req.bounds_width > 0.0 {
-                    req.bounds_width + 2.0 * pad
-                } else {
-                    req.bounds_width
-                },
-                if req.bounds_height > 0.0 {
-                    req.bounds_height + 2.0 * pad
-                } else {
-                    req.bounds_height
-                },
-            ];
+            let bounds = grow(
+                [req.x, req.y, req.bounds_width, req.bounds_height],
+                ink_overhang(font_size, req.shadow),
+            );
             if request_is_on_screen(bounds, req.clip_rect, surface) {
                 on_screen.push(req);
             } else {
@@ -666,7 +639,11 @@ impl<B: GpuBackend> TextPipelineV2<B> {
             profile.request_analysis += started.elapsed();
         }
 
-        if !self.prepare_content_generic(&on_screen, profile.as_deref_mut()) {
+        let mut visible_keys = std::mem::take(&mut self.visible_span_keys);
+        let prepared =
+            self.prepare_content_generic(&on_screen, &mut visible_keys, profile.as_deref_mut());
+        self.visible_span_keys = visible_keys;
+        if !prepared {
             return;
         }
 
@@ -681,6 +658,7 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 self.postponed_preparation = true;
             } else {
                 let mut chunk_requests = Vec::with_capacity(PREPARATION_CHUNK);
+                let mut chunk_keys = Vec::new();
                 let prepared = prepare_ahead_of_view(
                     &ahead_of_view,
                     PreparationBudget::starting_at(started, PREPARATION_BUDGET),
@@ -688,7 +666,11 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                     |chunk| {
                         chunk_requests.clear();
                         chunk_requests.extend(chunk.iter().map(|(_, req)| *req));
-                        self.prepare_content_generic(&chunk_requests, profile.as_deref_mut())
+                        self.prepare_content_generic(
+                            &chunk_requests,
+                            &mut chunk_keys,
+                            profile.as_deref_mut(),
+                        )
                     },
                 );
 
@@ -696,11 +678,12 @@ impl<B: GpuBackend> TextPipelineV2<B> {
             }
         }
 
-        let post_content_key_started = profile.is_some().then(Instant::now);
+        // Which of `visible_span_keys` each request owns. The keys were built, in
+        // this order, when what is on screen was prepared above.
         self.visible_span_ranges.clear();
         self.visible_span_ranges.resize(requests.len(), 0..0);
-        self.visible_span_keys.clear();
         self.span_paints.clear();
+        let mut next_key = 0;
         for (index, req) in requests.iter().enumerate() {
             // An off-screen request contributes no pixel this frame, so it
             // reserves no atlas room either; its glyphs claim theirs on the
@@ -709,42 +692,11 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 continue;
             }
 
-            let start = self.visible_span_keys.len();
-            let synthesized: [RichTextSpan; 1];
-            let spans: &[RichTextSpan] = if req.spans.is_empty() {
-                synthesized = [RichTextSpan::new(req.text.clone())];
-                &synthesized
-            } else {
-                &req.spans
-            };
-
-            for span in spans {
-                let font_size = span.font_size.unwrap_or(req.font_size);
-                let font_weight = span
-                    .font_weight
-                    .or(req.font_weight)
-                    .unwrap_or(FontWeight::Normal.numeric());
-                let (layout_width, layout_height) = span_layout_bounds(req);
-                self.visible_span_keys
-                    .push(span_layout_keys_with_writing_mode(
-                        &self.shaping_cache,
-                        &span.text,
-                        font_size,
-                        req.font_family,
-                        req.font_style,
-                        font_weight,
-                        req.language,
-                        layout_width,
-                        layout_height,
-                        req.writing_mode,
-                    ));
-            }
-            self.visible_span_ranges[index] = start..self.visible_span_keys.len();
+            let start = next_key;
+            next_key += req.spans.len().max(1);
+            self.visible_span_ranges[index] = start..next_key;
         }
-
-        if let (Some(profile), Some(started)) = (profile.as_deref_mut(), post_content_key_started) {
-            profile.key_construction += started.elapsed();
-        }
+        debug_assert_eq!(next_key, self.visible_span_keys.len());
 
         self.alpha_glyph_descriptors.clear();
         self.color_glyph_descriptors.clear();
@@ -1228,10 +1180,13 @@ impl<B: GpuBackend> TextPipelineV2<B> {
         if let (Some(profile), Some(started)) = (profile.as_deref_mut(), instance_upload_started) {
             profile.instance_upload += started.elapsed();
         }
-        if self.postponed_preparation {
+        let moved = self.frame_motion.observe(requests);
+        if self.postponed_preparation || moved {
             // A partial ahead-of-view prepare is deliberately not cacheable:
             // the next identical frame must be allowed to continue the
             // deferred work rather than reusing only the visible prefix.
+            // A frame of moving text is not worth keeping: the next one moves
+            // again, and the copy would be dropped unread.
             self.prepared_frame = None;
         } else {
             self.prepared_frame = Some(PreparedFrameCache::new(
@@ -1245,6 +1200,9 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 decorations,
             ));
             self.prepared_frame_generation = self.frame_generation;
+            if let Some(profile) = profile.as_deref_mut() {
+                profile.frame_stored = true;
+            }
         }
         if let (Some(profile), Some(started)) = (profile.as_deref_mut(), profile_started) {
             profile.total = started.elapsed();

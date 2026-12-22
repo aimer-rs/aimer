@@ -255,6 +255,32 @@ pub(super) fn span_layout_keys_with_writing_mode(
     }
 }
 
+impl SpanLayoutKeys {
+    /// Brings keys that were built before their text was shaped to what
+    /// [`span_layout_keys_with_writing_mode`] builds now that `shaping_cache` holds it.
+    ///
+    /// Only then is it known that the text fits its width on one line, and that its
+    /// layout is the one every width it fits shares. The layout made under the old
+    /// key is still found: that key becomes the fallback.
+    pub(super) fn settle(&mut self, shaping_cache: &ShapingCache) {
+        if self.fallback.is_some()
+            || self.primary.writing_mode.is_vertical()
+            || self.layout_width <= 0.0
+            || !shaping_cache.get(&self.shaping_key).is_some_and(|shaped| {
+                shaped.max_line_width + WIDTH_INDEPENDENCE_SLACK <= self.layout_width
+            })
+        {
+            return;
+        }
+        let mut canonical = self.primary.clone();
+        canonical.bounds_width_u32 = 0;
+        canonical.bounds_height_u32 = 0;
+        self.fallback = Some(std::mem::replace(&mut self.primary, canonical));
+        self.layout_width = 0.0;
+        self.layout_height = 0.0;
+    }
+}
+
 /// Everything a worker needs to shape one span.
 #[derive(Clone)]
 pub(super) struct ShapingInput {
@@ -405,6 +431,62 @@ mod tests {
         );
 
         assert_eq!(keys.layout_width, 240.0);
+    }
+
+    /// Settling keys that were built too early gives the keys built afterwards.
+    #[test]
+    fn settled_keys_are_the_ones_built_once_the_text_is_shaped() {
+        let text = Arc::<str>::from("arrives");
+        for writing_mode in [TextWritingMode::HorizontalTb, TextWritingMode::VerticalRl] {
+            // Unbounded, wider than the text, just wide enough or not, and narrower.
+            for width in [0.0, 240.0, 100.5, 100.0, 60.0] {
+                let build = |shaping_cache: &ShapingCache| {
+                    span_layout_keys_with_writing_mode(
+                        shaping_cache,
+                        &text,
+                        16.0,
+                        FontFamily::SANS_SERIF,
+                        FontStyle::Normal,
+                        FontWeight::Normal.numeric(),
+                        None,
+                        width,
+                        48.0,
+                        writing_mode,
+                    )
+                };
+                let mut shaping_cache = ShapingCache::new(usize::MAX, usize::MAX);
+                let mut keys = build(&shaping_cache);
+                shaping_cache.insert(
+                    keys.shaping_key.clone(),
+                    Arc::new(ShapedText {
+                        text: text.to_string(),
+                        font_size: 16.0,
+                        ascent: 12.0,
+                        descent: -4.0,
+                        line_gap: 0.0,
+                        line_height: 16.0,
+                        max_line_width: 100.0,
+                        writing_mode,
+                        clusters: aimer_alloc::track(Vec::new()),
+                    }),
+                );
+
+                let expected = build(&shaping_cache);
+                // Twice: keys that are settled stay as they are.
+                for _ in 0..2 {
+                    keys.settle(&shaping_cache);
+                    let case = format!("width {width}, {writing_mode:?}");
+                    assert_eq!(keys.primary, expected.primary, "{case}");
+                    assert_eq!(keys.fallback, expected.fallback, "{case}");
+                    assert_eq!(keys.shaping_key, expected.shaping_key, "{case}");
+                    assert_eq!(
+                        (keys.layout_width, keys.layout_height),
+                        (expected.layout_width, expected.layout_height),
+                        "{case}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

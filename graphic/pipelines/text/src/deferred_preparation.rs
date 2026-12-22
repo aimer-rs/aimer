@@ -21,6 +21,8 @@ use std::time::Duration;
 
 use aimer_utils::AnimInstant;
 
+use crate::{TextShadowRequest, shadow_padding};
+
 /// How long one frame may spend preparing text before what is left over is
 /// postponed.
 ///
@@ -79,6 +81,62 @@ pub(crate) fn request_is_on_screen(rect: [f32; 4], clip: [f32; 4], surface: (f32
     }
 
     rects_intersect(rect, clip)
+}
+
+/// Whether text can show a pixel this frame, or could soon: whether it is within
+/// `margin` pixels of what the frame shows.
+///
+/// `rect`, `clip` and `surface` mean what they mean when the pipeline decides what
+/// is on screen: `rect` is the box of the request as `[x, y, width, height]`, an
+/// extent of zero or less being unknown and so unbounded, and a `clip` of zero
+/// width or less is no clip. `font_size` is the largest size in the text; its
+/// glyphs and its `shadow` may reach outside the box by as much as they need.
+///
+/// Text this rejects is never on screen, for any `margin` that is not negative, so
+/// a renderer may leave it out of what it hands to the pipeline. Text it accepts
+/// beyond the edge is what the pipeline prepares ahead of a scroll.
+///
+/// # Examples
+///
+/// ```
+/// use aimer_text_pipeline::text_is_near_view;
+///
+/// let surface = (400.0, 800.0);
+/// let no_clip = [0.0; 4];
+/// let line_at = |y: f32| [10.0, y, 100.0, 20.0];
+///
+/// // Just below the surface: worth preparing, one screen down.
+/// assert!(text_is_near_view(line_at(900.0), 14.0, None, no_clip, surface, 800.0));
+/// // Three screens down: not yet.
+/// assert!(!text_is_near_view(line_at(3200.0), 14.0, None, no_clip, surface, 800.0));
+/// ```
+pub fn text_is_near_view(
+    rect: [f32; 4],
+    font_size: f32,
+    shadow: Option<TextShadowRequest>,
+    clip: [f32; 4],
+    surface: (f32, f32),
+    margin: f32,
+) -> bool {
+    // The box grows instead of the clip and the surface: either way it is the
+    // distance between them that shrinks.
+    let reach = ink_overhang(font_size, shadow) + margin;
+    request_is_on_screen(grow(rect, reach), clip, surface)
+}
+
+/// How far ink can reach outside the box text declares: an ascender or an italic
+/// left bearing goes above or left of the origin, and a tight box clips glyphs that
+/// overflow it. Never less than what is drawn, so it only errs toward keeping text.
+#[inline]
+pub(crate) fn ink_overhang(font_size: f32, shadow: Option<TextShadowRequest>) -> f32 {
+    font_size + shadow.map_or(0.0, shadow_padding)
+}
+
+/// `rect` with `pad` more on every side. An unknown extent stays unknown.
+#[inline]
+pub(crate) fn grow(rect: [f32; 4], pad: f32) -> [f32; 4] {
+    let extent = |extent: f32| if extent > 0.0 { extent + 2.0 * pad } else { extent };
+    [rect[0] - pad, rect[1] - pad, extent(rect[2]), extent(rect[3])]
 }
 
 /// An extent as the geometry means it: an unusable one reaches as far as it
@@ -250,6 +308,52 @@ mod tests {
                 SURFACE
             ));
         }
+    }
+
+    #[test]
+    fn text_is_near_the_view_up_to_the_margin_on_every_side() {
+        let near = |x, y| {
+            text_is_near_view([x, y, 100.0, 20.0], 10.0, None, UNCLIPPED, SURFACE, 200.0)
+        };
+        assert!(near(10.0, 10.0));
+        // The margin, and the font size its glyphs may overhang by.
+        assert!(near(10.0, 1009.0) && !near(10.0, 1011.0));
+        assert!(near(10.0, -229.0) && !near(10.0, -231.0));
+        assert!(near(609.0, 10.0) && !near(611.0, 10.0));
+        assert!(near(-309.0, 10.0) && !near(-311.0, 10.0));
+    }
+
+    #[test]
+    fn text_is_near_a_clip_by_its_distance_to_the_clip() {
+        let clip = [0.0, 100.0, 400.0, 50.0];
+        let near = |y| text_is_near_view([10.0, y, 100.0, 20.0], 10.0, None, clip, SURFACE, 200.0);
+        assert!(near(359.0) && !near(361.0));
+    }
+
+    #[test]
+    fn text_of_unknown_height_above_the_view_is_near_it() {
+        assert!(text_is_near_view(
+            [10.0, -5000.0, 100.0, 0.0],
+            10.0,
+            None,
+            UNCLIPPED,
+            SURFACE,
+            0.0
+        ));
+    }
+
+    #[test]
+    fn a_shadow_that_lands_in_the_view_keeps_its_text_near() {
+        let shadow = TextShadowRequest {
+            offset_x: 0.0,
+            offset_y: 500.0,
+            blur: 0.0,
+            color: crate::Rgba8::new(0, 0, 0, 255),
+        };
+        let near = |shadow| {
+            text_is_near_view([10.0, -450.0, 100.0, 20.0], 10.0, shadow, UNCLIPPED, SURFACE, 0.0)
+        };
+        assert!(near(Some(shadow)) && !near(None));
     }
 
     /// A clock that only moves when the test says so.
