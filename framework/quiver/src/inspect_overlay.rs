@@ -90,6 +90,7 @@ impl InspectOverlay {
                 font_weight: 500,
                 shadow: None,
                 draw_glyphs: true,
+                cell_width: None,
             },
         ];
         let node = self.node.node(tree, area, window)?;

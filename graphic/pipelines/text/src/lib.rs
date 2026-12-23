@@ -51,7 +51,7 @@ use crate::deferred_preparation::{
 use crate::frame_motion::FrameMotion;
 use crate::font_resolver::warm_fallbacks_in_background;
 use crate::glyph_atlas::{BatchCapacityPlan, ColorGlyphAtlas, GlyphAtlas};
-use crate::glyph_placement::{glyph_place, span_origin};
+use crate::glyph_placement::{CellGrid, glyph_place, span_origin};
 use crate::glyph_rasterizer::{
     GlyphKey, GlyphPreparationContext, GlyphRasterizer, glyph_runs,
 };
@@ -511,6 +511,11 @@ pub struct TextDrawRequest {
     /// Whether this request also paints its foreground glyphs. Shadow-only
     /// requests are used by the canvas convenience API.
     pub draw_glyphs: bool,
+    /// The width in device pixels of the columns a monospaced run is placed in, or `None` to
+    /// place its glyphs by their own advances.
+    ///
+    /// Only for left-aligned horizontal text; ignored for any other.
+    pub cell_width: Option<f32>,
     pub font_family: FontFamily,
     pub font_style: FontStyle,
     pub font_weight: Option<u16>,
@@ -739,6 +744,7 @@ fn same_text_request(left: &TextDrawRequest, right: &TextDrawRequest) -> bool {
         && same_option_f32(left.line_height, right.line_height)
         && same_shadow(left.shadow, right.shadow)
         && left.draw_glyphs == right.draw_glyphs
+        && same_option_f32(left.cell_width, right.cell_width)
         && left.font_family == right.font_family
         && left.font_style == right.font_style
         && left.font_weight == right.font_weight
@@ -1420,6 +1426,7 @@ mod tests {
             line_height: None,
             shadow: None,
             draw_glyphs: true,
+            cell_width: None,
             font_family: crate::font::FontFamily::SANS_SERIF,
             font_style: crate::font::FontStyle::Normal,
             font_weight: None,
@@ -1448,6 +1455,9 @@ mod tests {
             &[cache_request("same", 1.0)],
             &[]
         ));
+        let mut celled = cache_request("same", 0.0);
+        celled.cell_width = Some(17.0);
+        assert!(!cache.matches(400, 300, false, 7, 9, 11, &[celled], &[]));
         assert!(!cache.matches(401, 300, false, 7, 9, 11, &requests, &[]));
         assert!(!cache.matches(400, 300, false, 8, 9, 11, &requests, &[]));
         assert!(!cache.matches(400, 300, false, 7, 9, 12, &requests, &[]));

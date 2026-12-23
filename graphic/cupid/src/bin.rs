@@ -350,6 +350,7 @@ mod tests {
             command,
             DrawCommand::DrawText {
                 draw_glyphs: true,
+                cell_width: None,
                 ..
             }
         )));

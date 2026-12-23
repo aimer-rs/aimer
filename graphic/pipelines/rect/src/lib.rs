@@ -30,7 +30,10 @@ pub struct RectInstance {
     /// Border radius for the clip rect: [top-left, top-right, bottom-right,
     /// bottom-left].
     pub clip_border_radius: [f32; 4],
-    /// Shadow parameters: [offset_x, offset_y, blur, spread]
+    /// Shadow parameters: [offset_x, offset_y, blur, spread].
+    ///
+    /// An instance without a shadow, whose `shadow_color` is transparent, is turned about its
+    /// middle by them instead: [sin, cos - 1, 0, 0]. All zero is not turned.
     pub shadow_params: [f32; 4],
     /// Shadow color in straight-alpha RGBA bytes.
     pub shadow_color: Rgba8,

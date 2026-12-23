@@ -537,6 +537,7 @@ fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDraw
             font_weight,
             shadow,
             draw_glyphs,
+            cell_width,
         } => LegacyDrawCommand::DrawText {
             position,
             text,
@@ -551,6 +552,7 @@ fn lower_command(command: V2DrawCommand, origin: Mat3, scale: f32) -> LegacyDraw
             font_weight,
             shadow,
             draw_glyphs,
+            cell_width: cell_width.map(|width| width * scale),
         },
         V2DrawCommand::DrawRichText {
             position,
@@ -747,6 +749,7 @@ mod tests {
                 font_weight: 400,
                 shadow: None,
                 draw_glyphs: true,
+                cell_width: None,
             },
         ];
         tree.context(child)

@@ -6,12 +6,13 @@ use aimer_widget::base::{BuildContext, Color};
 
 use crate::interaction::Flags;
 
-/// The active theme's tokens, or the light defaults outside a themed tree.
-#[inline]
+/// The tokens provided for components, else the active theme's, or the light defaults outside a
+/// themed tree.
 pub(crate) fn tokens(ctx: &BuildContext) -> ThemeTokens {
-    ctx.try_copied::<ThemeData>()
-        .map(|theme| theme.tokens())
+    ctx.try_copied::<ThemeTokens>()
+        .or_else(|| ctx.try_copied::<ThemeData>().map(|theme| theme.tokens()))
         .unwrap_or_else(ThemeTokens::light)
+        .normalized()
 }
 
 /// Lays the hover, press, or disabled state layer over `base`.

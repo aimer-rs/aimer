@@ -131,7 +131,8 @@ impl<T> Select<T> {
     ///
     /// The closure runs on every rebuild and receives the selected label, the
     /// placeholder, and whether the popup is open. Opening, closing, keyboard,
-    /// and focus behavior stay with the select.
+    /// and focus behavior stay with the select. Nothing is drawn behind the
+    /// composition, and the popup lines up with its edges.
     ///
     /// # Examples
     ///

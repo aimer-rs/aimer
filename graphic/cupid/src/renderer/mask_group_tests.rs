@@ -257,6 +257,7 @@ fn glyph_coverage_cuts_the_content_to_the_shape_of_the_text() {
             font_weight: 700,
             shadow: None,
             draw_glyphs: true,
+            cell_width: None,
         }],
     );
     let pixels = render(AntiAlias::Analytic, &tree);

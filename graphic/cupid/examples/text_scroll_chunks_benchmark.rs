@@ -72,6 +72,7 @@ fn requests(lines: &[String], per_request: usize, scroll_offset: f32) -> Vec<Tex
             line_height: None,
             shadow: None,
             draw_glyphs: true,
+            cell_width: None,
             font_family: FontFamily::SANS_SERIF,
             font_style: FontStyle::Normal,
             font_weight: None,

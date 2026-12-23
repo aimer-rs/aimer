@@ -99,6 +99,7 @@ pub(crate) fn push_panel(commands: &mut Vec<DrawCommand>, rect: Rect, text: Stri
         font_weight: 400,
         shadow: None,
         draw_glyphs: true,
+        cell_width: None,
     });
 }
 

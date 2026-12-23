@@ -279,3 +279,49 @@ fn semantics_describe_the_list_controls() {
     assert!(autocomplete.is_busy());
     assert_eq!(autocomplete.error(), Some("bad"));
 }
+
+#[tokio::test]
+async fn an_open_select_is_driven_from_the_keyboard_without_pressing_its_popup() {
+    let ctx = context();
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let log = Rc::clone(&chosen);
+    let select = Select::new()
+        .options(plans())
+        .selected(Some("basic"))
+        .on_change(move |plan| log.borrow_mut().push(plan))
+        .builder(|_| SizedBox::new().width(120.0).height(44.0));
+    let host = aimer_modal::ModalHost::new().child(select);
+    let mut driver = Driver::new(&ctx, host.to_element(&ctx));
+
+    driver.click(8.0, 8.0);
+    assert!(driver.key(NamedKey::ArrowDown).is_consumed());
+    assert!(driver.key(NamedKey::Enter).is_consumed());
+    assert_eq!(chosen.borrow().as_slice(), &["pro"], "the row after the selected one");
+
+    // Opened from the keyboard, with the focus the closed popup gave back.
+    let _ = driver.key(NamedKey::Enter);
+    let _ = driver.key(NamedKey::End);
+    let _ = driver.key(NamedKey::Enter);
+    assert_eq!(chosen.borrow().as_slice(), &["pro", "enterprise"]);
+}
+
+#[tokio::test]
+async fn a_popup_lines_up_with_the_trigger_its_owner_draws() {
+    let ctx = context();
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let log = Rc::clone(&chosen);
+    let select = Select::new()
+        .options(plans())
+        .on_change(move |plan| log.borrow_mut().push(plan))
+        .builder(|_| SizedBox::new().width(240.0).height(26.0));
+    let host = aimer_modal::ModalHost::new().child(select);
+    let mut driver = Driver::new(&ctx, host.to_element(&ctx));
+
+    // The control keeps 4 px free around the trigger, and the popup 5 px around its rows.
+    driver.click(8.0, 8.0);
+    driver.click(4.0 + 3.0, 60.0);
+    driver.click(4.0 + 240.0 - 3.0, 60.0);
+    assert!(chosen.borrow().is_empty(), "the edge of the popup is under the edge of the trigger");
+    driver.click(4.0 + 7.0, 60.0);
+    assert_eq!(chosen.borrow().as_slice(), &["basic"]);
+}

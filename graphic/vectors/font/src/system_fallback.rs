@@ -408,10 +408,9 @@ pub(crate) fn system_monospace_font(font_id: FontId) -> Option<FontRecord> {
             let Some(record) = FontRecord::from_file(font_id, path, 0) else {
                 continue;
             };
-            if ['M', 'i', '0']
-                .iter()
-                .all(|&codepoint| record.glyph_index(codepoint).is_some_and(|id| id != 0))
-            {
+            // Core Text answers with another face, a proportional one, for a family that is
+            // not installed.
+            if record.is_fixed_width() {
                 return Some(record);
             }
         }
@@ -1034,6 +1033,19 @@ mod tests {
 
     fn ids(records: &[FontRecord]) -> Vec<FontId> {
         records.iter().map(|record| record.id).collect()
+    }
+
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
+    #[test]
+    fn the_monospace_face_gives_every_letter_the_same_width() {
+        // Core Text answers with Helvetica for a family that is not installed, as "SF Mono" is not
+        // on a stock system.
+        let face = system_monospace_font(1).expect("Apple platforms ship Menlo");
+        assert!(face.is_fixed_width(), "{:?}", face.path);
+
+        let path = crate::apple_fonts::system_font_path("Helvetica").expect("Helvetica is installed");
+        let proportional = FontRecord::from_file(1, path, 0).expect("Helvetica is a font");
+        assert!(!proportional.is_fixed_width());
     }
 
     #[test]

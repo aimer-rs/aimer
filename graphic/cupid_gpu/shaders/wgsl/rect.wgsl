@@ -53,7 +53,22 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: RectInstance) -> VertexOutput {
     );
 
     let corner = corners[vi];
-    let pixel_pos = inst.pos + corner * inst.size;
+    // A box without a shadow may be turned about its middle, by the sine and the
+    // cosine less one that its shadow parameters then hold. Its quad reaches a
+    // pixel further out, for the soft edge: that is not on a row of pixels here.
+    var local_pos = corner * inst.size;
+    var pixel_pos = inst.pos + corner * inst.size;
+    let turn = inst.shadow_params.xy;
+    if inst.shadow_color.a <= 0.0 && (turn.x != 0.0 || turn.y != 0.0) {
+        let cosine = turn.y + 1.0;
+        let half_size = inst.size * 0.5;
+        local_pos = local_pos + corner * 2.0 - 1.0;
+        let from_middle = local_pos - half_size;
+        pixel_pos = inst.pos + half_size + vec2<f32>(
+            from_middle.x * cosine - from_middle.y * turn.x,
+            from_middle.x * turn.x + from_middle.y * cosine,
+        );
+    }
 
     // Convert pixel coordinates to NDC: x: [0, width] -> [-1, 1], y: [0, height] -> [1, -1]
     let ndc = vec2<f32>(
@@ -64,7 +79,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: RectInstance) -> VertexOutput {
     var out: VertexOutput;
     out.position = vec4<f32>(ndc, 0.0, 1.0);
     out.color = inst.color;
-    out.local_pos = corner * inst.size;
+    out.local_pos = local_pos;
     out.rect_size = inst.size;
     out.border_radius = inst.border_radius;
     out.border_width = inst.border_width;

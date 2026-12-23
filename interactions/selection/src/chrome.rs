@@ -5,6 +5,7 @@ use aimer_flex::{BoxAlignment, Column, Row};
 use aimer_attribute::Dimension;
 use aimer_style::{LayoutSpacing, TextStyle, ThemeTokens};
 use aimer_text::Text;
+use aimer_widget::base::Color;
 use aimer_widget::{AnyWidget, Widget};
 
 use crate::indicator::Indicator;
@@ -56,6 +57,20 @@ pub(crate) fn control_shell(
     error: Option<&str>,
     child: AnyWidget,
 ) -> AnyWidget {
+    shell(tokens, surface_color(tokens, flags, disabled), error, child)
+}
+
+/// The space of a [`control_shell`] around content its owner draws, and nothing behind it.
+pub(crate) fn bare_shell(tokens: &ThemeTokens, error: Option<&str>, child: AnyWidget) -> AnyWidget {
+    shell(tokens, Color::Transparent, error, child)
+}
+
+fn shell(
+    tokens: &ThemeTokens,
+    background: Color,
+    error: Option<&str>,
+    child: AnyWidget,
+) -> AnyWidget {
     // No explicit height: `Dimension::Auto` grows to fit a multi-row control,
     // while the indicator already meets the density minimum target per row.
     let mut children = Vec::with_capacity(2);
@@ -63,7 +78,7 @@ pub(crate) fn control_shell(
     children.extend(error_text(tokens, error));
     Container::new()
         .padding(LayoutSpacing::all(tokens.spacing.x_small,))
-        .color(surface_color(tokens, flags, disabled))
+        .color(background)
         .child(
             Column::new()
                 .horizontal_alignment(BoxAlignment::Start)

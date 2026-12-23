@@ -327,6 +327,7 @@ pub enum DrawCommand {
         font_weight: u16,
         shadow: Option<TextShadowRequest>,
         draw_glyphs: bool,
+        cell_width: Option<f32>,
     },
     DrawRichText {
         position: Vec2d,
@@ -734,6 +735,7 @@ impl DrawCommand {
                 font_weight,
                 shadow,
                 draw_glyphs,
+                cell_width,
             } => Self::DrawText {
                 position: *position,
                 text: text.clone(),
@@ -748,6 +750,7 @@ impl DrawCommand {
                 font_weight: *font_weight,
                 shadow: *shadow,
                 draw_glyphs: *draw_glyphs,
+                cell_width: *cell_width,
             },
             // Rich text owns a span vector. Keeping it out of the retained
             // path avoids an allocation on every scroll replay; the normal
@@ -1183,6 +1186,7 @@ impl DrawList {
             font_weight,
             shadow: Some(shadow),
             draw_glyphs: false,
+            cell_width: None,
         });
     }
     #[allow(clippy::too_many_arguments)]
@@ -1243,6 +1247,7 @@ impl DrawList {
             font_weight,
             shadow: None,
             draw_glyphs: true,
+            cell_width: None,
         });
     }
 
@@ -1946,6 +1951,7 @@ mod memory_tests {
             Some(DrawCommand::DrawText {
                 shadow: Some(_),
                 draw_glyphs: false,
+                cell_width: None,
                 ..
             })
         ));
@@ -1954,6 +1960,7 @@ mod memory_tests {
             Some(DrawCommand::DrawText {
                 shadow: None,
                 draw_glyphs: true,
+                cell_width: None,
                 ..
             })
         ));
@@ -2271,6 +2278,7 @@ mod memory_tests {
                 color: Rgba8::new(0, 0, 0, 255),
             }),
             draw_glyphs: true,
+            cell_width: None,
         });
         let content = RetainedLayerContent::from_snapshot_with_padding(
             recorded
@@ -2320,6 +2328,7 @@ mod memory_tests {
                 color: Rgba8::new(0, 0, 0, 255),
             }),
             draw_glyphs: true,
+            cell_width: None,
         });
         let content = Arc::new(RetainedLayerContent::from_snapshot_with_padding(
             recorded

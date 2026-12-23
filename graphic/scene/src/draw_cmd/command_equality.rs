@@ -67,6 +67,7 @@ fn command_equal(left: &DrawCommand, right: &DrawCommand) -> bool {
                 font_weight,
                 shadow,
                 draw_glyphs,
+                cell_width,
             },
             DrawText {
                 position: r_position,
@@ -82,6 +83,7 @@ fn command_equal(left: &DrawCommand, right: &DrawCommand) -> bool {
                 font_weight: r_font_weight,
                 shadow: r_shadow,
                 draw_glyphs: r_draw_glyphs,
+                cell_width: r_cell_width,
             },
         ) => {
             // Compare the cheap scalar fields first so a changed run exits
@@ -89,6 +91,7 @@ fn command_equal(left: &DrawCommand, right: &DrawCommand) -> bool {
             font_size == r_font_size
                 && font_weight == r_font_weight
                 && draw_glyphs == r_draw_glyphs
+                && cell_width == r_cell_width
                 && vec2_equal(*position, *r_position)
                 && color == r_color
                 && bounds_width == r_bounds_width

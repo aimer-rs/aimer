@@ -450,6 +450,19 @@ impl FontRecord {
         self.path.as_ref().map(|path| path.as_path())
     }
 
+    /// Whether a narrow, a wide and a digit glyph of this face are equally wide, which only a
+    /// monospace face makes them. `false` for a face that lacks one of them.
+    #[cfg(all(any(target_os = "ios", target_os = "macos"), feature = "apple-core-text"))]
+    pub(crate) fn is_fixed_width(&self) -> bool {
+        let advances = self.with_face(|face| {
+            ['M', 'i', '0'].map(|letter| {
+                let glyph = face.glyph_index(letter as u32).ok().flatten().filter(|&glyph| glyph != 0)?;
+                face.glyph_advance(glyph).ok().flatten()
+            })
+        });
+        matches!(advances, Some([Some(wide), Some(narrow), Some(digit)]) if wide == narrow && narrow == digit)
+    }
+
     /// Runs `read` on this face's parsed tables, sharing them with every other
     /// caller of the same face instead of re-reading the font for each call.
     ///

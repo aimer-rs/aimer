@@ -596,6 +596,7 @@ impl<B: GpuBackend> Renderer<B> {
             line_height: None,
             shadow: None,
             draw_glyphs: true,
+            cell_width: None,
             font_family: crate::font::FontFamily::SANS_SERIF,
             font_style: crate::font::FontStyle::Normal,
             font_weight: None,
@@ -3182,6 +3183,7 @@ impl<B: GpuBackend> Renderer<B> {
                     font_weight,
                     shadow,
                     draw_glyphs,
+                    cell_width,
                 } => {
                     let (x, y) = current_transform.transform_point(position.x, position.y);
                     let clip_rect = clip_to_array(self.clip_stack.last());
@@ -3218,6 +3220,7 @@ impl<B: GpuBackend> Renderer<B> {
                             transform_text_shadow(value, &current_transform, alpha_state.current())
                         }),
                         draw_glyphs: *draw_glyphs,
+                        cell_width: *cell_width,
                         font_family: *font_family,
                         font_style: *font_style,
                         font_weight: Some(*font_weight),
@@ -3277,6 +3280,7 @@ impl<B: GpuBackend> Renderer<B> {
                         line_height: None,
                         shadow: None,
                         draw_glyphs: true,
+                        cell_width: None,
                         font_family: crate::font::FontFamily::SANS_SERIF,
                         font_style: crate::font::FontStyle::Normal,
                         font_weight: None,

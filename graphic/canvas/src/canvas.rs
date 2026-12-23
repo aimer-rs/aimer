@@ -723,6 +723,51 @@ impl Canvas {
                 font_weight,
                 shadow,
                 draw_glyphs,
+                cell_width: None,
+            });
+    }
+
+    /// Adds one run of monospaced text whose glyphs are placed in columns of `cell_width`.
+    ///
+    /// Text drawn with [`draw_text_styled`](Self::draw_text_styled) places a glyph by the
+    /// advances before it in its run, so splitting a row into runs at another column can move
+    /// its letters by a device pixel. Here a glyph is placed from its column, so a row can be
+    /// split anywhere, as a terminal does to color it.
+    ///
+    /// `cell_width` is in logical pixels, like `font_size`, and is close to the font's advance.
+    /// For letters to hold still it must be a whole number of device pixels, and every run must
+    /// start on a multiple of it from the same origin. A width that is not positive and finite
+    /// draws the text as [`draw_text_styled`](Self::draw_text_styled) does. Characters the font
+    /// lacks come from another font with other advances: draw each in a run of its own.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_text_in_cells(
+        &self,
+        text: impl Into<std::sync::Arc<str>>,
+        position: aimer_cupid::utilities::Vec2d,
+        font_size: f32,
+        color: aimer_cupid::utilities::Color,
+        font_family: aimer_cupid::font::FontFamily,
+        font_style: aimer_cupid::font::FontStyle,
+        font_weight: u16,
+        cell_width: f32,
+    ) {
+        self.commands
+            .borrow_mut()
+            .push(aimer_cupid::draw_cmd::DrawCommand::DrawText {
+                position,
+                text: text.into(),
+                font_size,
+                color,
+                bounds_width: None,
+                bounds_height: None,
+                overflow: aimer_cupid::text_pipeline::TextOverflowMode::Clip,
+                horizontal_align: aimer_cupid::text_pipeline::text_layout::TextHorizontalAlign::Left,
+                font_family,
+                font_style,
+                font_weight,
+                shadow: None,
+                draw_glyphs: true,
+                cell_width: Some(cell_width),
             });
     }
 

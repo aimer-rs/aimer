@@ -9,7 +9,7 @@ use std::rc::Rc;
 use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyWidget, FocusNode, StateUpdater};
 
-use crate::chrome::{control_shell, labeled_row};
+use crate::chrome::{bare_shell, control_shell, labeled_row};
 use crate::common::Common;
 use crate::indicator::{Indicator, Mark};
 use crate::interaction::{Controlled, Handlers};
@@ -84,17 +84,23 @@ impl<V: Copy + 'static, P: Clone + 'static> Binary<V, P> {
         let disabled = self.common.disabled;
         let label = self.common.label.as_deref();
         let error = self.common.error.as_deref();
-        let content = match &self.builder {
-            Some(builder) => builder(VisualState::new(self.value, label, error, flags, disabled)),
-            None => labeled_row(
-                &tokens,
-                Indicator::new(&tokens, self.mark, flags, disabled, error.is_some()),
-                label,
-                disabled,
-                false,
-            ),
+        let shell = match &self.builder {
+            // What the owner draws shows the state itself.
+            Some(builder) => {
+                let content = builder(VisualState::new(self.value, label, error, flags, disabled));
+                bare_shell(&tokens, error, content)
+            }
+            None => {
+                let content = labeled_row(
+                    &tokens,
+                    Indicator::new(&tokens, self.mark, flags, disabled, error.is_some()),
+                    label,
+                    disabled,
+                    false,
+                );
+                control_shell(&tokens, flags, disabled, error, content)
+            }
         };
-        let shell = control_shell(&tokens, flags, disabled, error, content);
         self.handlers.wrap(disabled, &self.node, shell)
     }
 

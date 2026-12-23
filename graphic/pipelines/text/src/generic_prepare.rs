@@ -405,6 +405,11 @@ impl<B: GpuBackend> TextPipelineV2<B> {
                 )),
             }
         };
+        let cells = if line_offsets.is_none() && !request.writing_mode.is_vertical() {
+            CellGrid::new(request.cell_width)
+        } else {
+            None
+        };
         let shadow = sanitize_shadow(request.shadow);
         let sample_count: usize = shadow.map_or(0, |shadow| if shadow.blur == 0.0 { 1 } else { 8 });
         let shadow_coverage_exponent = shadow
@@ -451,7 +456,10 @@ impl<B: GpuBackend> TextPipelineV2<B> {
             let line_offset = line_offsets
                 .as_ref()
                 .map_or(0.0, |offsets| offsets[pg.line_index]);
-            let local_position = glyph_place([pg.x, pg.y], line_offset);
+            let local_position = match cells {
+                Some(cells) => cells.place([pg.x, pg.y], pg.line_x, pg.advance),
+                None => glyph_place([pg.x, pg.y], line_offset),
+            };
             let skew = if italic { 0.25 } else { 0.0 };
 
             if let Some(shadow) = shadow {
@@ -1266,6 +1274,7 @@ mod tests {
             line_height: None,
             shadow: None,
             draw_glyphs: true,
+            cell_width: None,
             font_family: FontFamily::SANS_SERIF,
             font_style: FontStyle::Normal,
             font_weight: Some(700),

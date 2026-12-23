@@ -26,12 +26,19 @@ fn text_command() -> DrawCommand {
         font_weight: 400,
         shadow: None,
         draw_glyphs: true,
+        cell_width: Some(4.0),
     }
 }
 
 /// Lowers one text node under `transform` and returns its font size and
 /// layout bounds as the renderer receives them.
 fn lowered_text(transform: Mat3) -> (f32, Option<f32>, Option<f32>) {
+    let (font_size, bounds_width, bounds_height, _) = lowered_text_with_cell(transform);
+    (font_size, bounds_width, bounds_height)
+}
+
+/// [`lowered_text`] with the width of the text's cells after the bounds.
+fn lowered_text_with_cell(transform: Mat3) -> (f32, Option<f32>, Option<f32>, Option<f32>) {
     let tree = RenderTree::new();
     let root = tree.add_root(Rect::new(0.0, 0.0, 64.0, 64.0)).unwrap();
     tree.set_paint_source(root, RenderPaintSource::LocalV2)
@@ -70,8 +77,9 @@ fn lowered_text(transform: Mat3) -> (f32, Option<f32>, Option<f32>) {
                 font_size,
                 bounds_width,
                 bounds_height,
+                cell_width,
                 ..
-            } => Some((font_size, bounds_width, bounds_height)),
+            } => Some((font_size, bounds_width, bounds_height, cell_width)),
             _ => None,
         })
         .expect("lowered text command")
@@ -87,6 +95,12 @@ fn unscaled_nodes_keep_the_device_scaled_text_size() {
         lowered_text(Mat3::translate(5.0, 7.0)),
         (16.0, Some(20.0), Some(40.0))
     );
+}
+
+#[test]
+fn the_cells_of_a_run_are_scaled_with_its_font() {
+    assert_eq!(lowered_text_with_cell(Mat3::identity()).3, Some(8.0));
+    assert_eq!(lowered_text_with_cell(Mat3::scale(1.5, 1.5)).3, Some(12.0));
 }
 
 #[test]

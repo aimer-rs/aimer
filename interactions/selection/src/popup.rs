@@ -14,13 +14,15 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use aimer_container::{Container, SizedBox};
-use aimer_decoration::BoxDecoration;
+use aimer_decoration::{BorderRadius, BorderSlice, BorderStyle, BoxBorder, BoxDecoration};
 use aimer_flex::{BoxAlignment, Column, Row};
 use aimer_input::TextEditingController;
 use aimer_input::mouse_region::MouseRegion;
 use aimer_input::gesture::gesture_detector::GestureDetector;
 use aimer_input::input::TextField;
-use aimer_modal::{AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle, OverflowPolicy};
+use aimer_modal::{
+    AnchorHandle, Floating, FloatingAlign, FloatingSide, ModalHandle, ModalScope, OverflowPolicy,
+};
 use aimer_scroll::{ScrollController, Scrollable};
 use aimer_style::{LayoutSpacing, TextStyle, ThemeTokens, apply_state_layer};
 use aimer_text::Text;
@@ -52,6 +54,15 @@ const ROW_HEIGHT: f32 = 32.0;
 const SEARCH_HEIGHT: f32 = 36.0;
 /// Height of the loading and empty messages before density scaling.
 const STATUS_HEIGHT: f32 = 32.0;
+
+/// Width of the line around a popup.
+const OUTLINE: f32 = 1.0;
+
+/// What a popup keeps free on each side, its line included, so that no row reaches into its
+/// rounded corners.
+fn edge(tokens: &ThemeTokens) -> f32 {
+    tokens.spacing.x_small + OUTLINE
+}
 
 /// Which options a popup shows.
 pub(crate) enum Visible {
@@ -110,6 +121,8 @@ pub(crate) struct PopupModel<T: 'static> {
     panel_refresh: RefCell<Option<Rc<dyn Fn()>>>,
     owner_refresh: RefCell<Option<Rc<dyn Fn()>>>,
     anchor: AnchorHandle,
+    /// What is provided where the control is, for the popup to find too.
+    scope: RefCell<ModalScope>,
     rows: RefCell<Option<RowBuilder<T>>>,
     search: RefCell<Option<Search>>,
     scroll: ScrollController,
@@ -132,6 +145,7 @@ impl<T: 'static> PopupModel<T> {
             panel_refresh: RefCell::new(None),
             owner_refresh: RefCell::new(None),
             anchor,
+            scope: RefCell::new(ModalScope::default()),
             rows: RefCell::new(None),
             search: RefCell::new(None),
             scroll: ScrollController::new(),
@@ -170,6 +184,11 @@ impl<T: 'static> PopupModel<T> {
 
     pub(crate) fn set_rows(&self, rows: Option<RowBuilder<T>>) {
         *self.rows.borrow_mut() = rows;
+    }
+
+    /// Takes over what is provided at `ctx`, where the control is built.
+    pub(crate) fn set_scope(&self, ctx: &BuildContext) {
+        *self.scope.borrow_mut() = ModalScope::capture(ctx);
     }
 
     pub(crate) fn set_search(&self, search: Option<Search>) {
@@ -338,6 +357,7 @@ impl<T: Clone + PartialEq + 'static> PopupModel<T> {
             .set(selected_position.or_else(|| self.first_available()));
         self.dismiss.open.set(true);
         let handle = Floating::new()
+            .scope(self.scope.borrow().clone())
             .anchor(self.anchor.clone())
             .side(FloatingSide::Bottom)
             .align(FloatingAlign::Start)
@@ -506,21 +526,37 @@ impl<T: Clone + PartialEq + 'static> State<PopupPanel<T>> for PanelState<T> {
 
         let body = Container::new()
             .width(width)
-            .height(panel_height)
+            .height(panel_height + 2.0 * edge(&tokens))
+            .padding(LayoutSpacing::all(tokens.spacing.x_small))
             .box_decoration(
                 BoxDecoration::new()
                     .background_color(tokens.colors.surface)
-                    .border_radius(tokens.shape.medium),
+                    .border_radius(tokens.shape.medium)
+                    .border(BoxBorder::all(
+                        BorderSlice::new()
+                            .stroke(OUTLINE)
+                            .color(tokens.colors.outline)
+                            .style(BorderStyle::Solid),
+                    )),
             )
             .child(
                 Column::new()
 
                     .children(children),
             );
+        // The list's own handler is out of reach until the pointer has been over
+        // the scroll view around it, which leaves a key alone until then. This
+        // one hears what the list did not.
+        let keys = Rc::clone(model);
+        let searchable = model.search.borrow().is_some();
         Focusable::new()
             .node(this.node.clone())
             .behavior(FocusBehavior::Auto)
-            .child(body)
+            .child(
+                KeyRelay::new()
+                    .on_key(move |key| on_key(&keys, key, searchable))
+                    .child(body),
+            )
     }
 }
 
@@ -632,6 +668,8 @@ fn default_row<T>(tokens: &ThemeTokens, row_height: f32, state: OptionState<'_, 
     } else {
         tokens.colors.surface
     };
+    // As round as the panel is, less what is between them.
+    let radius = (tokens.shape.medium - edge(tokens)).max(0.0);
     let tick_side = row_height * 0.5;
     let tick = if state.is_selected() {
         Indicator::new(tokens, Mark::Tick, Flags::default(), state.is_disabled(), false)
@@ -643,7 +681,9 @@ fn default_row<T>(tokens: &ThemeTokens, row_height: f32, state: OptionState<'_, 
     Container::new()
         .height(row_height)
         .padding(LayoutSpacing::all(tokens.spacing.x_small))
-        .color(background)
+        .box_decoration(
+            BoxDecoration::new().background_color(background).border_radius(BorderRadius::all(radius)),
+        )
         .child(
             Row::new()
                 .vertical_alignment(BoxAlignment::Center)
@@ -868,6 +908,46 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_popup_finds_the_theme_its_control_is_under() {
+        use aimer_provider::Provider;
+        use aimer_style::ThemeData;
+
+        use crate::common::Common;
+        use crate::combo::{Combo, ComboConfig};
+
+        /// Renders the control where it is placed, and keeps its model within reach.
+        struct Probe(Rc<Combo<i32>>);
+        impl Widget for Probe {
+            fn to_element(self, ctx: &BuildContext) -> aimer_widget::AnyElement {
+                self.0.render(ctx).to_element(ctx)
+            }
+        }
+
+        let ctx = context();
+        let combo = Rc::new(Combo::new(ComboConfig {
+            options: Options::try_new([ChoiceOption::new("a", "A", 1)]).unwrap(),
+            selected: None,
+            on_change: None,
+            common: Common::default(),
+            placeholder: Rc::from("Pick"),
+            empty_text: None,
+            loading: false,
+            trigger: None,
+            rows: None,
+            search: None,
+        }));
+        let _element = Provider::new()
+            .create(ThemeData::dark)
+            .child(Probe(Rc::clone(&combo)))
+            .to_element(&ctx);
+
+        let scope = combo.model().scope.borrow().clone();
+        let found = scope.with(&ctx, |ctx| tokens(ctx).colors.surface);
+        assert_eq!(found, ThemeData::dark().tokens().colors.surface);
+        assert_ne!(tokens(&ctx).colors.surface, found, "the overlay itself has no theme");
+    }
+
+    #[tokio::test]
     async fn a_long_list_builds_only_the_rows_in_view() {
         let ctx = context();
         let model = PopupModel::new(AnchorHandle::new());
@@ -913,12 +993,65 @@ mod tests {
         let size = state.build_element(&ctx).layout(&ctx);
 
         let row = ThemeTokens::light().density.target_size(ROW_HEIGHT);
+        let expected = 3.0 * row + 2.0 * edge(&ThemeTokens::light());
         assert!(
-            (size.height - 3.0 * row).abs() < 1.0,
-            "three rows are {} tall, the panel is {}",
-            3.0 * row,
+            (size.height - expected).abs() < 1.0,
+            "three rows and the edge are {expected} tall, the panel is {}",
             size.height
         );
+    }
+
+    #[tokio::test]
+    async fn provided_tokens_set_the_height_of_the_rows() {
+        use aimer_provider::Provider;
+
+        let ctx = context();
+        let mut compact = ThemeTokens::dark();
+        compact.density.scale = 0.75;
+        compact.density.minimum_target = 20.0;
+        let model = model(&[("a", "A", 1), ("b", "B", 2)]);
+
+        let element = Provider::new()
+            .create(move || compact)
+            .child(PopupPanel { model: Rc::clone(&model) })
+            .to_element(&ctx);
+        let size = element.layout(&ctx);
+
+        let expected = 2.0 * 24.0 + 2.0 * edge(&compact);
+        assert!((size.height - expected).abs() < 1.0, "expected {expected}, got {}", size.height);
+    }
+
+    #[tokio::test]
+    async fn the_rows_keep_clear_of_the_rounded_edge_of_the_panel() {
+        use aimer_events::element::ElementEvent;
+        use aimer_events::pointer::{PointerButton, PointerInfo};
+        use aimer_widget::EventDispatcher;
+
+        let ctx = context();
+        let model = model(&[("a", "A", 1), ("b", "B", 2)]);
+        let log = record(&model);
+        model.open();
+        let state = PopupPanel { model: Rc::clone(&model) }.create_state::<PanelState<_>>();
+        let element = state.build_element(&ctx);
+        for _ in 0..2 {
+            let _ = element.layout(&ctx);
+            element.update(&ctx);
+        }
+        let mut dispatcher = EventDispatcher::new();
+        let mut tap = |x: f32, y: f32| {
+            let pointer = PointerInfo::mouse(Vec2d { x, y }, PointerButton::Primary);
+            for event in [ElementEvent::PointerDown(pointer), ElementEvent::PointerUp(pointer)] {
+                let _ = dispatcher.dispatch(element.as_ref(), pointer.pos, &event);
+                element.update(&ctx);
+            }
+        };
+
+        let edge = edge(&ThemeTokens::light());
+        tap(MIN_WIDTH / 2.0, edge - 2.0);
+        tap(edge - 2.0, edge + 10.0);
+        assert!(log.borrow().is_empty(), "the edge of the panel is no row");
+        tap(edge + 2.0, edge + 2.0);
+        assert_eq!(log.borrow().as_slice(), &[1]);
     }
 
     #[tokio::test]
@@ -940,7 +1073,8 @@ mod tests {
         let with_search = state.build_element(&ctx).layout(&ctx).height;
 
         let tokens = ThemeTokens::light();
-        assert!((status_only - tokens.density.target_size(STATUS_HEIGHT)).abs() < 1.0);
+        let expected = tokens.density.target_size(STATUS_HEIGHT) + 2.0 * edge(&tokens);
+        assert!((status_only - expected).abs() < 1.0);
         assert!(with_search > status_only + tokens.density.target_size(SEARCH_HEIGHT) - 1.0);
         assert!(with_search < 400.0, "an empty panel must not fill the window: {with_search}");
     }

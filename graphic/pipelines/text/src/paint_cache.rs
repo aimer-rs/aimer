@@ -46,6 +46,7 @@ pub(super) struct PaintVariant {
     bounds_width: u32,
     bounds_height: u32,
     line_height: Option<u32>,
+    cell_width: Option<u32>,
     font_weight: u16,
     italic: bool,
     shadow: Option<PaintShadowKey>,
@@ -80,6 +81,7 @@ impl PaintVariant {
             bounds_width,
             bounds_height,
             line_height: request.line_height.map(f32::to_bits),
+            cell_width: request.cell_width.map(f32::to_bits),
             font_weight,
             italic,
             shadow: PaintShadowKey::new(request.shadow),
@@ -328,6 +330,7 @@ mod tests {
             line_height: None,
             shadow: None,
             draw_glyphs: true,
+            cell_width: None,
             font_family: FontFamily::SANS_SERIF,
             font_style: FontStyle::Normal,
             font_weight: None,
@@ -419,6 +422,8 @@ mod tests {
             shadowed.shadow = Some(crate::TextShadowRequest { offset_x: 1.0, offset_y: 2.0, blur: 3.0, color: Rgba8::new(0, 0, 0, 128) });
             let mut lined = base.clone();
             lined.line_height = Some(30.0);
+            let mut celled = base.clone();
+            celled.cell_width = Some(17.0);
             let mut vertical = base.clone();
             vertical.writing_mode = TextWritingMode::VerticalRl;
             let mut centred = base.clone();
@@ -428,6 +433,7 @@ mod tests {
             vec![
                 ("a shadow", shadowed, normal, false),
                 ("a line height", lined, normal, false),
+                ("a cell width", celled, normal, false),
                 ("a writing mode", vertical, normal, false),
                 ("an alignment", centred, normal, false),
                 ("an overflow", wrapped, normal, false),

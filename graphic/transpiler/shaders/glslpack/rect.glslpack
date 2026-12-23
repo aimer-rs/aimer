@@ -403,13 +403,27 @@ void main() {
     vec2 corners[6] = vec2[6](vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
     VertexOutput out_ = VertexOutput(vec4(0.0), vec4(0.0), vec2(0.0), vec2(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec2(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
     vec2 corner = corners[vi];
-    vec2 pixel_pos_1 = (inst.pos + (corner * inst.size));
+    // A box without a shadow may be turned about its middle, by the sine and the
+    // cosine less one that its shadow parameters then hold. Its quad reaches a
+    // pixel further out, for the soft edge: that is not on a row of pixels here.
+    vec2 local_pos = corner * inst.size;
+    vec2 pixel_pos_1 = inst.pos + corner * inst.size;
+    vec2 turn = inst.shadow_params.xy;
+    if (inst.shadow_color.a <= 0.0 && (turn.x != 0.0 || turn.y != 0.0)) {
+        float cosine = turn.y + 1.0;
+        vec2 half_size = inst.size * 0.5;
+        local_pos = local_pos + corner * 2.0 - 1.0;
+        vec2 from_middle = local_pos - half_size;
+        pixel_pos_1 = inst.pos + half_size + vec2(
+            from_middle.x * cosine - from_middle.y * turn.x,
+            from_middle.x * turn.x + from_middle.y * cosine);
+    }
     float _e32 = _group_0_binding_0_vs.size.x;
     float _e42 = _group_0_binding_0_vs.size.y;
     vec2 ndc = vec2((((pixel_pos_1.x / _e32) * 2.0) - 1.0), (1.0 - ((pixel_pos_1.y / _e42) * 2.0)));
     out_.position = vec4(ndc, 0.0, 1.0);
     out_.color = inst.color;
-    out_.local_pos = (corner * inst.size);
+    out_.local_pos = local_pos;
     out_.rect_size = inst.size;
     out_.border_radius = inst.border_radius;
     out_.border_width = inst.border_width;

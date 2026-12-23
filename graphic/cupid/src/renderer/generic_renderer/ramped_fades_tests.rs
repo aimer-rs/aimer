@@ -23,6 +23,7 @@ fn text(text: &str) -> DrawCommand {
         font_weight: 400,
         shadow: None,
         draw_glyphs: true,
+        cell_width: None,
     }
 }
 
@@ -64,6 +65,7 @@ fn shadowed(text_value: &str) -> DrawCommand {
             color: Rgba8::new(0, 0, 0, 255),
         }),
         draw_glyphs,
+        cell_width: None,
     }
 }
 

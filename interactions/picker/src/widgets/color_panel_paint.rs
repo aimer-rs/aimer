@@ -42,15 +42,12 @@ pub(super) fn paint_panel(canvas: &Canvas, ctx: &BuildContext, core: &PanelCore)
 
     let bar = layout.hue();
     ramp(canvas, bar, bar.height / 2.0, 90.0, HUES);
-    let focused = |part: PanelPart| core.runtime.focused.get() && core.runtime.part.get() == part;
+    let ringed = core.runtime.ringed();
     let ring = |rect: Rect, radius: f32| {
         let around = Rect::new(rect.x - 3.0, rect.y - 3.0, rect.width + 6.0, rect.height + 6.0);
         stroke(canvas, around, tokens.colors.primary, 1.5, radius + 3.0);
     };
-    if focused(PanelPart::Area) {
-        ring(area, small);
-    }
-    if focused(PanelPart::Hue) {
+    if ringed == Some(PanelPart::Hue) {
         ring(bar, bar.height / 2.0);
     }
     let middle = |bar: Rect, share: f32| (bar.x + share * bar.width, bar.y + bar.height / 2.0);
@@ -58,7 +55,7 @@ pub(super) fn paint_panel(canvas: &Canvas, ctx: &BuildContext, core: &PanelCore)
     if let Some(bar) = layout.alpha() {
         checker(canvas, bar);
         ramp(canvas, bar, 0.0, 90.0, [opaque.with_opacity(0), opaque]);
-        if focused(PanelPart::Alpha) {
+        if ringed == Some(PanelPart::Alpha) {
             ring(bar, 0.0);
         }
         thumb(canvas, middle(bar, color.alpha() / 100.0), color.to_color());

@@ -126,7 +126,8 @@ impl Checkbox {
     ///
     /// The closure runs on every rebuild and receives the value, label, and
     /// interaction flags. Pointer, keyboard, focus, disabled, and callback
-    /// behavior stay with the checkbox.
+    /// behavior stay with the checkbox. Nothing is drawn behind the
+    /// composition, so it shows by itself that it is pointed at.
     ///
     /// # Examples
     ///

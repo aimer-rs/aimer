@@ -194,6 +194,7 @@ fn title(text: &str) -> DrawCommand {
         font_weight: 600,
         shadow: None,
         draw_glyphs: true,
+        cell_width: None,
     }
 }
 

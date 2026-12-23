@@ -54,6 +54,14 @@ mod gradient_scale_tests;
     not(feature = "wgpu"),
     any(target_os = "macos", target_os = "ios")
 ))]
+mod rotated_rect_tests;
+
+#[cfg(all(
+    test,
+    feature = "native",
+    not(feature = "wgpu"),
+    any(target_os = "macos", target_os = "ios")
+))]
 mod mask_group_tests;
 
 #[cfg(all(
@@ -242,6 +250,44 @@ fn transform_text_shadow(
     }
 }
 
+/// Where a rectangle lands on the target: a box, and how it is turned about its middle.
+struct PlacedRect {
+    position: [f32; 2],
+    size: [f32; 2],
+    /// The `shadow_params` of the instance; see [`RectInstance::shadow_params`].
+    turn: [f32; 4],
+}
+
+impl PlacedRect {
+    fn new(rect: Rect, transform: &Mat3, scale_x: f32, scale_y: f32) -> Self {
+        let cols = &transform.cols;
+        if cols[0][1] == 0.0 && cols[1][0] == 0.0 {
+            // Nothing but moved and scaled, as almost every rectangle is: two opposite corners
+            // are all there is to it.
+            let (x1, y1) = transform.transform_point(rect.x, rect.y);
+            let (x2, y2) = transform.transform_point(rect.x + rect.width, rect.y + rect.height);
+            return Self {
+                position: [x1.min(x2), y1.min(y2)],
+                size: [(x2 - x1).abs(), (y2 - y1).abs()],
+                turn: [0.0; 4],
+            };
+        }
+        let (x, y) =
+            transform.transform_point(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+        let size = [rect.width * scale_x, rect.height * scale_y];
+        let (cos, sin) = if scale_x > 0.0 {
+            (cols[0][0] / scale_x, cols[0][1] / scale_x)
+        } else {
+            (1.0, 0.0)
+        };
+        Self {
+            position: [x - size[0] / 2.0, y - size[1] / 2.0],
+            size,
+            turn: [sin, cos - 1.0, 0.0, 0.0],
+        }
+    }
+}
+
 /// Builds the GPU rect instance(s) for a single `FillRect` command.
 ///
 /// Returns the box's own instance (background + border, its outline fields
@@ -274,10 +320,7 @@ fn build_fill_rect_instances(
     let ob = outline_width[2]; // bottom
     let has_outline = ol > 0.0 || or > 0.0 || ot > 0.0 || ob > 0.0;
 
-    // Transform the top-left and bottom-right corners of the box itself. This
-    // correctly handles translation and scaling.
-    let (p1x, p1y) = current_transform.transform_point(rect.x, rect.y);
-    let (p2x, p2y) = current_transform.transform_point(rect.x + rect.width, rect.y + rect.height);
+    let placed = PlacedRect::new(rect, current_transform, scale_x, scale_y);
 
     let mut scaled_br = border_radius;
     for r in &mut scaled_br {
@@ -294,11 +337,10 @@ fn build_fill_rect_instances(
     let clip_radii = clip_border_radius(clip);
 
     let outline_instance = has_outline.then(|| {
-        // Transform the top-left and bottom-right corners of the quad expanded
-        // by the outline width, so the ring is visible.
-        let (ep1x, ep1y) = current_transform.transform_point(rect.x - ol, rect.y - ot);
-        let (ep2x, ep2y) =
-            current_transform.transform_point(rect.x + rect.width + or, rect.y + rect.height + ob);
+        // The quad is expanded by the outline width, so the ring is visible.
+        let expanded =
+            Rect::new(rect.x - ol, rect.y - ot, rect.width + ol + or, rect.height + ot + ob);
+        let placed = PlacedRect::new(expanded, current_transform, scale_x, scale_y);
 
         let mut scaled_ow = outline_width;
         scaled_ow[0] *= scale_y; // top
@@ -307,8 +349,8 @@ fn build_fill_rect_instances(
         scaled_ow[3] *= scale_x; // left
 
         RectInstance {
-            position: [ep1x.min(ep2x), ep1y.min(ep2y)],
-            size: [(ep2x - ep1x).abs(), (ep2y - ep1y).abs()],
+            position: placed.position,
+            size: placed.size,
             color: Rgba8::TRANSPARENT,
             border_radius: scaled_br,
             border_width: [0.0; 4],
@@ -317,15 +359,15 @@ fn build_fill_rect_instances(
             outline_color: packed_color(outline_color, alpha),
             clip_rect,
             clip_border_radius: clip_radii,
-            shadow_params: [0.0; 4],
+            shadow_params: placed.turn,
             shadow_color: Rgba8::TRANSPARENT,
             shadow_flags: [0.0; 4],
         }
     });
 
     let main_instance = RectInstance {
-        position: [p1x.min(p2x), p1y.min(p2y)],
-        size: [(p2x - p1x).abs(), (p2y - p1y).abs()],
+        position: placed.position,
+        size: placed.size,
         color: packed_color(color, alpha),
         border_radius: scaled_br,
         border_width: scaled_bw,
@@ -334,7 +376,7 @@ fn build_fill_rect_instances(
         outline_color: Rgba8::TRANSPARENT,
         clip_rect,
         clip_border_radius: clip_radii,
-        shadow_params: [0.0; 4],
+        shadow_params: placed.turn,
         shadow_color: Rgba8::TRANSPARENT,
         shadow_flags: [0.0; 4],
     };

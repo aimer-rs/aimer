@@ -46,12 +46,26 @@ RectVaryings vs_main(uint vertex_id : SV_VertexID, RectVertexIn inst) {
         float2(1, 0), float2(1, 1), float2(0, 1)
     };
     float2 corner = corners[vertex_id];
+    // A box without a shadow may be turned about its middle, by the sine and the
+    // cosine less one that its shadow parameters then hold. Its quad reaches a
+    // pixel further out, for the soft edge: that is not on a row of pixels here.
+    float2 local_pos = corner * inst.size;
     float2 pixel = inst.pos + corner * inst.size;
+    float2 turn = inst.shadow_params.xy;
+    if (inst.shadow_color.a <= 0.0 && (turn.x != 0.0 || turn.y != 0.0)) {
+        float cosine = turn.y + 1.0;
+        float2 half_size = inst.size * 0.5;
+        local_pos = local_pos + corner * 2.0 - 1.0;
+        float2 from_middle = local_pos - half_size;
+        pixel = inst.pos + half_size + float2(
+            from_middle.x * cosine - from_middle.y * turn.x,
+            from_middle.x * turn.x + from_middle.y * cosine);
+    }
     RectVaryings output;
     output.position = float4(pixel.x / viewport.size.x * 2.0 - 1.0,
                              1.0 - pixel.y / viewport.size.y * 2.0, 0.0, 1.0);
     output.color = inst.color;
-    output.local_pos = corner * inst.size;
+    output.local_pos = local_pos;
     output.rect_size = inst.size;
     output.border_radius = inst.border_radius;
     output.border_width = inst.border_width;

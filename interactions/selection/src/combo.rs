@@ -13,7 +13,7 @@ use aimer_widget::base::BuildContext;
 use aimer_widget::{AnyWidget, FocusNode, StateUpdater, Widget};
 
 use crate::binary::ChangeCallback;
-use crate::chrome::{control_shell, labeled_row};
+use crate::chrome::{bare_shell, control_shell, labeled_row};
 use crate::common::Common;
 use crate::indicator::{Indicator, Mark};
 use crate::interaction::{Controlled, Handlers};
@@ -244,6 +244,7 @@ impl<T: Clone + PartialEq + 'static> Combo<T> {
     }
 
     pub(crate) fn render(&self, ctx: &BuildContext) -> AnyWidget {
+        self.model.set_scope(ctx);
         let tokens = tokens(ctx);
         let flags = self.handlers.flags();
         let config = &self.config;
@@ -266,8 +267,14 @@ impl<T: Clone + PartialEq + 'static> Combo<T> {
             flags,
             disabled,
         );
+        let anchor = Anchor::new().handle(self.model.anchor().clone());
         let content = match &config.trigger {
-            Some(builder) => builder(state),
+            // What the owner draws is all of the control that is seen, so the popup lines up
+            // with it and not with the space kept around it.
+            Some(builder) => {
+                let shell = bare_shell(&tokens, error, anchor.box_child(builder(state)));
+                return self.handlers.wrap(disabled, &self.node, shell);
+            }
             None => {
                 let row = labeled_row(
                     &tokens,
@@ -291,10 +298,7 @@ impl<T: Clone + PartialEq + 'static> Combo<T> {
             }
         };
         let shell = control_shell(&tokens, flags, disabled, error, content);
-        let anchored = Anchor::new()
-            .handle(self.model.anchor().clone())
-            .box_child(shell);
-        self.handlers.wrap(disabled, &self.node, anchored)
+        self.handlers.wrap(disabled, &self.node, anchor.box_child(shell))
     }
 }
 

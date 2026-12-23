@@ -273,6 +273,9 @@ pub enum DrawCommand {
         shadow: Option<TextShadowRequest>,
         /// Whether to draw foreground glyphs.
         draw_glyphs: bool,
+        /// Column width in logical pixels for monospaced text; `None` places
+        /// glyphs by their own advances.
+        cell_width: Option<f32>,
     },
     /// Draws locally positioned spans with per-span style overrides.
     DrawRichText {

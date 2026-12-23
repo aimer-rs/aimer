@@ -305,7 +305,9 @@ pub(super) struct PanelRuntime {
     /// The part the arrows move.
     pub(super) part: Cell<PanelPart>,
     /// Whether the panel itself has the focus, and not its text.
-    pub(super) focused: Cell<bool>,
+    focused: Cell<bool>,
+    /// Whether the panel was last moved by a key, and not by the pointer.
+    keyboard: Cell<bool>,
     drag: Cell<Option<(PointerKey, PanelPart)>>,
     text: TextEditingController,
     focus_node: FocusNode,
@@ -314,6 +316,13 @@ pub(super) struct PanelRuntime {
 }
 
 impl PanelRuntime {
+    /// The bar to draw the focus ring around: the one the arrows move, while it is the keyboard that is used. The area
+    /// never has one; its thumb shows where it is.
+    pub(super) fn ringed(&self) -> Option<PanelPart> {
+        let part = self.part.get();
+        (self.focused.get() && self.keyboard.get() && part != PanelPart::Area).then_some(part)
+    }
+
     /// Gives the arrows to `part`. Tab goes through the parts first, and leaves the panel from the last of them, which is to its text;
     /// Shift+Tab leaves it from the first.
     fn set_part(&self, part: PanelPart) {
@@ -347,6 +356,7 @@ impl State<ColorPanel> for ColorPanelState {
             notation: Cell::new(widget.notation),
             part: Cell::new(PanelPart::Area),
             focused: Cell::new(false),
+            keyboard: Cell::new(false),
             drag: Cell::new(None),
             text: TextEditingController::new(),
             focus_node: FocusNode::new(),
@@ -502,6 +512,7 @@ impl PanelCore {
     }
 
     fn press(&self, pointer: PointerKey, x: f32, y: f32) -> EventResult {
+        self.runtime.keyboard.set(false);
         if let Some(part) = self.layout.part_at(x, y) {
             self.runtime.set_part(part);
             self.runtime.focus_node.request_focus();
@@ -659,6 +670,7 @@ impl EventElement for ColorPanelElement {
             }
             ElementEvent::FocusLost => {
                 runtime.focused.set(false);
+                runtime.keyboard.set(false);
                 EventResult::redraw()
             }
             ElementEvent::Cancel => {
@@ -671,7 +683,11 @@ impl EventElement for ColorPanelElement {
             ElementEvent::KeyInput { key, action: KeyAction::Pressed | KeyAction::Repeat, modifiers }
                 if !runtime.text_focus.has_focus() =>
             {
-                core.key(key, modifiers)
+                let result = core.key(key, modifiers);
+                if result.is_consumed() {
+                    runtime.keyboard.set(true);
+                }
+                result
             }
             _ => EventResult::ignored(),
         }

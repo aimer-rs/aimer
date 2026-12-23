@@ -63,6 +63,7 @@ mod tests {
             line_height: None,
             shadow: None,
             draw_glyphs: true,
+            cell_width: None,
             font_family: crate::font::FontFamily::SANS_SERIF,
             font_style: crate::font::FontStyle::Normal,
             font_weight: None,

@@ -160,3 +160,53 @@ async fn only_the_text_is_moved_in_the_panel_and_not_the_panel_in_what_builds_it
     assert!(panel.child_geometry_at(&ctx, &panel, 0).is_none());
     assert!(panel.child_context_at(&ctx, &panel, 0).is_none());
 }
+
+/// A click leaves no ring behind, and the area never has one: its thumb shows where the arrows are.
+#[tokio::test]
+async fn only_a_bar_the_keyboard_is_on_has_a_ring() {
+    use aimer_cupid::draw_cmd::DrawCommand;
+
+    let ctx = context(1.0);
+    let element = ColorPanel::new().color(Color::Rgb(90, 103, 143)).to_element(&ctx);
+    element.layout(&ctx);
+    element.update(&ctx);
+    let (red, green, blue, alpha) = ThemeTokens::light().colors.primary.to_rgba();
+    let rings = || {
+        element.update(&ctx);
+        let lists = aimer_widget::testing::record_retained_paint(element.as_ref(), &ctx);
+        aimer_widget::testing::all_commands(&lists)
+            .iter()
+            .filter(|command| {
+                matches!(command, DrawCommand::FillRect { border_color, border_width, .. }
+                    if border_width[0] > 0.0 && border_color.to_rgba8().0 == [red, green, blue, alpha])
+            })
+            .count()
+    };
+    let layout = PanelLayout { width: ColorPanel::DEFAULT_WIDTH, alpha: true, swatches: 0 };
+    let mut dispatcher = EventDispatcher::new();
+    let mut send = |at: Vec2d, event: ElementEvent| {
+        let _ = dispatcher.dispatch(element.as_ref(), at, &event);
+    };
+    let mut click = |rect: Rect, send: &mut dyn FnMut(Vec2d, ElementEvent)| {
+        let at = Vec2d { x: rect.x + rect.width / 3.0, y: rect.y + rect.height / 2.0 };
+        let info = PointerInfo::mouse(at, PointerButton::Primary);
+        send(at, ElementEvent::PointerDown(info));
+        send(at, ElementEvent::PointerUp(info));
+    };
+    let key = |key: NamedKey| ElementEvent::KeyInput { key, action: KeyAction::Pressed, modifiers: Modifiers::default() };
+
+    assert_eq!(rings(), 0, "it has just opened");
+    click(layout.area(), &mut send);
+    assert_eq!(rings(), 0, "the area was clicked");
+    click(layout.hue(), &mut send);
+    assert_eq!(rings(), 0, "the hue was clicked");
+    send(Vec2d::default(), key(NamedKey::ArrowRight));
+    assert_eq!(rings(), 1, "the arrows move the hue");
+    click(layout.hue(), &mut send);
+    assert_eq!(rings(), 0, "the mouse is back");
+    click(layout.area(), &mut send);
+    send(Vec2d::default(), key(NamedKey::ArrowRight));
+    assert_eq!(rings(), 0, "the arrows move the area");
+    send(Vec2d::default(), key(NamedKey::Tab));
+    assert_eq!(rings(), 1, "Tab went on to the hue");
+}
