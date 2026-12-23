@@ -12,18 +12,18 @@ use aimer_utils::AnimInstant;
 
 /// One reading of the process's resources.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct ProcessSample {
+pub struct ProcessSample {
     /// Physical memory the process currently has resident, in bytes.
-    pub(crate) resident_bytes: Option<u64>,
+    pub resident_bytes: Option<u64>,
     /// User plus system CPU time spent by every thread since the process
     /// started.
-    pub(crate) cpu_time: Option<Duration>,
+    pub cpu_time: Option<Duration>,
 }
 
 /// Reads the process's resident memory and cumulative CPU time.
 ///
 /// Cheap enough to call a few times a second; it makes one or two system calls.
-pub(crate) fn sample() -> ProcessSample {
+pub fn sample() -> ProcessSample {
     ProcessSample {
         resident_bytes: resident_bytes(),
         cpu_time: cpu_time(),

@@ -385,6 +385,12 @@ pub use native_ctx::{CompletionStatus, NativeRenderContext as AimerRenderContext
     feature = "native",
     any(target_os = "macos", target_os = "ios")
 ))]
+mod frame_report;
+#[cfg(all(
+    not(feature = "wgpu"),
+    feature = "native",
+    any(target_os = "macos", target_os = "ios")
+))]
 mod metal_worker;
 /// Copying a finished frame out through the backend trait, for every native renderer.
 #[cfg(all(

@@ -291,7 +291,21 @@ let slow = actions::scroll_by(None, Direction::Down, 5.0, &ScrollOptions {
 An inspector also polls `watch` for a `Status` (did the tree change, what was
 picked), puts a box over an element with `highlight ID`, and lets the person at
 the app choose one with `pick on`. The last two are refused from any other role,
-and both end when the inspector leaves. `InspectorLink` speaks all of these, and
+and both end when the inspector leaves. An inspector may also ask for:
+
+| Line                           | Answer                                                                  |
+|--------------------------------|-------------------------------------------------------------------------|
+| `frames all`, `frames INDEX`   | `ok frames LENGTH` and the timings of every kept frame, or of those after `INDEX`. Asking starts the timing. |
+| `frames off`                   | `ok`; the app stops timing its frames, as it does when the last inspector leaves. |
+| `vitals`                       | `ok vitals LENGTH` and the process's memory and CPU time, the widget tree's heap, and facts about the app. |
+
+A frame's timings are its steps on the UI thread, then the time to encode it, the GPU's time and when
+it was on the screen, `-` where that is not known. Only the native Metal renderer tells those three; its
+frames are given once they are known, at most 250 ms late.
+
+An app times nothing until `frames` is asked. It keeps the last 600 frames. While `InspectorWatch`
+follows frames it does not read the tree again for changes, which would slow the frames it times.
+`InspectorLink` speaks all of these, and
 `InspectorWatch` follows an app with them on a thread of its own, which is what
 the inspector views are built on.
 

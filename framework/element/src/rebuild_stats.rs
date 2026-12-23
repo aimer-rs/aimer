@@ -9,6 +9,31 @@
 #[cfg(feature = "frame-stats")]
 use std::cell::Cell;
 
+#[cfg(debug_assertions)]
+aimer_tls::thread_local! {
+    static BUILDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts one widget's `build`. Unlike the counters below it is there in every
+/// debug build: it runs once for a whole `build`, not once for every element
+/// walked.
+#[inline]
+#[doc(hidden)]
+pub fn note_build() {
+    #[cfg(debug_assertions)]
+    BUILDS.with(|builds| builds.set(builds.get().wrapping_add(1)));
+}
+
+/// How many widgets this thread built since last asked; `0` in a release build.
+#[inline]
+#[doc(hidden)]
+pub fn take_builds() -> u32 {
+    #[cfg(debug_assertions)]
+    return BUILDS.with(|builds| builds.replace(0));
+    #[cfg(not(debug_assertions))]
+    0
+}
+
 /// Work observed during one retained-tree rebuild walk.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RebuildStats {

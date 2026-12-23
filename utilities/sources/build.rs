@@ -2,10 +2,18 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
+/// Embeds the framework's sources for the snippets of panic reports, on targets
+/// where the app can't read them from the machine that built it.
+///
+/// It is kept to those because it makes this crate depend on every source file
+/// of the framework.
 fn main() {
-    if std::env::var("RUST_ANALYZER").is_ok() {
+    println!("cargo:rustc-check-cfg=cfg(embedded_sources)");
+    println!("cargo:rerun-if-changed=build.rs");
+    if std::env::var("RUST_ANALYZER").is_ok() || app_reads_sources() {
         return;
     }
+    println!("cargo:rustc-cfg=embedded_sources");
 
     let manifest_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let workspace_root = workspace_root(&manifest_dir).unwrap_or_else(|| manifest_dir.clone());
@@ -43,8 +51,27 @@ fn main() {
         workspace_root.join("Cargo.toml").display()
     );
     for directory in source_directories {
+        // Cargo scans a watched directory recursively. The root holds `target`
+        // and `.git`, so watching it made every build walk all of `target` and
+        // rebuild whenever git touched its index. Files directly in the root are
+        // still tracked through `include_str!`.
+        if directory == workspace_root {
+            continue;
+        }
         println!("cargo:rerun-if-changed={}", directory.display());
     }
+}
+
+/// Whether an app for the target runs on the machine that built it: a desktop,
+/// or the iOS simulator, which shares the file system of its Mac.
+fn app_reads_sources() -> bool {
+    let target = |name: &str| env::var(name).unwrap_or_default();
+    matches!(
+        target("CARGO_CFG_TARGET_OS").as_str(),
+        "macos" | "linux" | "windows"
+    ) || target("CARGO_CFG_TARGET_ABI") == "sim"
+        // Simulators of Intel Macs, on compilers that don't name the ABI.
+        || env::var("TARGET").is_ok_and(|triple| triple == "x86_64-apple-ios")
 }
 
 fn workspace_root(manifest_dir: &Path) -> Option<PathBuf> {

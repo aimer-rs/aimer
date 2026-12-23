@@ -1828,6 +1828,7 @@ impl StatefulElement {
         let new_child = {
             #[cfg(feature = "frame-stats")]
             crate::rebuild_stats::record_stateful_build();
+            aimer_element::note_build();
             let rf = unsafe { &*self.rebuild_fn.0.get() };
             rf(ctx)
         };

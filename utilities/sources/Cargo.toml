@@ -1,0 +1,11 @@
+[package]
+name = "aimer_sources"
+description = "The framework's own source text for panic reports on devices and the web, a part of the Aimer UI framework."
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_sources"
+version.workspace = true
+edition.workspace = true
+
+[lints]
+workspace = true

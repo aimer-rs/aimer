@@ -58,12 +58,14 @@ pub fn is_watched() -> bool {
 }
 
 /// Says whether an inspector is connected. The first one starts picking; when
-/// the last one leaves, the highlight and picking leave with it.
+/// the last one leaves, the highlight, picking and the timing of frames leave
+/// with it.
 pub fn set_watched(watched: bool) {
     let was = WATCHED.swap(watched, Ordering::AcqRel);
     if !watched {
         set_highlight(None);
         set_picking(false);
+        crate::frames::set_recording(false);
     } else if !was {
         set_picking(true);
     }

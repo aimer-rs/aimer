@@ -353,6 +353,7 @@ impl StatelessElement {
 
         #[cfg(feature = "frame-stats")]
         crate::rebuild_stats::record_stateless_build();
+        aimer_element::note_build();
         // The elements the new child is converted into wait for the carry below
         // before they build; see `DeferredBuilds`.
         let deferred = crate::widget::stateful::DeferredBuilds::enter();

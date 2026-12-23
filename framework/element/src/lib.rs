@@ -168,7 +168,7 @@ pub use crate::scroll_anchor::{
     AnchorAxis, AnchorItem, AnchorReport, report_scroll_anchor_item, scroll_anchor_frame, scroll_anchor_line,
     shift_scroll_anchor, take_scroll_anchor_restore, with_scroll_anchor,
 };
-pub use crate::rebuild_stats::RebuildStats;
+pub use crate::rebuild_stats::{RebuildStats, note_build, take_builds};
 #[cfg(feature = "frame-stats")]
 pub use crate::rebuild_stats::{reset as reset_rebuild_stats, take as take_rebuild_stats};
 /// Keyboard focus lives in its own crate; it is re-exported here so

@@ -200,6 +200,8 @@ pub struct FramePacket {
     metadata: FrameRenderMetadata,
     scene: Option<crate::compositor::CompositorScene>,
     render_plan: Option<RetainedRenderPlan>,
+    /// The number this frame's timings are kept under, while frames are timed.
+    recorded: Option<u64>,
 }
 
 impl Frame {
@@ -329,6 +331,7 @@ impl FramePacket {
             metadata,
             scene: None,
             render_plan: None,
+            recorded: None,
         }
     }
 
@@ -345,6 +348,7 @@ impl FramePacket {
             metadata,
             scene: Some(scene),
             render_plan: None,
+            recorded: None,
         }
     }
 
@@ -362,6 +366,7 @@ impl FramePacket {
             metadata,
             scene,
             render_plan,
+            recorded: None,
         }
     }
 
@@ -374,7 +379,24 @@ impl FramePacket {
             metadata,
             scene: None,
             render_plan: None,
+            recorded: None,
         }
+    }
+
+    /// Has the renderer tell what becomes of this frame under `recorded`, the
+    /// number its timings are kept under.
+    #[doc(hidden)]
+    #[inline]
+    pub fn recorded_as(mut self, recorded: Option<u64>) -> Self {
+        self.recorded = recorded;
+        self
+    }
+
+    /// The number this frame's timings are kept under, if it is timed.
+    #[doc(hidden)]
+    #[inline]
+    pub fn recorded(&self) -> Option<u64> {
+        self.recorded
     }
 
     /// Borrows the immutable frame payload.

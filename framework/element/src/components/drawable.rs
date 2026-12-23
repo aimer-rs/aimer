@@ -285,8 +285,10 @@ pub trait Drawable {
 
     /// How far from its layout rectangle this node draws what it shows, in its
     /// own logical pixels, as of when it was last recorded: a text aligns its
-    /// glyphs in the box it is offered, which may be larger than itself. Read
-    /// by tools that point at what is on screen.
+    /// glyphs in the box it is offered, which may be larger than itself. A node
+    /// that reports one reaches as much further right and down with its
+    /// [`paint_outsets`](Self::paint_outsets). Read by tools that point at what
+    /// is on screen.
     #[doc(hidden)]
     #[inline]
     fn painted_offset(&self) -> (f32, f32) {

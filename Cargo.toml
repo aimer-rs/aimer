@@ -316,6 +316,7 @@ members = [
     "utilities/arrlist",
     "utilities/attribute",
     "utilities/utils",
+    "utilities/sources",
     "utilities/events",
     "utilities/tls",
     "utilities/time",
@@ -478,6 +479,7 @@ aimer_element = { path = "framework/element", version = "26.0.0-alpha" }
 aimer_color = { path = "cores/color", version = "26.0.0-alpha" }
 aimer_attribute = { path = "utilities/attribute", version = "26.0.0-alpha" }
 aimer_utils = { path = "utilities/utils", version = "26.0.0-alpha" }
+aimer_sources = { path = "utilities/sources", version = "26.0.0-alpha" }
 aimer_events = { path = "utilities/events", version = "26.0.0-alpha" }
 aimer_tls = { path = "utilities/tls", version = "26.0.0-alpha" }
 aimer_arrlist = { path = "utilities/arrlist", version = "26.0.0-alpha" }

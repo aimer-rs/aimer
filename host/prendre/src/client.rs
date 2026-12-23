@@ -277,6 +277,63 @@ impl Client {
         self.done(if picking { "pick on" } else { "pick off" })
     }
 
+    /// The timings of the frames after the one numbered `since`, or of every one
+    /// the app kept. The app times its frames from the first time this is asked
+    /// until [`Client::stop_frames`] or the last inspector leaves, so the first
+    /// answer is usually empty.
+    ///
+    /// Only a client that connected as [`Role::Inspector`] may ask.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Client::highlight`], the refusal also coming from an app older
+    /// than this request, and [`io::ErrorKind::InvalidData`] when the reply is
+    /// not frames.
+    pub fn frames(&mut self, since: Option<u64>) -> io::Result<aimer_inspect::Frames> {
+        let reply = match since {
+            Some(index) => self.request(&format!("frames {index}")),
+            None => self.request("frames all"),
+        }?;
+        self.body(&reply, "ok frames ")
+    }
+
+    /// What the app costs its machine, and what it runs on.
+    ///
+    /// Only a client that connected as [`Role::Inspector`] may ask.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Client::frames`].
+    pub fn vitals(&mut self) -> io::Result<aimer_inspect::Vitals> {
+        let reply = self.request("vitals")?;
+        self.body(&reply, "ok vitals ")
+    }
+
+    /// Reads what follows `reply`, a line of `header` and the length of it.
+    fn body<T: std::str::FromStr<Err: std::fmt::Display>>(&mut self, reply: &str, header: &str) -> io::Result<T> {
+        let bad = |why: String| io::Error::new(io::ErrorKind::InvalidData, why);
+        let length: usize = reply
+            .strip_prefix(header)
+            .and_then(|length| length.parse().ok())
+            .ok_or_else(|| bad(format!("a malformed header: {reply}")))?;
+        if length > crate::command::MAX_TREE_BYTES {
+            return Err(bad("a reply larger than the limit".to_owned()));
+        }
+        let mut bytes = vec![0u8; length];
+        self.reader.read_exact(&mut bytes)?;
+        let text = String::from_utf8(bytes).map_err(|_| bad("a reply that is not text".to_owned()))?;
+        text.parse().map_err(|error: T::Err| bad(error.to_string()))
+    }
+
+    /// Has the app stop timing its frames.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Client::highlight`].
+    pub fn stop_frames(&mut self) -> io::Result<()> {
+        self.done("frames off")
+    }
+
     /// Sends `line` and reads the line that answers it.
     fn request(&mut self, line: &str) -> io::Result<String> {
         self.writer.write_all(format!("{line}\n").as_bytes())?;

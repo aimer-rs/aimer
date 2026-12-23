@@ -78,6 +78,38 @@ fn redraw<W: Widget + 'static>(app: &mut HeadlessAimerApp<W>) {
     app.render_frame();
 }
 
+#[test]
+fn frames_are_timed_only_while_an_inspector_wants_them() {
+    use aimer_platform::frames;
+    let _watched = Watched::start();
+    let (mut app, _) = red_box();
+    redraw(&mut app);
+    assert!(frames::since(None).frames.is_empty(), "nobody asked");
+
+    frames::set_recording(true);
+    redraw(&mut app);
+    redraw(&mut app);
+    let timed = frames::since(None).frames;
+    assert_eq!(timed.len(), 2);
+    assert_eq!(timed[1].index, timed[0].index + 1);
+    assert!(timed.iter().all(|frame| !frame.total().is_zero()));
+    assert_eq!(timed[1].builds, 0, "nothing changed, so nothing was built");
+
+    inspect::set_watched(false);
+    assert!(!frames::is_recording(), "the inspector left");
+}
+
+#[test]
+fn a_watched_app_says_what_it_runs_on() {
+    let _watched = Watched::start();
+    let (mut app, _) = red_box();
+    redraw(&mut app);
+    assert!(aimer_platform::vitals::said().heap.is_some_and(|heap| heap > 0));
+    let facts = aimer_platform::vitals::said().facts;
+    let names: Vec<_> = facts.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["Renderer", "Window", "Scale"]);
+}
+
 /// The text of every painted label.
 fn labels<W: Widget + 'static>(app: &HeadlessAimerApp<W>) -> Vec<String> {
     app.app

@@ -153,7 +153,7 @@ impl MetalBackend {
     /// Collecting adds a completion handler to every submitted command buffer,
     /// so callers switch it on only while someone is looking at the result.
     #[doc(hidden)]
-    pub fn begin_gpu_frame_timing(&self, report: fn(Duration)) {
+    pub fn begin_gpu_frame_timing(&self, report: impl Fn(Duration) + Send + Sync + 'static) {
         let capture = Arc::new(GpuFrameCapture::new(report));
         let previous = self
             .active_gpu_frame

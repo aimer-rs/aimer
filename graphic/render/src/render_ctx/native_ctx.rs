@@ -380,7 +380,7 @@ impl NativeRenderContext {
             metadata,
             scene,
             render_plan,
-        ))
+        ).recorded_as(aimer_platform::frames::take_finished()))
     }
 
     /// Submits without waiting, returning the original packet when the pipeline is full.

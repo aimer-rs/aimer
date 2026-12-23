@@ -8,9 +8,8 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-#[derive(Debug)]
 pub(crate) struct GpuFrameCapture {
-    report: fn(Duration),
+    report: Box<dyn Fn(Duration) + Send + Sync>,
     state: Mutex<GpuFrameCaptureState>,
 }
 
@@ -26,9 +25,9 @@ struct GpuFrameCaptureState {
 }
 
 impl GpuFrameCapture {
-    pub(crate) fn new(report: fn(Duration)) -> Self {
+    pub(crate) fn new(report: impl Fn(Duration) + Send + Sync + 'static) -> Self {
         Self {
-            report,
+            report: Box::new(report),
             state: Mutex::new(GpuFrameCaptureState::default()),
         }
     }

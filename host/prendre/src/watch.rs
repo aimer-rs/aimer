@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::{Endpoint, InspectorLink, Tree};
+use crate::{Endpoint, Frames, InspectorLink, Tree, Vitals};
 
 /// Says where the app is now, or why it cannot be reached.
 pub type Locate = Box<dyn Fn() -> Result<Endpoint, String> + Send>;
@@ -40,6 +40,14 @@ pub enum InspectorRequest {
     Highlight(Option<u64>),
     /// Presses to pick elements instead of acting on the app, or not.
     Pick(bool),
+    /// The timings of its frames as it draws them, or no more of them. Off to
+    /// begin with, since only then does the app time nothing. While on, a change
+    /// in the app does not have its tree read again: that would take its time out
+    /// of the very frames being timed.
+    Frames(bool),
+    /// What it costs and runs on, twice a second, or no more of it. Off to begin
+    /// with.
+    Vitals(bool),
 }
 
 /// What the app had to say.
@@ -51,6 +59,12 @@ pub enum InspectorEvent {
     Picked(u64),
     /// Its presses now pick elements, or act on it again.
     Picking(bool),
+    /// Frames it drew since the last of these, never none.
+    Frames(Frames),
+    /// It cannot say how long its frames take: it is older than that.
+    NoFrames,
+    /// What it costs and runs on now.
+    Vitals(Vitals),
 }
 
 /// A thread that holds an inspector's connection to the app for as long as this
@@ -165,6 +179,12 @@ struct Reader {
     /// How many picks the app had made when last asked.
     picks: Option<u64>,
     picking: bool,
+    /// Whether frame timings are wanted, and the last frame that was read.
+    frames: bool,
+    last_frame: Option<u64>,
+    /// Whether its vitals are wanted, and when they were last read.
+    vitals: bool,
+    vitals_read: Option<Instant>,
     /// An app of another version will not change by asking again.
     refused: bool,
 }
@@ -181,6 +201,7 @@ impl Reader {
                     self.endpoint = Some(endpoint);
                     self.stale = true;
                     self.picks = None;
+                    self.last_frame = None;
                     self.refused = false;
                 }
                 Ok(_) => {}
@@ -205,7 +226,7 @@ impl Reader {
                     self.picking = status.picking;
                     seen.push(InspectorEvent::Picking(status.picking));
                 }
-                let moved_on = self
+                let moved_on = !self.frames && self
                     .read
                     .is_some_and(|(revision, at)| revision != status.revision && at.elapsed() >= REREAD);
                 self.stale |= moved_on;
@@ -218,6 +239,36 @@ impl Reader {
                 return seen;
             }
         };
+        if self.frames {
+            match self.link.frames(&endpoint, self.last_frame) {
+                Ok(frames) => {
+                    if let Some(last) = frames.frames.last() {
+                        self.last_frame = Some(last.index);
+                        seen.push(InspectorEvent::Frames(frames));
+                    }
+                }
+                Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
+                    self.frames = false;
+                    seen.push(InspectorEvent::NoFrames);
+                }
+                Err(error) => {
+                    self.failed(&error, &mut seen);
+                    return seen;
+                }
+            }
+        }
+        if self.vitals && self.vitals_read.is_none_or(|at| at.elapsed() >= REREAD) {
+            self.vitals_read = Some(Instant::now());
+            match self.link.vitals(&endpoint) {
+                Ok(vitals) => seen.push(InspectorEvent::Vitals(vitals)),
+                // An app older than the request: there is nothing to show.
+                Err(error) if error.kind() == io::ErrorKind::InvalidInput => self.vitals = false,
+                Err(error) => {
+                    self.failed(&error, &mut seen);
+                    return seen;
+                }
+            }
+        }
         if self.stale {
             // The revision asked for first, so a change made during the reading
             // has it read again.
@@ -248,6 +299,18 @@ impl Reader {
             self.refused = false;
             return;
         }
+        if let InspectorRequest::Vitals(wanted) = ask {
+            self.vitals = wanted;
+            self.vitals_read = None;
+            return;
+        }
+        if let InspectorRequest::Frames(wanted) = ask {
+            // The next look asks for them, and asking is what starts them.
+            self.frames = wanted;
+            if wanted {
+                return;
+            }
+        }
         let Some(endpoint) = &self.endpoint else {
             return;
         };
@@ -255,7 +318,8 @@ impl Reader {
         let _ = match ask {
             InspectorRequest::Highlight(element) => self.link.highlight(endpoint, element),
             InspectorRequest::Pick(picking) => self.link.pick(endpoint, picking),
-            InspectorRequest::Update => Ok(()),
+            InspectorRequest::Frames(_) => self.link.stop_frames(endpoint),
+            InspectorRequest::Update | InspectorRequest::Vitals(_) => Ok(()),
         };
     }
 }
@@ -276,6 +340,8 @@ mod tests {
         name: &'static str,
         status: Status,
         asked: Vec<String>,
+        /// The number of the last frame, when it times them.
+        frames: Option<u64>,
     }
 
     fn app(name: &'static str) -> (Endpoint, Arc<Mutex<App>>) {
@@ -301,6 +367,15 @@ mod tests {
                                 .encode();
                                 format!("ok tree {}\n{tree}", tree.len())
                             }
+                            "vitals" => "ok vitals 7\nheap=5\n".to_owned(),
+                            request if request.starts_with("frames ") && !request.ends_with("off") => match app.frames {
+                                Some(last) => {
+                                    let seen = request["frames ".len()..].parse().unwrap_or(0);
+                                    let text: String = (seen + 1..=last).map(|n| format!("{n} 0 1 1 1 1 0\n")).collect();
+                                    format!("ok frames {}\n{text}", text.len())
+                                }
+                                None => "err unknown command\n".to_owned(),
+                            },
                             other => {
                                 if !other.starts_with("hello ") {
                                     app.asked.push(other.to_owned());
@@ -389,6 +464,71 @@ mod tests {
         app.lock().unwrap().status = Status { picks: 4, picked: Some(9), ..Status::default() };
         let picked = until(&watch, |seen| if let InspectorEvent::Picked(id) = seen { Some(id) } else { None });
         assert_eq!(picked, 9, "and the pick from before was never reported");
+    }
+
+    #[test]
+    fn frames_come_once_each_from_when_they_are_wanted() {
+        let (endpoint, app) = app("App");
+        app.lock().unwrap().frames = Some(2);
+        let watch = watching(endpoint);
+        name(&watch);
+        thread::sleep(TICK * 5);
+        assert!(watch.seen().is_empty(), "none before they are asked for");
+
+        let next = |watch: &InspectorWatch| {
+            until(watch, |seen| match seen {
+                InspectorEvent::Frames(frames) => Some(frames.frames.iter().map(|frame| frame.index).collect::<Vec<_>>()),
+                _ => None,
+            })
+        };
+        watch.ask(InspectorRequest::Frames(true));
+        assert_eq!(next(&watch), [1, 2]);
+        app.lock().unwrap().frames = Some(3);
+        assert_eq!(next(&watch), [3]);
+
+        app.lock().unwrap().status.revision += 1;
+        thread::sleep(REREAD * 3);
+        assert!(watch.seen().is_empty(), "the tree is left alone meanwhile");
+
+        watch.ask(InspectorRequest::Frames(false));
+        assert_eq!(name(&watch), "App", "and read once it is over");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while app.lock().unwrap().asked != ["frames off"] {
+            assert!(Instant::now() < deadline, "{:?}", app.lock().unwrap().asked);
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn vitals_come_again_and_again_while_they_are_wanted() {
+        let watch = watching(app("App").0);
+        name(&watch);
+        let heap = |watch: &InspectorWatch| {
+            until(watch, |seen| if let InspectorEvent::Vitals(vitals) = seen { vitals.heap } else { None })
+        };
+        watch.ask(InspectorRequest::Vitals(true));
+        assert_eq!((heap(&watch), heap(&watch)), (5, 5));
+
+        watch.ask(InspectorRequest::Vitals(false));
+        thread::sleep(REREAD * 3);
+        watch.seen();
+        thread::sleep(REREAD * 3);
+        assert!(watch.seen().is_empty());
+    }
+
+    #[test]
+    fn an_app_that_cannot_time_frames_is_still_inspected() {
+        let (endpoint, app) = app("Before");
+        let watch = watching(endpoint);
+        name(&watch);
+        watch.ask(InspectorRequest::Frames(true));
+        until(&watch, |seen| (seen == InspectorEvent::NoFrames).then_some(()));
+
+        let mut shown = app.lock().unwrap();
+        shown.name = "After";
+        shown.status.revision += 1;
+        drop(shown);
+        assert_eq!(name(&watch), "After");
     }
 
     #[test]

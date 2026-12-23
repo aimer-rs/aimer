@@ -17,7 +17,9 @@ pub use event::{EVENT_PROXY, install_global_shortcut_notifier};
 pub mod accessibility;
 pub mod attachment;
 pub mod capture;
+pub mod frames;
 pub mod inspect;
+pub mod vitals;
 #[cfg(target_arch = "wasm32")]
 #[doc(hidden)]
 pub mod browser_poll_context;

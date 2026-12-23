@@ -1016,6 +1016,44 @@ mod tests {
     }
 
     #[test]
+    fn an_inspector_gets_the_frames_it_has_not_seen_and_others_are_refused() {
+        use aimer_platform::frames;
+        let server = with_tree(Ok(Default::default()));
+        let mut agent = Client::connect(server.endpoint()).expect("connect");
+        assert_eq!(agent.frames(None).unwrap_err().kind(), io::ErrorKind::InvalidInput);
+        assert!(!frames::is_recording());
+
+        let mut inspector = Client::connect_with(server.endpoint(), "inspector", Role::Inspector).expect("connect");
+        assert!(inspector.frames(None).expect("none yet").frames.is_empty());
+        for builds in [3, 4] {
+            frames::FrameClock::start().expect("asking starts the timing").finish(builds);
+        }
+        let all = inspector.frames(None).expect("frames").frames;
+        assert_eq!(all.iter().map(|frame| frame.builds).collect::<Vec<_>>(), [3, 4]);
+        assert_eq!(inspector.frames(Some(all[0].index)).expect("frames").frames.len(), 1);
+
+        inspector.stop_frames().expect("stopped");
+        assert!(!frames::is_recording());
+        send(&mut inspector, "settle");
+    }
+
+    #[test]
+    fn an_inspector_reads_what_the_app_costs_and_says_about_itself() {
+        aimer_platform::vitals::set_heap(64);
+        aimer_platform::vitals::set_facts(vec![("Renderer".into(), "Fake".into())]);
+        let server = with_tree(Ok(Default::default()));
+        let mut inspector = Client::connect_with(server.endpoint(), "inspector", Role::Inspector).expect("connect");
+        let vitals = inspector.vitals().expect("vitals");
+        assert_eq!(vitals.heap, Some(64));
+        assert!(vitals.resident.is_some_and(|bytes| bytes > 0) || cfg!(not(any(unix, windows))));
+        assert_eq!(vitals.facts.last(), Some(&("Renderer".to_owned(), "Fake".to_owned())));
+        assert_eq!(vitals.facts[2], ("Process".to_owned(), std::process::id().to_string()));
+
+        let mut agent = Client::connect(server.endpoint()).expect("connect");
+        assert_eq!(agent.vitals().unwrap_err().kind(), io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
     fn a_window_that_draws_nothing_is_reported_as_an_error_not_a_hang() {
         let server = with_tree(Err(aimer_platform::inspect::Error::TimedOut));
         let mut client = Client::connect(server.endpoint()).expect("connect");

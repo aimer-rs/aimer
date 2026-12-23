@@ -1570,6 +1570,7 @@ fn start_event_loop(
     if APP_STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
+    aimer_utils::PanicHelper::provide_sources(aimer_sources::SOURCES);
 
     // As early as the app controls: the signal mask only covers threads started
     // after it is set.
@@ -1889,6 +1890,7 @@ mod tests {
     mod injected_input;
     mod ios_input;
     mod shortcuts;
+    mod text_in_taller_box;
     mod loading_damage;
     mod post_bar_toggle;
     #[cfg(not(target_arch = "wasm32"))]

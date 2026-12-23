@@ -17,3 +17,6 @@ A `Node` also carries the `properties` its element reported, names and values as
 
 `Status` is what an inspector polls an app for: whether the tree changed since it
 was read, and what was picked in the app.
+
+`Frames` are the timings of the frames an app drew, step by step, and `Vitals` what its process
+costs and what it runs on.

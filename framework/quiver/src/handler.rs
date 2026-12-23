@@ -1681,7 +1681,7 @@ pub(crate) struct FrameDrawer<'a, W: Widget + 'static> {
 /// The active renderer's short type name, resolved once for the diagnostics
 /// overlay's system panel.
 #[cfg(debug_assertions)]
-fn renderer_name() -> &'static str {
+pub(crate) fn renderer_name() -> &'static str {
     static NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
     NAME.get_or_init(|| {
         std::any::type_name::<AimerRenderContext>()
@@ -1715,6 +1715,7 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
     fn draw_scoped(&mut self, canvas: &aimer_canvas::InnerCanvas, width: u32, height: u32) -> (f32, DamageSet) {
         #[cfg(feature = "frame-stats")]
         let slow_frame = aimer_utils::AnimInstant::now();
+        let mut frame_clock = aimer_platform::frames::FrameClock::start();
         aimer_widget::begin_paint_frame(width, height);
         let rebuild_generation_before = aimer_widget::rebuild_invalidation_generation();
         // The rebuild generation less the advances that only kept an animating
@@ -1790,6 +1791,9 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
         aimer_utils::frame_trace("draw_rebuilt", 0.0, 0.0);
         #[cfg(feature = "frame-stats")]
         let slow_rebuilt = slow_frame.elapsed();
+        if let Some(clock) = &mut frame_clock {
+            clock.lap(aimer_platform::frames::Step::Rebuild);
+        }
         if let Some(root) = root {
             aimer_modal::prepare_retained_render_tree(root.as_ref(), &build_ctx);
         }
@@ -1866,6 +1870,9 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
         aimer_utils::frame_trace("draw_synced", 0.0, 0.0);
         #[cfg(feature = "frame-stats")]
         let slow_synced = slow_frame.elapsed();
+        if let Some(clock) = &mut frame_clock {
+            clock.lap(aimer_platform::frames::Step::Sync);
+        }
         // Stale entries from earlier work must not be mistaken for this frame's.
         let _ = aimer_widget::take_unmapped_draws();
         {
@@ -1893,6 +1900,9 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
         aimer_utils::frame_trace("draw_updated", 0.0, 0.0);
         #[cfg(feature = "frame-stats")]
         let slow_drawn = slow_frame.elapsed();
+        if let Some(clock) = &mut frame_clock {
+            clock.lap(aimer_platform::frames::Step::Draw);
+        }
 
         match self
             .window_render_tree
@@ -2151,6 +2161,10 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
             build_ctx.canvas.texture_cache_epoch(),
             self.cursor_pos,
         ));
+        let builds = aimer_widget::take_builds();
+        if let Some(clock) = frame_clock {
+            clock.finish(builds);
+        }
         (self.scale, damage)
     }
 }

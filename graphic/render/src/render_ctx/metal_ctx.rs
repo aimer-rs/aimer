@@ -28,6 +28,7 @@ pub mod render_ctx {
 
     use aimer_frame_stats::{FramePhase, PhaseTimer};
     use crate::render_ctx::PresentOutcome;
+    use crate::render_ctx::frame_report::{self, EncodeClock};
 
     const SURFACE_FORMAT: MTLPixelFormat = MTLPixelFormat::BGRA8Unorm_sRGB;
 
@@ -189,6 +190,7 @@ pub mod render_ctx {
             configure_surface(&surface, window, surface_size.size);
             #[cfg(target_os = "macos")]
             aimer_platform::ffi_utils::macos_surface::enable_transactional_surface_presentation(window);
+            aimer_platform::frames::expect_rendering();
             let renderer =
                 RendererImpl::with_antialiasing(&backend, SURFACE_FORMAT, self.antialiasing);
 
@@ -292,7 +294,7 @@ pub mod render_ctx {
                 metadata,
                 None,
                 render_plan,
-            ))
+            ).recorded_as(aimer_platform::frames::take_finished()))
         }
 
         /// Presents a frame and returns its draw-list storage to the canvas.
@@ -320,6 +322,7 @@ pub mod render_ctx {
         ) -> PresentOutcome {
             let presented = self.present_inner(&packet, cpu_frame);
             if !presented {
+                frame_report::dropped(packet.recorded());
                 if let (Some(backend), Some(renderer)) = (&self.backend, &mut self.renderer) {
                     renderer.discard_frame(backend, &packet);
                 }
@@ -378,13 +381,18 @@ pub mod render_ctx {
             .then(aimer_platform::capture::take_pending)
             .flatten();
 
+            let recorded = packet.recorded();
+            if let Some(index) = recorded {
+                drawable.observe_presentation(move |shown| frame_report::screened(index, shown));
+            }
             let encode = PhaseTimer::start();
+            let encode_clock = EncodeClock::start(recorded);
             // Decided once so begin and end always pair, even if the overlay is
             // toggled mid-frame. Without a reader the capture costs nothing.
-            let gpu_timing =
-                cfg!(feature = "frame-stats") || aimer_frame_stats::gpu_probe_enabled();
-            if gpu_timing {
-                backend.begin_gpu_frame_timing(aimer_frame_stats::record_gpu_frame_time);
+            let gpu_report = frame_report::gpu_report(recorded);
+            let gpu_timing = gpu_report.is_some();
+            if let Some(report) = gpu_report {
+                backend.begin_gpu_frame_timing(report);
             }
             if capture.is_none() && (width, height) == (frame.width, frame.height) {
                 renderer.render_packet(backend, drawable.view(), packet, true);
@@ -409,6 +417,7 @@ pub mod render_ctx {
                 .as_ref()
                 .map(|_| crate::render_ctx::capture_readback::begin(backend, drawable.texture(), width, height));
             encode.finish(FramePhase::Encode);
+            encode_clock.finish();
             if gpu_timing {
                 backend.end_gpu_frame_timing();
             }

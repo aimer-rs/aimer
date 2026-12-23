@@ -1340,6 +1340,14 @@ fn script_requires_neutral_boundary(script: Option<Script>) -> bool {
     )
 }
 
+/// Whether a cluster of `script` may follow the neutral clusters a run began with, "28.1 " or
+/// "(", in the same run. Latin does: it is kerned with them, and is shaped with them when the
+/// whole text is ASCII. Another script starts a run of its own.
+#[inline]
+fn joins_leading_neutrals(script: Option<Script>) -> bool {
+    matches!(script, None | Some(Script::Latin))
+}
+
 #[inline]
 fn is_shaping_control_cluster(cluster: &str) -> bool {
     !cluster.is_empty()
@@ -1418,7 +1426,7 @@ fn collect_shaping_runs<'a>(
                 if is_hard_break(next_cluster) {
                     break;
                 }
-                if leading_neutral_run && cluster_script(next_cluster).is_some() {
+                if leading_neutral_run && !joins_leading_neutrals(cluster_script(next_cluster)) {
                     // Common/inherited clusters before a strong script must
                     // not become that script's leading context. A Khmer
                     // shaper, for example, may inspect the beginning of its
@@ -2726,7 +2734,7 @@ pub fn shape_text_styled_with_writing_mode(
                 let next_cluster = &text[next_start..next_end];
                 if is_hard_break(next_cluster)
                     || next_plan.font_id != Some(font_id)
-                    || (leading_neutral_run && next_plan.script.is_some())
+                    || (leading_neutral_run && !joins_leading_neutrals(next_plan.script))
                     || (script_requires_neutral_boundary(run_script)
                         && next_plan.script.is_none()
                         && !is_shaping_control_cluster(next_cluster))
@@ -4786,5 +4794,62 @@ mod tests {
             layout.heap_bytes() >= layout.glyphs.len() * std::mem::size_of::<PositionedGlyph>()
         );
         assert!(PositionedTextLayout::from(Vec::new()).heap_bytes() == 0);
+    }
+
+    /// The advance of every cluster of `text`, in the primary family.
+    fn cluster_widths(rasterizer: &mut GlyphRasterizer, text: &str) -> Vec<f32> {
+        shape_text_styled(
+            rasterizer,
+            text,
+            26.0,
+            FontFamily::SANS_SERIF,
+            FontWeight::default(),
+            FontStyle::Normal,
+            None,
+        )
+        .clusters
+        .iter()
+        .map(|cluster| cluster.width)
+        .collect()
+    }
+
+    /// A label whose end changes, "after the frame began: 28.1 ms" and then "after the frame
+    /// began: –", must not have the letters before it move. One character outside ASCII used to
+    /// turn kerning and ligatures off for the whole line.
+    #[test]
+    fn letters_keep_their_places_whatever_is_written_after_them() {
+        let mut rasterizer = GlyphRasterizer::new();
+        let mut wrong = Vec::new();
+        for start in [
+            "On screen, after the frame began: ",
+            "AVATAR To Ta fi ffl office ",
+            "28.1 To. 17 AV after ",
+            "(1) Total: ",
+            "\u{201c}After\u{201d} caf\u{e9} To ",
+        ] {
+            let plain = cluster_widths(&mut rasterizer, &format!("{start}a"));
+            // The last cluster may be kerned with what follows it, and only that one.
+            let kept = start.chars().count() - 1;
+            for end in ["28.1 ms", "\u{2013}", "10 \u{d7} 20", "\u{e9}", "\u{201c}x\u{201d}", "\u{2026}", "\u{b7} \u{20ac}5"] {
+                let other = cluster_widths(&mut rasterizer, &format!("{start}{end}"));
+                if plain[..kept] != other[..kept] {
+                    let moved = other[..kept].iter().sum::<f32>() - plain[..kept].iter().sum::<f32>();
+                    wrong.push(format!("{start:?} moves by {moved} px before {end:?}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// The test above also holds with no kerning at all, so this says there is some.
+    #[test]
+    fn accented_text_is_kerned_like_plain_text() {
+        let mut rasterizer = GlyphRasterizer::new();
+        for prefix in ["", "\u{e9} ", "\u{2013} ", "1 \u{d7} "] {
+            let skipped = prefix.chars().count();
+            let pair = cluster_widths(&mut rasterizer, &format!("{prefix}AV"))[skipped];
+            let alone = cluster_widths(&mut rasterizer, &format!("{prefix}A"))[skipped];
+            assert!(pair < alone, "after {prefix:?}: {pair} is not less than {alone}");
+        }
     }
 }

@@ -37,7 +37,7 @@ pub use inspector::InspectorLink;
 pub use watch::{InspectorEvent, InspectorListener, InspectorRequest, InspectorWatch, Locate};
 /// The widget tree [`Client::tree`] returns.
 #[cfg(all(not(target_arch = "wasm32"), feature = "client"))]
-pub use aimer_inspect::{Bounds, Browser, Crumb, Guide, Node, Outline, Row, RowItem, Status, Tree};
+pub use aimer_inspect::{Bounds, Browser, Crumb, Frame, Frames, Guide, Node, Outline, Row, RowItem, Status, Tree, Vitals};
 pub use command::{BackStep, Command, EditShortcut};
 
 /// The version of what an app and an inspector say to each other.

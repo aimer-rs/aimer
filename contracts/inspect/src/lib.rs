@@ -2,15 +2,19 @@
 
 mod browser;
 mod filter;
+mod frames;
 mod outline;
 mod rows;
 mod status;
+mod vitals;
 mod wire;
 
+pub use frames::{Frame, Frames, FramesError};
 pub use status::{Status, StatusError};
 pub use browser::{Browser, Crumb, Guide, RowItem};
 pub use outline::Outline;
 pub use rows::Row;
+pub use vitals::{Vitals, VitalsError};
 pub use wire::ParseError;
 
 /// A rectangle in window logical pixels.

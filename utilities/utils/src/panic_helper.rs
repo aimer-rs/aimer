@@ -1,15 +1,18 @@
 use std::borrow::Cow;
 use std::iter;
 use std::panic::Location;
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+use std::path::Path;
+use std::sync::OnceLock;
 #[cfg(not(target_arch = "wasm32"))]
 use std::{env, fs};
 
 mod capture;
 
-#[cfg(debug_assertions)]
-mod embedded_sources {
-    include!(concat!(env!("OUT_DIR"), "/embedded_sources.rs"));
-}
+/// The path of each source file in its workspace, and its text.
+type Sources = &'static [(&'static str, &'static str)];
+
+static PROVIDED: OnceLock<Sources> = OnceLock::new();
 
 pub use capture::{PanicSite, PanicWatch};
 
@@ -18,10 +21,18 @@ pub struct PanicHelper;
 
 impl PanicHelper {
     /// Formats source coordinates and highlights the source expression when it
-    /// was embedded at compile time or remains available on the native
+    /// was [provided](Self::provide_sources) or remains available on the native
     /// filesystem.
     pub fn location(location: &Location<'_>) -> String {
         format_location(location.file(), location.line(), location.column())
+    }
+
+    /// Gives panic reports the text of source files they can't read at run
+    /// time, as pairs of a path and its text. The first call wins.
+    ///
+    /// `AimerApp` does this for the framework's own files.
+    pub fn provide_sources(sources: &'static [(&'static str, &'static str)]) {
+        let _ = PROVIDED.set(sources);
     }
 }
 
@@ -92,7 +103,7 @@ fn dedent_source_line(source_line: &str, column: u32) -> (String, u32) {
 }
 
 fn read_source(file: &str) -> Option<Cow<'static, str>> {
-    if let Some(source) = read_embedded_source(file) {
+    if let Some(source) = PROVIDED.get().and_then(|sources| find_source(sources, file)) {
         return Some(Cow::Borrowed(source));
     }
 
@@ -109,32 +120,46 @@ fn read_source(file: &str) -> Option<Cow<'static, str>> {
             }
         }
     }
+
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    return read_framework_source(file).map(Cow::Owned);
+    #[cfg(not(all(debug_assertions, not(target_arch = "wasm32"))))]
     None
 }
 
-#[cfg(debug_assertions)]
-fn read_embedded_source(file: &str) -> Option<&'static str> {
+/// Reads `file` relative to the workspace this crate was built from, which is
+/// how the compiler names the framework's files in a build of that workspace.
+/// Unlike the working directory it is known however the app was launched.
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+fn read_framework_source(file: &str) -> Option<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .find(|directory| {
+            fs::read_to_string(directory.join("Cargo.toml"))
+                .is_ok_and(|manifest| manifest.contains("[workspace]"))
+        })?;
+    fs::read_to_string(root.join(file)).ok()
+}
+
+/// The text of `file` in `sources`. The compiler names a file relative to the
+/// workspace, or absolutely when an app outside of it depends on it by path.
+///
+/// Anything less than the whole path in the workspace could be a file of the
+/// app, and a snippet of the wrong file is worse than none. For the same reason
+/// a file at the workspace root, such as `lib.rs`, only goes by its exact name.
+fn find_source(sources: Sources, file: &str) -> Option<&'static str> {
     let file = file.replace('\\', "/");
-    if let Some((_, source)) = embedded_sources::SOURCES.iter().find(|(path, _)| {
-        file == *path
-            || file
-                .strip_suffix(path)
-                .is_some_and(|prefix| prefix.ends_with('/'))
-    }) {
-        return Some(source);
-    }
-
-    let suffix = format!("/{file}");
-    let mut matches = embedded_sources::SOURCES
+    let is_file = |path: &str| {
+        file == path
+            || path.contains('/')
+                && file
+                    .strip_suffix(path)
+                    .is_some_and(|prefix| prefix.ends_with('/'))
+    };
+    sources
         .iter()
-        .filter(|(path, _)| path.ends_with(&suffix));
-    let (_, source) = matches.next()?;
-    matches.next().is_none().then_some(*source)
-}
-
-#[cfg(not(debug_assertions))]
-fn read_embedded_source(_file: &str) -> Option<&'static str> {
-    None
+        .find(|(path, _)| is_file(path))
+        .map(|(_, source)| *source)
 }
 
 fn highlight_source_line(source_line: &str, column: u32) -> Option<String> {
@@ -175,10 +200,55 @@ mod tests {
     }
 
     #[test]
-    fn compiled_source_is_available_without_runtime_file_access() {
-        let source = read_embedded_source(file!()).expect("this source file should be embedded");
+    fn a_provided_source_is_found_by_the_names_the_compiler_gives_it() {
+        let sources: Sources = &[
+            ("framework/a/src/lib.rs", "a"),
+            ("framework/b/src/lib.rs", "b"),
+            ("framework/b/src/tree.rs", "tree"),
+        ];
 
-        assert!(source.contains("fn compiled_source_is_available_without_runtime_file_access()"));
+        assert_eq!(find_source(sources, "framework/a/src/lib.rs"), Some("a"));
+        assert_eq!(find_source(sources, "/home/me/aimer/framework/b/src/lib.rs"), Some("b"));
+        assert_eq!(find_source(sources, "C:\\aimer\\framework\\b\\src\\lib.rs"), Some("b"));
+        assert_eq!(find_source(sources, "my_framework/a/src/lib.rs"), None);
+        assert_eq!(find_source(&[], "src/tree.rs"), None);
+    }
+
+    #[test]
+    fn a_file_at_the_workspace_root_does_not_stand_in_for_others_of_its_name() {
+        let sources: Sources = &[("lib.rs", "root"), ("utilities/time/src/lib.rs", "time")];
+
+        assert_eq!(find_source(sources, "/aimer/utilities/time/src/lib.rs"), Some("time"));
+        assert_eq!(find_source(sources, "/my_app/src/lib.rs"), None);
+        assert_eq!(find_source(sources, "src/lib.rs"), None);
+        assert_eq!(find_source(sources, "lib.rs"), Some("root"));
+    }
+
+    #[test]
+    fn an_apps_own_file_is_not_taken_for_a_framework_file() {
+        let sources: Sources = &[("framework/style/src/theme.rs", "framework")];
+
+        assert_eq!(find_source(sources, "src/theme.rs"), None);
+        assert_eq!(find_source(sources, "/my_app/src/theme.rs"), None);
+    }
+
+    #[test]
+    fn provided_sources_are_used_for_the_snippet() {
+        PanicHelper::provide_sources(&[("no/such/file.rs", "first\n    second();\n")]);
+
+        assert_eq!(
+            format_location("no/such/file.rs", 2, 5),
+            "no/such/file.rs:2:5\n    second();\n    ^^^^^^^^"
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn framework_source_is_found_from_any_working_directory() {
+        let source = read_framework_source(file!()).expect("this source file should be readable");
+
+        assert!(source.contains("fn framework_source_is_found_from_any_working_directory()"));
+        assert!(read_framework_source("missing/aimer/source.rs").is_none());
     }
 
     #[test]

@@ -41,6 +41,7 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         if !inspect::is_watched() {
             return;
         }
+        aimer_platform::vitals::set_heap(self.ui_memory.committed_bytes());
         // An animating element advances the generation every frame only to stay
         // reachable, which is not a change.
         let built = aimer_widget::rebuild_invalidation_generation().wrapping_sub(aimer_widget::rebuild_keepalive_count());
@@ -48,6 +49,11 @@ impl<W: Widget + 'static> AimerApplicationHandler<W> {
         let stamp = (built, width.to_bits(), height.to_bits(), (self.window_scale as f32).to_bits());
         if self.inspection.stamp.replace(stamp) != Some(stamp) {
             inspect::note_change();
+            aimer_platform::vitals::set_facts(vec![
+                ("Renderer".to_owned(), crate::handler::renderer_name().to_owned()),
+                ("Window".to_owned(), format!("{width:.0} × {height:.0} px")),
+                ("Scale".to_owned(), self.window_scale.to_string()),
+            ]);
         }
     }
 

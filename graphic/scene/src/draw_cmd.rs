@@ -2077,9 +2077,10 @@ impl RenderTree {
         self.draw_cmd.borrow().visible_node_bounds(element)
     }
 
-    /// The element's rectangle moved by `by` in its own coordinates, for one
-    /// that draws away from where it is laid out. With `clipped`, only what
-    /// the clips leave of it.
+    /// The part of the element's rectangle that starts `by` inside it, in its
+    /// own coordinates, for one that draws away from where it is laid out: its
+    /// bounds reach from there to the end of what it draws. With `clipped`,
+    /// only what the clips leave of it.
     #[doc(hidden)]
     pub fn moved_bounds(&self, element: RenderNodeId, by: (f32, f32), clipped: bool) -> Option<Rect> {
         self.draw_cmd.borrow().moved_node_bounds(element, by, clipped)

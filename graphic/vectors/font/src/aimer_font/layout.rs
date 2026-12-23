@@ -781,6 +781,12 @@ fn shape_run_with_layout_options_at_coordinates_with_scratch(
         };
     }
 
+    // One dash or accent in a Latin line does not make it another script: shaped without the
+    // features, every letter of the line would sit elsewhere than it does without that character.
+    if !vertical && is_latin_text(text) {
+        return shape_latin_run_with_layout(face, layout, text, scratch);
+    }
+
     if !vertical && indic::script_for_text(text).is_some() {
         if let Some(shaped) = indic::shape_run_with_layout(face, layout, text, scratch)? {
             return Ok(Some(shaped));
@@ -1201,10 +1207,27 @@ fn arabic_joining_form(
     }
 }
 
-/// Shapes an ASCII/Latin run through the Aimer-owned OpenType subset.
+/// Whether `text` is Latin letters and what is written among them: accents, digits, punctuation
+/// and symbols. The punctuation of East Asian text and emoji are left out, whose faces are not
+/// Latin ones.
+#[inline]
+fn is_latin_text(text: &str) -> bool {
+    text.is_ascii()
+        || text.chars().all(|codepoint| {
+            codepoint.is_ascii()
+                || super::is_variation_selector(codepoint as u32)
+                || (codepoint < '\u{2e80}'
+                    && matches!(
+                        Script::for_codepoint(codepoint),
+                        Script::Latin | Script::Common | Script::Inherited
+                    ))
+        })
+}
+
+/// Shapes a Latin run through the Aimer-owned OpenType subset.
 ///
 /// `Ok(None)` means this subset does not claim the run (for example, the text
-/// is non-ASCII or a codepoint is not covered by the face). `Err` means a
+/// is of another script or a codepoint is not covered by the face). `Err` means a
 /// table required by the attempted subset is malformed and the caller should
 /// use its compatibility fallback.
 pub(crate) fn shape_latin_run(
@@ -1222,17 +1245,22 @@ fn shape_latin_run_with_layout(
     text: &str,
     scratch: &mut LayoutScratch,
 ) -> Result<Option<AimerShapedRun>, SfntError> {
-    if text.is_empty() || !text.is_ascii() {
+    if text.is_empty() || !is_latin_text(text) {
         return Ok(None);
     }
 
     let metrics = face.metrics()?;
     scratch.glyphs.clear();
-    if !face.for_each_glyph_with_advance(text, metrics, |cluster, glyph_id, advance| {
-        scratch
-            .glyphs
-            .push(LayoutGlyph::from_glyph_id(glyph_id, cluster, advance));
-    })? {
+    let glyphs = &mut scratch.glyphs;
+    let mut push = |cluster, glyph_id, advance| {
+        glyphs.push(LayoutGlyph::from_glyph_id(glyph_id, cluster, advance));
+    };
+    let covered = if text.is_ascii() {
+        face.for_each_glyph_with_advance(text, metrics, &mut push)?
+    } else {
+        face.for_each_glyph_with_advance_and_variations(text, metrics, &mut push)?
+    };
+    if !covered {
         return Ok(None);
     }
 

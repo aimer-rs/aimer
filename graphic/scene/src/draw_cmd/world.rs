@@ -203,8 +203,8 @@ impl DrawCommandList {
         world.frame.clip.intersect_bounds(world.bounds?)
     }
 
-    /// The node's rectangle moved by `by` in its own coordinates, and with
-    /// `clipped` only what the clips leave of it.
+    /// The part of the node's rectangle that starts `by` inside it, in its own
+    /// coordinates, and with `clipped` only what the clips leave of it.
     pub(super) fn moved_node_bounds(&self, id: RenderNodeId, by: (f32, f32), clipped: bool) -> Option<Rect> {
         let node = self.node(id)?;
         let frame = node.frame(&self.frame_below(node.parent)?);
@@ -213,8 +213,8 @@ impl DrawCommandList {
             Rect::new(
                 frame.origin.0 + by.0,
                 frame.origin.1 + by.1,
-                node.bounds.width,
-                node.bounds.height,
+                (node.bounds.width - by.0).max(0.0),
+                (node.bounds.height - by.1).max(0.0),
             ),
         )?;
         if clipped { frame.clip.intersect_bounds(bounds) } else { Some(bounds) }

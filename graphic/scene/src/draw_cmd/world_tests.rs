@@ -1085,9 +1085,10 @@ fn a_moved_rectangle_is_moved_before_it_is_clipped() {
     let tree = RenderTree::new();
     let view = tree.add_root(Rect::new(0.0, 100.0, 200.0, 50.0)).unwrap();
     tree.set_clip(view, Some(Rect::new(0.0, 0.0, 200.0, 50.0))).unwrap();
-    let text = tree.add_child(view, Rect::new(0.0, -10.0, 20.0, 16.0)).unwrap();
+    // A text of 20 by 16 that draws 4 across and 9 down from where it is laid
+    // out, so its bounds reach that much further.
+    let text = tree.add_child(view, Rect::new(0.0, -10.0, 24.0, 25.0)).unwrap();
 
-    // It draws 4 across and 9 down from where it is laid out.
     let moved = |clipped| tree.moved_bounds(text, (4.0, 9.0), clipped);
     assert_eq!(moved(false), Some(Rect::new(4.0, 99.0, 20.0, 16.0)));
     assert_eq!(moved(true), Some(Rect::new(4.0, 100.0, 20.0, 15.0)));

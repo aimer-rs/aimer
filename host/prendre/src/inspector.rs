@@ -3,7 +3,7 @@
 use std::io;
 use std::sync::{Arc, Mutex};
 
-use crate::{Client, Endpoint, PROTOCOL_VERSION, Role, Status, Tree};
+use crate::{Client, Endpoint, Frames, PROTOCOL_VERSION, Role, Status, Tree, Vitals};
 
 /// The connection an inspector reads and drives an app over.
 ///
@@ -68,6 +68,33 @@ impl InspectorLink {
     /// Those of [`InspectorLink::tree`].
     pub fn pick(&self, endpoint: &Endpoint, picking: bool) -> io::Result<()> {
         self.over(endpoint, |client| client.pick(picking))
+    }
+
+    /// The app's frame timings, as [`Client::frames`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`InspectorLink::tree`].
+    pub fn frames(&self, endpoint: &Endpoint, since: Option<u64>) -> io::Result<Frames> {
+        self.over(endpoint, |client| client.frames(since))
+    }
+
+    /// What the app costs and runs on, as [`Client::vitals`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`InspectorLink::tree`].
+    pub fn vitals(&self, endpoint: &Endpoint) -> io::Result<Vitals> {
+        self.over(endpoint, Client::vitals)
+    }
+
+    /// Has the app stop timing its frames.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`InspectorLink::tree`].
+    pub fn stop_frames(&self, endpoint: &Endpoint) -> io::Result<()> {
+        self.over(endpoint, Client::stop_frames)
     }
 
     /// Asks over the held connection, making it first if there is none for

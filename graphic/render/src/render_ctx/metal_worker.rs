@@ -15,6 +15,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use winit::window::Window;
 
+use super::frame_report::{self, EncodeClock};
 use super::native_ctx::BackendOutput;
 use super::present_gate::{PresentGate, PresentMode};
 use aimer_frame_stats::{FramePhase, PhaseTimer};
@@ -249,6 +250,7 @@ impl Drop for Transaction {
 
 impl MetalSeed {
     pub(super) fn create(self) -> Result<MetalPresenter, String> {
+        aimer_platform::frames::expect_rendering();
         let renderer = RendererImpl::with_antialiasing(&self.backend, FORMAT, self.antialiasing);
         Ok(MetalPresenter {
             backend: self.backend,
@@ -302,11 +304,14 @@ impl WorkerPresenter for MetalPresenter {
             };
             acquire.finish_acquire();
             aimer_utils::frame_trace("raster_acquired", 0.0, 0.0);
+            let recorded = packet.recorded();
             let Some(drawable) = drawable else {
+                frame_report::dropped(recorded);
                 self.renderer.discard_frame(&self.backend, packet);
                 return BackendOutput::Presented(false);
             };
             if drawable.size() != (packet.frame().width, packet.frame().height) {
+                frame_report::dropped(recorded);
                 self.renderer.discard_frame(&self.backend, packet);
                 return BackendOutput::Presented(false);
             }
@@ -319,14 +324,17 @@ impl WorkerPresenter for MetalPresenter {
             )
             .then(aimer_platform::capture::take_pending)
             .flatten();
+            if let Some(index) = recorded {
+                drawable.observe_presentation(move |shown| frame_report::screened(index, shown));
+            }
             let encode = PhaseTimer::start();
+            let encode_clock = EncodeClock::start(recorded);
             // Decided once so begin and end always pair, even if the overlay is
             // toggled mid-frame. Without a reader the capture costs nothing.
-            let gpu_timing =
-                cfg!(feature = "frame-stats") || aimer_frame_stats::gpu_probe_enabled();
-            if gpu_timing {
-                self.backend
-                    .begin_gpu_frame_timing(aimer_frame_stats::record_gpu_frame_time);
+            let gpu_report = frame_report::gpu_report(recorded);
+            let gpu_timing = gpu_report.is_some();
+            if let Some(report) = gpu_report {
+                self.backend.begin_gpu_frame_timing(report);
             }
             if capture.is_some() {
                 // A frame that changed nothing carries no damage, and the picture
@@ -345,6 +353,7 @@ impl WorkerPresenter for MetalPresenter {
                 .as_ref()
                 .map(|_| super::capture_readback::begin(&self.backend, drawable.texture(), size.0, size.1));
             encode.finish(FramePhase::Encode);
+            encode_clock.finish();
             if gpu_timing {
                 self.backend.end_gpu_frame_timing();
             }

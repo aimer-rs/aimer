@@ -116,7 +116,6 @@ struct LocalV2TextPaint {
     horizontal_align: TextHorizontalAlign,
     origin_offset: Vec2d,
     /// Where alignment puts the glyphs in the box, in logical pixels.
-    #[cfg(debug_assertions)]
     aligned: (f32, f32),
 }
 
@@ -124,8 +123,19 @@ struct LocalV2ParagraphPaint {
     layout: Rc<crate::paragraph::PreparedLayout>,
     width: f32,
     height: f32,
+    /// What is painted outside the text's own box, where alignment puts it included.
+    node_outsets: [f32; 4],
     outsets: [f32; 4],
     vertical_offset: f32,
+    /// See [`LocalV2TextPaint::aligned`]. The paragraph recorder leaves an unwrapped text at the
+    /// left whatever its alignment, so across this is where it should be, not where it is.
+    aligned: (f32, f32),
+}
+
+/// `outsets` with room for a text that alignment moves by `aligned` from its own box, which stays
+/// at the start of its parent's. Only the far sides grow, so the node's origin stays where it is.
+fn outsets_around_aligned([left, top, right, bottom]: [f32; 4], aligned: (f32, f32)) -> [f32; 4] {
+    [left, top, right + aligned.0, bottom + aligned.1]
 }
 
 impl RawTextWidget {
@@ -205,14 +215,12 @@ impl RawTextWidget {
             0.0
         };
 
-        #[cfg(debug_assertions)]
         let aligned = (
             horizontal_alignment_offset(self.text_align, width, size.width),
             baseline - baseline_offset,
         );
 
         Some(LocalV2TextPaint {
-            #[cfg(debug_assertions)]
             aligned,
             width,
             height,
@@ -291,7 +299,13 @@ impl RawTextWidget {
             }
             TextAlign::BotLeft | TextAlign::BotCenter | TextAlign::BotRight => (height - layout.size.height).max(0.0),
         };
+        let aligned = (
+            horizontal_alignment_offset(self.text_align, width, layout.size.width),
+            vertical_offset,
+        );
         let paint = Rc::new(LocalV2ParagraphPaint {
+            node_outsets: outsets_around_aligned(paint_outsets, aligned),
+            aligned,
             layout,
             width,
             height,
@@ -333,10 +347,7 @@ impl RawTextWidget {
                 y: origin_offset.y + outset_top + data.vertical_offset,
             };
             #[cfg(debug_assertions)]
-            self.note_painted_offset((
-                horizontal_alignment_offset(self.text_align, data.width, data.layout.size.width),
-                data.vertical_offset,
-            ));
+            self.note_painted_offset(data.aligned);
             let clipped = self.with_paragraph(|paragraph| paragraph.needs_clip());
             if clipped {
                 canvas.push_clip(
@@ -578,12 +589,17 @@ impl Drawable for RawTextWidget {
         })
     }
 
+    /// A text aligns in its parent's box and paints there, away from its own. What it paints is what
+    /// has to be repainted when it changes, so the node reaches that far.
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
-        if let Some(data) = self.local_v2_paragraph_paint_data(ctx) {
-            return data.outsets.iter().any(|outset| *outset > 0.0).then_some(data.outsets);
-        }
-        let data = self.local_v2_paint_data(ctx)?;
-        (data.origin_offset.x > 0.0).then_some([data.origin_offset.x, 0.0, data.origin_offset.x, 0.0])
+        let outsets = if let Some(data) = self.local_v2_paragraph_paint_data(ctx) {
+            data.node_outsets
+        } else {
+            let data = self.local_v2_paint_data(ctx)?;
+            let slant = data.origin_offset.x;
+            outsets_around_aligned([slant, 0.0, slant, 0.0], data.aligned)
+        };
+        outsets.iter().any(|outset| *outset > 0.0).then_some(outsets)
     }
 }
 
