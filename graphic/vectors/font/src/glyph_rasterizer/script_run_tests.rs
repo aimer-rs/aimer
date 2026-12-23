@@ -99,3 +99,32 @@ fn an_ascii_run_clears_what_the_run_before_it_announced() {
     assert!(rasterizer.run_companion.is_none(), "the earlier companion leaked");
     assert_eq!(rasterizer.script_run.language(), None);
 }
+
+// Needs a system face for the kana, so that both runs want the same weight; only this backend
+// looks one up.
+#[cfg(all(target_os = "macos", feature = "apple-core-text"))]
+#[test]
+fn an_ideograph_resolved_beside_kana_is_resolved_again_without_them() {
+    // Hangul first makes both runs Korean with the same ideographs, so with the same script
+    // requirement. Only the first has kana, which are what lets the bundled Japanese face in.
+    let (beside_kana, alone) = ("한峠働あ", "한峠働");
+    let resolve = |rasterizer: &mut GlyphRasterizer, text: &str| {
+        rasterizer.begin_script_run(text, None);
+        let faces: Vec<_> =
+            text.chars().map(|codepoint| rasterizer.glyph_key_for_codepoint(codepoint, 16.0).font_id).collect();
+        rasterizer.end_script_run();
+        faces.get(1).copied()
+    };
+    let mut rasterizer = GlyphRasterizer::new();
+    // Adopting a face empties the cache, so every face involved is adopted first.
+    for text in ["한", "あ", alone, beside_kana, alone, beside_kana] {
+        resolve(&mut rasterizer, text);
+    }
+    rasterizer.resolved_codepoint_cache.clear();
+    let expected = resolve(&mut rasterizer, alone);
+    rasterizer.resolved_codepoint_cache.clear();
+    let japanese = resolve(&mut rasterizer, beside_kana);
+
+    assert_ne!(japanese, expected, "the two runs are drawn by different faces, or this test shows nothing");
+    assert_eq!(resolve(&mut rasterizer, alone), expected, "the answer for the run with kana was reused");
+}

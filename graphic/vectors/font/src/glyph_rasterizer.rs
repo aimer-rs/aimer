@@ -35,6 +35,11 @@ use crate::unicode_script::Script;
 /// variation instance.
 type HorizontalDeltaKey = (FontId, u16, u32);
 
+/// What a resolved fallback answer is cached under: the character, what the run demands of a
+/// face, the weight it wants, and whether it may not use the bundled Japanese face. The last
+/// is not implied by the requirement: a run of hangul and kana is Korean to it.
+type ResolvedCodepointKey = (char, ScriptRequirement, u16, bool);
+
 /// How many styles' delta tables a rasterizer keeps; past it all are dropped,
 /// which only costs the next runs reading their glyphs' deltas again.
 const MAX_HORIZONTAL_DELTA_TABLES: usize = 16;
@@ -448,7 +453,7 @@ pub struct FontSnapshot {
     /// Fallback face decisions resolved while the owner announced the batch.
     /// Workers clone this small map so they do not repeat the same chain and
     /// platform lookup for every grapheme of a shaped span.
-    resolved_codepoint_cache: Arc<HashMap<(char, ScriptRequirement, u16), (FontId, u16, bool)>>,
+    resolved_codepoint_cache: Arc<HashMap<ResolvedCodepointKey, (FontId, u16, bool)>>,
     /// The companion baseline discovered while resolving kana-less runs.
     /// Carrying the tri-state value keeps workers from probing the same kana
     /// solely to reconstruct an already-known effective weight.
@@ -542,6 +547,8 @@ pub struct GlyphRasterizer {
     /// Owned and kept in step with the faces by [`run_advances`]; every site
     /// that drops or changes what a face answers must clear it.
     ascii_advances: Vec<(run_advances::AsciiAdvanceKey, [f32; 128])>,
+    /// The same for characters beyond ASCII, cleared wherever `ascii_advances` is.
+    wide_advances: Vec<(run_advances::WideAdvanceKey, run_advances::WideAdvances)>,
     /// Horizontal-metric deltas of glyphs, remembered per face, weight and
     /// variation instance, indexed by glyph id.
     ///
@@ -603,7 +610,7 @@ pub struct GlyphRasterizer {
     /// grapheme; retaining the complete answer avoids rescanning the fallback
     /// chain and re-entering the process-wide system resolver for each one.
     /// Entries are cleared whenever the available face set changes.
-    resolved_codepoint_cache: HashMap<(char, ScriptRequirement, u16), (FontId, u16, bool)>,
+    resolved_codepoint_cache: HashMap<ResolvedCodepointKey, (FontId, u16, bool)>,
     /// The pixel boxes of the glyphs shaped lately; see [`metrics_memo`].
     metrics_memo: metrics_memo::MetricsMemo,
     #[cfg(any(test, feature = "test-counters"))]
@@ -703,6 +710,7 @@ impl GlyphRasterizer {
             retained_bitmap_bytes: 0,
             advance_cache: HashMap::default(),
             ascii_advances: Vec::new(),
+            wide_advances: Vec::new(),
             horizontal_deltas: HashMap::default(),
             coverage_index_cache: HashMap::default(),
             primary_printable_ascii_coverage: None,
@@ -750,6 +758,7 @@ impl GlyphRasterizer {
             retained_bitmap_bytes: 0,
             advance_cache: HashMap::default(),
             ascii_advances: Vec::new(),
+            wide_advances: Vec::new(),
             horizontal_deltas: HashMap::default(),
             coverage_index_cache: HashMap::default(),
             primary_printable_ascii_coverage: None,
@@ -894,7 +903,7 @@ impl GlyphRasterizer {
                     }
                 };
                 let requirement = self.requirement_for(codepoint);
-                let cache_key = (codepoint, requirement, resolved_weight);
+                let cache_key = (codepoint, requirement, resolved_weight, self.run_skips_bundled_cjk());
                 if self.resolved_codepoint_cache.contains_key(&cache_key) {
                     return;
                 }
@@ -998,6 +1007,7 @@ impl GlyphRasterizer {
             retained_bitmap_bytes: 0,
             advance_cache: HashMap::default(),
             ascii_advances: Vec::new(),
+            wide_advances: Vec::new(),
             horizontal_deltas: HashMap::default(),
             coverage_index_cache: HashMap::default(),
             primary_printable_ascii_coverage: None,
@@ -1245,6 +1255,7 @@ impl GlyphRasterizer {
         // A new face of an already known family can change which face answers
         // for it without any old id changing, so no remembered advance survives.
         self.ascii_advances.clear();
+        self.wide_advances.clear();
         self.horizontal_deltas.clear();
         let (family_faces, revision) = registered_family_faces();
         let changed_ids = self
@@ -1273,6 +1284,7 @@ impl GlyphRasterizer {
     /// answer after a registration was replaced or removed.
     fn invalidate_face_caches(&mut self, invalidated_ids: &HashSet<FontId>) {
         self.ascii_advances.clear();
+        self.wide_advances.clear();
         self.horizontal_deltas.clear();
         if invalidated_ids.is_empty() {
             return;
@@ -1472,6 +1484,7 @@ impl GlyphRasterizer {
         self.retained_bitmap_bytes = 0;
         self.advance_cache.clear();
         self.ascii_advances.clear();
+        self.wide_advances.clear();
         self.horizontal_deltas.clear();
         self.coverage_index_cache.clear();
         self.resolved_codepoint_cache.clear();
@@ -1564,7 +1577,7 @@ impl GlyphRasterizer {
         // at, so an emphasized line lands on the family's bold cut instead of
         // its regular one — see [`Self::effective_run_weight`].
         let run_weight = self.effective_run_weight(weight);
-        let cache_key = (codepoint, self.requirement_for(codepoint), run_weight);
+        let cache_key = (codepoint, self.requirement_for(codepoint), run_weight, self.run_skips_bundled_cjk());
         let resolved = self.resolved_codepoint_cache.get(&cache_key).copied();
         let (font_id, glyph_id, supported) = if let Some(resolved) = resolved {
             // The snapshot already carries every face named by this map. Do
@@ -2001,6 +2014,12 @@ impl GlyphRasterizer {
         }
     }
 
+    /// Whether the bundled Japanese face may not draw the ideographs of the announced run,
+    /// which nothing marks as Japanese.
+    fn run_skips_bundled_cjk(&self) -> bool {
+        self.script_run.language() != Some(TextLanguage::Japanese) && self.run_companion.is_none()
+    }
+
     /// Finds `codepoint` in the faces already adopted by this rasterizer.
     ///
     /// Faces are tried in adoption order, and one is accepted only when it also
@@ -2035,9 +2054,7 @@ impl GlyphRasterizer {
             };
             if font_id == BUNDLED_CJK_FONT_ID
                 && (self.skip_bundled_cjk
-                    || (!script_probes(codepoint).is_empty()
-                        && self.script_run.language() != Some(TextLanguage::Japanese)
-                        && self.run_companion.is_none()))
+                    || (!script_probes(codepoint).is_empty() && self.run_skips_bundled_cjk()))
             {
                 // Noto Sans JP is the deterministic Japanese face we ship;
                 // an all-Han run without a Japanese language signal is
