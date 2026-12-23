@@ -569,17 +569,14 @@ impl<E: Element> RawResizable<E> {
         let _ = self.show_cursor(None);
     }
 
-    /// The current size in physical pixels, snapped to whole device pixels so
+    /// The current size, snapped to whole device pixels so
     /// neighbouring panes (such as a code editor beside a resizable sidebar)
     /// never receive a fractional origin that makes rects and snapped glyphs
     /// drift against each other during a drag.
     #[inline]
-    fn scaled_size(&self, scale: f32) -> ResolvedSize {
+    fn snapped_size(&self, device_scale: f32) -> ResolvedSize {
         let size = self.size.get();
-        let snap = |logical: f32| {
-            let scaled = logical * scale;
-            if scaled.is_finite() { scaled.round() } else { scaled }
-        };
+        let snap = |logical: f32| aimer_widget::snap_to_device_pixel(logical, device_scale);
         ResolvedSize {
             width: snap(size.width),
             height: snap(size.height),
@@ -595,7 +592,7 @@ impl<E: Element> RawResizable<E> {
     /// `f32::MAX` and push every following sibling off-screen.
     #[inline]
     fn effective_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let size = self.scaled_size(ctx.scale);
+        let size = self.snapped_size(ctx.device_scale);
         ResolvedSize {
             width: size.width.min(ctx.box_constraint.max_width),
             height: size.height.min(ctx.box_constraint.max_height),
@@ -776,7 +773,7 @@ impl<E: Element> LayoutElement for RawResizable<E> {
         let size = self.effective_size(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -837,8 +834,8 @@ impl<E: Element> LayoutElement for RawResizable<E> {
 impl<E: Element> Drawable for RawResizable<E> {
     fn can_paint(&self, ctx: &BuildContext) -> bool {
         let size = self.effective_size(ctx);
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && size.width.is_finite()
             && size.height.is_finite()
             && size.width >= 0.0
@@ -855,8 +852,8 @@ impl<E: Element> Drawable for RawResizable<E> {
         Some(aimer_cupid::draw_cmd::Rect::new(
             0.0,
             0.0,
-            size.width / ctx.scale,
-            size.height / ctx.scale,
+            size.width,
+            size.height,
         ))
     }
 
@@ -902,7 +899,7 @@ impl<E: Element> Drawable for RawResizable<E> {
 
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
 
         ctx.canvas.save();
 
@@ -1101,7 +1098,7 @@ mod tests {
             layout_mark: aimer_widget::LayoutMark::new(),
             child: StubChild,
         };
-        element.bounds.save(1.0, 0.0, 0.0, 200.0, 100.0);
+        element.bounds.save(0.0, 0.0, 200.0, 100.0);
         element
     }
 
@@ -1710,9 +1707,10 @@ mod tests {
             PointerButton::Primary,
         )));
 
-        let scaled = element.scaled_size(2.0);
-        assert_eq!(scaled.width, scaled.width.round());
-        assert_eq!(scaled.width, 406.0);
+        // 203.17 logical pixels are 406.34, 304.755 and 609.51 device ones.
+        assert_eq!(element.snapped_size(2.0).width, 203.0);
+        assert!((element.snapped_size(1.5).width * 1.5 - 305.0).abs() < 1e-3);
+        assert!((element.snapped_size(3.0).width * 3.0 - 610.0).abs() < 1e-3);
     }
 }
 

@@ -121,7 +121,7 @@ impl RawTextField {
 
     /// Draws a rounded box round each of `marks`, in its color at settled opacity, behind the text.
     /// Only drawn when the mark pulse is not active (e.g. after animation ends, or while typing).
-    pub(super) fn paint_mark_boxes(&self, canvas: &Canvas, geometry: &EditableGeometry, scale: f32, origin: Vec2d, content: &Rect, marks: &[CaretMark]) {
+    pub(super) fn paint_mark_boxes(&self, canvas: &Canvas, geometry: &EditableGeometry, origin: Vec2d, content: &Rect, marks: &[CaretMark]) {
         if self.marks_phase().is_some() {
             return;
         }
@@ -134,10 +134,10 @@ impl RawTextField {
             canvas.fill_rect_with_border(
                 within(
                     Rect::new(
-                        origin.x + left / scale - BOX_SPREAD,
-                        origin.y + top / scale - BOX_SPREAD,
-                        (right - left) / scale + 2.0 * BOX_SPREAD,
-                        (bottom - top) / scale + 2.0 * BOX_SPREAD,
+                        origin.x + left - BOX_SPREAD,
+                        origin.y + top - BOX_SPREAD,
+                        (right - left) + 2.0 * BOX_SPREAD,
+                        (bottom - top) + 2.0 * BOX_SPREAD,
                     ),
                     content,
                 ),
@@ -164,7 +164,6 @@ impl RawTextField {
         ctx: &BuildContext,
         geometry: &EditableGeometry,
         style: &TextStyle,
-        scale: f32,
         origin: Vec2d,
         content: &Rect,
         marks: &[CaretMark],
@@ -186,7 +185,7 @@ impl RawTextField {
         let glyph_opacity = 1.0 - fade;
         let eased = 1.0 - (1.0 - phase).powi(3);
         let spread = BOX_SPREAD + GROW * (1.0 - eased);
-        let base_font_size = self.scaled_font_size(style, scale) / scale;
+        let base_font_size = self.scaled_font_size(style);
         let value = self.controller.value();
 
         struct PulseItem<'a> {
@@ -227,12 +226,12 @@ impl RawTextField {
             let Some((left, top, right, bottom)) = self.range_box(geometry, mark.range.start, mark.range.end) else {
                 continue;
             };
-            let cell_w = (right - left) / scale;
-            let cell_h = (bottom - top) / scale;
-            let cell_y = origin.y + top / scale;
+            let cell_w = right - left;
+            let cell_h = bottom - top;
+            let cell_y = origin.y + top;
             let box_rect = within(
                 Rect::new(
-                    origin.x + left / scale - spread,
+                    origin.x + left - spread,
                     cell_y - spread,
                     cell_w + 2.0 * spread,
                     cell_h + 2.0 * spread,
@@ -319,14 +318,14 @@ impl RawTextField {
             // glyph's ascent..descent box vertically inside `box_rect`.
             let metrics = ctx.canvas.measure_text_metrics_styled(
                 slice.as_ref(),
-                scaled_font_size * scale,
+                scaled_font_size,
                 0.0,
                 style.font_family,
                 style.font_style,
                 weight,
             );
             let baseline_offset = if metrics.ascent > 0.0 {
-                (metrics.ascent + metrics.descent) * 0.5 / scale
+                (metrics.ascent + metrics.descent) * 0.5
             } else {
                 scaled_font_size * 0.35
             };

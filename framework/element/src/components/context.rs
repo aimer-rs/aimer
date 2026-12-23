@@ -40,7 +40,7 @@ pub use type_id_hasher::{InheritedStates, TypeIdHasher};
 #[derive(Clone)]
 pub struct BuildContextSnapshot {
     parent_size: ResolvedSize,
-    scale: f32,
+    device_scale: f32,
     parent_pos: Vec2d,
     cursor_pos: Vec2d,
     box_constraint: BoxConstraint,
@@ -64,7 +64,7 @@ impl BuildContextSnapshot {
         BuildContext {
             parent_size: self.parent_size,
             canvas,
-            scale: self.scale,
+            device_scale: self.device_scale,
             parent_pos: self.parent_pos,
             cursor_pos: self.cursor_pos,
             box_constraint: self.box_constraint,
@@ -80,10 +80,17 @@ impl BuildContextSnapshot {
 }
 
 /// What an element is given while it builds, lays out and updates: its
-/// constraints, scale, canvas and the state inherited from its ancestors.
+/// constraints, device scale, canvas and the state inherited from its ancestors.
+///
+/// Every length here is in logical pixels, and so is what a widget returns and
+/// draws: a width of `100.0` is written `100.0` on every display, and the
+/// renderer turns it into device pixels. [`device_scale`] says how many device
+/// pixels one is, for what has to land on whole ones
+/// ([`snap_to_device_pixel`](crate::snap_to_device_pixel)) or picks a
+/// resolution. A length must not be multiplied by it.
 ///
 /// The fields a widget lays itself out with are public: [`parent_size`],
-/// [`scale`], [`box_constraint`] and [`canvas`]. The rest describe where the
+/// [`device_scale`], [`box_constraint`] and [`canvas`]. The rest describe where the
 /// frame is and which window it belongs to, or are the framework's own
 /// plumbing, so they are read through methods and changed through setters: the
 /// framework can then keep them consistent with each other.
@@ -105,14 +112,16 @@ impl BuildContextSnapshot {
 /// ```
 ///
 /// [`parent_size`]: BuildContext::parent_size
-/// [`scale`]: BuildContext::scale
+/// [`device_scale`]: BuildContext::device_scale
 /// [`box_constraint`]: BuildContext::box_constraint
 /// [`canvas`]: BuildContext::canvas
 #[derive(Clone)]
 pub struct BuildContext<'a> {
     pub parent_size: ResolvedSize,
     pub canvas: FrameCanvas<'a>,
-    pub scale: f32,
+    /// How many device pixels a logical pixel is. Lengths are not multiplied by
+    /// it: see [`BuildContext`].
+    pub device_scale: f32,
     parent_pos: Vec2d,
     cursor_pos: Vec2d,
     pub box_constraint: BoxConstraint,
@@ -291,7 +300,7 @@ impl<'a> std::fmt::Debug for BuildContext<'a> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("BuildContext")
             .field("parent_size", &self.parent_size)
-            .field("scale", &self.scale)
+            .field("device_scale", &self.device_scale)
             .field("parent_pos", &self.parent_pos)
             .field("cursor_pos", &self.cursor_pos)
             .field("box_constraint", &self.box_constraint)
@@ -404,7 +413,7 @@ impl<'a> BuildContext<'a> {
     pub fn new(
         canvas: FrameCanvas<'a>,
         size: ResolvedSize,
-        scale: f32,
+        device_scale: f32,
         parent_pos: Vec2d,
         cursor_pos: Vec2d,
         window: WindowHandle,
@@ -413,7 +422,7 @@ impl<'a> BuildContext<'a> {
         Self {
             canvas,
             parent_size: size,
-            scale,
+            device_scale,
             parent_pos,
             cursor_pos,
             box_constraint: BoxConstraint::default(),
@@ -584,7 +593,7 @@ impl<'a> BuildContext<'a> {
     pub fn snapshot(&self) -> BuildContextSnapshot {
         BuildContextSnapshot {
             parent_size: self.parent_size,
-            scale: self.scale,
+            device_scale: self.device_scale,
             parent_pos: self.parent_pos,
             cursor_pos: self.cursor_pos,
             box_constraint: self.box_constraint,
@@ -1156,13 +1165,13 @@ mod tests {
     #[test]
     fn current_is_the_context_being_built() {
         let mut context = context();
-        context.scale = 2.5;
+        context.device_scale = 2.5;
         let consumer = BuildConsumer::new(Rc::new(Cell::new(false)));
 
         context.with_build_consumer(consumer, |built| {
             let current = BuildContext::current();
             assert!(std::ptr::eq(current.get(), built));
-            assert_eq!(current.get().scale, 2.5);
+            assert_eq!(current.get().device_scale, 2.5);
             assert!(current.is_live());
             // SAFETY: a build scope is active and `built` outlives this block.
             let unchecked = unsafe { BuildContext::unchecked_current() };
@@ -1190,20 +1199,20 @@ mod tests {
     #[test]
     fn nested_builds_see_their_own_context_and_restore_the_outer_one() {
         let mut outer_context = context();
-        outer_context.scale = 1.5;
+        outer_context.device_scale = 1.5;
         let mut inner_context = context();
-        inner_context.scale = 3.0;
+        inner_context.device_scale = 3.0;
         let consumer = || BuildConsumer::new(Rc::new(Cell::new(false)));
 
         outer_context.with_build_consumer(consumer(), |_| {
             let outer = BuildContext::current();
             inner_context.with_build_consumer(consumer(), |_| {
-                assert_eq!(BuildContext::current().get().scale, 3.0);
+                assert_eq!(BuildContext::current().get().device_scale, 3.0);
                 // The outer guard is still valid while a nested build runs.
                 assert!(outer.is_live());
-                assert_eq!(outer.get().scale, 1.5);
+                assert_eq!(outer.get().device_scale, 1.5);
             });
-            assert_eq!(BuildContext::current().get().scale, 1.5);
+            assert_eq!(BuildContext::current().get().device_scale, 1.5);
         });
     }
 

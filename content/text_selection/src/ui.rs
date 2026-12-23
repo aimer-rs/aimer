@@ -615,7 +615,7 @@ mod tests {
         );
         let text = "abcdefghij";
         let geometry = Rc::new(TextGeometry::new(window));
-        geometry.bounds.save(1.0, 0.0, 100.0, 100.0, 16.0);
+        geometry.bounds.save(0.0, 100.0, 100.0, 16.0);
         *geometry.regions.borrow_mut() = (0..text.len())
             .map(|index| {
                 TextHitRegion::new(

@@ -98,7 +98,6 @@ impl RawTextField {
     pub(super) fn resolve_link(
         &self,
         geometry: &Rc<EditableGeometry>,
-        scale: f32,
         (abs_x, abs_y): (f32, f32),
         (pad_left, pad_top): (f32, f32),
         base_y: f32,
@@ -108,8 +107,8 @@ impl RawTextField {
             return;
         }
         let found = self.hover_pos.get().filter(|_| Modifiers::current().command()).and_then(|pos: Vec2d| {
-            let x = pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
-            let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
+            let x = pos.x - abs_x - pad_left + self.scroll_x_offset();
+            let y = pos.y - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
             let grapheme = geometry.hit_test(x, y)?;
             let byte = self.controller.value().byte_of_grapheme(grapheme);
             let name = self.link_at(geometry, (x, y), byte)?;
@@ -136,7 +135,6 @@ impl RawTextField {
         text_context: &aimer_widget::base::BuildContext<'_>,
         geometry: &EditableGeometry,
         style: &TextStyle,
-        scale: f32,
         text_origin: Vec2d,
     ) {
         let Some((start, end, revision)) = self.link.get() else {
@@ -171,7 +169,7 @@ impl RawTextField {
         let recorded = widget.record_local_v2_into(
             canvas,
             text_context,
-            Vec2d { x: text_origin.x + rect.x / scale, y: text_origin.y + rect.y / scale },
+            Vec2d { x: text_origin.x + rect.x, y: text_origin.y + rect.y },
             false,
             |_| {},
         );
@@ -194,7 +192,7 @@ mod tests {
 
     #[test]
     fn what_is_not_in_a_name_is_not_a_name() {
-        let text = "a  = (b)";
+        let text = "a  = b";
         assert_eq!(name_around(text, 1), None, "a space");
         assert_eq!(name_around(text, 3), None, "a sign");
         assert_eq!(name_around(text, 8), None, "the end of the text");

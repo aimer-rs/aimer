@@ -4,7 +4,7 @@ use aimer_cupid::draw_cmd::Rect;
 
 use super::*;
 
-/// Where an embedded widget is drawn, in physical pixels relative to the field's
+/// Where an embedded widget is drawn, in logical pixels relative to the field's
 /// outer local origin, the same space the caret is placed in.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct EmbedPlacement {
@@ -18,13 +18,12 @@ struct EmbedPlacement {
 
 impl EmbedPlacement {
     /// Where the render node of an embed placed here goes: its bounds, in logical pixels local to the
-    /// field, and the clip to the box of the text, in logical pixels local to the embed. `scale` is
-    /// finite and positive.
-    fn node_place(&self, scale: f32) -> (Rect, Rect) {
+    /// field, and the clip to the box of the text, in logical pixels local to the embed.
+    fn node_place(&self) -> (Rect, Rect) {
         let (offset, size, clip) = (self.offset, self.size, self.clip);
         (
-            Rect::new(offset.x / scale, offset.y / scale, size.width / scale, size.height / scale),
-            Rect::new((clip.0 - offset.x) / scale, (clip.1 - offset.y) / scale, clip.2 / scale, clip.3 / scale),
+            Rect::new(offset.x, offset.y, size.width, size.height),
+            Rect::new((clip.0 - offset.x), (clip.1 - offset.y), clip.2, clip.3),
         )
     }
 
@@ -189,12 +188,12 @@ struct EmbedChild {
 impl EmbedChild {
     /// Moves the render node of the widget from where it was placed to where it is now, if it is the
     /// size it was. Returns whether it did.
-    fn move_node(&self, from: EmbedPlacement, to: EmbedPlacement, scale: f32) -> bool {
-        if from.size != to.size || !scale.is_finite() {
+    fn move_node(&self, from: EmbedPlacement, to: EmbedPlacement) -> bool {
+        if from.size != to.size {
             return false;
         }
         let place = |placement: EmbedPlacement| {
-            let (bounds, clip) = placement.node_place(scale);
+            let (bounds, clip) = placement.node_place();
             (bounds, Some(clip))
         };
         aimer_widget::move_v2_render_node(self.wrapper.id(), place(from), place(to))
@@ -314,13 +313,11 @@ impl EmbedStore {
         element
     }
 
-    /// The height, in physical pixels, the embed takes in a field `width` wide.
+    /// The height the embed takes in a field `width` wide.
     ///
-    /// A fixed height is its logical value at `ctx`'s scale. Otherwise the widget
-    /// is measured the way a flex pass measures a child, with the main axis
+    /// A fixed height is itself. Otherwise the widget is measured the way a flex pass measures a child, with the main axis
     /// unbounded, and the answer is remembered for that width.
     pub(crate) fn height(&self, embed: &TextEmbed, width: f32, ctx: &BuildContext) -> f32 {
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         // Whatever decides the height, the widget has to exist to be placed. It is looked for without
         // taking a hold of it: this is asked for every embed several times a frame, and the element is
         // only wanted by the one ask that measures.
@@ -329,7 +326,7 @@ impl EmbedStore {
             drop(self.ensure(embed, ctx));
         }
         if let EmbedHeight::Fixed(height) = embed.height() {
-            return if height.is_finite() { height.max(0.0) * scale } else { 0.0 };
+            return if height.is_finite() { height.max(0.0) } else { 0.0 };
         }
         let cache_key = Self::measured_key(key, width);
         if let Some(height) = self.measured.borrow().get(&cache_key) {
@@ -372,8 +369,7 @@ impl EmbedStore {
     /// the field no longer shows. Returns whether the render tree has to place them again: it does
     /// not for those that only moved, as they do in a field that scrolls, since their nodes are moved
     /// here.
-    pub(crate) fn sync(&self, scale: f32) -> bool {
-        let scale = if scale > 0.0 { scale } else { 1.0 };
+    pub(crate) fn sync(&self) -> bool {
         let published = self.published.borrow();
         let mut changed = false;
         for child in self.children() {
@@ -381,13 +377,13 @@ impl EmbedStore {
                 .iter()
                 .find(|embed| embed.key == child.key)
                 .map(|embed| EmbedPlacement {
-                    offset: Vec2d { x: embed.x * scale, y: embed.y * scale },
-                    size: ResolvedSize { width: embed.width * scale, height: embed.height * scale },
-                    clip: (embed.clip.0 * scale, embed.clip.1 * scale, embed.clip.2 * scale, embed.clip.3 * scale),
+                    offset: Vec2d { x: embed.x, y: embed.y },
+                    size: ResolvedSize { width: embed.width, height: embed.height },
+                    clip: (embed.clip.0, embed.clip.1, embed.clip.2, embed.clip.3),
                 })
                 .unwrap_or_default();
             let previous = child.placement.replace(placement);
-            if previous != placement && !child.move_node(previous, placement, scale) {
+            if previous != placement && !child.move_node(previous, placement) {
                 changed = true;
             }
         }
@@ -423,13 +419,9 @@ impl EmbedStore {
     pub(crate) fn geometry_of(
         &self,
         child: &dyn Element,
-        scale: f32,
     ) -> Option<(Rect, Rect)> {
         let placement = self.children().iter().find(|embed| embed.wrapper.id() == child.id())?.placement.get();
-        if !(scale.is_finite() && scale > 0.0) {
-            return None;
-        }
-        Some(placement.node_place(scale))
+        Some(placement.node_place())
     }
 
     /// Notes the press that landed on an embedded widget, or that there is none to wait for.

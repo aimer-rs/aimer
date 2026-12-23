@@ -533,7 +533,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
     #[inline]
     fn live_scroll_state(&self, ctx: &BuildContext) -> Rc<ScrollState> {
         let mut live = self.scroll_state.borrow_mut();
-        let scale_changed = live.as_ref().is_some_and(|state| state.last_scale.get() != ctx.scale);
+        let scale_changed = live.as_ref().is_some_and(|state| state.device_scale.get() != ctx.device_scale);
         let refresh_scroll_state = self.refresh_scroll_state.replace(false);
         if live.is_none() || scale_changed || refresh_scroll_state {
             let next = self.create_scroll_state(ctx);
@@ -572,8 +572,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
     fn create_scroll_state(&self, ctx: &BuildContext) -> Rc<ScrollState> {
         // Seed an explicitly keyed viewport from its stored position after a
         // full teardown; an unkeyed viewport always uses the declared behavior.
-        // Stored offsets are logical (unscaled), so re-apply `ctx.scale` here
-        // just like the declared offset below.
+        // Stored offsets are logical, like the declared offset below.
         let stored_offset = self
             .remember_scroll_offset
             .then(|| scroll_storage::read_offset(&self.key))
@@ -585,7 +584,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
             .flatten()
             .map(|item| aimer_widget::AnchorItem {
                 index: item.index,
-                into: item.into * ctx.scale,
+                into: item.into,
             });
         // A reverse viewport anchors to the end, so both a stored value and a
         // live controller position are distances from it and seed the offset as
@@ -593,16 +592,16 @@ impl<W: Widget + 'static> ScrollableState<W> {
         // meaning there and starts at the end.
         let mut initial_offset = stored_offset
             .map(|logical| Vec2d {
-                x: logical.x * ctx.scale,
-                y: logical.y * ctx.scale,
+                x: logical.x,
+                y: logical.y,
             })
             .unwrap_or_else(|| {
                 if self.reverse {
                     Vec2d::ZERO
                 } else {
                     Vec2d {
-                        x: self.scroll_behavior.scroll_offset.x * ctx.scale,
-                        y: self.scroll_behavior.scroll_offset.y * ctx.scale,
+                        x: self.scroll_behavior.scroll_offset.x,
+                        y: self.scroll_behavior.scroll_offset.y,
                     }
                 }
             });
@@ -611,7 +610,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
         // rebuild), it is the source of truth for the live position — seed the
         // fresh state from it so the viewport stays put. Its `offset()` is
         // logical (positive toward the content end, or the distance from it when
-        // reversed); convert to the internal scaled/negated convention.
+        // reversed); convert to the internal negated convention.
         if let Some(ctrl) = &self.controller
             && ctrl.is_attached()
         {
@@ -619,16 +618,16 @@ impl<W: Widget + 'static> ScrollableState<W> {
             restore_item = None;
             let sign = if self.reverse { 1.0 } else { -1.0 };
             initial_offset = Vec2d {
-                x: sign * logical.x * ctx.scale,
-                y: sign * logical.y * ctx.scale,
+                x: sign * logical.x,
+                y: sign * logical.y,
             };
         }
         let initial_offset = ScrollState::axis_only(self.axis, initial_offset);
         let initial_velocity = ScrollState::axis_only(
             self.axis,
             Vec2d {
-                x: self.scroll_behavior.velocity.x * ctx.scale,
-                y: self.scroll_behavior.velocity.y * ctx.scale,
+                x: self.scroll_behavior.velocity.x,
+                y: self.scroll_behavior.velocity.y,
             },
         );
 
@@ -638,7 +637,6 @@ impl<W: Widget + 'static> ScrollableState<W> {
 
         Rc::new(ScrollState {
             key_scroll_strength: self.key_scroll_strength,
-            speed_multiplier: ctx.scale,
             overscroll: Default::default(),
             fling: Default::default(),
             drag_velocity: Default::default(),
@@ -657,7 +655,7 @@ impl<W: Widget + 'static> ScrollableState<W> {
             last_frame_time: Cell::new(None),
             v_scroll_multiplier: Cell::new(0.0),
             h_scroll_multiplier: Cell::new(0.0),
-            last_scale: Cell::new(ctx.scale),
+            device_scale: Cell::new(ctx.device_scale),
             scroll_behavior: self.scroll_behavior,
             overscroll_sources,
             axis: self.axis,
@@ -735,7 +733,7 @@ impl Widget for ScrollableFrame {
         let vertical_bar_width = if self.ctrl.axis.scrolls_vertically() {
             self.vertical_scroll_bar
                 .as_ref()
-                .map(|bar| track_width(bar, full_width, ctx.scale, self.ctrl.scroll_bar_placement))
+                .map(|bar| track_width(bar, full_width, self.ctrl.scroll_bar_placement))
                 .unwrap_or(0.0)
         } else {
             0.0
@@ -743,7 +741,7 @@ impl Widget for ScrollableFrame {
         let horizontal_bar_height = if self.ctrl.axis.scrolls_horizontally() {
             self.horizontal_scroll_bar
                 .as_ref()
-                .map(|bar| track_width(bar, full_height, ctx.scale, self.ctrl.scroll_bar_placement))
+                .map(|bar| track_width(bar, full_height, self.ctrl.scroll_bar_placement))
                 .unwrap_or(0.0)
         } else {
             0.0
@@ -787,7 +785,7 @@ impl Widget for ScrollableFrame {
             horizontal_bar_height,
             bounds: {
                 let bounds = InteractionBounds::new();
-                bounds.save(1.0, child_ctx.parent_pos().x, child_ctx.parent_pos().y, 0.0, 0.0);
+                bounds.save(child_ctx.parent_pos().x, child_ctx.parent_pos().y, 0.0, 0.0);
                 bounds
             },
             event_dispatcher: RefCell::new(aimer_widget::EventDispatcher::new()),
@@ -1100,7 +1098,7 @@ mod tests {
         let engine = state.create_scroll_state(&ctx);
 
         assert_eq!(engine.axis, ScrollAxis::Both);
-        assert_eq!(engine.scroll_offset.get(), Vec2d { x: 12.0 * ctx.scale, y: 34.0 * ctx.scale });
+        assert_eq!(engine.scroll_offset.get(), Vec2d { x: 12.0, y: 34.0 });
     }
 
     #[tokio::test]

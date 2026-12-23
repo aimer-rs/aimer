@@ -150,7 +150,7 @@ fn shifted(mut modifiers: Modifiers) -> Modifiers {
     modifiers
 }
 
-/// A focused field holding `text`, wrapping to `width` physical pixels, laid out once, with the
+/// A focused field holding `text`, wrapping to `width` logical pixels, laid out once, with the
 /// caret at grapheme `caret`.
 fn field_of(text: &str, width: f32, caret: usize) -> (RawTextField, BuildContext<'static>) {
     let mut field = focused_multiline_field(TextEditingController::with_text(text), 3);

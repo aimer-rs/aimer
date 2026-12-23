@@ -34,13 +34,13 @@ pub(crate) fn widened_strip(
     mobile && matches!(scroll_bar.track.width, Dimension::Auto) && !placement.reserves_space()
 }
 
-/// The strip's width for a touch device's unsized bar, in physical pixels.
+/// The strip's width for a touch device's unsized bar, in logical pixels.
 #[inline]
-pub(crate) fn touch_strip_width(placement: ScrollBarPlacement, scale: f32) -> f32 {
+pub(crate) fn touch_strip_width(placement: ScrollBarPlacement) -> f32 {
     if placement.reserves_space() {
-        SCROLLBAR_TOUCH_REST_STRIP_DP * scale
+        SCROLLBAR_TOUCH_REST_STRIP_DP
     } else {
-        SCROLLBAR_TOUCH_STRIP_DP * scale
+        SCROLLBAR_TOUCH_STRIP_DP
     }
 }
 
@@ -48,9 +48,9 @@ pub(crate) fn touch_strip_width(placement: ScrollBarPlacement, scale: f32) -> f3
 /// room to grow into, so the thumb at rest is measured against the strip it
 /// had before.
 #[inline]
-pub(crate) fn rest_strip_width(widened: bool, track_width: f32, scale: f32) -> f32 {
+pub(crate) fn rest_strip_width(widened: bool, track_width: f32) -> f32 {
     if widened {
-        SCROLLBAR_TOUCH_REST_STRIP_DP * scale
+        SCROLLBAR_TOUCH_REST_STRIP_DP
     } else {
         track_width
     }
@@ -67,19 +67,18 @@ pub(crate) fn thumb_cross_layout(
     rest_width: f32,
     grab_mix: f32,
     widened: bool,
-    scale: f32,
 ) -> (f32, f32) {
     if grab_mix <= 0.0 && !widened {
         // Nothing to grow and nothing to anchor: centred, exactly as before.
         return (rest_width, (track_width - rest_width) / 2.0);
     }
     let inset = if widened {
-        (rest_strip_width(true, track_width, scale) - rest_width).max(0.0) / 2.0
+        (rest_strip_width(true, track_width) - rest_width).max(0.0) / 2.0
     } else {
         (track_width - rest_width) / 2.0
     };
     let outer_edge = track_width - inset;
-    let held_width = (SCROLLBAR_THUMB_GRAB_WIDTH_DP * scale)
+    let held_width = SCROLLBAR_THUMB_GRAB_WIDTH_DP
         .max(rest_width)
         .min(outer_edge.max(rest_width));
     let width = rest_width + (held_width - rest_width) * grab_mix.clamp(0.0, 1.0);
@@ -178,31 +177,29 @@ mod tests {
 
     use super::*;
 
-    const SCALE: f32 = 3.0;
-
     fn strip() -> f32 {
-        SCROLLBAR_TOUCH_STRIP_DP * SCALE
+        SCROLLBAR_TOUCH_STRIP_DP
     }
 
     fn rest() -> f32 {
         // What an unsized thumb measures against the old, narrow strip.
-        (SCROLLBAR_TOUCH_REST_STRIP_DP * SCALE * 0.6).max(4.0)
+        (SCROLLBAR_TOUCH_REST_STRIP_DP * 0.6).max(4.0)
     }
 
     #[test]
     fn a_desktop_bar_at_rest_is_centred_in_its_track_as_ever() {
-        let (width, offset) = thumb_cross_layout(36.0, 21.6, 0.0, false, 1.0);
+        let (width, offset) = thumb_cross_layout(36.0, 21.6, 0.0, false);
         assert_eq!(width, 21.6);
         assert_eq!(offset, (36.0 - 21.6) / 2.0);
     }
 
     #[test]
     fn the_widened_strip_leaves_the_resting_thumb_where_the_narrow_one_put_it() {
-        let narrow_strip = SCROLLBAR_TOUCH_REST_STRIP_DP * SCALE;
-        let (_, centred) = thumb_cross_layout(narrow_strip, rest(), 0.0, false, SCALE);
+        let narrow_strip = SCROLLBAR_TOUCH_REST_STRIP_DP;
+        let (_, centred) = thumb_cross_layout(narrow_strip, rest(), 0.0, false);
         let from_the_edge = narrow_strip - (centred + rest());
 
-        let (width, offset) = thumb_cross_layout(strip(), rest(), 0.0, true, SCALE);
+        let (width, offset) = thumb_cross_layout(strip(), rest(), 0.0, true);
 
         assert_eq!(width, rest());
         let widened_from_the_edge = strip() - (offset + width);
@@ -214,10 +211,10 @@ mod tests {
 
     #[test]
     fn a_held_thumb_grows_inward_and_keeps_its_outer_edge() {
-        let (rest_width, rest_offset) = thumb_cross_layout(strip(), rest(), 0.0, true, SCALE);
-        let (held_width, held_offset) = thumb_cross_layout(strip(), rest(), 1.0, true, SCALE);
+        let (rest_width, rest_offset) = thumb_cross_layout(strip(), rest(), 0.0, true);
+        let (held_width, held_offset) = thumb_cross_layout(strip(), rest(), 1.0, true);
 
-        assert_eq!(held_width, SCROLLBAR_THUMB_GRAB_WIDTH_DP * SCALE);
+        assert_eq!(held_width, SCROLLBAR_THUMB_GRAB_WIDTH_DP);
         assert!(held_width > rest_width);
         assert!(
             ((rest_offset + rest_width) - (held_offset + held_width)).abs() < 1e-4,
@@ -228,19 +225,19 @@ mod tests {
 
     #[test]
     fn growth_is_proportional_to_the_mix() {
-        let (rest_width, _) = thumb_cross_layout(strip(), rest(), 0.0, true, SCALE);
-        let (full, _) = thumb_cross_layout(strip(), rest(), 1.0, true, SCALE);
-        let (half, _) = thumb_cross_layout(strip(), rest(), 0.5, true, SCALE);
+        let (rest_width, _) = thumb_cross_layout(strip(), rest(), 0.0, true);
+        let (full, _) = thumb_cross_layout(strip(), rest(), 1.0, true);
+        let (half, _) = thumb_cross_layout(strip(), rest(), 0.5, true);
         assert!((half - (rest_width + full) / 2.0).abs() < 1e-4);
     }
 
     #[test]
     fn a_thumb_never_shrinks_below_its_resting_width_or_outgrows_the_strip() {
         // A resting thumb already wider than the held width keeps its width.
-        let (width, _) = thumb_cross_layout(strip(), 40.0, 1.0, true, SCALE);
+        let (width, _) = thumb_cross_layout(strip(), 40.0, 1.0, true);
         assert_eq!(width, 40.0);
         // A strip too narrow to hold the held width caps it.
-        let (width, offset) = thumb_cross_layout(10.0, 4.0, 1.0, false, SCALE);
+        let (width, offset) = thumb_cross_layout(10.0, 4.0, 1.0, false);
         assert!(offset >= 0.0 && width <= 10.0, "width {width}, offset {offset}");
     }
 

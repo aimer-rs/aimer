@@ -50,7 +50,7 @@ pub struct BarState {
     /// overwrite what the other just saw.
     pub(crate) horizontal_pointer: SharedPointerState,
     /// How much each bar gives up of its far end to the other one, as
-    /// `(vertical bar's, horizontal bar's)`, in device pixels.
+    /// `(vertical bar's, horizontal bar's)`, in logical pixels.
     ///
     /// Only bars that float over the same corner of a viewport scrolling both
     /// ways share it; see [`set_bar_corner`](ScrollState::set_bar_corner).
@@ -65,15 +65,13 @@ pub struct BarState {
 
 impl ScrollState {
     /// A pointer position, which arrives in window logical pixels, in the
-    /// viewport-relative device pixels the bar's geometry is laid out in.
+    /// viewport-relative logical pixels the bar's geometry is laid out in.
     #[inline]
     pub(crate) fn to_device(&self, p: Vec2d) -> Vec2d {
-        let scale = self.last_scale.get();
-        let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
         let origin = self.bar.viewport_origin.get();
         Vec2d {
-            x: (p.x - origin.x) * scale,
-            y: (p.y - origin.y) * scale,
+            x: p.x - origin.x,
+            y: p.y - origin.y,
         }
     }
 
@@ -117,10 +115,9 @@ impl ScrollState {
             };
         }
         let p = self.to_device(p);
-        let scale = self.last_scale.get().max(1.0);
         let (cross, along) = (
-            SCROLLBAR_TOUCH_SLOP_CROSS * scale,
-            SCROLLBAR_TOUCH_SLOP_ALONG * scale,
+            SCROLLBAR_TOUCH_SLOP_CROSS,
+            SCROLLBAR_TOUCH_SLOP_ALONG,
         );
         let within = |rect: Option<(f32, f32, f32, f32)>, cross_x: bool| {
             rect.is_some_and(|rect| {
@@ -151,11 +148,10 @@ impl ScrollState {
             return "no thumb is published for this axis (the content fits, or the bar has not been laid out)"
                 .to_string();
         };
-        let scale = self.last_scale.get().max(1.0);
         let device = self.to_device(p);
         let (cross, along) = (
-            SCROLLBAR_TOUCH_SLOP_CROSS * scale,
-            SCROLLBAR_TOUCH_SLOP_ALONG * scale,
+            SCROLLBAR_TOUCH_SLOP_CROSS,
+            SCROLLBAR_TOUCH_SLOP_ALONG,
         );
         let o = touch_zone_overshoot(device, rect, vertical, cross, along);
         // Across the bar is x for a vertical thumb and y for a horizontal one.
@@ -171,9 +167,9 @@ impl ScrollState {
             } else {
                 format!(
                     "{:.1} dp {} the zone {what} (zone margin {:.0} dp)",
-                    overshoot.abs() / scale,
+                    overshoot.abs(),
                     if overshoot < 0.0 { words.0 } else { words.1 },
-                    margin / scale
+                    margin
                 )
             }
         };

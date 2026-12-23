@@ -341,7 +341,7 @@ impl<E: Element> RawPositionedElement<E> {
         &self,
         ctx: &BuildContext<'a>,
     ) -> Option<(Vec2d, BuildContext<'a>)> {
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         // Scale and rotation do not move the child's origin; they are the child
@@ -382,17 +382,17 @@ impl<E: Element> RawPositionedElement<E> {
                 return None;
             }
             if self.left != Dimension::Auto {
-                offset_x = self.left.resolve(ctx.parent_size.width, ctx.scale);
+                offset_x = self.left.resolve(ctx.parent_size.width);
             } else if self.right != Dimension::Auto {
                 offset_x = ctx.parent_size.width
-                    - self.right.resolve(ctx.parent_size.width, ctx.scale)
+                    - self.right.resolve(ctx.parent_size.width)
                     - child_size.width;
             }
             if self.top != Dimension::Auto {
-                offset_y = self.top.resolve(ctx.parent_size.height, ctx.scale);
+                offset_y = self.top.resolve(ctx.parent_size.height);
             } else if self.bottom != Dimension::Auto {
                 offset_y = ctx.parent_size.height
-                    - self.bottom.resolve(ctx.parent_size.height, ctx.scale)
+                    - self.bottom.resolve(ctx.parent_size.height)
                     - child_size.height;
             }
         }
@@ -507,10 +507,10 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
         let bounds = aimer_cupid::draw_cmd::Rect::new(
-            (offset.x + position.x) / ctx.scale,
-            (offset.y + position.y) / ctx.scale,
-            size.width / ctx.scale,
-            size.height / ctx.scale,
+            offset.x + position.x,
+            offset.y + position.y,
+            size.width,
+            size.height,
         );
         if !bounds.x.is_finite()
             || !bounds.y.is_finite()
@@ -532,7 +532,6 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
         let size = self.placed_child_size(&child_ctx);
         let (start_x, start_y) = ctx.canvas.get_transform_translation();
         self.bounds.save(
-            ctx.scale,
             start_x + offset.x,
             start_y + offset.y,
             size.width,
@@ -568,18 +567,18 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
 
         if !is_auto {
             if self.left != Dimension::Auto {
-                offset_x = self.left.resolve(ctx.parent_size.width, ctx.scale);
+                offset_x = self.left.resolve(ctx.parent_size.width);
             } else if self.right != Dimension::Auto {
                 offset_x = ctx.parent_size.width
-                    - self.right.resolve(ctx.parent_size.width, ctx.scale)
+                    - self.right.resolve(ctx.parent_size.width)
                     - child_size.width;
             }
 
             if self.top != Dimension::Auto {
-                offset_y = self.top.resolve(ctx.parent_size.height, ctx.scale);
+                offset_y = self.top.resolve(ctx.parent_size.height);
             } else if self.bottom != Dimension::Auto {
                 offset_y = ctx.parent_size.height
-                    - self.bottom.resolve(ctx.parent_size.height, ctx.scale)
+                    - self.bottom.resolve(ctx.parent_size.height)
                     - child_size.height;
             }
         }
@@ -596,7 +595,6 @@ impl<E: Element> Drawable for RawPositionedElement<E> {
         } {
             let (start_x, start_y) = ctx.canvas.get_transform_translation();
             self.bounds.save(
-                ctx.scale,
                 start_x + offset_x + transform_x,
                 start_y + offset_y + transform_y,
                 child_size.width,

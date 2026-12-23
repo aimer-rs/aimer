@@ -90,9 +90,9 @@ async fn a_scene_without_a_matte_stays_one_element() {
 async fn the_wrapper_is_sized_like_a_plain_lottie() {
     let ctx = context(2.0);
     let natural = Lottie::new().animation(matted()).to_element(&ctx);
-    assert_eq!(natural.computed_size(&ctx), ResolvedSize { width: 200.0, height: 160.0 });
+    assert_eq!(natural.computed_size(&ctx), ResolvedSize { width: 100.0, height: 80.0 });
     let by_width = Lottie::new().width(50.0).animation(matted()).to_element(&ctx);
-    assert_eq!(by_width.computed_size(&ctx), ResolvedSize { width: 100.0, height: 80.0 });
+    assert_eq!(by_width.computed_size(&ctx), ResolvedSize { width: 50.0, height: 40.0 });
     let fixed = Lottie::new().width(10.0).height(10.0).animation(matted()).to_element(&ctx);
     assert!(fixed.is_layout_stable());
     let relative = Lottie::new().width(aimer_attribute::dimension::Dimension::Percent(50.0)).animation(matted()).to_element(&ctx);

@@ -76,8 +76,8 @@ impl LayoutElement for Swatch {
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         ResolvedSize {
-            width: 60.0 * ctx.scale,
-            height: 40.0 * ctx.scale,
+            width: 60.0,
+            height: 40.0,
         }
     }
 }

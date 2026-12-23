@@ -70,8 +70,7 @@ impl AnchorHandle {
     /// Records the anchor rectangle in logical, viewport-relative units.
     #[inline]
     pub fn set_bounds(&self, bounds: Bounds) {
-        self.bounds
-            .save(1.0, bounds.x, bounds.y, bounds.width, bounds.height);
+        self.bounds.set_bounds(bounds);
     }
 
     /// Returns the last recorded rectangle, or [`None`] before the first pass.
@@ -187,12 +186,11 @@ struct RawAnchor {
 impl RawAnchor {
     fn track(&self, ctx: &BuildContext, size: ResolvedSize) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         self.handle.set_bounds(Bounds::new(
-            abs_x / scale,
-            abs_y / scale,
-            size.width / scale,
-            size.height / scale,
+            abs_x,
+            abs_y,
+            size.width,
+            size.height,
         ));
     }
 }

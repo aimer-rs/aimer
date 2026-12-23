@@ -9,7 +9,6 @@ use aimer_widget::base::{BuildContext, Color};
 use super::{Calendar, TimeOfDay};
 
 pub(crate) trait PickerPaintCanvas {
-    fn scale(&self) -> f32;
     fn fill_color_rect(
         &self,
         pos: Vec2d,
@@ -30,30 +29,24 @@ pub(crate) trait PickerPaintCanvas {
 
 pub(crate) struct RetainedPickerCanvas<'a> {
     canvas: &'a Canvas,
-    scale: f32,
 }
 
 impl<'a> RetainedPickerCanvas<'a> {
-    pub(crate) fn new(canvas: &'a Canvas, scale: f32) -> Self {
+    pub(crate) fn new(canvas: &'a Canvas) -> Self {
         Self {
             canvas,
-            scale: scale.max(f32::EPSILON),
         }
     }
 }
 
 pub(crate) fn record_local_v2(ctx: &BuildContext, paint: impl FnOnce(&RetainedPickerCanvas<'_>)) {
     let canvas = Canvas::of(ctx);
-    let painter = RetainedPickerCanvas::new(&canvas, ctx.scale);
+    let painter = RetainedPickerCanvas::new(&canvas);
     paint(&painter);
     canvas.finish();
 }
 
 impl PickerPaintCanvas for RetainedPickerCanvas<'_> {
-    fn scale(&self) -> f32 {
-        self.scale
-    }
-
     fn fill_color_rect(
         &self,
         pos: Vec2d,
@@ -64,13 +57,13 @@ impl PickerPaintCanvas for RetainedPickerCanvas<'_> {
         let (red, green, blue, alpha) = color.to_rgba();
         self.canvas.fill_rect_styled(
             aimer_cupid::utilities::Rect::new(
-                pos.x / self.scale,
-                pos.y / self.scale,
-                size.width / self.scale,
-                size.height / self.scale,
+                pos.x,
+                pos.y,
+                size.width,
+                size.height,
             ),
             aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha),
-            border_radius.map(|radius| radius / self.scale),
+            border_radius,
             [0.0; 4],
             aimer_cupid::utilities::Color::transparent(),
             [0.0; 4],
@@ -89,14 +82,14 @@ impl PickerPaintCanvas for RetainedPickerCanvas<'_> {
         let (red, green, blue, alpha) = color.to_rgba();
         self.canvas.fill_rect_styled(
             aimer_cupid::utilities::Rect::new(
-                pos.x / self.scale,
-                pos.y / self.scale,
-                size.width / self.scale,
-                size.height / self.scale,
+                pos.x,
+                pos.y,
+                size.width,
+                size.height,
             ),
             aimer_cupid::utilities::Color::transparent(),
-            border_radius.map(|radius| radius / self.scale),
-            [stroke_width / self.scale; 4],
+            border_radius,
+            [stroke_width; 4],
             aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha),
             [0.0; 4],
             aimer_cupid::utilities::Color::transparent(),
@@ -107,8 +100,8 @@ impl PickerPaintCanvas for RetainedPickerCanvas<'_> {
         let (red, green, blue, alpha) = color.to_rgba();
         self.canvas.draw_text_styled(
             std::sync::Arc::<str>::from(text),
-            aimer_cupid::utilities::Vec2d::new(pos.x / self.scale, pos.y / self.scale),
-            font_size / self.scale,
+            aimer_cupid::utilities::Vec2d::new(pos.x, pos.y),
+            font_size,
             aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha),
             None,
             None,
@@ -132,21 +125,20 @@ pub(crate) fn draw_calendar(
     has_focus: bool,
     tokens: &ThemeTokens,
 ) {
-    let scale = ctx.scale().max(f32::EPSILON);
     ctx.fill_color_rect(
         origin,
         ResolvedSize { width, height },
         tokens.colors.surface,
-        [tokens.shape.medium * scale; 4],
+        [tokens.shape.medium; 4],
     );
     let month = calendar.visible_month();
     ctx.draw_text(
         &format!("{:04}-{:02}", month.year(), month.month()),
         Vec2d {
-            x: origin.x + tokens.spacing.medium * scale,
-            y: origin.y + 22.0 * scale,
+            x: origin.x + tokens.spacing.medium,
+            y: origin.y + 22.0,
         },
-        tokens.typography.title.font_size * scale,
+        tokens.typography.title.font_size,
         tokens.colors.on_surface,
         text_weight(tokens.typography.title.font_weight),
     );
@@ -157,16 +149,16 @@ pub(crate) fn draw_calendar(
         ctx.draw_text(
             weekday,
             Vec2d {
-                x: origin.x + index as f32 * cell_width + tokens.spacing.small * scale,
-                y: origin.y + (super::CALENDAR_HEADER + 17.0) * scale,
+                x: origin.x + index as f32 * cell_width + tokens.spacing.small,
+                y: origin.y + (super::CALENDAR_HEADER + 17.0),
             },
-            tokens.typography.label.font_size * scale,
+            tokens.typography.label.font_size,
             apply_state_layer(tokens.colors.on_surface, tokens.state.disabled),
             text_weight(tokens.typography.label.font_weight),
         );
     }
 
-    let cells_top = (super::CALENDAR_HEADER + super::CALENDAR_WEEKDAYS) * scale;
+    let cells_top = super::CALENDAR_HEADER + super::CALENDAR_WEEKDAYS;
     let cell_height = (height - cells_top).max(0.0) / 6.0;
     for (index, cell) in calendar.cells().into_iter().enumerate() {
         let row = index / 7;
@@ -193,29 +185,29 @@ pub(crate) fn draw_calendar(
         };
         ctx.fill_color_rect(
             Vec2d {
-                x: cell_origin.x + 1.0 * scale,
-                y: cell_origin.y + 1.0 * scale,
+                x: cell_origin.x + 1.0,
+                y: cell_origin.y + 1.0,
             },
             ResolvedSize {
-                width: (cell_width - 2.0 * scale).max(0.0),
-                height: (cell_height - 2.0 * scale).max(0.0),
+                width: (cell_width - 2.0).max(0.0),
+                height: (cell_height - 2.0).max(0.0),
             },
             cell_color,
-            [tokens.shape.small * scale; 4],
+            [tokens.shape.small; 4],
         );
         if focused {
             ctx.stroke_rect(
                 Vec2d {
-                    x: cell_origin.x + 1.0 * scale,
-                    y: cell_origin.y + 1.0 * scale,
+                    x: cell_origin.x + 1.0,
+                    y: cell_origin.y + 1.0,
                 },
                 ResolvedSize {
-                    width: (cell_width - 2.0 * scale).max(0.0),
-                    height: (cell_height - 2.0 * scale).max(0.0),
+                    width: (cell_width - 2.0).max(0.0),
+                    height: (cell_height - 2.0).max(0.0),
                 },
                 tokens.control.focus_ring.ring_color,
-                tokens.control.focus_ring.ring_width * scale,
-                [tokens.shape.small * scale; 4],
+                tokens.control.focus_ring.ring_width,
+                [tokens.shape.small; 4],
             );
         }
         let text_color = if cell.is_selected() {
@@ -232,10 +224,10 @@ pub(crate) fn draw_calendar(
         ctx.draw_text(
             &cell.date().day().to_string(),
             Vec2d {
-                x: cell_origin.x + tokens.spacing.small * scale,
-                y: cell_origin.y + 20.0 * scale,
+                x: cell_origin.x + tokens.spacing.small,
+                y: cell_origin.y + 20.0,
             },
-            tokens.typography.body.font_size * 0.75 * scale,
+            tokens.typography.body.font_size * 0.75,
             text_color,
             text_weight(tokens.typography.body.font_weight),
         );
@@ -251,7 +243,6 @@ pub(crate) fn draw_picker_field(
     focused: bool,
     tokens: &ThemeTokens,
 ) {
-    let scale = ctx.scale().max(f32::EPSILON);
     let background = if focused {
         apply_state_layer(tokens.colors.surface, tokens.state.selected)
     } else {
@@ -261,42 +252,42 @@ pub(crate) fn draw_picker_field(
         Vec2d::default(),
         ResolvedSize {
             width,
-            height: super::PICKER_FIELD_HEIGHT * scale,
+            height: super::PICKER_FIELD_HEIGHT,
         },
         background,
-        [tokens.shape.medium * scale; 4],
+        [tokens.shape.medium; 4],
     );
     if focused {
         ctx.stroke_rect(
             Vec2d::default(),
             ResolvedSize {
-                width: (width - tokens.control.focus_ring.ring_width * scale).max(0.0),
-                height: (super::PICKER_FIELD_HEIGHT * scale
-                    - tokens.control.focus_ring.ring_width * scale)
+                width: (width - tokens.control.focus_ring.ring_width).max(0.0),
+                height: (super::PICKER_FIELD_HEIGHT
+                    - tokens.control.focus_ring.ring_width)
                     .max(0.0),
             },
             tokens.control.focus_ring.ring_color,
-            tokens.control.focus_ring.ring_width * scale,
-            [tokens.shape.medium * scale; 4],
+            tokens.control.focus_ring.ring_width,
+            [tokens.shape.medium; 4],
         );
     }
     ctx.draw_text(
         &format!("{label}: {value}"),
         Vec2d {
-            x: tokens.spacing.medium * scale,
-            y: 26.0 * scale,
+            x: tokens.spacing.medium,
+            y: 26.0,
         },
-        tokens.typography.body.font_size * 0.875 * scale,
+        tokens.typography.body.font_size * 0.875,
         tokens.colors.on_surface,
         text_weight(tokens.typography.body.font_weight),
     );
     ctx.draw_text(
         if open { "▲" } else { "▼" },
         Vec2d {
-            x: (width - tokens.spacing.medium * 1.5 * scale).max(0.0),
-            y: 26.0 * scale,
+            x: (width - tokens.spacing.medium * 1.5).max(0.0),
+            y: 26.0,
         },
-        tokens.typography.label.font_size * 0.875 * scale,
+        tokens.typography.label.font_size * 0.875,
         tokens.colors.on_surface,
         text_weight(tokens.typography.label.font_weight),
     );
@@ -308,19 +299,18 @@ pub(crate) fn draw_overlay_border(
     height: f32,
     tokens: &ThemeTokens,
 ) {
-    let scale = ctx.scale().max(f32::EPSILON);
     ctx.stroke_rect(
         Vec2d {
-            x: 0.5 * scale,
-            y: 0.5 * scale,
+            x: 0.5,
+            y: 0.5,
         },
         ResolvedSize {
-            width: (width - scale).max(0.0),
-            height: (height - scale).max(0.0),
+            width: (width - 1.0).max(0.0),
+            height: (height - 1.0).max(0.0),
         },
         tokens.colors.outline,
-        scale,
-        [tokens.shape.medium * scale; 4],
+        1.0,
+        [tokens.shape.medium; 4],
     );
 }
 
@@ -330,13 +320,12 @@ pub(crate) fn draw_segmented_picker_header(
     active_date: bool,
     tokens: &ThemeTokens,
 ) {
-    let scale = ctx.scale().max(f32::EPSILON);
-    let height = super::PICKER_FIELD_HEIGHT * scale;
+    let height = super::PICKER_FIELD_HEIGHT;
     ctx.fill_color_rect(
         Vec2d::default(),
         ResolvedSize { width, height },
         tokens.colors.surface,
-        [tokens.shape.medium * scale; 4],
+        [tokens.shape.medium; 4],
     );
     let half = width / 2.0;
     let active_origin = if active_date { 0.0 } else { half };
@@ -350,16 +339,16 @@ pub(crate) fn draw_segmented_picker_header(
             height,
         },
         tokens.colors.primary.with_alpha(0.12),
-        [tokens.shape.small * scale; 4],
+        [tokens.shape.small; 4],
     );
     ctx.fill_color_rect(
         Vec2d {
-            x: (half - 0.5 * scale).max(0.0),
-            y: 6.0 * scale,
+            x: (half - 0.5).max(0.0),
+            y: 6.0,
         },
         ResolvedSize {
-            width: scale,
-            height: (height - 12.0 * scale).max(0.0),
+            width: 1.0,
+            height: (height - 12.0).max(0.0),
         },
         tokens.colors.outline,
         [0.0; 4],
@@ -369,10 +358,10 @@ pub(crate) fn draw_segmented_picker_header(
         ctx.draw_text(
             label,
             Vec2d {
-                x: index as f32 * half + tokens.spacing.medium * scale,
-                y: 26.0 * scale,
+                x: index as f32 * half + tokens.spacing.medium,
+                y: 26.0,
             },
-            tokens.typography.label.font_size * 0.925 * scale,
+            tokens.typography.label.font_size * 0.925,
             if (index == 0) == active_date {
                 tokens.colors.primary
             } else {
@@ -411,16 +400,15 @@ fn draw_action_footer(
     confirm_label: &str,
     tokens: &ThemeTokens,
 ) {
-    let scale = ctx.scale().max(f32::EPSILON);
-    let y = (height - super::PICKER_FOOTER_HEIGHT * scale).max(0.0);
+    let y = (height - super::PICKER_FOOTER_HEIGHT).max(0.0);
     ctx.fill_color_rect(
         Vec2d { x: 0.0, y },
         ResolvedSize {
             width,
-            height: super::PICKER_FOOTER_HEIGHT * scale,
+            height: super::PICKER_FOOTER_HEIGHT,
         },
         tokens.colors.background,
-        [tokens.shape.small * scale; 4],
+        [tokens.shape.small; 4],
     );
     let text_color = if focused {
         tokens.colors.primary
@@ -431,20 +419,20 @@ fn draw_action_footer(
     ctx.draw_text(
         "Cancel",
         Vec2d {
-            x: tokens.spacing.medium * scale,
-            y: y + 25.0 * scale,
+            x: tokens.spacing.medium,
+            y: y + 25.0,
         },
-        tokens.typography.label.font_size * 0.925 * scale,
+        tokens.typography.label.font_size * 0.925,
         text_color,
         weight,
     );
     ctx.draw_text(
         confirm_label,
         Vec2d {
-            x: (width / 2.0 + tokens.spacing.medium * scale).min(width),
-            y: y + 25.0 * scale,
+            x: (width / 2.0 + tokens.spacing.medium).min(width),
+            y: y + 25.0,
         },
-        tokens.typography.label.font_size * 0.925 * scale,
+        tokens.typography.label.font_size * 0.925,
         text_color,
         weight,
     );
@@ -460,10 +448,8 @@ pub(crate) fn draw_time_picker(
     use_24_hours: bool,
     tokens: &ThemeTokens,
 ) {
-    let scale = ctx.scale().max(f32::EPSILON);
-    let wheel_bottom = (height - super::PICKER_FOOTER_HEIGHT * scale).max(0.0);
-    let body_top = body_top * scale;
-    let wheel_top = body_top + super::TIME_WHEEL_CONTENT_TOP * scale;
+    let wheel_bottom = (height - super::PICKER_FOOTER_HEIGHT).max(0.0);
+    let wheel_top = body_top + super::TIME_WHEEL_CONTENT_TOP;
     ctx.fill_color_rect(
         Vec2d {
             x: 0.0,
@@ -474,7 +460,7 @@ pub(crate) fn draw_time_picker(
             height: (wheel_bottom - body_top).max(0.0),
         },
         tokens.colors.surface,
-        [tokens.shape.medium * scale; 4],
+        [tokens.shape.medium; 4],
     );
 
     let columns: &[&str] = if use_24_hours {
@@ -489,10 +475,10 @@ pub(crate) fn draw_time_picker(
         ctx.draw_text(
             label,
             Vec2d {
-                x: column_origin + 8.0 * scale,
+                x: column_origin + 8.0,
                 y: wheel_top,
             },
-            tokens.typography.label.font_size * 0.8 * scale,
+            tokens.typography.label.font_size * 0.8,
             if column == active_column {
                 tokens.colors.primary
             } else {
@@ -503,22 +489,22 @@ pub(crate) fn draw_time_picker(
         for row in 0..super::TIME_WHEEL_ROWS {
             let offset = row as i32 - selected_row as i32;
             let selected = row == selected_row;
-            let row_top = (body_top / scale
+            let row_top = (body_top
                 + super::TIME_WHEEL_CONTENT_TOP
                 + row as f32 * super::TIME_WHEEL_ROW_HEIGHT)
-                * scale;
+               ;
             if selected {
                 ctx.fill_color_rect(
                     Vec2d {
-                        x: column_origin + 2.0 * scale,
+                        x: column_origin + 2.0,
                         y: row_top,
                     },
                     ResolvedSize {
-                        width: (column_width - 4.0 * scale).max(0.0),
-                        height: super::TIME_WHEEL_ROW_HEIGHT * scale,
+                        width: (column_width - 4.0).max(0.0),
+                        height: super::TIME_WHEEL_ROW_HEIGHT,
                     },
                     tokens.colors.on_surface.with_alpha(0.08),
-                    [tokens.shape.small * scale; 4],
+                    [tokens.shape.small; 4],
                 );
             }
             if !use_24_hours && column == 3 && !selected {
@@ -533,10 +519,10 @@ pub(crate) fn draw_time_picker(
             ctx.draw_text(
                 &value,
                 Vec2d {
-                    x: column_origin + 8.0 * scale,
-                    y: row_top + 21.0 * scale,
+                    x: column_origin + 8.0,
+                    y: row_top + 21.0,
                 },
-                tokens.typography.body.font_size * 0.9 * scale,
+                tokens.typography.body.font_size * 0.9,
                 text_color,
                 text_weight(tokens.typography.body.font_weight),
             );

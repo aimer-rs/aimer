@@ -271,15 +271,15 @@ async fn decoration_box_paints_the_childs_size_without_border_insets() {
     assert_eq!(
         element.computed_size(&ctx),
         ResolvedSize {
-            width: 48.0,
-            height: 24.0
+            width: 24.0,
+            height: 12.0
         }
     );
     assert_eq!(
         element.content_size(&ctx),
         ResolvedSize {
-            width: 48.0,
-            height: 24.0
+            width: 24.0,
+            height: 12.0
         }
     );
     element.visit_children(&mut |child| {
@@ -330,8 +330,8 @@ async fn decoration_box_shadow_and_outline_bounds_keep_the_box_at_its_layout_ori
     assert_eq!(
         element.paint_bounds(&ctx),
         Some(ResolvedSize {
-            width: 48.0,
-            height: 24.0
+            width: 24.0,
+            height: 12.0
         })
     );
     assert!(matches!(record(&element, &ctx).as_slice(),
@@ -523,7 +523,7 @@ async fn decoration_box_scale_changes_refresh_its_local_paint() {
         .to_element(&ctx);
     record(&element, &ctx);
     assert!(!element.paint_needs_recording(&ctx));
-    ctx.scale = 2.0;
+    ctx.device_scale = 2.0;
     assert!(element.paint_needs_recording(&ctx));
     assert!(matches!(record(&element, &ctx).as_slice(),
         [DrawCommand::DrawShadowRect { shadow_params, rect, .. }, DrawCommand::FillRect { .. }]

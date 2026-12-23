@@ -93,12 +93,11 @@ impl SelectionParticipant {
         bounds: Bounds,
         layout: Rc<aimer_cupid::text_layout::TextInteractionLayout>,
         transform: aimer_cupid::utilities::Mat3,
-        scale: f32,
     ) {
         self.geometry.bounds.set_bounds(bounds);
         self.geometry.regions.borrow_mut().clear();
         self.geometry
-            .set_shared_interaction_layout(Some(layout), transform, scale);
+            .set_shared_interaction_layout(Some(layout), transform);
         self.slot.stamp();
     }
 

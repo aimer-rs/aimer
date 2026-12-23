@@ -27,7 +27,7 @@ pub(crate) struct ImagePaintGeometry {
 }
 
 /// Where an image of `intrinsic` pixels is painted inside a `target` box,
-/// both in device pixels. `scale_factor` grows it around the box center.
+/// both in logical pixels. `scale_factor` grows it around the box center.
 pub(crate) fn image_paint_geometry(
     target: ResolvedSize,
     intrinsic: Option<(u32, u32)>,
@@ -160,7 +160,7 @@ impl ImageCore {
     }
 
     /// The size the image should be decoded to cover, in physical pixels.
-    pub(crate) fn desired_target(&self, box_size: &dyn Fn() -> ResolvedSize) -> Target {
+    pub(crate) fn desired_target(&self, device_scale: f32, box_size: &dyn Fn() -> ResolvedSize) -> Target {
         match self.decode_size {
             DecodeSize::Original => Target::UNBOUNDED,
             DecodeSize::Max { width, height } => Target {
@@ -170,11 +170,12 @@ impl ImageCore {
             DecodeSize::Auto => {
                 let size = box_size();
                 // A magnified image shows more of its pixels.
-                let magnify = if self.scale.is_finite() {
-                    self.scale.max(1.0)
-                } else {
-                    1.0
-                };
+                let magnify = device_scale
+                    * if self.scale.is_finite() {
+                        self.scale.max(1.0)
+                    } else {
+                        1.0
+                    };
                 Target::for_box(size.width * magnify, size.height * magnify)
             }
         }
@@ -209,7 +210,7 @@ impl ImageCore {
 
     /// Brings what is shown up to date. With `check_size`, also asks for a
     /// more detailed decode when the box has outgrown the pinned one.
-    /// `box_size` is the box the image is painted in, in device pixels; it is
+    /// `box_size` is the box the image is painted in, in logical pixels; it is
     /// asked only when a decode size has to be chosen.
     pub(crate) fn refresh(
         &self,
@@ -218,13 +219,13 @@ impl ImageCore {
         box_size: &dyn Fn() -> ResolvedSize,
     ) {
         if self.slot.get().is_none() {
-            self.acquire(self.desired_target(box_size), ctx, box_size);
+            self.acquire(self.desired_target(ctx.device_scale, box_size), ctx, box_size);
             return;
         }
         if check_size {
             let (held, full) = self.held.get();
             if !full {
-                let target = self.desired_target(box_size);
+                let target = self.desired_target(ctx.device_scale, box_size);
                 if !held.covers(target) {
                     self.acquire(target, ctx, box_size);
                     return;
@@ -267,7 +268,7 @@ impl ImageCore {
                         store.release(previous);
                     }
                 });
-                self.acquire(self.desired_target(box_size), ctx, box_size);
+                self.acquire(self.desired_target(ctx.device_scale, box_size), ctx, box_size);
             }
             View::Loading => {
                 if self.shown.borrow().is_none() {
@@ -349,7 +350,7 @@ impl ImageCore {
         }
     }
 
-    /// The pixels to paint and where in a `target` box, in device pixels.
+    /// The pixels to paint and where in a `target` box, in logical pixels.
     pub(crate) fn paint_geometry(
         &self,
         ctx: &BuildContext,
@@ -359,7 +360,7 @@ impl ImageCore {
             .animation
             .current_resource()
             .or_else(|| self.shown.borrow().clone())?;
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         if !target.width.is_finite()
@@ -406,37 +407,34 @@ impl ImageCore {
         if geometry.use_cover {
             return None;
         }
-        let scale = ctx.scale;
         let outsets = [
             (-geometry.pos.x).max(0.0),
             (-geometry.pos.y).max(0.0),
             (geometry.pos.x + geometry.size.width - target.width).max(0.0),
             (geometry.pos.y + geometry.size.height - target.height).max(0.0),
-        ]
-        .map(|outset| outset / scale);
+        ];
         outsets
             .iter()
             .any(|outset| *outset > 0.0)
             .then_some(outsets)
     }
 
-    /// Records the image into a `target` box, in device pixels. A failed
+    /// Records the image into a `target` box, in logical pixels. A failed
     /// image is drawn as a checkerboard when `checkerboard` is set.
     pub(crate) fn paint(&self, ctx: &BuildContext, target: ResolvedSize, checkerboard: bool) {
         let canvas = Canvas::of(ctx);
-        let scale = ctx.scale;
         if let Some((resource, geometry)) = self.paint_geometry(ctx, target) {
             if geometry.use_cover {
                 canvas.push_clip(
-                    Rect::new(0.0, 0.0, target.width / scale, target.height / scale),
+                    Rect::new(0.0, 0.0, target.width, target.height),
                     [0.0; 4],
                 );
             }
             let destination = Rect::new(
-                geometry.pos.x / scale,
-                geometry.pos.y / scale,
-                geometry.size.width / scale,
-                geometry.size.height / scale,
+                geometry.pos.x,
+                geometry.pos.y,
+                geometry.size.width,
+                geometry.size.height,
             );
             canvas.draw_image_with_resource(destination, resource);
             if geometry.use_cover {
@@ -444,10 +442,10 @@ impl ImageCore {
             }
         } else if checkerboard
             && self.phase.get() == Phase::Failed
-            && scale.is_finite()
-            && scale > 0.0
+            && ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
         {
-            paint_error_checkerboard(&canvas, target, scale);
+            paint_error_checkerboard(&canvas, target);
         }
         canvas.finish();
     }
@@ -461,9 +459,8 @@ impl Drop for ImageCore {
     }
 }
 
-/// Records the magenta/black checkerboard shown for a failed image. `target`
-/// is in device pixels, the list in logical.
-fn paint_error_checkerboard(canvas: &Canvas, target: ResolvedSize, scale: f32) {
+/// Records the magenta/black checkerboard shown for a failed image.
+fn paint_error_checkerboard(canvas: &Canvas, target: ResolvedSize) {
     let grid_size = 32.0;
     let rows = (target.height / grid_size).ceil() as i32;
     let cols = (target.width / grid_size).ceil() as i32;
@@ -481,7 +478,7 @@ fn paint_error_checkerboard(canvas: &Canvas, target: ResolvedSize, scale: f32) {
             if width > 0.0 && height > 0.0 {
                 let (red, green, blue, alpha) = color.to_rgba();
                 canvas.fill_rect(
-                    Rect::new(x / scale, y / scale, width / scale, height / scale),
+                    Rect::new(x, y, width, height),
                     [red, green, blue, alpha],
                 );
             }

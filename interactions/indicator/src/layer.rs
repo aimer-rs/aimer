@@ -109,13 +109,13 @@ impl IndicatorLayerElement {
             return;
         }
         let size = self.child.computed_size(ctx);
-        let (width, height) = (size.width / ctx.scale, size.height / ctx.scale);
+        let (width, height) = (size.width, size.height);
         ctx.canvas.save();
         // The same move and growth about the layout box's center as
         // `presentation`, in the canvas's logical units.
         ctx.canvas.translate(Vec2d {
-            x: (x + width * 0.5 * (1.0 - scale)) * ctx.scale,
-            y: (y + height * 0.5 * (1.0 - scale)) * ctx.scale,
+            x: x + width * 0.5 * (1.0 - scale),
+            y: y + height * 0.5 * (1.0 - scale),
         });
         if scale != 1.0 {
             ctx.canvas.scale(scale, scale);
@@ -137,7 +137,7 @@ impl Drawable for IndicatorLayerElement {
 
     #[inline]
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     #[inline]
@@ -155,7 +155,6 @@ impl Drawable for IndicatorLayerElement {
         }
         self.child.sync_paint_geometry(ctx);
         let size = self.child.computed_size(ctx);
-        let size = ResolvedSize { width: size.width / ctx.scale, height: size.height / ctx.scale };
         // A child that paints beyond its layout box, such as a lens with a
         // shadow, has a render node that starts at its outsets, not at its
         // layout origin, which moves the pivot a scale turns about.

@@ -103,10 +103,10 @@ fn collect_bounds(element: &dyn Element, ctx: &BuildContext, bounds: &mut Vec<Re
     };
     if element.can_paint(ctx) {
         bounds.push(Rect::new(
-            origin.x / ctx.scale,
-            origin.y / ctx.scale,
-            size.width / ctx.scale,
-            size.height / ctx.scale,
+            origin.x,
+            origin.y,
+            size.width,
+            size.height,
         ));
     }
     let mut base = ctx.clone();

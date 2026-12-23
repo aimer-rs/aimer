@@ -123,13 +123,13 @@ fn reply(turn: usize, flavor: Flavor, extra: usize) -> String {
 fn one_line_width(ctx: &BuildContext, text: &str, style: &TextStyle) -> f32 {
     let metrics = ctx.canvas.measure_text_metrics_styled(
         text,
-        style.font_size.max(1) as f32 * ctx.scale,
+        style.font_size.max(1) as f32,
         0.0,
         style.font_family,
         style.font_style,
         style.font_weight.numeric(),
     );
-    metrics.width / ctx.scale
+    metrics.width
 }
 
 /// Mirrors `bubble::user_text`: measure on one line, wrap only if it overflows.

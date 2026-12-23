@@ -53,7 +53,6 @@ pub trait LayoutElement: VisitorElement {
                         width: ctx.box_constraint.max_width,
                         height: ctx.box_constraint.max_height,
                     },
-                    ctx.scale,
                 )
             })
             .unwrap_or(ctx.parent_size)
@@ -143,7 +142,7 @@ pub trait LayoutElement: VisitorElement {
         false
     }
 
-    /// How far a sticky element is painted from its slot in `ctx`, in physical
+    /// How far a sticky element is painted from its slot in `ctx`, in logical
     /// pixels; `(0, 0)` for an element that is not
     /// [sticky](LayoutElement::is_sticky) or has nothing to stick to.
     ///

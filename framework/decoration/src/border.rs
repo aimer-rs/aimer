@@ -90,14 +90,13 @@ impl BorderSlice {
     }
 }
 
-/// Resolves a [`Dimension`] to physical pixels.
+/// Resolves a [`Dimension`] to logical pixels.
 ///
-/// `parent_val` is the box extent on the matching axis, already in physical
-/// pixels. Only `Px` values are multiplied by `scale`.
+/// `parent_val` is the box extent on the matching axis, in logical pixels too.
 #[inline]
-pub fn resolve_dim(dim: Dimension, parent_val: f32, scale: f32) -> f32 {
+pub fn resolve_dim(dim: Dimension, parent_val: f32) -> f32 {
     match dim {
-        Dimension::Px(w) => w * scale,
+        Dimension::Px(w) => w,
         Dimension::Percent(p) => parent_val * (p / 100.0),
         Dimension::Auto => 0.0,
     }
@@ -143,7 +142,7 @@ pub struct RawBoxBorder {
     pub bottom: BorderSlice,
     /// Whether the stroke is inside or outside the box.
     pub mode: BorderMode,
-    /// Corner radii as `[top_left, top_right, bottom_right, bottom_left]` in physical pixels.
+    /// Corner radii as `[top_left, top_right, bottom_right, bottom_left]` in logical pixels.
     pub radius: [f32; 4],
 }
 
@@ -218,19 +217,19 @@ impl BoxBorder {
     /// Returns the resolved border stroke for each side: (left, top, right,
     /// bottom).
     #[inline]
-    pub fn strokes(&self, box_width: f32, box_height: f32, scale: f32) -> (f32, f32, f32, f32) {
+    pub fn strokes(&self, box_width: f32, box_height: f32) -> (f32, f32, f32, f32) {
         (
-            resolve_dim(self.left.stroke, box_width, scale),
-            resolve_dim(self.top.stroke, box_height, scale),
-            resolve_dim(self.right.stroke, box_width, scale),
-            resolve_dim(self.bottom.stroke, box_height, scale),
+            resolve_dim(self.left.stroke, box_width),
+            resolve_dim(self.top.stroke, box_height),
+            resolve_dim(self.right.stroke, box_width),
+            resolve_dim(self.bottom.stroke, box_height),
         )
     }
 
     /// Returns true if any side has a non-None style and non-zero stroke.
     #[inline]
-    pub fn has_visible_border(&self, box_width: f32, box_height: f32, scale: f32) -> bool {
-        let (l, t, r, b) = self.strokes(box_width, box_height, scale);
+    pub fn has_visible_border(&self, box_width: f32, box_height: f32) -> bool {
+        let (l, t, r, b) = self.strokes(box_width, box_height);
         (l > 0.0 && self.left.style != BorderStyle::None)
             || (t > 0.0 && self.top.style != BorderStyle::None)
             || (r > 0.0 && self.right.style != BorderStyle::None)
@@ -247,8 +246,8 @@ impl BoxBorder {
     /// the color of the first side that is actually visible (non-`None` style
     /// and non-zero stroke), falling back to `left.color`.
     #[inline]
-    pub fn effective_color(&self, box_width: f32, box_height: f32, scale: f32) -> Color {
-        let (l, t, r, b) = self.strokes(box_width, box_height, scale);
+    pub fn effective_color(&self, box_width: f32, box_height: f32) -> Color {
+        let (l, t, r, b) = self.strokes(box_width, box_height);
         if l > 0.0 && self.left.style != BorderStyle::None {
             self.left.color
         } else if t > 0.0 && self.top.style != BorderStyle::None {
@@ -331,8 +330,8 @@ impl BoxOutline {
 
     /// Returns true if any side has a non-None style and non-zero stroke.
     #[inline]
-    pub fn has_visible_outline(&self, box_width: f32, box_height: f32, scale: f32) -> bool {
-        let (l, t, r, b) = self.strokes(box_width, box_height, scale);
+    pub fn has_visible_outline(&self, box_width: f32, box_height: f32) -> bool {
+        let (l, t, r, b) = self.strokes(box_width, box_height);
         (l > 0.0 && self.left.style != BorderStyle::None)
             || (t > 0.0 && self.top.style != BorderStyle::None)
             || (r > 0.0 && self.right.style != BorderStyle::None)
@@ -343,8 +342,8 @@ impl BoxOutline {
     /// [`BoxBorder::effective_color`] — the per-side outline pipeline supports
     /// a single uniform color, so we pick the color of the first visible
     /// side and fall back to `left.color`.
-    pub fn effective_color(&self, box_width: f32, box_height: f32, scale: f32) -> Color {
-        let (l, t, r, b) = self.strokes(box_width, box_height, scale);
+    pub fn effective_color(&self, box_width: f32, box_height: f32) -> Color {
+        let (l, t, r, b) = self.strokes(box_width, box_height);
         if l > 0.0 && self.left.style != BorderStyle::None {
             self.left.color
         } else if t > 0.0 && self.top.style != BorderStyle::None {
@@ -378,20 +377,20 @@ impl BoxOutline {
 
     /// Returns the resolved outline stroke for each side: (left, top, right,
     /// bottom).
-    pub fn strokes(&self, box_width: f32, box_height: f32, scale: f32) -> (f32, f32, f32, f32) {
+    pub fn strokes(&self, box_width: f32, box_height: f32) -> (f32, f32, f32, f32) {
         (
-            resolve_dim(self.left.stroke, box_width, scale),
-            resolve_dim(self.top.stroke, box_height, scale),
-            resolve_dim(self.right.stroke, box_width, scale),
-            resolve_dim(self.bottom.stroke, box_height, scale),
+            resolve_dim(self.left.stroke, box_width),
+            resolve_dim(self.top.stroke, box_height),
+            resolve_dim(self.right.stroke, box_width),
+            resolve_dim(self.bottom.stroke, box_height),
         )
     }
 }
 
 impl Drawable for RawBoxBorder {
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && ctx.parent_size.width.is_finite()
             && ctx.parent_size.height.is_finite()
             && ctx.parent_size.width >= 0.0
@@ -399,15 +398,14 @@ impl Drawable for RawBoxBorder {
     }
 
     fn paint(&self, ctx: &BuildContext) {
-        let scale = ctx.scale;
         let box_width = ctx.parent_size.width;
         let box_height = ctx.parent_size.height;
         let is_outline = self.mode == BorderMode::Outside;
-        let left = resolve_dim(self.left.stroke, box_width, scale).max(0.0);
-        let right = resolve_dim(self.right.stroke, box_width, scale).max(0.0);
-        let top = resolve_dim(self.top.stroke, box_height, scale).max(0.0);
-        let bottom = resolve_dim(self.bottom.stroke, box_height, scale).max(0.0);
-        let radii = self.radius.map(|radius| radius / scale);
+        let left = resolve_dim(self.left.stroke, box_width).max(0.0);
+        let right = resolve_dim(self.right.stroke, box_width).max(0.0);
+        let top = resolve_dim(self.top.stroke, box_height).max(0.0);
+        let bottom = resolve_dim(self.bottom.stroke, box_height).max(0.0);
+        let radii = self.radius;
         let canvas = aimer_canvas::Canvas::of(ctx);
         let uniform_color = self.left.color == self.right.color
             && self.left.color == self.top.color
@@ -416,19 +414,19 @@ impl Drawable for RawBoxBorder {
         if uniform_color && self.left.style != BorderStyle::None {
             let (x, y, width, height) = if is_outline {
                 (
-                    -left / scale,
-                    -top / scale,
-                    (box_width + left + right) / scale,
-                    (box_height + top + bottom) / scale,
+                    -left,
+                    -top,
+                    box_width + left + right,
+                    box_height + top + bottom,
                 )
             } else {
-                (0.0, 0.0, box_width / scale, box_height / scale)
+                (0.0, 0.0, box_width, box_height)
             };
             canvas.fill_rect_styled(
                 aimer_cupid::utilities::Rect::new(x, y, width, height),
                 Color::Transparent.into(),
                 radii,
-                [top / scale, right / scale, bottom / scale, left / scale],
+                [top, right, bottom, left],
                 self.left.color.into(),
                 [0.0; 4],
                 Color::Transparent.into(),
@@ -438,10 +436,10 @@ impl Drawable for RawBoxBorder {
                 if slice.style != BorderStyle::None && width > 0.0 && height > 0.0 {
                     canvas.fill_rect_styled(
                         aimer_cupid::utilities::Rect::new(
-                            x / scale,
-                            y / scale,
-                            width / scale,
-                            height / scale,
+                            x,
+                            y,
+                            width,
+                            height,
                         ),
                         slice.color.into(),
                         radii,
@@ -483,15 +481,14 @@ impl Drawable for RawBoxBorder {
         if self.mode != BorderMode::Outside {
             return Some([0.0; 4]);
         }
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
-        let left = resolve_dim(self.left.stroke, ctx.parent_size.width, scale).max(0.0);
-        let right = resolve_dim(self.right.stroke, ctx.parent_size.width, scale).max(0.0);
-        let top = resolve_dim(self.top.stroke, ctx.parent_size.height, scale).max(0.0);
-        let bottom = resolve_dim(self.bottom.stroke, ctx.parent_size.height, scale).max(0.0);
-        Some([left / scale, top / scale, right / scale, bottom / scale])
+        let left = resolve_dim(self.left.stroke, ctx.parent_size.width).max(0.0);
+        let right = resolve_dim(self.right.stroke, ctx.parent_size.width).max(0.0);
+        let top = resolve_dim(self.top.stroke, ctx.parent_size.height).max(0.0);
+        let bottom = resolve_dim(self.bottom.stroke, ctx.parent_size.height).max(0.0);
+        Some([left, top, right, bottom])
     }
 }
 
@@ -517,7 +514,7 @@ mod tests {
             ..Default::default()
         };
         // Before the fix this returned `left.color` == Transparent (invisible).
-        assert_eq!(border.effective_color(200.0, 60.0, 1.0), Color::BLACK);
+        assert_eq!(border.effective_color(200.0, 60.0), Color::BLACK);
     }
 
     #[test]
@@ -527,14 +524,14 @@ mod tests {
             bottom: slice(8.0, Color::BLACK),
             ..Default::default()
         };
-        assert_eq!(border.effective_color(200.0, 60.0, 1.0), Color::RED);
+        assert_eq!(border.effective_color(200.0, 60.0), Color::RED);
     }
 
     #[test]
     fn effective_color_falls_back_to_left_when_nothing_visible() {
         // No side has a stroke: fall back to the (default) left color.
         let border = BoxBorder::default();
-        assert_eq!(border.effective_color(200.0, 60.0, 1.0), border.left.color);
+        assert_eq!(border.effective_color(200.0, 60.0), border.left.color);
     }
 
     #[test]
@@ -549,7 +546,7 @@ mod tests {
             top: slice(2.0, Color::BLACK),
             ..Default::default()
         };
-        assert_eq!(border.effective_color(200.0, 60.0, 1.0), Color::BLACK);
+        assert_eq!(border.effective_color(200.0, 60.0), Color::BLACK);
     }
 
     #[test]
@@ -558,6 +555,6 @@ mod tests {
             right: slice(3.0, Color::BLACK),
             ..Default::default()
         };
-        assert_eq!(outline.effective_color(200.0, 60.0, 1.0), Color::BLACK);
+        assert_eq!(outline.effective_color(200.0, 60.0), Color::BLACK);
     }
 }

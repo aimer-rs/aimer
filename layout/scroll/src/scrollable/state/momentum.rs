@@ -57,7 +57,7 @@ fn crossed_edge(before: f32, offset: f32, after: f32) -> bool {
 /// Runs for in-range axes too: the spring is integrated from a zero stretch so
 /// a leftover spring velocity still decays instead of lingering.
 #[inline]
-fn recover_axis(offset: f32, edge: f32, spring: f32, dt: f32) -> (f32, f32) {
+fn recover_axis(offset: f32, edge: f32, spring: f32, dt: f32, device_scale: f32) -> (f32, f32) {
     let stretch = offset - edge;
     let (next_stretch, mut spring) = advance_overscroll_spring(stretch, spring, dt);
     let mut offset = edge + next_stretch;
@@ -67,7 +67,7 @@ fn recover_axis(offset: f32, edge: f32, spring: f32, dt: f32) -> (f32, f32) {
         spring = 0.0;
     }
     // Snap to rest when distance from the edge and velocity are both negligible.
-    if (offset - edge).abs() < SNAP_EPSILON && spring.abs() < VELOCITY_EPSILON {
+    if (offset - edge).abs() * device_scale < SNAP_EPSILON && spring.abs() < VELOCITY_EPSILON {
         offset = edge;
         spring = 0.0;
     }
@@ -151,8 +151,8 @@ impl ScrollState {
 
         if bouncy && !is_moving(self.pointer_velocity.get()) && past_edge_of(offset, clamped) {
             let spring = self.fling.spring_velocity.get();
-            let (x, sx) = recover_axis(offset.x, clamped.x, spring.x, dt);
-            let (y, sy) = recover_axis(offset.y, clamped.y, spring.y, dt);
+            let (x, sx) = recover_axis(offset.x, clamped.x, spring.x, dt, self.device_scale.get());
+            let (y, sy) = recover_axis(offset.y, clamped.y, spring.y, dt, self.device_scale.get());
             offset = Vec2d { x, y };
             self.fling.spring_velocity.set(Vec2d { x: sx, y: sy });
             needs_redraw = true;
@@ -229,9 +229,10 @@ impl ScrollState {
             // Snap to rest once finished, or once the tail step becomes
             // sub-pixel (the curve crawls toward the target for a long time
             // after covering ~95% of the distance early).
+            let device_scale = self.device_scale.get();
             let tail_done = u >= FLING_TAIL_START
-                && step.x.abs() < FLING_END_STEP_PX
-                && step.y.abs() < FLING_END_STEP_PX;
+                && step.x.abs() * device_scale < FLING_END_STEP_PX
+                && step.y.abs() * device_scale < FLING_END_STEP_PX;
             if u >= 1.0 || tail_done {
                 next = target;
                 self.pointer_velocity.set(Vec2d::ZERO);

@@ -13,7 +13,6 @@ struct LocalFieldDecoration {
 }
 
 pub(super) struct LocalFieldLayout {
-    pub(super) scale: f32,
     pub(super) box_width: f32,
     box_height: f32,
     pub(super) outline_left: f32,
@@ -39,7 +38,6 @@ impl LocalFieldLayout {
     pub(super) fn is_same_as(&self, other: &Self) -> bool {
         let numbers = |layout: &Self| {
             [
-                layout.scale,
                 layout.box_width,
                 layout.box_height,
                 layout.outline_left,
@@ -78,7 +76,7 @@ fn text_clip_rows(outline_top: f32, padding_top: f32, content_height: f32, box_h
 }
 
 impl LocalFieldLayout {
-    /// The height of the box the field's text is recorded in, in physical pixels.
+    /// The height of the box the field's text is recorded in, in logical pixels.
     ///
     /// The text is painted shifted up by how far the field has scrolled, and the
     /// renderer judges from the box a run declares whether it can show a pixel at
@@ -106,7 +104,7 @@ impl LocalFieldLayout {
 /// all of the text there is, and not the height of the whole note.
 ///
 /// A note a scrolling page shows whole is taller than a text widget accepts as the box of
-/// one (a million physical pixels, far beyond any screen), and a field that gave the widget
+/// one (a million logical pixels, far beyond any screen), and a field that gave the widget
 /// that box would draw nothing at all. `None` for a text that is not windowed.
 fn window_box_height(geometry: &EditableGeometry) -> Option<f32> {
     match (geometry.window.as_ref(), geometry.interaction.as_ref()) {
@@ -118,7 +116,6 @@ fn window_box_height(geometry: &EditableGeometry) -> Option<f32> {
 fn local_stroke_widths(
     sides: [aimer_style::BorderSlice; 4],
     physical_widths: [f32; 4],
-    scale: f32,
 ) -> Option<[f32; 4]> {
     let mut widths = [0.0; 4];
     for (index, (side, width)) in sides.into_iter().zip(physical_widths).enumerate() {
@@ -126,7 +123,7 @@ fn local_stroke_widths(
             return None;
         }
         if width > 0.0 && side.style != BorderStyle::None {
-            widths[index] = width / scale;
+            widths[index] = width;
         }
     }
     Some(widths)
@@ -136,7 +133,6 @@ fn local_field_decoration(
     decoration: &BoxDecoration,
     box_width: f32,
     box_height: f32,
-    scale: f32,
     padding: [f32; 4],
 ) -> Option<LocalFieldDecoration> {
     if decoration.box_shadow.iter().any(|shadow| {
@@ -147,12 +143,12 @@ fn local_field_decoration(
     }) {
         return None;
     }
-    let radii = decoration.border_radius.resolve(box_width, box_height, scale);
+    let radii = decoration.border_radius.resolve(box_width, box_height);
     if radii.iter().any(|radius| !radius.is_finite()) {
         return None;
     }
     let (border_left, border_top, border_right, border_bottom) =
-        decoration.border.strokes(box_width, box_height, scale);
+        decoration.border.strokes(box_width, box_height);
     let border_width = local_stroke_widths(
         [
             decoration.border.top,
@@ -161,11 +157,10 @@ fn local_field_decoration(
             decoration.border.left,
         ],
         [border_top, border_right, border_bottom, border_left],
-        scale,
     )?;
-    let border_color = decoration.border.effective_color(box_width, box_height, scale);
+    let border_color = decoration.border.effective_color(box_width, box_height);
     let (outline_left, outline_top, outline_right, outline_bottom) =
-        decoration.outline.strokes(box_width, box_height, scale);
+        decoration.outline.strokes(box_width, box_height);
     let outline_width = local_stroke_widths(
         [
             decoration.outline.top,
@@ -174,15 +169,14 @@ fn local_field_decoration(
             decoration.outline.left,
         ],
         [outline_top, outline_right, outline_bottom, outline_left],
-        scale,
     )?;
-    let outline_color = decoration.outline.effective_color(box_width, box_height, scale);
+    let outline_color = decoration.outline.effective_color(box_width, box_height);
     let [pad_left, pad_top, pad_right, pad_bottom] = padding;
-    let inner_radius = |radius: f32, x: f32, y: f32| inset_radius(radius, x.max(y)) / scale;
+    let inner_radius = |radius: f32, x: f32, y: f32| inset_radius(radius, x.max(y));
     Some(LocalFieldDecoration {
         background: decoration.background_color.get().unwrap_or(Color::Transparent),
         box_shadows: decoration.box_shadow.clone(),
-        radii: radii.map(|radius| radius / scale),
+        radii,
         border_width,
         border_color,
         outline_width,
@@ -209,8 +203,7 @@ impl LayoutElement for RawTextField {
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         let (w, h) = self.compute_dimensions(ctx);
-        let scale = ctx.scale;
-        let (ol, ot, or, ob) = self.outline_strokes(w, h, scale);
+        let (ol, ot, or, ob) = self.outline_strokes(w, h);
         ResolvedSize {
             width: w + ol + or,
             height: h + ot + ob,
@@ -234,7 +227,6 @@ fn publish_selection_geometry(
     abs_y: f32,
     pad_left: f32,
     pad_top: f32,
-    scale: f32,
     content_width: f32,
     content_height: f32,
     scroll_x: f32,
@@ -250,16 +242,11 @@ fn publish_selection_geometry(
     let Some(selection) = selection else {
         return;
     };
-    let scale = if scale.is_finite() && scale > 0.0 {
-        scale
-    } else {
-        1.0
-    };
     let bounds = aimer_attribute::Bounds::new(
-        (abs_x + pad_left) / scale,
-        (abs_y + pad_top) / scale,
-        content_width / scale,
-        content_height / scale,
+        abs_x + pad_left,
+        abs_y + pad_top,
+        content_width,
+        content_height,
     );
     selection.set_text(Rc::from(source_text));
 
@@ -281,7 +268,6 @@ fn publish_selection_geometry(
             bounds,
             Rc::clone(layout),
             transform,
-            scale,
         );
         return;
     }
@@ -305,7 +291,7 @@ fn publish_selection_geometry(
         };
         regions.push(aimer_text::SelectionRegion::new(
             source_range,
-            transformed_bounds(&transform, left, cluster.y, width, cluster.height, scale),
+            transformed_bounds(&transform, left, cluster.y, width, cluster.height),
         ));
     }
     selection.set_geometry(bounds, regions);
@@ -317,7 +303,6 @@ fn transformed_bounds(
     y: f32,
     width: f32,
     height: f32,
-    scale: f32,
 ) -> aimer_attribute::Bounds {
     let points = [
         transform.transform_point(x, y),
@@ -338,10 +323,10 @@ fn transformed_bounds(
             (min.min(value), max.max(value))
         });
     aimer_attribute::Bounds::new(
-        min_x / scale,
-        min_y / scale,
-        (max_x - min_x) / scale,
-        (max_y - min_y) / scale,
+        min_x,
+        min_y,
+        max_x - min_x,
+        max_y - min_y,
     )
 }
 
@@ -370,7 +355,7 @@ pub(super) fn field_text_context<'a>(
 }
 
 impl RawTextField {
-    /// Vertical clip `(top, height)` in physical pixels from the field's outer origin,
+    /// Vertical clip `(top, height)` in logical pixels from the field's outer origin,
     /// matching [`text_clip_rows`].
     #[inline]
     pub(super) fn clip_rows(&self, layout: &LocalFieldLayout) -> (f32, f32) {
@@ -390,8 +375,7 @@ impl RawTextField {
         let mut measurement_ctx = ctx.clone();
         measurement_ctx.replace_canvas(FrameCanvas::new(&measurement_canvas));
         let ctx = &measurement_ctx;
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
 
@@ -400,25 +384,25 @@ impl RawTextField {
             || !box_height.is_finite()
             || box_width < 0.0
             || box_height < 0.0
-            || box_width / scale > 1_000_000.0
-            || box_height / scale > MAX_FIELD_HEIGHT
+            || box_width > 1_000_000.0
+            || box_height > MAX_FIELD_HEIGHT
         {
             return None;
         }
 
         let decoration = self.active_decoration();
         let (outline_left, outline_top, outline_right, outline_bottom) =
-            self.outline_strokes(box_width, box_height, scale);
+            self.outline_strokes(box_width, box_height);
         if [outline_left, outline_top, outline_right, outline_bottom]
             .iter()
             .any(|stroke| !stroke.is_finite() || *stroke < 0.0)
         {
             return None;
         }
-        let padding_left = self.padding_left_px(box_width, scale);
-        let padding_top = self.padding.top.resolve_inset(box_height, scale);
-        let padding_right = self.padding.right.resolve_inset(box_width, scale);
-        let padding_bottom = self.padding.bottom.resolve_inset(box_height, scale);
+        let padding_left = self.padding_left_px(box_width);
+        let padding_top = self.padding.top.resolve_inset(box_height);
+        let padding_right = self.padding.right.resolve_inset(box_width);
+        let padding_bottom = self.padding.bottom.resolve_inset(box_height);
         let content_width = (box_width - padding_left - padding_right).max(0.0);
         let content_height = (box_height - padding_top - padding_bottom).max(0.0);
         if !content_width.is_finite() || !content_height.is_finite() {
@@ -428,7 +412,6 @@ impl RawTextField {
             decoration,
             box_width,
             box_height,
-            scale,
             [padding_left, padding_top, padding_right, padding_bottom],
         )?;
 
@@ -519,7 +502,6 @@ impl RawTextField {
         }
 
         Some(LocalFieldLayout {
-            scale,
             box_width,
             box_height,
             outline_left,
@@ -531,7 +513,7 @@ impl RawTextField {
             line_height,
             base_y,
             scroll_x,
-            scroll_y: painted_scroll(scroll_y),
+            scroll_y: painted_scroll(scroll_y, ctx.device_scale),
             kept_scroll_y: scroll_y,
             geometry,
             decoration,
@@ -572,7 +554,7 @@ impl Drawable for RawTextField {
     /// The box starts inside the outline strokes.
     fn interaction_offset(&self, ctx: &BuildContext) -> (f32, f32) {
         let (width, height) = self.compute_dimensions(ctx);
-        let (left, top, _, _) = self.outline_strokes(width, height, ctx.scale);
+        let (left, top, _, _) = self.outline_strokes(width, height);
         (left, top)
     }
 
@@ -595,13 +577,12 @@ impl Drawable for RawTextField {
             self.sync_cursor_from_area();
         }
 
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return false;
         }
         let (box_width, box_height) = self.compute_dimensions(ctx);
         let (outline_left, outline_top, outline_right, outline_bottom) =
-            self.outline_strokes(box_width, box_height, scale);
+            self.outline_strokes(box_width, box_height);
         if [
             box_width,
             box_height,
@@ -616,10 +597,10 @@ impl Drawable for RawTextField {
             return false;
         }
 
-        let padding_left = self.padding_left_px(box_width, scale);
-        let padding_top = self.padding.top.resolve_inset(box_height, scale);
-        let padding_right = self.padding.right.resolve_inset(box_width, scale);
-        let padding_bottom = self.padding.bottom.resolve_inset(box_height, scale);
+        let padding_left = self.padding_left_px(box_width);
+        let padding_top = self.padding.top.resolve_inset(box_height);
+        let padding_right = self.padding.right.resolve_inset(box_width);
+        let padding_bottom = self.padding.bottom.resolve_inset(box_height);
         let content_width = (box_width - padding_left - padding_right).max(0.0);
         let content_height = (box_height - padding_top - padding_bottom).max(0.0);
         if [
@@ -642,7 +623,7 @@ impl Drawable for RawTextField {
             return false;
         }
         self.cached_bounds
-            .save(scale, abs_x, abs_y, box_width, box_height);
+            .save(abs_x, abs_y, box_width, box_height);
         self.set_hovered(
             self.enable
                 && self
@@ -669,7 +650,7 @@ impl Drawable for RawTextField {
                     .canvas
                     .measure_text_metrics_styled(
                         "",
-                        self.scaled_font_size(&self.text_style, scale),
+                        self.scaled_font_size(&self.text_style),
                         0.0,
                         style.font_family,
                         style.font_style,
@@ -693,14 +674,14 @@ impl Drawable for RawTextField {
         }
 
         self.resolve_locate(&geometry, line_height, content_height, is_multiline);
-        self.resolve_force_click(&geometry, scale, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
-        self.resolve_menu_hit(&geometry, scale, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
-        self.resolve_link(&geometry, scale, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
-        self.resolve_hover(&geometry, scale, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
+        self.resolve_force_click(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
+        self.resolve_menu_hit(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
+        self.resolve_link(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
+        self.resolve_hover(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
         if let Some(click_pos) = self.pending_click.take() {
-            let click_x = click_pos.x * scale - abs_x - padding_left
+            let click_x = click_pos.x - abs_x - padding_left
                 + self.scroll_x_offset();
-            let click_y = click_pos.y * scale - abs_y - padding_top - initial_base_y
+            let click_y = click_pos.y - abs_y - padding_top - initial_base_y
                 + if is_multiline {
                     self.painted_scroll_y()
                 } else {
@@ -714,7 +695,7 @@ impl Drawable for RawTextField {
             let click_offset = seen
                 .hit_test(click_x, click_y)
                 .unwrap_or_else(|| seen.grapheme_count());
-            self.resolve_pending_press(&geometry, scale, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
+            self.resolve_pending_press(&geometry, (abs_x, abs_y), (padding_left, padding_top), initial_base_y, is_multiline);
             // The first click of a held gesture is the press: remember where, since
             // the cursor will not (see `drag_origin`).
             if self.mouse_held.get().is_some() && self.drag_origin.get().is_none() {
@@ -877,7 +858,6 @@ impl Drawable for RawTextField {
             abs_y,
             padding_left,
             padding_top,
-            scale,
             content_width,
             content_height,
             scroll_x,
@@ -897,7 +877,7 @@ impl Drawable for RawTextField {
             self.reveal_caret.set(false);
         }
         let embed_clip = self.clip_rows(&layout);
-        self.publish_embeds(&layout.geometry, is_multiline, layout.base_y, layout.scroll_x, layout.scroll_y, embed_clip, scale);
+        self.publish_embeds(&layout.geometry, is_multiline, layout.base_y, layout.scroll_x, layout.scroll_y, embed_clip);
 
         if self.is_focused() {
             self.cursor.blink().tick(self.now());
@@ -943,9 +923,8 @@ impl Drawable for RawTextField {
                 cursor_top,
                 cursor_height,
                 content_origin,
-                scale,
             );
-            self.publish_caret(cursor_x, cursor_top, 1.5 * scale, cursor_height, scale);
+            self.publish_caret(cursor_x, cursor_top, 1.5, cursor_height);
             if self.is_composing() {
                 self.with_preedit(|preedit| {
                     self.sync_preedit_caret(
@@ -955,7 +934,6 @@ impl Drawable for RawTextField {
                         line_y,
                         line_height,
                         &content_ctx,
-                        scale,
                     );
                 });
             }
@@ -1011,10 +989,9 @@ impl Drawable for RawTextField {
             .set_text_language(self.controller.input_language());
 
         let (box_width, box_height) = self.compute_dimensions(ctx);
-        let scale = ctx.scale;
 
         // Translate inward by outline strokes so the outline has room to draw
-        let (ol, ot, _or, _ob) = self.outline_strokes(box_width, box_height, scale);
+        let (ol, ot, _or, _ob) = self.outline_strokes(box_width, box_height);
         ctx.canvas.translate((ol, ot).into());
 
         // Cache absolute bounds for hit-testing
@@ -1024,7 +1001,7 @@ impl Drawable for RawTextField {
         };
 
         self.cached_bounds
-            .save(scale, abs_x, abs_y, box_width, box_height);
+            .save(abs_x, abs_y, box_width, box_height);
 
         // Hover is derived from the current pointer location rather than
         // carried across a rebuilt field. The event dispatcher clears the
@@ -1049,10 +1026,10 @@ impl Drawable for RawTextField {
         let decoration = self.active_decoration();
 
         // --- Padding ---
-        let pad_top = self.padding.top.resolve_inset(box_height, scale);
-        let pad_bottom = self.padding.bottom.resolve_inset(box_height, scale);
-        let pad_left = self.padding_left_px(box_width, scale);
-        let pad_right = self.padding.right.resolve_inset(box_width, scale);
+        let pad_top = self.padding.top.resolve_inset(box_height);
+        let pad_bottom = self.padding.bottom.resolve_inset(box_height);
+        let pad_left = self.padding_left_px(box_width);
+        let pad_right = self.padding.right.resolve_inset(box_width);
         self.caret_origin.set((ol + pad_left, ot + pad_top));
 
         ctx.canvas.save();
@@ -1063,7 +1040,7 @@ impl Drawable for RawTextField {
         self.caret_viewport.set(Some((content_width, content_height)));
 
         let is_empty = self.controller.is_text_empty();
-        let font_size = self.scaled_font_size(&self.text_style, scale);
+        let font_size = self.scaled_font_size(&self.text_style);
 
         let geometry = self.editable_geometry(ctx, content_width);
         // A windowed text publishes no selection geometry, which is all the text is for here.
@@ -1092,13 +1069,13 @@ impl Drawable for RawTextField {
 
         // --- Process pending click (deferred from on_event for canvas access) ---
         self.resolve_locate(&geometry, line_height, content_height, is_multiline);
-        self.resolve_force_click(&geometry, scale, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
-        self.resolve_menu_hit(&geometry, scale, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
-        self.resolve_link(&geometry, scale, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
-        self.resolve_hover(&geometry, scale, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
+        self.resolve_force_click(&geometry, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
+        self.resolve_menu_hit(&geometry, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
+        self.resolve_link(&geometry, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
+        self.resolve_hover(&geometry, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
         if let Some(click_pos) = self.pending_click.take() {
-            let click_x = click_pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
-            let click_y = click_pos.y * scale - abs_y - pad_top - base_y
+            let click_x = click_pos.x - abs_x - pad_left + self.scroll_x_offset();
+            let click_y = click_pos.y - abs_y - pad_top - base_y
                 + if is_multiline {
                     self.painted_scroll_y()
                 } else {
@@ -1114,7 +1091,7 @@ impl Drawable for RawTextField {
                 .unwrap_or_else(|| seen.grapheme_count());
 
             // Apply double/triple-click selection
-            self.resolve_pending_press(&geometry, scale, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
+            self.resolve_pending_press(&geometry, (abs_x, abs_y), (pad_left, pad_top), base_y, is_multiline);
             // The first click of a held gesture is the press: remember where, since
             // the cursor will not (see `drag_origin`).
             if self.mouse_held.get().is_some() && self.drag_origin.get().is_none() {
@@ -1215,7 +1192,6 @@ impl Drawable for RawTextField {
                 abs_y,
                 pad_left,
                 pad_top,
-                scale,
                 content_width,
                 content_height,
                 0.0,
@@ -1237,9 +1213,8 @@ impl Drawable for RawTextField {
                     cursor_top,
                     cursor_height,
                     content_origin,
-                    scale,
                 );
-                self.publish_caret(cursor_x, cursor_top, 1.5 * scale, cursor_height, scale);
+                self.publish_caret(cursor_x, cursor_top, 1.5, cursor_height);
                 if self.is_composing() {
                     // The insertion point inside a composition is published here;
                     // the composition itself is painted by `paint`.
@@ -1251,7 +1226,6 @@ impl Drawable for RawTextField {
                             line_y,
                             line_height,
                             &content_ctx,
-                            scale,
                         );
                     });
                 }
@@ -1312,7 +1286,6 @@ impl Drawable for RawTextField {
                     abs_y,
                     pad_left,
                     pad_top,
-                    scale,
                     content_width,
                     content_height,
                     scroll_x,
@@ -1321,7 +1294,7 @@ impl Drawable for RawTextField {
                 );
 
                 let embed_clip = text_clip_rows(ot, pad_top, content_height, box_height, self.clip_to_padding);
-                self.publish_embeds(&geometry, true, base_y, scroll_x, scroll, embed_clip, scale);
+                self.publish_embeds(&geometry, true, base_y, scroll_x, scroll, embed_clip);
 
                 // Draw cursor / composition from the same canonical caret.
                 if self.is_focused() {
@@ -1337,14 +1310,12 @@ impl Drawable for RawTextField {
                         cursor_top,
                         cursor_height,
                         content_origin,
-                        scale,
                     );
                     self.publish_caret(
                         cursor_x,
                         cursor_top,
-                        1.5 * scale,
+                        1.5,
                         cursor_height,
-                        scale,
                     );
                     if self.is_composing() {
                         // The insertion point inside a composition is published here;
@@ -1357,7 +1328,6 @@ impl Drawable for RawTextField {
                                 line_y,
                                 line_height,
                                 &content_ctx,
-                                scale,
                             );
                         });
                     }
@@ -1383,7 +1353,6 @@ impl Drawable for RawTextField {
                     abs_y,
                     pad_left,
                     pad_top,
-                    scale,
                     content_width,
                     content_height,
                     scroll,
@@ -1404,9 +1373,8 @@ impl Drawable for RawTextField {
                         cursor_top,
                         cursor_height,
                         content_origin,
-                        scale,
                     );
-                    self.publish_caret(cursor_x, cursor_top, 1.5 * scale, cursor_height, scale);
+                    self.publish_caret(cursor_x, cursor_top, 1.5, cursor_height);
                     if self.is_composing() {
                         // The insertion point inside a composition is published here;
                         // the composition itself is painted by `paint`.
@@ -1418,7 +1386,6 @@ impl Drawable for RawTextField {
                                 line_y,
                                 line_height,
                                 &content_ctx,
-                                scale,
                             );
                         });
                     }
@@ -1438,13 +1405,12 @@ impl Drawable for RawTextField {
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
         let layout = self.local_v2_layout(ctx)?;
         let full_size = self.computed_size(ctx);
-        let scale = layout.scale;
-        let left = layout.outline_left / scale;
-        let top = layout.outline_top / scale;
-        let right_edge = left + layout.box_width / scale;
-        let bottom_edge = top + layout.box_height / scale;
-        let full_width = full_size.width / scale;
-        let full_height = full_size.height / scale;
+        let left = layout.outline_left;
+        let top = layout.outline_top;
+        let right_edge = left + layout.box_width;
+        let bottom_edge = top + layout.box_height;
+        let full_width = full_size.width;
+        let full_height = full_size.height;
         let mut outsets = [0.0_f32; 4];
         for shadow in &layout.decoration.box_shadows {
             if shadow.inset || shadow.color == Color::Transparent {
@@ -1493,7 +1459,6 @@ impl Drawable for RawTextField {
         let mut measurement_ctx = ctx.clone();
         measurement_ctx.replace_canvas(FrameCanvas::new(&measurement_canvas));
         let ctx = &measurement_ctx;
-        let scale = layout.scale;
         let (background_red, background_green, background_blue, background_alpha) =
             layout.decoration.background.to_rgba();
         let (border_red, border_green, border_blue, border_alpha) =
@@ -1510,10 +1475,10 @@ impl Drawable for RawTextField {
             let side_params = shadow.side.to_shader_params();
             canvas.draw_shadow_rect(
                 Rect::new(
-                    layout.outline_left / scale,
-                    layout.outline_top / scale,
-                    layout.box_width / scale,
-                    layout.box_height / scale,
+                    layout.outline_left,
+                    layout.outline_top,
+                    layout.box_width,
+                    layout.box_height,
                 ),
                 shadow.color.into(),
                 [
@@ -1530,10 +1495,10 @@ impl Drawable for RawTextField {
 
         canvas.fill_rect_styled(
             Rect::new(
-                layout.outline_left / scale,
-                layout.outline_top / scale,
-                layout.box_width / scale,
-                layout.box_height / scale,
+                layout.outline_left,
+                layout.outline_top,
+                layout.box_width,
+                layout.box_height,
             ),
             V2Color::rgba8(
                 background_red,
@@ -1557,10 +1522,10 @@ impl Drawable for RawTextField {
             let side_params = shadow.side.to_shader_params();
             canvas.draw_shadow_rect(
                 Rect::new(
-                    layout.outline_left / scale,
-                    layout.outline_top / scale,
-                    layout.box_width / scale,
-                    layout.box_height / scale,
+                    layout.outline_left,
+                    layout.outline_top,
+                    layout.box_width,
+                    layout.box_height,
                 ),
                 shadow.color.into(),
                 [
@@ -1585,10 +1550,10 @@ impl Drawable for RawTextField {
         let (clip_top, clip_height) = self.clip_rows(&layout);
         canvas.push_clip(
             Rect::new(
-                (layout.outline_left + layout.padding_left) / scale,
-                clip_top / scale,
-                layout.content_width / scale,
-                clip_height / scale,
+                layout.outline_left + layout.padding_left,
+                clip_top,
+                layout.content_width,
+                clip_height,
             ),
             layout.decoration.content_clip_radii,
         );
@@ -1603,7 +1568,8 @@ impl Drawable for RawTextField {
             // A line that does not wrap can be wider than the field, and what scrolls into view is
             // drawn: the text is given the width of its widest line, not the field's.
             let text_width = if self.scrolls_horizontally() {
-                layout.geometry.text_width.max(layout.content_width).ceil() + 1.0
+                aimer_widget::ceil_to_device_pixel(layout.geometry.text_width.max(layout.content_width), ctx.device_scale)
+                    + 1.0 / ctx.device_scale
             } else {
                 layout.content_width
             };
@@ -1615,40 +1581,40 @@ impl Drawable for RawTextField {
             );
             let _ = text_widget.computed_size(&text_context);
             let text_origin = Vec2d {
-                x: (layout.outline_left + layout.padding_left - layout.scroll_x) / scale,
+                x: layout.outline_left + layout.padding_left - layout.scroll_x,
                 y: (layout.outline_top
                     + layout.padding_top
                     + layout.base_y
                     - layout.scroll_y)
-                    / scale,
+                   ,
             };
             // A windowed text is drawn from the top of its window, which is not the top of the text.
             let window_top = layout.geometry.window.as_ref().map_or(0.0, |window| window.y_base);
             let marks = self.current_marks();
             // The part of the field that shows text, which the clip is: what is drawn round a range is kept inside it.
             let content = Rect::new(
-                (layout.outline_left + layout.padding_left) / scale,
-                clip_top / scale,
-                layout.content_width / scale,
-                clip_height / scale,
+                layout.outline_left + layout.padding_left,
+                clip_top,
+                layout.content_width,
+                clip_height,
             );
             let recorded = text_widget.record_local_v2_into(
                 &canvas,
                 &text_context,
-                Vec2d { x: text_origin.x, y: text_origin.y + window_top / scale },
+                Vec2d { x: text_origin.x, y: text_origin.y + window_top },
                 false,
                 |canvas| {
                     if let Some((start, end)) = self.cursor.selection_range() {
-                        self.paint_selection(canvas, &layout, text_origin, scale, start, end);
+                        self.paint_selection(canvas, &layout, text_origin, start, end);
                     }
                     // Behind the text, over the selection.
-                    self.paint_mark_boxes(canvas, &layout.geometry, scale, text_origin, &content, &marks);
+                    self.paint_mark_boxes(canvas, &layout.geometry, text_origin, &content, &marks);
                 },
             );
             assert!(recorded, "field text v2 support must be checked before painting");
-            self.paint_link(&canvas, &text_context, &layout.geometry, &style, scale, text_origin);
-            self.paint_pulse(&canvas, ctx, &layout.geometry, &style, scale, text_origin, &content);
-            self.paint_mark_pulses(&canvas, ctx, &layout.geometry, &style, scale, text_origin, &content, &marks);
+            self.paint_link(&canvas, &text_context, &layout.geometry, &style, text_origin);
+            self.paint_pulse(&canvas, ctx, &layout.geometry, &style, text_origin, &content);
+            self.paint_mark_pulses(&canvas, ctx, &layout.geometry, &style, text_origin, &content, &marks);
             self.paint_underlines(&canvas, &layout);
             self.paint_inlays(&canvas, ctx, &layout);
             self.paint_line_labels(&canvas, ctx, &layout);
@@ -1668,8 +1634,8 @@ impl Drawable for RawTextField {
                     &canvas,
                     &text_context,
                     Vec2d {
-                        x: (layout.outline_left + layout.padding_left) / scale,
-                        y: (layout.outline_top + layout.padding_top) / scale,
+                        x: layout.outline_left + layout.padding_left,
+                        y: layout.outline_top + layout.padding_top,
                     },
                     false,
                     |_| {},
@@ -1709,8 +1675,8 @@ impl Drawable for RawTextField {
                     &canvas,
                     &text_ctx,
                     Vec2d {
-                        x: origin_x / scale,
-                        y: origin_y / scale,
+                        x: origin_x,
+                        y: origin_y,
                     },
                     false,
                     |_| {},
@@ -1722,9 +1688,9 @@ impl Drawable for RawTextField {
                 let (red, green, blue, alpha) = caret_color.to_rgba();
                 canvas.fill_rect(
                     Rect::new(
-                        origin_x / scale,
-                        underline_y / scale,
-                        metrics.width / scale,
+                        origin_x,
+                        underline_y,
+                        metrics.width,
                         1.0,
                     ),
                     [red, green, blue, alpha],
@@ -1739,9 +1705,9 @@ impl Drawable for RawTextField {
                     for rect in preedit_layout.selection_rects(start..end) {
                         canvas.fill_rect(
                             Rect::new(
-                                (origin_x + rect.x) / scale,
-                                (underline_y - scale) / scale,
-                                rect.width / scale,
+                                origin_x + rect.x,
+                                underline_y - 1.0,
+                                rect.width,
                                 2.0,
                             ),
                             [red, green, blue, alpha],
@@ -1978,7 +1944,7 @@ mod caret_layout_tests {
 
     /// The height of one line of the field's text, as the field measures it.
     fn line_height(field: &super::RawTextField, ctx: &aimer_widget::base::BuildContext) -> f32 {
-        let font_size = field.scaled_font_size(&field.text_style, ctx.scale);
+        let font_size = field.scaled_font_size(&field.text_style);
         ctx.canvas.measure_text_metrics("", font_size, 0.0).line_height
     }
 
@@ -2060,7 +2026,7 @@ mod caret_layout_tests {
         field.text_style = TextStyle::default().letter_spacing(8.0);
         field.cursor.set_offset(1);
         let ctx = dummy_build_context(400.0, 60.0);
-        let font_size = field.scaled_font_size(&field.text_style, ctx.scale);
+        let font_size = field.scaled_font_size(&field.text_style);
         let expected = 4.0 + ctx.canvas.measure_text("a", font_size) + 8.0;
 
         field.update(&ctx);

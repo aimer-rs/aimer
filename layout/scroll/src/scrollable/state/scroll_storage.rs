@@ -11,7 +11,7 @@
 //!
 //! Offsets are kept in *logical* (unscaled) pixels, mirroring
 //! `ScrollBehavior::scroll_offset`, so the saved value survives a DPI/scale
-//! change between teardown and re-creation (the reader re-applies `ctx.scale`).
+//! change between teardown and re-creation.
 //!
 //! Alongside the offset the store keeps the item of the content the viewport
 //! began in, and the offset it was seen at. A list built again predicts the

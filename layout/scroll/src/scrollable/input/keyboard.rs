@@ -28,9 +28,8 @@ impl<E: Element> RawScrollableContainer<E> {
         if child_result.is_consumed() {
             return Flow::Return(child_result);
         }
-        let scale = self.ctrl.last_scale.get();
         let (vp_w, vp_h) = self.ctrl.cached_viewport.get();
-        let line = self.ctrl.key_scroll_strength * scale;
+        let line = self.ctrl.key_scroll_strength;
         let page_v = vp_h * KEYBOARD_PAGE_FRACTION;
         let page_h = vp_w * KEYBOARD_PAGE_FRACTION;
 

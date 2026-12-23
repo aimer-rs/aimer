@@ -204,18 +204,13 @@ impl Drawable for RawCustomShape {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn paint(&self, ctx: &BuildContext) {
         let canvas = aimer_canvas::Canvas::of(ctx);
-        let scale = if ctx.scale.is_finite() && ctx.scale > 0.0 {
-            ctx.scale
-        } else {
-            1.0
-        };
         let size = self.child.computed_size(ctx);
-        let viewport = ShapeSize::new(size.width / scale, size.height / scale);
+        let viewport = ShapeSize::new(size.width, size.height);
         if size.width > 0.0
             && size.height > 0.0
             && viewport.is_valid()

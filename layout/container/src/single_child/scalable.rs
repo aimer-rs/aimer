@@ -147,11 +147,10 @@ impl Drawable for RawScalable {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && self.scale.is_finite()
             && self.scale > 0.0
-            && (ctx.scale * self.scale).is_finite()
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -168,8 +167,8 @@ impl Drawable for RawScalable {
         let mut transform = aimer_cupid::utilities::Mat3::scale(self.scale, self.scale);
         // The retained child's origin includes its position and paint outsets;
         // keep the pivot on the layout bounds, independent of shadow extents.
-        transform.cols[2][0] = (offset.x - position.x * factor) / ctx.scale + left * factor;
-        transform.cols[2][1] = (offset.y - position.y * factor) / ctx.scale + top * factor;
+        transform.cols[2][0] = (offset.x - position.x * factor) + left * factor;
+        transform.cols[2][1] = (offset.y - position.y * factor) + top * factor;
         if !transform.cols[2][0].is_finite() || !transform.cols[2][1].is_finite() {
             return false;
         }
@@ -208,13 +207,12 @@ impl Drawable for RawScalable {
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
         let position = child.pos().unwrap_or_default();
-        let scale = ctx.scale;
         Some((
             aimer_cupid::draw_cmd::Rect::new(
-                position.x / scale,
-                position.y / scale,
-                size.width / scale,
-                size.height / scale,
+                position.x,
+                position.y,
+                size.width,
+                size.height,
             ),
             child.retained_clip(&child_ctx),
         ))

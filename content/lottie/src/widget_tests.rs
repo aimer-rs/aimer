@@ -91,10 +91,10 @@ fn a_zero_sized_box_fits_to_nothing_without_nan() {
 // ---- layout ---------------------------------------------------------------
 
 #[tokio::test]
-async fn natural_size_is_the_canvas_scaled() {
+async fn natural_size_is_the_canvas_at_any_scale() {
     let ctx = context(2.0);
     let element = Lottie::new().animation(animation()).to_element(&ctx);
-    assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 200.0, height: 160.0 });
+    assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 100.0, height: 80.0 });
 }
 
 #[tokio::test]
@@ -110,7 +110,7 @@ async fn one_given_axis_derives_the_other_from_the_aspect_ratio() {
 async fn both_axes_given_are_used_as_they_are() {
     let ctx = context(2.0);
     let element = Lottie::new().width(30.0).height(10.0).animation(animation()).to_element(&ctx);
-    assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 60.0, height: 20.0 });
+    assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 30.0, height: 10.0 });
     assert_eq!(element.size(), Some(Size { width: Dimension::Px(30.0), height: Dimension::Px(10.0) }));
     assert!(element.is_layout_stable());
 }

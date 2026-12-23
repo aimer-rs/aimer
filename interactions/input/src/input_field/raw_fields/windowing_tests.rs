@@ -211,6 +211,15 @@ fn first_line_number(runs: &[(String, f32, Option<f32>)]) -> usize {
 }
 
 #[test]
+fn an_expanding_field_knows_the_scale_it_is_drawn_at() {
+    let field = expanding_field(&note(3000));
+    let mut ctx = dummy_build_context(800.0, 600.0);
+    ctx.device_scale = 2.0;
+    frame(&field, &ctx);
+    assert_eq!(field.device_scale.get(), 2.0);
+}
+
+#[test]
 fn an_expanding_windowed_field_paints_what_it_is_scrolled_to() {
     let text = note(3000);
     let field = expanding_field(&text);
@@ -935,7 +944,7 @@ fn embeds_are_laid_out_and_published_only_for_the_window() {
     let ctx = dummy_build_context(800.0, 600.0);
 
     frame(&field, &ctx);
-    field.embeds.sync(1.0);
+    field.embeds.sync();
     let first = field.embeds.len();
     assert!(first > 0, "the embeds at the top are placed");
     assert!(first < 100, "{first} of 1500 embeds were measured and placed");
@@ -946,7 +955,7 @@ fn embeds_are_laid_out_and_published_only_for_the_window() {
     field.scroll_y.set((index.total_height() / 2.0) as f32);
     frame(&field, &ctx);
     // The host drops what the field no longer shows when it places the rest.
-    field.embeds.sync(1.0);
+    field.embeds.sync();
     let window = field.window_lines.get().unwrap();
     let bytes = index.line_bytes(window.0).start..index.line_bytes(window.1 - 1).end;
     let placed = (0..1500u64).filter(|&block| field.embeds.placement_of(block).is_some()).collect::<Vec<_>>();
@@ -1108,7 +1117,7 @@ fn a_windowed_embedder_is_asked_for_the_lines_that_are_laid_out_and_places_only_
     let ctx = dummy_build_context(800.0, 600.0);
 
     frame(&field, &ctx);
-    field.embeds.sync(1.0);
+    field.embeds.sync();
 
     let first = field.embeds.len();
     assert!(first > 0, "the embeds at the top are placed");
@@ -1124,7 +1133,7 @@ fn a_windowed_embedder_is_asked_for_the_lines_that_are_laid_out_and_places_only_
     field.reveal_caret.set(false);
     field.scroll_y.set((index.total_height() / 2.0) as f32);
     frame(&field, &ctx);
-    field.embeds.sync(1.0);
+    field.embeds.sync();
     let placed = (0..1500u64).filter(|&block| field.embeds.placement_of(block).is_some()).collect::<Vec<_>>();
     assert!(!placed.is_empty() && placed.len() < 100, "{placed:?}");
     assert!(placed.iter().all(|&block| block > 100), "{placed:?}: the middle of the note");
@@ -1305,19 +1314,18 @@ fn growing_rich_field(text: &str, scale: f32) -> (RawTextField, BuildContext<'st
     field.reveal_caret.set(false);
 
     let mut ctx = dummy_build_context(800.0, 600.0);
-    ctx.scale = scale;
+    ctx.device_scale = scale;
     ctx.box_constraint.max_height = 10_000_000.0;
     ctx.parent_size.height = 10_000_000.0;
-    ctx.set_visible_rect(Some((0.0, 0.0, 800.0 * scale, 600.0 * scale)));
+    ctx.set_visible_rect(Some((0.0, 0.0, 800.0, 600.0)));
     (field, ctx)
 }
 
-/// The text widget refuses a box taller than a million physical pixels, so a field that gave it
-/// the height of a long note, as a screen with a scale of 2 reaches at half the lines, drew no
-/// text at all. A windowed text is built in the box of its window.
+/// The text widget refuses a box taller than a million pixels, so a field that gave it
+/// the height of a long note drew no text at all. A windowed text is built in the box of its window.
 #[test]
-fn a_note_over_a_million_physical_pixels_tall_still_paints() {
-    let text = markdown(6000);
+fn a_note_over_a_million_pixels_tall_still_paints_on_a_dense_screen() {
+    let text = markdown(12000);
     let (field, ctx) = growing_rich_field(&text, 2.0);
 
     let runs = frame(&field, &ctx);
@@ -1358,8 +1366,8 @@ fn bench_scroll_frames() {
         frame(&field, &ctx);
         let mut times = Vec::new();
         for step in 1..=400 {
-            let top = step as f32 * 80.0; // physical: 40 logical pixels a frame
-            ctx.set_visible_rect(Some((0.0, top, 1600.0, 1200.0)));
+            let top = step as f32 * 40.0;
+            ctx.set_visible_rect(Some((0.0, top, 800.0, 600.0)));
             let started = Instant::now();
             let runs = frame(&field, &ctx);
             times.push((started.elapsed(), step));
@@ -1427,8 +1435,8 @@ fn bench_scroll_frames_with_embeds() {
         frame(&field, &ctx);
         let mut times = Vec::new();
         for step in 1..=400 {
-            let top = step as f32 * 80.0; // physical: 40 logical pixels a frame
-            ctx.set_visible_rect(Some((0.0, top, 1600.0, 1200.0)));
+            let top = step as f32 * 40.0;
+            ctx.set_visible_rect(Some((0.0, top, 800.0, 600.0)));
             let started = Instant::now();
             frame(&field, &ctx);
             times.push((started.elapsed(), step));

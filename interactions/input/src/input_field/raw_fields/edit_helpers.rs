@@ -71,7 +71,7 @@ pub(super) fn vertical_scroll_extent(content_height: f32, viewport_height: f32) 
     (content_height - viewport_height).max(0.0)
 }
 
-/// Where a field that scrolls is drawn scrolled to, from where it is scrolled to: both in device pixels.
+/// Where a field that scrolls is drawn scrolled to, from where it is scrolled to: on a whole device pixel.
 ///
 /// The glyphs of each line are drawn on a whole device pixel, and a line is seldom a whole number of pixels tall. Drawn
 /// at a scroll between two pixels, each line rounds its own way, and as the text scrolls the lines step a pixel out of
@@ -79,8 +79,8 @@ pub(super) fn vertical_scroll_extent(content_height: f32, viewport_height: f32) 
 /// together. Only the drawing is rounded: the scroll is kept as it is, so a wheel that moves the text less than a pixel
 /// at a time still adds up.
 #[inline]
-pub(super) fn painted_scroll(scroll: f32) -> f32 {
-    scroll.round()
+pub(super) fn painted_scroll(scroll: f32, device_scale: f32) -> f32 {
+    aimer_widget::snap_to_device_pixel(scroll, device_scale)
 }
 
 #[inline]
@@ -266,7 +266,7 @@ mod vertical_scroll_tests {
         // A line seldom is a whole number of device pixels tall, and each line's glyphs are drawn on a whole pixel.
         let line_height = 24.4;
         let gaps = |scroll: f32| {
-            let top = |line: usize| (line as f32 * line_height - painted_scroll(scroll)).round();
+            let top = |line: usize| (line as f32 * line_height - painted_scroll(scroll, 1.0)).round();
             (0..8).map(|line| top(line + 1) - top(line)).collect::<Vec<_>>()
         };
         let at_rest = gaps(0.0);
@@ -274,9 +274,9 @@ mod vertical_scroll_tests {
             let scroll = step as f32 * 0.1;
             assert_eq!(gaps(scroll), at_rest, "at {scroll}, a line stepped out of line with the others");
         }
-        assert_eq!(painted_scroll(10.4), 10.0);
-        assert_eq!(painted_scroll(10.6), 11.0);
-        assert_eq!(painted_scroll(0.0), 0.0);
+        assert_eq!(painted_scroll(10.4, 1.0), 10.0);
+        assert_eq!(painted_scroll(10.6, 1.0), 11.0);
+        assert_eq!(painted_scroll(0.0, 1.0), 0.0);
     }
 
     #[test]
@@ -311,6 +311,12 @@ mod vertical_scroll_tests {
         assert_eq!(multiline.scroll_y.get(), 25.0);
         let _ = multiline.on_event(&scroll);
         assert_eq!(multiline.scroll_y.get(), 40.0);
+
+        // At twice the pixels the same wheel is half as far in logical ones.
+        multiline.scroll_y.set(0.0);
+        multiline.device_scale.set(2.0);
+        let _ = multiline.on_event(&scroll);
+        assert_eq!(multiline.scroll_y.get(), 12.5);
 
         let mut single_line = focused_field(TextEditingController::with_text(
             "one two three four five six",

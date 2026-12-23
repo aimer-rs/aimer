@@ -500,7 +500,7 @@ impl LayoutElement for RawDraggable {
         let size = self.visible_child().layout(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -538,7 +538,7 @@ impl Drawable for RawDraggable {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = child.computed_size(ctx);
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         child.update(ctx);
     }
 
@@ -555,7 +555,7 @@ impl Drawable for RawDraggable {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = child.computed_size(ctx);
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         child.sync_paint_geometry(ctx);
         true
     }

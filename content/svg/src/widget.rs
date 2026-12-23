@@ -906,10 +906,10 @@ impl RawSvg {
         let viewport = self.document.scene().viewport;
         let width = self
             .width
-            .map(|value| value.resolve(ctx.parent_size.width, ctx.scale));
+            .map(|value| value.resolve(ctx.parent_size.width));
         let height = self
             .height
-            .map(|value| value.resolve(ctx.parent_size.height, ctx.scale));
+            .map(|value| value.resolve(ctx.parent_size.height));
         let (width, height) = resolved_svg_size(viewport, width, height);
         ResolvedSize {
             width: width.clamp(ctx.box_constraint.min_width, ctx.box_constraint.max_width),
@@ -1026,7 +1026,7 @@ impl RawSvg {
 
     #[inline]
     fn save_bounds(&self, ctx: &BuildContext, size: ResolvedSize) {
-        self.bounds.measure(&ctx.canvas, ctx.scale, size.width, size.height);
+        self.bounds.measure(&ctx.canvas, size.width, size.height);
     }
 }
 
@@ -1099,8 +1099,8 @@ impl Drawable for RawSvg {
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
         let size = self.resolved_size(ctx);
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && size.width.is_finite()
             && size.height.is_finite()
             && size.width >= 0.0
@@ -1109,9 +1109,8 @@ impl Drawable for RawSvg {
 
     fn paint(&self, ctx: &BuildContext) {
         let size = self.resolved_size(ctx);
-        let scale = ctx.scale;
         let destination =
-            aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, size.width / scale, size.height / scale);
+            aimer_cupid::draw_cmd::Rect::new(0.0, 0.0, size.width, size.height);
         let canvas = aimer_canvas::Canvas::of(ctx);
         if !self.paint_bounded {
             canvas.push_clip(destination, [0.0; 4]);

@@ -1,7 +1,7 @@
 //! Where a sticky box ends up: the arithmetic, apart from any element.
 //!
 //! Everything is in the box's own local space with its natural slot at the
-//! origin, in physical pixels, so the answer is how far the box is shifted from
+//! origin, in logical pixels, so the answer is how far the box is shifted from
 //! where layout put it.
 
 use aimer_attribute::dimension::Dimension;
@@ -20,10 +20,10 @@ impl AxisInsets {
     /// Resolves the two insets against the viewport's extent along the axis.
     /// A percentage is a share of the viewport, as in CSS.
     #[inline]
-    pub(super) fn resolve(start: Dimension, end: Dimension, viewport: f32, scale: f32) -> Self {
+    pub(super) fn resolve(start: Dimension, end: Dimension, viewport: f32) -> Self {
         let inset = |dimension: Dimension| match dimension {
             Dimension::Auto => None,
-            dimension => Some(dimension.resolve_inset(viewport, scale)),
+            dimension => Some(dimension.resolve_inset(viewport)),
         };
         Self {
             start: inset(start),
@@ -173,10 +173,10 @@ mod tests {
     }
 
     #[test]
-    fn insets_resolve_against_the_viewport_and_the_scale() {
-        let resolved = AxisInsets::resolve(Dimension::Px(10.0), Dimension::Percent(50.0), 200.0, 2.0);
-        assert_eq!(resolved.start, Some(20.0));
+    fn insets_resolve_against_the_viewport() {
+        let resolved = AxisInsets::resolve(Dimension::Px(10.0), Dimension::Percent(50.0), 200.0);
+        assert_eq!(resolved.start, Some(10.0));
         assert_eq!(resolved.end, Some(100.0));
-        assert!(AxisInsets::resolve(Dimension::Auto, Dimension::Auto, 200.0, 2.0).is_inert());
+        assert!(AxisInsets::resolve(Dimension::Auto, Dimension::Auto, 200.0).is_inert());
     }
 }

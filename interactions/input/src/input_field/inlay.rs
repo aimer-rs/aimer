@@ -380,13 +380,11 @@ fn gap_span(text: &str, at: usize) -> Option<(Range<usize>, Spot)> {
 /// of the whole text.
 ///
 /// The character before `at` takes the style it has and spreads the room after it. The ranges are taken as the
-/// text takes them, with the one that starts earlier keeping the bytes that two share. `scale` is how many physical pixels a
-/// logical one is: the room is logical, and the letter spacing that makes it is physical.
+/// text takes them, with the one that starts earlier keeping the bytes that two share.
 pub(crate) fn with_gaps(
     ranges: Option<Rc<[StyledRange]>>,
     placed: &[Placed],
     base: usize,
-    scale: f32,
 ) -> Option<Rc<[StyledRange]>> {
     // What is at the end of a line has no room in the layout.
     let placed: Vec<&Placed> = placed.iter().filter(|place| !place.eol).collect();
@@ -443,9 +441,9 @@ pub(crate) fn with_gaps(
             .filter(|(_, end, _)| *end > gap.start)
             .map_or_else(SpanStyle::new, |(.., style)| style.clone());
         if *word {
-            style.word_spacing = Some(*width * scale);
+            style.word_spacing = Some(*width);
         } else {
-            style.letter_spacing = Some(*width * scale);
+            style.letter_spacing = Some(*width);
         }
         merged.push(StyledRange::new(gap.clone(), style));
     }
@@ -540,9 +538,9 @@ mod tests {
     fn the_room_of_a_label_at_the_end_of_a_line_is_not_asked_of_the_layout() {
         let end = Placed { at: 2, span: 1..2, gap: 5.0, widths: vec![5.0], eol: true, word: false, items: 0..1 };
         let ranges: Rc<[StyledRange]> = vec![range(0, 9, red())].into();
-        let found = with_gaps(Some(ranges.clone()), &[end.clone()], 0, 1.0);
+        let found = with_gaps(Some(ranges.clone()), &[end.clone()], 0);
         assert_eq!(found.as_deref(), Some(&*ranges), "what was styled is as it was");
-        assert_eq!(with_gaps(None, &[end], 0, 1.0), None);
+        assert_eq!(with_gaps(None, &[end], 0), None);
     }
 
     #[test]
@@ -651,15 +649,15 @@ mod tests {
 
     #[test]
     fn the_room_is_a_range_of_the_two_characters_even_where_nothing_was_styled() {
-        let found = with_gaps(None, &[gap_of(4, 5, 5.0)], 0, 1.0);
+        let found = with_gaps(None, &[gap_of(4, 5, 5.0)], 0);
         assert_eq!(summary(&found), vec![(4..5, None, Some(5.0))]);
-        assert_eq!(with_gaps(None, &[], 0, 1.0), None, "no room, and nothing styled, is nothing");
+        assert_eq!(with_gaps(None, &[], 0), None, "no room, and nothing styled, is nothing");
     }
 
     #[test]
     fn the_room_takes_the_style_of_the_character_before_it_and_cuts_what_it_is_in() {
         let ranges: Rc<[StyledRange]> = vec![range(0, 9, red())].into();
-        let found = with_gaps(Some(ranges), &[gap_of(4, 5, 5.0)], 0, 1.0);
+        let found = with_gaps(Some(ranges), &[gap_of(4, 5, 5.0)], 0);
         let red = red().color;
         assert_eq!(summary(&found), vec![(0..4, red, None), (4..5, red, Some(5.0)), (5..9, red, None)]);
     }
@@ -667,7 +665,7 @@ mod tests {
     #[test]
     fn the_character_after_keeps_its_own_style_and_the_room_takes_the_style_of_the_one_before() {
         let ranges: Rc<[StyledRange]> = vec![range(0, 3, red()), range(4, 5, blue()), range(5, 9, red())].into();
-        let found = with_gaps(Some(ranges), &[gap_of(4, 5, 5.0)], 0, 1.0);
+        let found = with_gaps(Some(ranges), &[gap_of(4, 5, 5.0)], 0);
         let (red, blue) = (red().color, blue().color);
         assert_eq!(summary(&found), vec![(0..3, red, None), (4..5, blue, Some(5.0)), (5..9, red, None)]);
     }
@@ -675,7 +673,7 @@ mod tests {
     #[test]
     fn a_range_that_starts_earlier_keeps_the_bytes_two_share() {
         let ranges: Rc<[StyledRange]> = vec![range(2, 8, blue()), range(0, 5, red())].into();
-        let found = with_gaps(Some(ranges), &[gap_of(3, 4, 2.0)], 0, 1.0);
+        let found = with_gaps(Some(ranges), &[gap_of(3, 4, 2.0)], 0);
         let (red, blue) = (red().color, blue().color);
         // The red one starts first, so it has the bytes up to 5 and the blue one what is after.
         assert_eq!(summary(&found), vec![(0..3, red, None), (3..4, red, Some(2.0)), (4..5, red, None), (5..8, blue, None)]);
@@ -684,7 +682,7 @@ mod tests {
     #[test]
     fn a_window_of_the_text_has_its_ranges_in_its_own_offsets_and_the_room_is_found_there() {
         let ranges: Rc<[StyledRange]> = vec![range(0, 9, red())].into();
-        let found = with_gaps(Some(ranges), &[gap_of(104, 105, 5.0)], 100, 1.0);
+        let found = with_gaps(Some(ranges), &[gap_of(104, 105, 5.0)], 100);
         let red = red().color;
         assert_eq!(summary(&found), vec![(0..4, red, None), (4..5, red, Some(5.0)), (5..9, red, None)]);
     }
@@ -698,13 +696,13 @@ mod tests {
         // A name that is underlined, and the space after it that is not part of the name.
         let underlined = SpanStyle::new().color(Color::Rgba(255, 0, 0, 255)).text_decoration(aimer_style::TextDecoration::Underline);
         let ranges: Rc<[StyledRange]> = vec![StyledRange::new(4..5, underlined.clone())].into();
-        let found = with_gaps(Some(ranges), &[word_gap_of(5, 6.0)], 0, 2.0).expect("styled");
+        let found = with_gaps(Some(ranges), &[word_gap_of(5, 6.0)], 0).expect("styled");
         let mut found: Vec<_> = found.iter().cloned().collect();
         found.sort_by_key(|run| run.range.start);
         assert_eq!(found.len(), 2, "the name, which is as it was, and the space");
         assert_eq!((found[0].range.clone(), found[0].style.clone()), (4..5, underlined), "the name is not touched");
         assert_eq!(found[1].range, 5..6);
-        assert_eq!(found[1].style.word_spacing, Some(12.0), "in physical pixels");
+        assert_eq!(found[1].style.word_spacing, Some(6.0), "in logical pixels");
         assert_eq!(found[1].style.letter_spacing, None);
         assert_eq!(found[1].style.text_decoration, None, "and it is not underlined with the name");
     }
@@ -712,7 +710,7 @@ mod tests {
     #[test]
     fn the_room_in_a_space_that_is_in_a_range_keeps_the_style_of_that_range() {
         let ranges: Rc<[StyledRange]> = vec![StyledRange::new(0..9, red())].into();
-        let found = with_gaps(Some(ranges), &[word_gap_of(5, 3.0)], 0, 1.0);
+        let found = with_gaps(Some(ranges), &[word_gap_of(5, 3.0)], 0);
         let red = red().color;
         assert_eq!(summary(&found), vec![(0..5, red, None), (5..6, red, None), (6..9, red, None)]);
         let spaced = found.unwrap().iter().find(|run| run.range == (5..6)).cloned().unwrap();
@@ -720,15 +718,15 @@ mod tests {
     }
 
     #[test]
-    fn the_room_is_in_physical_pixels_at_the_scale_given() {
-        let found = with_gaps(None, &[gap_of(4, 5, 5.0)], 0, 2.0);
-        assert_eq!(summary(&found), vec![(4..5, None, Some(10.0))]);
+    fn the_room_is_in_logical_pixels() {
+        let found = with_gaps(None, &[gap_of(4, 5, 5.0)], 0);
+        assert_eq!(summary(&found), vec![(4..5, None, Some(5.0))]);
     }
 
     #[test]
     fn two_places_are_each_cut_out() {
         let ranges: Rc<[StyledRange]> = vec![range(0, 12, red())].into();
-        let found = with_gaps(Some(ranges), &[gap_of(2, 3, 1.0), gap_of(8, 9, 2.0)], 0, 1.0);
+        let found = with_gaps(Some(ranges), &[gap_of(2, 3, 1.0), gap_of(8, 9, 2.0)], 0);
         let red = red().color;
         assert_eq!(
             summary(&found),

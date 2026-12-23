@@ -469,7 +469,7 @@ mod tests {
         let slot = session.register(Rc::clone(&text), Rc::downgrade(&geometry) as _);
         *geometry.regions.borrow_mut() =
             vec![TextHitRegion::new(0..1, Bounds::new(0.0, 0.0, 10.0, 20.0))];
-        geometry.bounds.save(1.0, 0.0, 0.0, 10.0, 20.0);
+        geometry.bounds.save(0.0, 0.0, 10.0, 20.0);
         slot.stamp();
         session.begin_frame();
         let element = SelectionAreaElement::new(

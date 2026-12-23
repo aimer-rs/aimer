@@ -809,7 +809,7 @@ mod tests {
         let geometry = Rc::new(TextGeometry::new(window.clone()));
         geometry
             .bounds
-            .save(1.0, 0.0, y, text.len() as f32 * 10.0, 10.0);
+            .save(0.0, y, text.len() as f32 * 10.0, 10.0);
         *geometry.regions.borrow_mut() = (0..text.len())
             .map(|index| {
                 TextHitRegion::new(

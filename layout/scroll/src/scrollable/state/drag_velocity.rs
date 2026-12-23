@@ -70,7 +70,7 @@ impl ScrollState {
         }
     }
 
-    /// Fold a raw drag delta (already scaled by `speed_multiplier`) into the
+    /// Fold a raw drag delta into the
     /// velocity accumulator and, once a real time slice
     /// ([`VELOCITY_SAMPLE_MIN_DT`]) has elapsed since the last sample, emit
     /// the averaged drag velocity (px per 120 Hz-frame, both axes) together

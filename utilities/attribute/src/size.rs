@@ -48,10 +48,11 @@ impl Size {
         self.height == Dimension::Auto
     }
 
-    pub fn resolve(&self, parent: &ResolvedSize, scale: f32) -> ResolvedSize {
+    /// Resolves both axes against `parent`; see [`Dimension::resolve`].
+    pub fn resolve(&self, parent: &ResolvedSize) -> ResolvedSize {
         ResolvedSize {
-            width: self.width.resolve(parent.width, scale),
-            height: self.height.resolve(parent.height, scale),
+            width: self.width.resolve(parent.width),
+            height: self.height.resolve(parent.height),
         }
     }
 }

@@ -32,7 +32,7 @@ fn roomy() -> RawScrollableContainer<AnyElement> {
     });
     scrollable.ctrl.cached_max_scroll.set(Vec2d { x: 200.0, y: 200.0 });
     scrollable.ctrl.cached_viewport.set((100.0, 100.0));
-    scrollable.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+    scrollable.bounds.save(0.0, 0.0, 100.0, 100.0);
     scrollable.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
     scrollable
 }
@@ -368,7 +368,7 @@ fn with_both_bars() -> (RawScrollableContainer<AnyElement>, Rc<ScrollState>) {
     bar_ctx.canvas.restore();
 
     let bounds = InteractionBounds::new();
-    bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+    bounds.save(0.0, 0.0, 100.0, 100.0);
     let scrollable = RawScrollableContainer {
         child: FixedSizeChild {
             size: ResolvedSize {

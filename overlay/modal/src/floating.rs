@@ -381,29 +381,23 @@ struct RawFloating {
 impl RawFloating {
     /// Returns the anchor rectangle in the painted coordinate space.
     ///
-    /// Anchors record logical units, while the paint pass works in scaled
-    /// units. An anchor that has never been painted collapses to the viewport
+    /// An anchor that has never been painted collapses to the viewport
     /// origin, which places the panel in the top-left corner instead of an
     /// arbitrary position.
     fn anchor_bounds(&self, ctx: &BuildContext) -> Bounds {
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         self.anchor
             .bounds()
-            .map(|bounds| bounds * scale)
             .unwrap_or_else(|| Bounds::new(ctx.parent_pos().x, ctx.parent_pos().y, 0.0, 0.0))
     }
 
     /// Returns this frame's placement request, in the painted coordinate space.
     ///
-    /// A spec is written in logical pixels — a gap of `8.0` is eight pixels on
-    /// every screen — while the anchor, the panel and the viewport handed to
-    /// the resolver are all scaled, so the distances are converted here rather
-    /// than left to shrink on a dense display.
+    /// A gap of `8.0` is eight logical pixels on every screen, the unit the
+    /// anchor, the panel and the viewport are in too.
     ///
     /// The region the system reserves is read per frame rather than captured at
     /// build time, because a rotation moves it without rebuilding anything.
     fn frame_placement(&self, ctx: &BuildContext) -> PlacementSpec {
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         let system = if self.respect_safe_area {
             aimer_widget::safe_area_insets()
         } else {
@@ -413,14 +407,13 @@ impl RawFloating {
             system,
             self.viewport_margin,
             self.placement.safe_area_value(),
-        )
-        .scaled(scale);
+        );
         let offset = self.placement.offset_value();
         self.placement
-            .gap(self.placement.gap_value() * scale)
+            .gap(self.placement.gap_value())
             .offset(Vec2d {
-                x: offset.x * scale,
-                y: offset.y * scale,
+                x: offset.x,
+                y: offset.y,
             })
             .safe_area(reserved)
     }
@@ -429,7 +422,7 @@ impl RawFloating {
         &self,
         ctx: &BuildContext<'a>,
     ) -> Option<(ResolvedSize, Vec2d, BuildContext<'a>)> {
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
 
@@ -569,10 +562,10 @@ impl Drawable for RawFloating {
         let (size, offset, _) = self.retained_child_layout(ctx)?;
         Some((
             aimer_cupid::draw_cmd::Rect::new(
-                offset.x / ctx.scale,
-                offset.y / ctx.scale,
-                size.width / ctx.scale,
-                size.height / ctx.scale,
+                offset.x,
+                offset.y,
+                size.width,
+                size.height,
             ),
             None,
         ))

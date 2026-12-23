@@ -231,7 +231,7 @@ impl RawFlex {
         &self,
         ctx: &BuildContext,
     ) -> Rc<(Vec<ResolvedSize>, WrapLayout)> {
-        let scale_bits = ctx.scale.to_bits();
+        let scale_bits = ctx.device_scale.to_bits();
         let constraint = ctx.box_constraint;
         let valid = self.cache.get_computed(constraint, scale_bits).is_some();
         if valid {
@@ -278,10 +278,9 @@ impl RawFlex {
         let (base_x, base_y) = self.wrapped_base_offset(ctx, layout);
         let offset_x = layout.offset(index).0 + base_x;
         let offset_y = layout.offset(index).1 + base_y;
-        let scale = ctx.scale.max(1.0);
         let offset = Vec2d {
-            x: (offset_x * scale).round() / scale,
-            y: (offset_y * scale).round() / scale,
+            x: aimer_widget::snap_to_device_pixel(offset_x, ctx.device_scale),
+            y: aimer_widget::snap_to_device_pixel(offset_y, ctx.device_scale),
         };
         let is_row = !matches!(self.direction, FlexDirection::Column);
         let mut child_ctx = self.slots.context(ctx, child, child_size, is_row);
@@ -337,10 +336,9 @@ impl RawFlex {
         }
 
         draw_commands.sort_by_key(|command| command.0);
-        let scale = ctx.scale.max(1.0);
         for (_, offset_x, offset_y, child_ctx, child) in draw_commands {
-            let x = (offset_x * scale).round() / scale;
-            let y = (offset_y * scale).round() / scale;
+            let x = aimer_widget::snap_to_device_pixel(offset_x, ctx.device_scale);
+            let y = aimer_widget::snap_to_device_pixel(offset_y, ctx.device_scale);
             ctx.canvas.save();
             ctx.canvas.translate(Vec2d { x, y });
             Self::render_child(child, &child_ctx);

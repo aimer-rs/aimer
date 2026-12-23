@@ -462,12 +462,10 @@ type Whole<'a> = &'a dyn Fn() -> std::borrow::Cow<'a, str>;
 pub(super) fn with_embed_boxes(
     ranges: Option<Rc<[aimer_text::StyledRange]>>,
     boxes: &[EmbedBox],
-    scale: f32,
 ) -> Option<Rc<[aimer_text::StyledRange]>> {
     if boxes.is_empty() {
         return ranges;
     }
-    let scale = if scale > 0.0 { scale } else { 1.0 };
     // In order, so that the ones a range reaches into are found by where it starts. They do not
     // overlap: embeds that do were left out when they were made.
     let mut order: Vec<&Range<usize>> = boxes.iter().map(|embed| &embed.range).collect();
@@ -497,11 +495,11 @@ pub(super) fn with_embed_boxes(
     for embed in boxes {
         // A hair under the full width, so rounding never wraps the box away
         // from a line of its own.
-        let width = (embed.width / scale - 0.01).max(0.0);
+        let width = (embed.width - 0.01).max(0.0);
         merged.push(aimer_text::StyledRange::new(
             embed.range.clone(),
             aimer_text::SpanStyle::new()
-                .inline_box(aimer_text::InlineBox::new(width, embed.height / scale).baseline((embed.height - embed.descent) / scale)),
+                .inline_box(aimer_text::InlineBox::new(width, embed.height).baseline((embed.height - embed.descent))),
         ));
     }
     Some(merged.into())
@@ -774,7 +772,7 @@ pub(crate) struct RawTextField {
     /// How many bytes of text make the field lay out a window of it; see
     /// [`windowing`](super::windowing).
     pub(super) window_threshold: usize,
-    /// The size of the box the text shows in, in physical pixels, as the last frame laid it
+    /// The size of the box the text shows in, in logical pixels, as the last frame laid it
     /// out: what a caret has to be inside to be seen.
     pub(super) caret_viewport: Cell<Option<(f32, f32)>>,
     /// Where each hard line of the text is and how tall: the windowed layout's index.
@@ -812,6 +810,8 @@ pub(crate) struct RawTextField {
     pub(crate) caret_scope: Option<ScopeId>,
     /// Physical canvas offset from the field origin to its text content.
     pub(crate) caret_origin: Cell<(f32, f32)>,
+    /// The device scale the field was last laid out at, for the hit tests, which are given no context.
+    pub(super) device_scale: Cell<f32>,
     /// The shape the open menu was raised in.
     pub(crate) menu_shape: Cell<Option<ContextMenuShape>>,
     /// Watches a finger for the hold that raises that menu.
@@ -1144,6 +1144,7 @@ impl RawTextField {
             caret_context,
             caret_scope,
             caret_origin: Cell::new((0.0, 0.0)),
+            device_scale: Cell::new(1.0),
             menu_shape: Cell::new(None),
             touch_hold: TouchHold::new(),
             selection: RefCell::new(selection),
@@ -1251,7 +1252,7 @@ impl RawTextField {
     /// Tells the host where the embedded widgets' boxes were laid out, in logical
     /// pixels from the field's outer origin, the way the caret's rectangle is.
     /// An embed is part of the text, so it goes with it when the field scrolls
-    /// sideways, `scroll_x` physical pixels, and is clipped to the box of the text.
+    /// sideways, `scroll_x` logical pixels, and is clipped to the box of the text.
     pub(super) fn publish_embeds(
         &self,
         geometry: &EditableGeometry,
@@ -1260,16 +1261,14 @@ impl RawTextField {
         scroll_x: f32,
         scroll_y: f32,
         (clip_top, clip_height): (f32, f32),
-        scale: f32,
     ) {
         let rects = if multiline { geometry.embed_rects() } else { Vec::new() };
         if rects.is_empty() && !self.embeds.has_published() {
             return;
         }
-        let scale = if scale > 0.0 { scale } else { 1.0 };
         let (origin_x, origin_y) = self.caret_origin.get();
         let (view_width, _) = self.caret_viewport.get().unwrap_or((0.0, 0.0));
-        let clip = (origin_x / scale, clip_top / scale, view_width / scale, clip_height / scale);
+        let clip = (origin_x, clip_top, view_width, clip_height);
         self.embeds.publish(
             rects
                 .into_iter()
@@ -1278,10 +1277,10 @@ impl RawTextField {
                     // Snap the embed's local offset to whole device pixels so it rounds in
                     // lockstep with code fragments in `Paragraph` when the field moves by a
                     // fraction of a pixel (e.g. during sidebar resize).
-                    x: (origin_x + rect.x.round() - scroll_x) / scale,
-                    y: (origin_y + base_y + rect.top.round() - scroll_y) / scale,
-                    width: rect.width / scale,
-                    height: rect.height / scale,
+                    x: origin_x + aimer_widget::snap_to_device_pixel(rect.x, self.device_scale.get()) - scroll_x,
+                    y: origin_y + base_y + aimer_widget::snap_to_device_pixel(rect.top, self.device_scale.get()) - scroll_y,
+                    width: rect.width,
+                    height: rect.height,
                     clip,
                 })
                 .collect(),
@@ -1310,9 +1309,7 @@ impl RawTextField {
         y: f32,
         width: f32,
         height: f32,
-        scale: f32,
     ) {
-        let scale = if scale > 0.0 { scale } else { 1.0 };
         let (origin_x, origin_y) = self.caret_origin.get();
         // A caret on a line the field has scrolled away from is not on the field: the caret
         // is drawn by a child that is not clipped to the text's box, so clamp its vertical band
@@ -1331,10 +1328,10 @@ impl RawTextField {
             });
         self.caret_context.publish(
             CaretGeometry {
-                x: (origin_x + x) / scale,
-                y: (origin_y + draw_y) / scale,
-                width: width / scale,
-                height: draw_height / scale,
+                x: origin_x + x,
+                y: origin_y + draw_y,
+                width,
+                height: draw_height,
             },
             self.cursor.offset(),
             self.is_focused(),
@@ -1343,7 +1340,7 @@ impl RawTextField {
         );
         // Where the text ends on the field, which is where what hangs from the caret has to stay inside.
         self.caret_context.set_extent(
-            self.caret_viewport.get().map(|(view_width, view_height)| ((origin_x + view_width) / scale, (origin_y + view_height) / scale)),
+            self.caret_viewport.get().map(|(view_width, view_height)| ((origin_x + view_width), (origin_y + view_height))),
         );
     }
 
@@ -1355,16 +1352,14 @@ impl RawTextField {
         y: f32,
         width: f32,
         height: f32,
-        scale: f32,
     ) {
-        let scale = if scale > 0.0 { scale } else { 1.0 };
         let (origin_x, origin_y) = self.caret_origin.get();
         self.caret_context.publish(
             CaretGeometry {
-                x: (origin_x + x) / scale,
-                y: (origin_y + y) / scale,
-                width: width / scale,
-                height: height / scale,
+                x: origin_x + x,
+                y: origin_y + y,
+                width,
+                height,
             },
             self.cursor.offset(),
             self.is_focused(),
@@ -1383,13 +1378,13 @@ impl RawTextField {
         AnimInstant::now()
     }
 
-    pub(super) fn scaled_font_size(&self, style: &TextStyle, scale: f32) -> f32 {
+    pub(super) fn scaled_font_size(&self, style: &TextStyle) -> f32 {
         let fs = if style.font_size == 0 {
             14.0
         } else {
             style.font_size as f32
         };
-        fs * scale
+        fs
     }
 
     pub(super) fn is_focused(&self) -> bool {
@@ -1547,17 +1542,15 @@ impl RawTextField {
         local_y: f32,
         height: f32,
         content_origin: (f32, f32),
-        scale: f32,
     ) {
         if !self.is_focused() {
             return;
         }
-        let scale = if scale > 0.0 { scale } else { 1.0 };
         let area = ImeCaretArea {
-            x: (content_origin.0 + local_x) / scale,
-            y: (content_origin.1 + local_y) / scale,
+            x: content_origin.0 + local_x,
+            y: content_origin.1 + local_y,
             width: Self::IME_CARET_WIDTH,
-            height: height / scale,
+            height,
         };
         // The scrollable holding this field brings the caret into view when asked to. It is asked
         // whenever the caret moved inside the field: typing, arrow keys and a new line all arrive by
@@ -1904,10 +1897,10 @@ impl RawTextField {
     }
 
 
-    pub(super) fn outline_strokes(&self, box_width: f32, box_height: f32, scale: f32) -> (f32, f32, f32, f32) {
+    pub(super) fn outline_strokes(&self, box_width: f32, box_height: f32) -> (f32, f32, f32, f32) {
         self.active_decoration()
             .outline
-            .strokes(box_width, box_height, scale)
+            .strokes(box_width, box_height)
     }
 
 
@@ -2183,13 +2176,13 @@ impl RawTextField {
         !self.wraps_text()
     }
 
-    /// Where the text is drawn scrolled to, in physical pixels: what a press is read against, so it lands on what is shown.
+    /// Where the text is drawn scrolled to, in logical pixels: what a press is read against, so it lands on what is shown.
     #[inline]
     pub(super) fn painted_scroll_y(&self) -> f32 {
-        painted_scroll(self.scroll_y.get())
+        painted_scroll(self.scroll_y.get(), self.device_scale.get())
     }
 
-    /// How far the text is scrolled sideways, in physical pixels: none for a field that wraps.
+    /// How far the text is scrolled sideways, in logical pixels: none for a field that wraps.
     #[inline]
     pub(super) fn scroll_x_offset(&self) -> f32 {
         if self.scrolls_horizontally() { self.scroll_x.get() } else { 0.0 }
@@ -2245,7 +2238,6 @@ impl RawTextField {
     pub(super) fn resolve_force_click(
         &self,
         geometry: &Rc<EditableGeometry>,
-        scale: f32,
         (abs_x, abs_y): (f32, f32),
         (pad_left, pad_top): (f32, f32),
         base_y: f32,
@@ -2258,8 +2250,8 @@ impl RawTextField {
             let Some(pos) = pending.take() else {
                 continue;
             };
-            let x = pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
-            let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
+            let x = pos.x - abs_x - pad_left + self.scroll_x_offset();
+            let y = pos.y - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
             // What is below the last line says nothing of the text, and a pointer there is not on it.
             let Some(grapheme) = geometry.hit_test(x, y) else {
                 continue;
@@ -2308,7 +2300,6 @@ impl RawTextField {
     pub(super) fn resolve_menu_hit(
         &self,
         geometry: &Rc<EditableGeometry>,
-        scale: f32,
         (abs_x, abs_y): (f32, f32),
         (pad_left, pad_top): (f32, f32),
         base_y: f32,
@@ -2317,8 +2308,8 @@ impl RawTextField {
         let Some(pos) = self.menu_hit_at.take() else {
             return;
         };
-        let x = pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
-        let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
+        let x = pos.x - abs_x - pad_left + self.scroll_x_offset();
+        let y = pos.y - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
         // What is below the last line says nothing of the text, and a pointer there is not on it.
         let byte = geometry.hit_test(x, y).map(|grapheme| self.controller.value().byte_of_grapheme(grapheme));
         self.menu_hit.set(byte);
@@ -2333,7 +2324,6 @@ impl RawTextField {
     pub(super) fn resolve_pending_press(
         &self,
         geometry: &Rc<EditableGeometry>,
-        scale: f32,
         (abs_x, abs_y): (f32, f32),
         (pad_left, pad_top): (f32, f32),
         base_y: f32,
@@ -2342,8 +2332,8 @@ impl RawTextField {
         let Some((press, seen)) = self.pending_press.borrow_mut().take() else {
             return;
         };
-        let x = press.x * scale - abs_x - pad_left + self.scroll_x_offset();
-        let y = press.y * scale - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
+        let x = press.x - abs_x - pad_left + self.scroll_x_offset();
+        let y = press.y - abs_y - pad_top - base_y + if is_multiline { self.painted_scroll_y() } else { 0.0 };
         let seen = seen.unwrap_or_else(|| Rc::clone(geometry));
         let offset = seen.hit_test(x, y).unwrap_or_else(|| seen.grapheme_count());
         self.drag_origin.set(Some(offset));
@@ -2435,7 +2425,7 @@ impl RawTextField {
         if let Some(text) = self.windowed_display() {
             return self.windowed_geometry(ctx, content_width, text);
         }
-        let font_size = self.scaled_font_size(&self.text_style, ctx.scale);
+        let font_size = self.scaled_font_size(&self.text_style);
         let style = self.field_text_style();
         let display = self.display_text_with_sources();
         let language = self.controller.input_language();
@@ -2493,9 +2483,9 @@ impl RawTextField {
                     &display.display,
                     &context,
                 );
-                let ranges = with_embed_boxes(ranges, &embed_boxes, ctx.scale);
+                let ranges = with_embed_boxes(ranges, &embed_boxes);
                 let placed = self.placed_inlays(ctx, &display.display, 0, &embed_boxes);
-                let ranges = inlay::with_gaps(ranges, &placed, 0, ctx.scale);
+                let ranges = inlay::with_gaps(ranges, &placed, 0);
                 let mut text_widget = self.build_text_widget(
                     display.display.as_ref(),
                     &style,
@@ -2513,7 +2503,7 @@ impl RawTextField {
                 )
                 .with_ranges(ranges)
                 .with_embeds(embed_boxes.clone())
-                .with_inlays(placed, ctx.scale);
+                .with_inlays(placed);
                 // Styled text keeps the widget it was measured with for painting. Plain
                 // text paints with a fresh one, as it always has.
                 if geometry.ranges.is_some() {
@@ -2559,7 +2549,7 @@ impl RawTextField {
     }
 
     /// Reserves a box for each embed: the full width of the field, and the height
-    /// the embed asks for, in physical pixels. Embeds that are out of the text, cut
+    /// the embed asks for, in logical pixels. Embeds that are out of the text, cut
     /// a character, or overlap an earlier one are left out.
     fn embed_boxes(
         &self,
@@ -2598,9 +2588,9 @@ impl RawTextField {
         boxes
     }
 
-    /// How far the field's own text reaches below its baseline, in physical pixels.
+    /// How far the field's own text reaches below its baseline, in logical pixels.
     pub(super) fn text_descent(&self, ctx: &BuildContext) -> f32 {
-        let font_size = self.scaled_font_size(&self.text_style, ctx.scale);
+        let font_size = self.scaled_font_size(&self.text_style);
         let style = self.field_text_style();
         let metrics = ctx.canvas.measure_text_metrics_styled(
             "",

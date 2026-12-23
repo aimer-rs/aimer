@@ -203,14 +203,16 @@ impl BoxShadow {
         self
     }
 
-    pub(crate) fn local_v2_paint_outsets(&self, scale: f32) -> [f32; 4] {
-        if self.inset || !scale.is_finite() || scale <= 0.0 {
+    /// A shadow's lengths are device pixels, unlike every other length of a
+    /// decoration, so `device_scale` brings them to the logical ones painted in.
+    pub(crate) fn local_v2_paint_outsets(&self, device_scale: f32) -> [f32; 4] {
+        if self.inset || !device_scale.is_finite() || device_scale <= 0.0 {
             return [0.0; 4];
         }
-        let blur = self.blur.max(0.0) * 3.0 / scale;
-        let spread = self.spread.max(0.0) / scale;
-        let offset_x = self.offset_x / scale;
-        let offset_y = self.offset_y / scale;
+        let blur = self.blur.max(0.0) * 3.0 / device_scale;
+        let spread = self.spread.max(0.0) / device_scale;
+        let offset_x = self.offset_x / device_scale;
+        let offset_y = self.offset_y / device_scale;
         [
             (blur + spread - offset_x).max(0.0),
             (blur + spread - offset_y).max(0.0),
@@ -224,7 +226,7 @@ impl BoxShadow {
         canvas: &aimer_canvas::Canvas,
         rect: aimer_cupid::utilities::Rect,
         radii: &[f32; 4],
-        scale: f32,
+        device_scale: f32,
     ) {
         if self.color == Color::Transparent {
             return;
@@ -237,7 +239,12 @@ impl BoxShadow {
         canvas.draw_shadow_rect(
             rect,
             self.color.into(),
-            [self.offset_x / scale, self.offset_y / scale, blur / scale, self.spread / scale],
+            [
+                self.offset_x / device_scale,
+                self.offset_y / device_scale,
+                blur / device_scale,
+                self.spread / device_scale,
+            ],
             *radii,
             self.inset,
             [side.0, side.1, side.2],

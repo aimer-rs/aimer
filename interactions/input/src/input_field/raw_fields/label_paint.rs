@@ -50,7 +50,6 @@ impl RawTextField {
         let Some(interaction) = layout.geometry.interaction.as_ref() else {
             return;
         };
-        let scale = layout.scale;
         let value = self.controller.value();
         let text = value.snapshot();
         let window_top = layout.geometry.window.as_ref().map_or(0.0, |window| window.y_base);
@@ -85,7 +84,7 @@ impl RawTextField {
                 style.font_family = family;
             }
             style.font_size = (base_size * label.size).round().max(1.0) as _;
-            let font_size = self.scaled_font_size(&style, scale);
+            let font_size = self.scaled_font_size(&style);
             let metrics = ctx.canvas.measure_text_metrics_styled(
                 "0",
                 font_size,
@@ -108,14 +107,16 @@ impl RawTextField {
                 if place.eol {
                     let inlay_end = layout
                         .geometry
-                        .inlay_origin(place, scale)
-                        .map_or(line.width + place.gap * scale, |(gap_left, _)| {
-                            gap_left + place.gap * scale
+                        .inlay_origin(place)
+                        .map_or(line.width + place.gap, |(gap_left, _)| {
+                            gap_left + place.gap
                         });
                     line_end = line_end.max(inlay_end);
                 }
             }
-            let mut left = text_left + line_end.round() + (labels.gap * scale).round();
+            let mut left = text_left
+                + aimer_widget::snap_to_device_pixel(line_end, ctx.device_scale)
+                + aimer_widget::snap_to_device_pixel(labels.gap, ctx.device_scale);
             for part in &label.parts {
                 let width = ctx
                     .canvas
@@ -138,23 +139,23 @@ impl RawTextField {
                 let widget = self.build_text_widget(&part.text, &part_style, TextAlign::TopLeft);
                 let text_context = field_text_context(ctx, width + 2.0, label_height);
                 let _ = widget.computed_size(&text_context);
-                let origin = Vec2d { x: left / scale, y: top / scale };
+                let origin = Vec2d { x: left, y: top };
                 let recorded = widget.record_local_v2_into(canvas, &text_context, origin, false, |_| {});
                 debug_assert!(recorded, "the label of a line is plain text");
                 if let Some(color) = hot {
                     let (red, green, blue, alpha) = color.to_rgba();
-                    let thickness = scale.max(1.0);
+                    let thickness = 1.0;
                     canvas.fill_rect(
-                        Rect::new(left / scale, (text_top + line.baseline + 2.0 * scale) / scale, width / scale, thickness / scale),
+                        Rect::new(left, (text_top + line.baseline + 2.0), width, thickness),
                         [red, green, blue, alpha],
                     );
                 }
                 if let Some(press) = &part.press {
                     self.label_hits.borrow_mut().push(LabelHit {
-                        x: left / scale,
-                        y: top / scale,
-                        width: width / scale,
-                        height: label_height / scale,
+                        x: left,
+                        y: top,
+                        width,
+                        height: label_height,
                         on_press: Rc::clone(press),
                     });
                 }

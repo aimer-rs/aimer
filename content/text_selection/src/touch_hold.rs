@@ -416,10 +416,10 @@ pub fn press_touch(
 /// positions its pointer events arrive in — a press and the frames that judge it
 /// must not disagree because the window is on a retina display.
 #[inline]
-pub fn frame_origin(abs_x: f32, abs_y: f32, scale: f32) -> Vec2d {
+pub fn frame_origin(abs_x: f32, abs_y: f32) -> Vec2d {
     Vec2d {
-        x: abs_x / scale,
-        y: abs_y / scale,
+        x: abs_x,
+        y: abs_y,
     }
 }
 

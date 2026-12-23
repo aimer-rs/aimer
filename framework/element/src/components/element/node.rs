@@ -279,7 +279,7 @@ impl<E: Element + 'static> ElementNode<E> {
                             .tree
                             .set_compositor_animation(
                                 render_node,
-                                compositor_transform_matrix(frame.transform, ctx.scale),
+                                compositor_transform_matrix(frame.transform),
                                 frame.opacity.unwrap_or(1.0),
                                 frame.clip.map(|size| {
                                     Rect::new(0.0, 0.0, size.width, size.height)
@@ -1059,37 +1059,27 @@ impl<E: Element + 'static> Drawable for ElementNode<E> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn compositor_transform_matrix(
-    transform: CompositorTransform,
-    device_scale: f32,
-) -> aimer_cupid::utilities::Mat3 {
+fn compositor_transform_matrix(transform: CompositorTransform) -> aimer_cupid::utilities::Mat3 {
     use aimer_cupid::utilities::Mat3;
 
-    let device_scale = if device_scale.is_finite() && device_scale > 0.0 {
-        device_scale
-    } else {
-        1.0
-    };
     match transform {
         CompositorTransform::Identity => Mat3::identity(),
-        CompositorTransform::Translate { x, y } => {
-            Mat3::translate(x / device_scale, y / device_scale)
-        }
+        CompositorTransform::Translate { x, y } => Mat3::translate(x, y),
         CompositorTransform::Scale {
             sx,
             sy,
             origin_x,
             origin_y,
-        } => Mat3::translate(origin_x / device_scale, origin_y / device_scale)
+        } => Mat3::translate(origin_x, origin_y)
             .mul(&Mat3::scale(sx, sy))
-            .mul(&Mat3::translate(-origin_x / device_scale, -origin_y / device_scale)),
+            .mul(&Mat3::translate(-origin_x, -origin_y)),
         CompositorTransform::Rotate {
             radians,
             origin_x,
             origin_y,
-        } => Mat3::translate(origin_x / device_scale, origin_y / device_scale)
+        } => Mat3::translate(origin_x, origin_y)
             .mul(&Mat3::rotate(radians))
-            .mul(&Mat3::translate(-origin_x / device_scale, -origin_y / device_scale)),
+            .mul(&Mat3::translate(-origin_x, -origin_y)),
     }
 }
 

@@ -285,7 +285,7 @@ mod tests {
     fn the_drag_is_anchored_where_the_finger_rested() {
         let t0 = AnimInstant::now();
         let state = ScrollState::for_test_at(at(0.0, -120.0));
-        state.last_scale.set(1.0);
+        state.device_scale.set(1.0);
         state.bar.opacity.set(1.0);
         state.begin_thumb_hold(DragMode::VerticalScrollbar, at(95.0, 40.0), t0);
         // The finger drifted a little while it rested.

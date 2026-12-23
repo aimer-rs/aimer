@@ -155,10 +155,10 @@ fn collect_bounds(
         y: ctx.parent_pos().y + position.y,
     };
     let rect = Rect::new(
-        origin.x / ctx.scale,
-        origin.y / ctx.scale,
-        size.width / ctx.scale,
-        size.height / ctx.scale,
+        origin.x,
+        origin.y,
+        size.width,
+        size.height,
     );
     if element.name() == "RawSlider" {
         let (start, end) = element

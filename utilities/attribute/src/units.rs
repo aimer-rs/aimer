@@ -160,6 +160,6 @@ mod tests {
 
     #[test]
     fn results_resolve_as_plain_pixels() {
-        assert_eq!(units().vw(25.0).resolve(0.0, 1.0), 200.0);
+        assert_eq!(units().vw(25.0).resolve(0.0), 200.0);
     }
 }

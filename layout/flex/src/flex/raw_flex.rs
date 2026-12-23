@@ -579,7 +579,7 @@ fn is_bounded(value: f32) -> bool {
 /// Cache key component derived from the context's device scale.
 #[inline]
 fn scale_bits_of(ctx: &BuildContext) -> u32 {
-    ctx.scale.to_bits()
+    ctx.device_scale.to_bits()
 }
 
 /// Distance a child is pushed along one axis to satisfy `alignment`.
@@ -633,10 +633,10 @@ impl RawFlex {
     pub(crate) fn resole_gaps(&self, ctx: &BuildContext) -> (f32, f32) {
         let max_width = ctx.box_constraint.max_width;
         let max_height = ctx.box_constraint.max_height;
-        let gap_x = self.gaps.left.resolve_inset(max_width, ctx.scale)
-            + self.gaps.right.resolve_inset(max_width, ctx.scale);
-        let gap_y = self.gaps.top.resolve_inset(max_height, ctx.scale)
-            + self.gaps.bottom.resolve_inset(max_height, ctx.scale);
+        let gap_x = self.gaps.left.resolve_inset(max_width)
+            + self.gaps.right.resolve_inset(max_width);
+        let gap_y = self.gaps.top.resolve_inset(max_height)
+            + self.gaps.bottom.resolve_inset(max_height);
 
         (gap_x, gap_y)
     }
@@ -740,10 +740,10 @@ impl RawFlex {
         let main = match extent {
             // `Auto` declares nothing, so there is no table to build.
             Dimension::Auto => return None,
-            Dimension::Px(value) => value * ctx.scale,
+            Dimension::Px(value) => value,
             // A share of an unbounded axis is not a size.
             Dimension::Percent(_) if !is_bounded(max_main) => return None,
-            percent => percent.resolve(max_main, ctx.scale),
+            percent => percent.resolve(max_main),
         };
         if !is_bounded(main) || main < 0.0 || !is_bounded(max_cross) {
             return None;
@@ -1113,10 +1113,9 @@ impl RawFlex {
                 main,
             )
         };
-        let scale = ctx.scale.max(1.0);
         let offset = Vec2d {
-            x: (offset_x * scale).round() / scale,
-            y: (offset_y * scale).round() / scale,
+            x: aimer_widget::snap_to_device_pixel(offset_x, ctx.device_scale),
+            y: aimer_widget::snap_to_device_pixel(offset_y, ctx.device_scale),
         };
         let mut child_ctx = self.slots.context(ctx, child, child_size, self.is_row());
         child_ctx.set_visible_rect(
@@ -1232,7 +1231,6 @@ fn retained_child_geometry(
         .paint_bounds(child_ctx)
         .unwrap_or_else(|| child.content_size(child_ctx));
     let position = child.pos().unwrap_or_default();
-    let scale = ctx.scale;
     // A sticky child's node sits where the child shows, not in its slot.
     let offset = if child.is_sticky() {
         let (x, y) = child.sticky_offset(child_ctx);
@@ -1245,10 +1243,10 @@ fn retained_child_geometry(
     };
     (
         aimer_cupid::draw_cmd::Rect::new(
-            (offset.x + position.x) / scale,
-            (offset.y + position.y) / scale,
-            size.width / scale,
-            size.height / scale,
+            offset.x + position.x,
+            offset.y + position.y,
+            size.width,
+            size.height,
         ),
         child.retained_clip(child_ctx),
     )
@@ -1267,8 +1265,8 @@ impl Drawable for RawFlex {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && ctx.box_constraint.max_width.is_finite()
             && ctx.box_constraint.max_height.is_finite()
             && ctx.box_constraint.max_width >= 0.0
@@ -1285,8 +1283,8 @@ impl Drawable for RawFlex {
         Some(aimer_cupid::draw_cmd::Rect::new(
             0.0,
             0.0,
-            ctx.box_constraint.max_width / ctx.scale,
-            ctx.box_constraint.max_height / ctx.scale,
+            ctx.box_constraint.max_width,
+            ctx.box_constraint.max_height,
         ))
     }
 
@@ -1447,14 +1445,13 @@ impl Drawable for RawFlex {
         // scroll offset combined with a float main-axis offset can place two
         // sibling rectangles on fractional device-pixel boundaries, and the
         // GPU anti-aliasing blends the gap with the parent background (white).
-        let scale = ctx.scale.max(1.0);
 
         // A frame requested by scrolling alone cannot have changed any child
         // that was already recorded, so the ones the cache window prepared
         // beyond the screen are left until they reach it. Everything else, and
         // every other kind of frame, visits exactly as before.
         let on_screen = if aimer_widget::may_skip_settled_offscreen() {
-            aimer_widget::retained_visible_window_of_current(ctx.scale)
+            aimer_widget::retained_visible_window_of_current()
         } else {
             None
         };
@@ -1508,8 +1505,8 @@ impl Drawable for RawFlex {
                 ));
             }
 
-            let rx = (offset_x * scale).round() / scale;
-            let ry = (offset_y * scale).round() / scale;
+            let rx = aimer_widget::snap_to_device_pixel(offset_x, ctx.device_scale);
+            let ry = aimer_widget::snap_to_device_pixel(offset_y, ctx.device_scale);
 
             if sticky && aimer_widget::has_active_v2_render_tree() {
                 // A scroll-only frame does not synchronize geometry, and the
@@ -1921,7 +1918,7 @@ impl Rebuildable for RawFlex {
 
 impl LayoutElement for RawFlex {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let scale_bits = ctx.scale.to_bits();
+        let scale_bits = ctx.device_scale.to_bits();
         if let Some(cached) = self.cache.get_computed(ctx.box_constraint, scale_bits) {
             return cached;
         }

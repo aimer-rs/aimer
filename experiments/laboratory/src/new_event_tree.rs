@@ -261,7 +261,6 @@ impl EventTree {
     fn update_bounds(
         &self,
         target: EventTargetId,
-        scale: f32,
         x: f32,
         y: f32,
         width: f32,
@@ -270,7 +269,7 @@ impl EventTree {
         let Some(element) = self.elements.get(target.0) else {
             return false;
         };
-        element.bound.save(scale, x, y, width, height);
+        element.bound.save(x, y, width, height);
         self.index.refit_target(target.0, &self.elements);
         true
     }
@@ -535,7 +534,6 @@ impl ElementTree {
     pub fn update_event_bounds(
         &self,
         id: ElementId,
-        scale: f32,
         x: f32,
         y: f32,
         width: f32,
@@ -545,7 +543,7 @@ impl ElementTree {
             return false;
         };
         self.events
-            .update_bounds(target, scale, x, y, width, height)
+            .update_bounds(target, x, y, width, height)
     }
 
     /// Returns the event-handling elements whose bounds contain `(x, y)`,
@@ -622,7 +620,7 @@ mod tests {
                 EventParticipation::HandlesEvents,
             )
             .unwrap();
-        assert!(tree.update_event_bounds(button, 1.0, 0.0, 0.0, 4.0, 4.0));
+        assert!(tree.update_event_bounds(button, 0.0, 0.0, 4.0, 4.0));
 
         let mut expected_hits = vec![(button, 2.0_f32)];
         let mut next_x = 10.0_f32;
@@ -641,7 +639,7 @@ mod tests {
                 .unwrap();
 
             if handles_events {
-                assert!(tree.update_event_bounds(element, 1.0, next_x, 0.0, 4.0, 4.0));
+                assert!(tree.update_event_bounds(element, next_x, 0.0, 4.0, 4.0));
                 expected_hits.push((element, next_x + 2.0));
                 next_x += 10.0;
             }
@@ -656,7 +654,7 @@ mod tests {
 
         assert_eq!(tree.len(), 100_000);
         assert_eq!(tree.event_tree().elements().len(), 1_000);
-        assert!(!tree.update_event_bounds(tree.roots()[0], 1.0, 0.0, 0.0, 1.0, 1.0));
+        assert!(!tree.update_event_bounds(tree.roots()[0], 0.0, 0.0, 1.0, 1.0));
 
         for (expected, x) in expected_hits {
             let mut hits = tree.hit_test(x, 2.0);
@@ -717,11 +715,11 @@ mod tests {
         assert_eq!(id.index(), general_bounds.len());
 
         let bounds = CacheBounds::new();
-        bounds.save(1.0, rect.x, rect.y, rect.width, rect.height);
+        bounds.save(rect.x, rect.y, rect.width, rect.height);
         general_bounds.push(bounds);
 
         if participation == EventParticipation::HandlesEvents {
-            assert!(tree.update_event_bounds(id, 1.0, rect.x, rect.y, rect.width, rect.height,));
+            assert!(tree.update_event_bounds(id, rect.x, rect.y, rect.width, rect.height,));
         }
 
         id
@@ -1281,9 +1279,9 @@ mod tests {
             .collect::<Vec<_>>();
 
         for (index, target) in targets.iter().copied().enumerate() {
-            assert!(tree.update_bounds(target, 1.0, index as f32 * 10.0, 0.0, 4.0, 4.0,));
+            assert!(tree.update_bounds(target, index as f32 * 10.0, 0.0, 4.0, 4.0,));
         }
-        assert!(tree.update_bounds(targets[0], 1.0, 80.0, 0.0, 4.0, 4.0));
+        assert!(tree.update_bounds(targets[0], 80.0, 0.0, 4.0, 4.0));
 
         let mut outside = tree.hit_test_iter(5.0, 2.0, true);
         assert_eq!(outside.next(), None);
@@ -1305,7 +1303,7 @@ mod tests {
         let mut tree = EventTree::new();
         let unbounded = tree.register(ElementId(0));
         let bounded = tree.register(ElementId(1));
-        assert!(tree.update_bounds(bounded, 1.0, 40.0, 40.0, 4.0, 4.0));
+        assert!(tree.update_bounds(bounded, 40.0, 40.0, 4.0, 4.0));
 
         assert_eq!(tree.hit_test(2.0, 3.0).collect::<Vec<_>>(), vec![unbounded]);
         assert_eq!(
@@ -1313,7 +1311,7 @@ mod tests {
             vec![bounded, unbounded]
         );
 
-        assert!(tree.update_bounds(unbounded, 1.0, 80.0, 80.0, 4.0, 4.0));
+        assert!(tree.update_bounds(unbounded, 80.0, 80.0, 4.0, 4.0));
         assert_eq!(tree.hit_test(2.0, 3.0).next(), None);
         assert_eq!(
             tree.hit_test(82.0, 82.0).collect::<Vec<_>>(),
@@ -1328,7 +1326,7 @@ mod tests {
         let second = tree.register(ElementId(1));
         let third = tree.register(ElementId(2));
         for (target, x) in [(first, 0.0), (second, 20.0), (third, 40.0)] {
-            assert!(tree.update_bounds(target, 1.0, x, 0.0, 4.0, 4.0));
+            assert!(tree.update_bounds(target, x, 0.0, 4.0, 4.0));
         }
 
         // The fourth leaf fits the existing power-of-two index capacity. It
@@ -1340,7 +1338,7 @@ mod tests {
             vec![unbounded]
         );
 
-        assert!(tree.update_bounds(unbounded, 1.0, 60.0, 0.0, 4.0, 4.0));
+        assert!(tree.update_bounds(unbounded, 60.0, 0.0, 4.0, 4.0));
         assert_eq!(tree.hit_test(500.0, 500.0).next(), None);
         assert_eq!(tree.hit_test(62.0, 2.0).next(), Some(unbounded));
     }
@@ -1830,7 +1828,6 @@ mod tests {
                     self.bound_cells[target_index].set(Some(bounds));
                     assert!(index.update_bounds(
                         target,
-                        1.0,
                         bounds.x,
                         bounds.y,
                         bounds.width,
@@ -1857,7 +1854,6 @@ mod tests {
                 if let Some(bounds) = event.bounds() {
                     assert!(index.update_bounds(
                         target,
-                        1.0,
                         bounds.x,
                         bounds.y,
                         bounds.width,
@@ -2494,9 +2490,9 @@ mod tests {
                     EventParticipation::HandlesEvents,
                 )
                 .unwrap();
-            assert!(tree.update_event_bounds(parent, 1.0, 0.0, 0.0, 30.0, 30.0));
-            assert!(tree.update_event_bounds(child, 1.0, 5.0, 5.0, 10.0, 10.0));
-            assert!(tree.update_event_bounds(grandchild, 1.0, 5.0, 5.0, 10.0, 10.0));
+            assert!(tree.update_event_bounds(parent, 0.0, 0.0, 30.0, 30.0));
+            assert!(tree.update_event_bounds(child, 5.0, 5.0, 10.0, 10.0));
+            assert!(tree.update_event_bounds(grandchild, 5.0, 5.0, 10.0, 10.0));
             let bounds = element_bounds(&tree);
             let point = (5.0, 5.0).into();
             let parent_only = (25.0, 25.0).into();
@@ -2674,7 +2670,7 @@ mod tests {
                     EventParticipation::HandlesEvents,
                 )
                 .unwrap();
-            assert!(tree.update_event_bounds(target, 1.0, 0.0, 0.0, 10.0, 10.0));
+            assert!(tree.update_event_bounds(target, 0.0, 0.0, 10.0, 10.0));
             let bounds = element_bounds(&tree);
             let (general, sparse) = comparison_pair(&tree, &bounds, None);
             let moved = Bounds::new(40.0, 40.0, 10.0, 10.0);

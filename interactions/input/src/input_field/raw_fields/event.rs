@@ -312,8 +312,10 @@ impl EventElement for RawTextField {
                     }
                     // Shift turns a wheel's up and down into left and right, as in most editors.
                     let (dx, dy) = if Modifiers::current().shift && delta.x == 0.0 { (delta.y, 0.0) } else { (delta.x, delta.y) };
-                    let vertical = self.scroll_vertical(dy);
-                    let horizontal = self.scroll_horizontal(dx);
+                    // A wheel's delta counts device pixels of text, as it does in a scrollable.
+                    let device_scale = self.device_scale.get();
+                    let vertical = self.scroll_vertical(dy / device_scale);
+                    let horizontal = self.scroll_horizontal(dx / device_scale);
                     vertical || horizontal
                 }
                 ElementEvent::CharInput { ch, action, .. } => {
@@ -732,7 +734,7 @@ mod hover_tests {
     fn pointer_exit_clears_a_field_hover() {
         let controller = TextEditingController::new();
         let field = focused_field(controller);
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
 
         let inside = Vec2d { x: 10.0, y: 10.0 };
         let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
@@ -750,7 +752,7 @@ mod hover_tests {
     fn rebuilding_a_field_does_not_copy_hover_state() {
         let controller = TextEditingController::new();
         let old = focused_field(controller.clone());
-        old.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        old.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         let inside = Vec2d { x: 10.0, y: 10.0 };
         let _ = old.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
             inside,
@@ -774,7 +776,7 @@ mod hover_tests {
     #[test]
     fn every_move_over_a_field_is_consumed_so_the_i_beam_is_not_reset() {
         let field = focused_field(TextEditingController::new());
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         let move_to = |x: f32, y: f32| {
             field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
                 Vec2d { x, y },
@@ -800,7 +802,7 @@ mod hover_tests {
         let mut config = field_config(TextEditingController::new());
         config.enable = false;
         let field = RawTextField::new(config, CaretBlink::new(), FocusNode::new());
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         let result = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
             Vec2d { x: 10.0, y: 10.0 },
             PointerButton::Primary,
@@ -823,7 +825,7 @@ mod hover_tests {
         let previous = set_thread_cursor_handler(move |cursor| recorded.borrow_mut().push(cursor));
 
         let field = focused_field(TextEditingController::new());
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
             Vec2d { x: 10.0, y: 10.0 },
             PointerButton::Primary,
@@ -849,7 +851,7 @@ mod hover_tests {
         let previous = set_thread_cursor_handler(move |cursor| recorded.borrow_mut().push(cursor));
 
         let field = focused_field(TextEditingController::new());
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         set_cursor(CursorIcon::Pointer);
         let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
             Vec2d { x: 300.0, y: 10.0 },
@@ -872,7 +874,7 @@ mod hover_tests {
         let previous = set_thread_cursor_handler(move |cursor| recorded.borrow_mut().push(cursor));
 
         let field = focused_field(TextEditingController::new());
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(
             Vec2d { x: 10.0, y: 10.0 },
             PointerButton::Primary,

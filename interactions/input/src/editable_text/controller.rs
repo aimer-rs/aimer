@@ -703,7 +703,7 @@ impl TextEditingController {
         self.core.pulse.borrow_mut().take()
     }
 
-    /// How far the text is scrolled, `(sideways, down)` in physical pixels, as the view of it that was last drawn left it. A text area
+    /// How far the text is scrolled, `(sideways, down)` in logical pixels, as the view of it that was last drawn left it. A text area
     /// tells it as it is scrolled and starts from it, so that a text that is shown again after another was, as in a tab, is where it
     /// was. It is a thing about how the text is shown and not about the text: it is not an edit and nothing listens for it.
     ///

@@ -161,7 +161,7 @@ pub(crate) fn sanitized_outsets<D: Decoration + ?Sized>(
     geometry: PaintGeometry,
 ) -> [f32; 4] {
     decoration
-        .paint_outsets(geometry.logical_size(), geometry.scale)
+        .paint_outsets(geometry.size, geometry.device_scale)
         .map(|outset| {
             if outset.is_finite() {
                 outset.max(0.0)
@@ -232,39 +232,25 @@ pub(crate) struct PaintKey {
     pub(crate) geometry: Option<PaintGeometry>,
 }
 
-/// A decorated box in device pixels, validated for painting.
+/// A decorated box in logical pixels, validated for painting.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct PaintGeometry {
     pub(crate) size: ResolvedSize,
-    pub(crate) scale: f32,
+    /// How many device pixels a logical pixel is.
+    pub(crate) device_scale: f32,
 }
 
 impl PaintGeometry {
-    /// Returns the geometry for a device-pixel `size`, or `None` when the size
-    /// or scale cannot be painted (nonfinite, negative, or a nonpositive scale).
-    pub(crate) fn new(size: ResolvedSize, scale: f32) -> Option<Self> {
-        if !scale.is_finite() || scale <= 0.0 {
-            return None;
-        }
-        let geometry = Self { size, scale };
-        let logical = geometry.logical_size();
-        (size.width.is_finite()
+    /// Returns the geometry for a `size`, or `None` when the size or the scale
+    /// cannot be painted (nonfinite, negative, or a nonpositive scale).
+    pub(crate) fn new(size: ResolvedSize, device_scale: f32) -> Option<Self> {
+        (device_scale.is_finite()
+            && device_scale > 0.0
+            && size.width.is_finite()
             && size.height.is_finite()
             && size.width >= 0.0
-            && size.height >= 0.0
-            && logical.width.is_finite()
-            && logical.height.is_finite()
-            && logical.width >= 0.0
-            && logical.height >= 0.0)
-            .then_some(geometry)
-    }
-
-    #[inline]
-    pub(crate) fn logical_size(self) -> ResolvedSize {
-        ResolvedSize {
-            width: self.size.width / self.scale,
-            height: self.size.height / self.scale,
-        }
+            && size.height >= 0.0)
+            .then_some(Self { size, device_scale })
     }
 }
 
@@ -288,7 +274,7 @@ impl<D: Decoration> RawDecorationBox<D> {
     }
 
     fn paint_geometry(&self, ctx: &BuildContext) -> Option<PaintGeometry> {
-        PaintGeometry::new(self.child.computed_size(ctx), ctx.scale)
+        PaintGeometry::new(self.child.computed_size(ctx), ctx.device_scale)
     }
 
     /// The logical corner radii the child is clipped by in place of a fade, if
@@ -300,7 +286,7 @@ impl<D: Decoration> RawDecorationBox<D> {
         }
         let geometry = self.paint_geometry(ctx)?;
         self.decoration
-            .child_clip_radius(geometry.logical_size(), geometry.scale)
+            .child_clip_radius(geometry.size, geometry.device_scale)
     }
 
     fn paint_outsets(&self, geometry: PaintGeometry) -> [f32; 4] {
@@ -350,12 +336,12 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
             ChildMask::ChildByDecoration | ChildMask::ClipOrFade => canvas.fade_descendants(),
         }
         if let Some(geometry) = key.geometry.filter(|_| !clipped) {
-            let size = geometry.logical_size();
+            let size = geometry.size;
             let [left, top, _, _] = self.paint_outsets(geometry);
             // The render node starts at the outer paint corner. Offset only
             // our commands; the retained walker compensates the child's origin.
             self.decoration
-                .paint_layer(&canvas, Vec2d { x: left, y: top }, size, geometry.scale);
+                .paint_layer(&canvas, Vec2d { x: left, y: top }, size, geometry.device_scale);
         }
         canvas.finish();
         self.recorded.set(Some(key));
@@ -395,10 +381,10 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
         let bounds = Rect::new(
-            position.x / ctx.scale,
-            position.y / ctx.scale,
-            size.width / ctx.scale,
-            size.height / ctx.scale,
+            position.x,
+            position.y,
+            size.width,
+            size.height,
         );
         if !(bounds.x.is_finite()
             && bounds.y.is_finite()
@@ -411,7 +397,7 @@ impl<D: Decoration> Drawable for RawDecorationBox<D> {
         }
         // The clip is the box, local to the child's node. A clip the child has of
         // its own still applies, inside this one.
-        let logical = geometry.logical_size();
+        let logical = geometry.size;
         let own = Rect::new(0.0, 0.0, logical.width, logical.height);
         let clip = child.retained_clip(&child_ctx).map_or(own, |inner| {
             let left = own.x.max(inner.x);

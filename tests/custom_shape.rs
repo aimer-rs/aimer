@@ -218,7 +218,7 @@ fn scalable_keeps_its_child_as_a_scaled_retained_node() {
 
         element.visit_children(&mut |child| {
             let child_context = element.child_context_at(context, child, 0);
-            assert_eq!(child_context.as_ref().map(|ctx| ctx.scale), Some(1.0));
+            assert_eq!(child_context.as_ref().map(|ctx| ctx.device_scale), Some(1.0));
         });
     });
 

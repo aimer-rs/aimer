@@ -77,7 +77,6 @@ impl RawTextField {
     pub(super) fn resolve_hover(
         &self,
         geometry: &Rc<EditableGeometry>,
-        scale: f32,
         (abs_x, abs_y): (f32, f32),
         (pad_left, pad_top): (f32, f32),
         base_y: f32,
@@ -96,8 +95,8 @@ impl RawTextField {
         }
         let pointer = self.hover_pos.get().filter(|_| !self.hover_blocked.get() && self.mouse_held.get().is_none());
         let found = pointer.and_then(|pos: Vec2d| {
-            let x = pos.x * scale - abs_x - pad_left + self.scroll_x_offset();
-            let y = pos.y * scale - abs_y - pad_top - base_y + if is_multiline { self.scroll_y.get() } else { 0.0 };
+            let x = pos.x - abs_x - pad_left + self.scroll_x_offset();
+            let y = pos.y - abs_y - pad_top - base_y + if is_multiline { self.scroll_y.get() } else { 0.0 };
             let grapheme = geometry.hit_test(x, y)?;
             let byte = self.controller.value().byte_of_grapheme(grapheme);
             self.name_at(geometry, (x, y), byte, &|at| self.hover_name_around(at))
@@ -137,10 +136,10 @@ impl RawTextField {
         let scroll_y = if is_multiline { self.scroll_y.get() } else { 0.0 };
         (hover.on_change)(Some(HoverSpot {
             range: name,
-            x: (left + pad_left - self.scroll_x_offset()) / scale,
-            y: (top + pad_top + base_y - scroll_y) / scale,
-            width: (right - left) / scale,
-            height: (bottom - top) / scale,
+            x: left + pad_left - self.scroll_x_offset(),
+            y: top + pad_top + base_y - scroll_y,
+            width: right - left,
+            height: bottom - top,
             // The box of the field, which is known whether or not it has the focus: the caret says where its text ends only once it is in it.
             extent: self.cached_bounds.get_bounds().map(|bounds| (bounds.width, bounds.height)).or_else(|| self.caret_context.visible_extent()),
         }));

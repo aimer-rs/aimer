@@ -275,8 +275,8 @@ impl RawStackElement {
 
     fn retained_child_context<'a>(&self, ctx: &BuildContext<'a>) -> Option<BuildContext<'a>> {
         let content_size = self.content_size(ctx);
-        if !ctx.scale.is_finite()
-            || ctx.scale <= 0.0
+        if !ctx.device_scale.is_finite()
+            || ctx.device_scale <= 0.0
             || !content_size.width.is_finite()
             || !content_size.height.is_finite()
             || content_size.width < 0.0

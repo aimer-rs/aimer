@@ -752,7 +752,7 @@ impl<T: 'static> LayoutElement for RawInsertionGate<T> {
         let size = self.child.layout(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -795,7 +795,7 @@ impl<T: 'static> Drawable for RawInsertionGate<T> {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         self.child.update(ctx);
     }
 
@@ -803,7 +803,7 @@ impl<T: 'static> Drawable for RawInsertionGate<T> {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         self.child.sync_paint_geometry(ctx);
     }
 }
@@ -849,7 +849,7 @@ impl RawSlotProbe {
     fn measure(&self, ctx: &BuildContext, size: ResolvedSize) {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         self.slots.register(self.index, &self.bounds);
     }
 }
@@ -1055,8 +1055,8 @@ mod tests {
         slots.reset(2);
         let first = Rc::new(InteractionBounds::new());
         let second = Rc::new(InteractionBounds::new());
-        first.save(1.0, 0.0, 0.0, 90.0, 40.0);
-        second.save(1.0, 0.0, 40.0, 90.0, 40.0);
+        first.save(0.0, 0.0, 90.0, 40.0);
+        second.save(0.0, 40.0, 90.0, 40.0);
         slots.register(0, &first);
         slots.register(1, &second);
 
@@ -1064,7 +1064,7 @@ mod tests {
 
         // A rebuild replaces the second row; the list must ask the new one.
         let replacement = Rc::new(InteractionBounds::new());
-        replacement.save(1.0, 0.0, 100.0, 90.0, 40.0);
+        replacement.save(0.0, 100.0, 90.0, 40.0);
         slots.register(1, &replacement);
 
         assert_eq!(slots.slot_at(ListAxis::Vertical, at_y(50.0)), 1);
@@ -1077,7 +1077,7 @@ mod tests {
         slots.reset(3);
         for index in 0..3 {
             let bounds = Rc::new(InteractionBounds::new());
-            bounds.save(1.0, 0.0, 40.0 * index as f32, 90.0, 40.0);
+            bounds.save(0.0, 40.0 * index as f32, 90.0, 40.0);
             slots.register(index, &bounds);
         }
         assert_eq!(slots.slot_at(ListAxis::Vertical, at_y(500.0)), 3);

@@ -707,7 +707,7 @@ mod ime_caret_area_tests {
     fn the_caret_area_is_reported_in_logical_window_coordinates() {
         let field = focused_field(TextFieldController::new());
 
-        field.publish_ime_caret(10.0, 4.0, 20.0, (100.0, 50.0), 2.0);
+        field.publish_ime_caret(5.0, 2.0, 10.0, (50.0, 25.0));
 
         assert_eq!(
             field.ime_cursor_area.get(),
@@ -726,7 +726,7 @@ mod ime_caret_area_tests {
     fn paint_caret_asks_to_follow(field: &super::RawTextField, y: f32, origin_y: f32) -> bool {
         let _scope = aimer_widget::caret_reveal::enter_scope(7);
         aimer_widget::caret_reveal::cancel_reveal();
-        field.publish_ime_caret(10.0, y, 20.0, (0.0, origin_y), 1.0);
+        field.publish_ime_caret(10.0, y, 20.0, (0.0, origin_y));
         aimer_widget::caret_reveal::pending_for(7).is_some()
     }
 
@@ -764,7 +764,7 @@ mod ime_caret_area_tests {
         let field = focused_field(TextFieldController::new());
         field.focused.set(false);
 
-        field.publish_ime_caret(10.0, 4.0, 20.0, (0.0, 0.0), 1.0);
+        field.publish_ime_caret(10.0, 4.0, 20.0, (0.0, 0.0));
 
         assert_eq!(field.ime_cursor_area.get(), None);
     }

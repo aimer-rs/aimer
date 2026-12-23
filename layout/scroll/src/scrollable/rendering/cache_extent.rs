@@ -38,7 +38,7 @@ pub const CACHE_EXTENT_VIEWPORT_FRACTION: f32 = 0.5;
 /// stall this exists to remove.
 pub const MAX_CACHE_EXTENT_VIEWPORT_FRACTION: f32 = 1.5;
 
-/// Absolute ceiling (physical px) on either margin.
+/// Absolute ceiling (logical px) on either margin.
 ///
 /// A viewport can be arbitrarily tall — a scrollable nested in an unbounded
 /// parent measures its whole content — and a fraction of such a viewport is

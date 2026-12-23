@@ -43,7 +43,6 @@ pub struct RawSelectableText {
 
 struct LocalV2SelectableTextPaint {
     layout: Rc<PreparedLayout>,
-    scale: f32,
     width: f32,
     height: f32,
 }
@@ -108,11 +107,10 @@ impl RawSelectableText {
         if !self.paragraph.supports_retained_v2_rich_text() {
             return None;
         }
-        let scale = ctx.scale;
         let width = self.paragraph.available_width(ctx);
         let height = ctx.parent_size.height;
-        if !scale.is_finite()
-            || scale <= 0.0
+        if !ctx.device_scale.is_finite()
+            || ctx.device_scale <= 0.0
             || !width.is_finite()
             || !height.is_finite()
             || width < 0.0
@@ -143,7 +141,6 @@ impl RawSelectableText {
         }
         Some(LocalV2SelectableTextPaint {
             layout,
-            scale,
             width,
             height,
         })
@@ -227,7 +224,7 @@ impl Drawable for RawSelectableText {
         self.slot().stamp();
         self.sync_paint_geometry(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        let origin = self.geometry().origin(abs_x, abs_y, ctx.scale);
+        let origin = self.geometry().origin(abs_x, abs_y);
         if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin)
         {
             enter_hold(&self.session(), &self.slot(), offset, pointer);
@@ -247,7 +244,7 @@ impl Drawable for RawSelectableText {
         let data = self.local_v2_paint_data(ctx)?;
         let outsets = self
             .paragraph
-            .paint_outsets(&data.layout, data.scale);
+            .paint_outsets(&data.layout);
         outsets
             .iter()
             .any(|outset| *outset > 0.0)
@@ -265,7 +262,7 @@ impl Drawable for RawSelectableText {
         let selected_range = self.slot().selected_range().unwrap_or(0..0);
         let outsets = self
             .paragraph
-            .paint_outsets(&data.layout, data.scale);
+            .paint_outsets(&data.layout);
         let origin_offset = aimer_attribute::Vec2d {
             x: outsets[0],
             y: outsets[1],
@@ -276,8 +273,8 @@ impl Drawable for RawSelectableText {
                 aimer_cupid::utilities::Rect::new(
                     origin_offset.x,
                     origin_offset.y,
-                    data.width / data.scale,
-                    data.height / data.scale,
+                    data.width,
+                    data.height,
                 ),
                 [0.0; 4],
             );
@@ -285,7 +282,6 @@ impl Drawable for RawSelectableText {
         self.paragraph.record_retained_v2_backgrounds(
             &canvas,
             &data.layout,
-            data.scale,
             origin_offset,
         );
         let (red, green, blue, alpha) = self.selection_color.to_rgba();
@@ -293,24 +289,24 @@ impl Drawable for RawSelectableText {
             for rect in layout.selection_rects(selected_range.clone()) {
                 canvas.fill_rect(
                     aimer_cupid::utilities::Rect::new(
-                        rect.x / data.scale + origin_offset.x,
-                        rect.y / data.scale + origin_offset.y,
-                        rect.width / data.scale,
-                        rect.height / data.scale,
+                        rect.x + origin_offset.x,
+                        rect.y + origin_offset.y,
+                        rect.width,
+                        rect.height,
                     ),
                     [red, green, blue, alpha],
                 );
             }
         } else {
             for rect in
-                geometry::selection_runs(&data.layout, selected_range.clone(), ctx.visible_rect())
+                geometry::selection_runs(&data.layout, selected_range.clone(), ctx.visible_rect(), ctx.device_scale)
             {
                 canvas.fill_rect(
                     aimer_cupid::utilities::Rect::new(
-                        rect.x / data.scale + origin_offset.x,
-                        rect.y / data.scale + origin_offset.y,
-                        rect.width / data.scale,
-                        rect.height / data.scale,
+                        rect.x + origin_offset.x,
+                        rect.y + origin_offset.y,
+                        rect.width,
+                        rect.height,
                     ),
                     [red, green, blue, alpha],
                 );
@@ -319,7 +315,7 @@ impl Drawable for RawSelectableText {
         self.paragraph.record_retained_v2_foreground(
             &canvas,
             &data.layout,
-            data.scale,
+            ctx.device_scale,
             origin_offset,
             None,
             None,
@@ -347,7 +343,6 @@ impl Drawable for RawSelectableText {
         let transform = ctx.canvas.get_transform();
         let geometry_state = self.geometry();
         geometry_state.save_painted_bounds(
-            data.scale,
             transform,
             data.layout.size.width,
             data.layout.size.height,
@@ -356,7 +351,6 @@ impl Drawable for RawSelectableText {
         geometry_state.set_shared_interaction_layout(
             data.layout.aimer_interaction.clone(),
             transform,
-            data.scale,
         );
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         if let Some(shared) = data.layout.aimer_interaction.as_ref() {
@@ -375,14 +369,14 @@ impl Drawable for RawSelectableText {
                         cluster.text_range.clone()
                     },
                     Bounds::new(
-                        (abs_x + left) / data.scale,
-                        (abs_y + cluster.y) / data.scale,
+                        abs_x + left,
+                        abs_y + cluster.y,
                         if is_hard_break {
-                            (shared.metrics.width - left).max(data.scale) / data.scale
+                            (shared.metrics.width - left).max(1.0)
                         } else {
-                            (right - left) / data.scale
+                            (right - left)
                         },
-                        cluster.height / data.scale,
+                        cluster.height,
                     ),
                 ));
             }
@@ -391,7 +385,6 @@ impl Drawable for RawSelectableText {
                 &data.layout,
                 abs_x,
                 abs_y,
-                data.scale,
                 ctx.visible_rect(),
                 &mut geometry_state.regions.borrow_mut(),
             );
@@ -546,7 +539,7 @@ impl RawSelectableText {
         *geometry.regions.borrow_mut() = regions;
         geometry
             .bounds
-            .save(1.0, bounds.x, bounds.y, bounds.width, bounds.height);
+            .save(bounds.x, bounds.y, bounds.width, bounds.height);
         Self {
             paragraph: Paragraph::new(
                 vec![ResolvedTextSpan::plain_source(

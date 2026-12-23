@@ -174,17 +174,16 @@ impl WindowRenderTree {
         &mut self,
         root: &'element AnyElement,
         ctx: &BuildContext<'context>,
-        scale: f32,
         dirty: &[ElementId],
         added: &mut Vec<AddedRenderNode<'element, 'context>>,
     ) -> bool {
-        if self.scoped_sync_disabled || !scale.is_finite() || scale <= 0.0 {
+        if self.scoped_sync_disabled {
             return false;
         }
         let Some(mut cache) = self.sync_cache.take() else {
             return false;
         };
-        let handled = self.sync_scoped_with(&mut cache, root, ctx, scale, dirty, added);
+        let handled = self.sync_scoped_with(&mut cache, root, ctx, dirty, added);
         if handled {
             self.sync_cache = Some(cache);
         }
@@ -196,7 +195,6 @@ impl WindowRenderTree {
         cache: &mut SyncCache,
         root: &'element AnyElement,
         ctx: &BuildContext<'context>,
-        scale: f32,
         dirty: &[ElementId],
         added: &mut Vec<AddedRenderNode<'element, 'context>>,
     ) -> bool {
@@ -231,7 +229,7 @@ impl WindowRenderTree {
         let mut pending = targets;
         while let Some(mut target) = pending.pop() {
             loop {
-                match self.sync_scoped_subtree(cache, root, ctx, scale, target, &logged, added) {
+                match self.sync_scoped_subtree(cache, root, ctx, target, &logged, added) {
                     Scoped::Done => break,
                     Scoped::Failed => return false,
                     Scoped::Moved(ancestor) => {
@@ -255,7 +253,6 @@ impl WindowRenderTree {
         cache: &mut SyncCache,
         root: &'element AnyElement,
         ctx: &BuildContext<'context>,
-        scale: f32,
         target: usize,
         logged: &[usize],
         added: &mut Vec<AddedRenderNode<'element, 'context>>,
@@ -287,7 +284,7 @@ impl WindowRenderTree {
             if element.id() != cache.element_ids[node] {
                 return Scoped::Failed;
             }
-            let frame = node_frame(element, &current_ctx, scale, geometry, origin_shift);
+            let frame = node_frame(element, &current_ctx, geometry, origin_shift);
             let node_clip_radius = if geometry.is_some() && frame.clip.is_some() {
                 clip_radius
             } else {
@@ -349,7 +346,6 @@ impl WindowRenderTree {
             false,
             None,
             &current_ctx,
-            scale,
             &self.element_nodes,
             &mut specs,
             &mut element_ids,
@@ -408,7 +404,7 @@ impl WindowRenderTree {
                 return Scoped::Failed;
             };
             self.note_postponed(postponed);
-            self.adopt_interaction_bounds(&interactive, &render_ids[target..], scale);
+            self.adopt_interaction_bounds(&interactive, &render_ids[target..]);
             added.extend(new_elements.into_iter().map(|(index, element, context, element_path)| {
                 AddedRenderNode {
                     element,
@@ -440,7 +436,7 @@ impl WindowRenderTree {
 
         // Elements of the replacement are new instances, and each interactive
         // one must be handed its render node again.
-        self.adopt_interaction_bounds(&interactive, &cache.render_ids[range], scale);
+        self.adopt_interaction_bounds(&interactive, &cache.render_ids[range]);
         self.note_postponed(postponed);
 
         for (offset, spec) in specs.iter().enumerate() {

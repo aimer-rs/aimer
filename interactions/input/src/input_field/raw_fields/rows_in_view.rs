@@ -43,7 +43,7 @@ impl RawTextField {
         let text_top = layout.outline_top + layout.padding_top + layout.base_y - layout.scroll_y + window_top;
         let (clip_top, clip_height) = self.clip_rows(layout);
         // More than a number is taller than its row.
-        let reach = layout.line_height + 4.0 * self.scaled_font_size(&self.text_style, layout.scale);
+        let reach = layout.line_height + 4.0 * self.scaled_font_size(&self.text_style);
         let (top, bottom) = (clip_top - text_top - reach, clip_top + clip_height - text_top + reach);
         // Rows are stacked, so both ends of them only grow.
         let rows = lines.partition_point(|line| line.baseline - line.descent + line.line_gap * 0.5 < top)

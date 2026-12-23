@@ -1615,7 +1615,7 @@ mod tests {
         let resolver: ImageResolver = Rc::new(default_image_resolver);
         let document = Document::parse("```rust\nfn main() {}\n```").unwrap();
         let (mut ctx, canvas) = layout_context_with_canvas(1700.0, 200.0);
-        ctx.scale = 2.0;
+        ctx.device_scale = 2.0;
         let element = render_document(
             &document,
             &MarkdownTheme::default(),

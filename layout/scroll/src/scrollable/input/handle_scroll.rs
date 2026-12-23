@@ -86,15 +86,14 @@ pub(super) fn content_drag_allowed(pointer: PointerKey) -> bool {
 pub(super) fn pointer_drag_delta(
     last: Vec2d,
     current: Vec2d,
-    speed_multiplier: f32,
     content_drag_just_won: bool,
 ) -> Vec2d {
     if content_drag_just_won {
         return Vec2d::default();
     }
     Vec2d {
-        x: (current.x - last.x) * speed_multiplier,
-        y: (current.y - last.y) * speed_multiplier,
+        x: current.x - last.x,
+        y: current.y - last.y,
     }
 }
 
@@ -691,7 +690,6 @@ mod tests {
         let delta = pointer_drag_delta(
             Vec2d { x: 20.0, y: 110.0 },
             Vec2d { x: 20.0, y: 150.0 },
-            1.0,
             true,
         );
 

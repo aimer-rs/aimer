@@ -61,7 +61,7 @@ impl ImageElement {
 
     #[cfg(test)]
     pub(crate) fn desired_target(&self, ctx: &BuildContext) -> crate::source::Target {
-        self.core.desired_target(&|| self.computed_size(ctx))
+        self.core.desired_target(ctx.device_scale, &|| self.computed_size(ctx))
     }
 
     fn refresh(&self, ctx: &BuildContext, check_size: bool) {
@@ -114,11 +114,11 @@ impl LayoutElement for ImageElement {
     // Resolving the size is a few multiplications, cheaper than a cache
     // lookup, and it reads the parent size, which no cache key here held.
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.size.resolve(&ctx.parent_size, ctx.scale)
+        self.size.resolve(&ctx.parent_size)
     }
 
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        self.size.resolve(&ctx.parent_size, ctx.scale)
+        self.size.resolve(&ctx.parent_size)
     }
 
     /// The loading and error elements never enter the size.

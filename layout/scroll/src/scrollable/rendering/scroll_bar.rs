@@ -433,18 +433,17 @@ pub(crate) fn reserved_viewport_2d(
 pub(crate) fn track_width(
     scroll_bar: &ScrollBar,
     cross_extent: f32,
-    scale: f32,
     placement: ScrollBarPlacement,
 ) -> f32 {
     match scroll_bar.track.width {
-        Dimension::Px(value) => value * scale,
+        Dimension::Px(value) => value,
         Dimension::Percent(percent) => cross_extent * (percent / 100.0),
         Dimension::Auto => {
             if MOBILE {
                 // The room a held thumb grows into (see `thumb_layout`).
-                touch_strip_width(placement, scale)
+                touch_strip_width(placement)
             } else {
-                12.0 * scale
+                12.0
             }
         }
     }
@@ -493,7 +492,7 @@ impl Drawable for RawScrollBar {
         // if let Some(paint) = paint {
         //     // Once per frame, here: painting prepares the same geometry again.
         //     self.runtime
-        //         .log_growth(ctrl.thumb_armed(), paint.thumb_size.width / ctx.scale);
+        //         .log_growth(ctrl.thumb_armed(), paint.thumb_size.width);
         // }
     }
 
@@ -509,7 +508,7 @@ impl Drawable for RawScrollBar {
             prepare_scrollbar_paint(ctx, ctrl, &self.config, self.runtime.as_ref())
         });
         if let Some(paint) = paint {
-            paint_scrollbar_local_v2(&canvas, ctx.scale, paint);
+            paint_scrollbar_local_v2(&canvas, paint);
         }
         canvas.finish();
         self.runtime.v2_paint_snapshot.set(paint);
@@ -552,7 +551,6 @@ fn resolve_button_extent(
     is_vertical: bool,
     track_width: f32,
     track_length: f32,
-    scale: f32,
 ) -> f32 {
     let dimension = if is_vertical {
         button.height
@@ -560,7 +558,7 @@ fn resolve_button_extent(
         button.width
     };
     match dimension {
-        Dimension::Px(value) => value * scale,
+        Dimension::Px(value) => value,
         Dimension::Percent(percent) => track_length * (percent / 100.0),
         Dimension::Auto => track_width,
     }
@@ -573,8 +571,7 @@ fn scrollbar_geometry(
     scroll_bar: &ScrollBar,
     grab_mix: f32,
 ) -> Result<Option<ScrollBarPaint>, ()> {
-    let scale = ctx.scale;
-    if !scale.is_finite() || scale <= 0.0 {
+    if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
         return Err(());
     }
     let (viewport_w, viewport_h) = ctrl.cached_viewport.get();
@@ -593,7 +590,6 @@ fn scrollbar_geometry(
     let track_width = track_width(
         scroll_bar,
         if is_vertical { viewport_w } else { viewport_h },
-        scale,
         ctrl.scroll_bar_placement,
     );
     let content_size = ctrl.cached_content_size.get();
@@ -629,32 +625,32 @@ fn scrollbar_geometry(
     // resting thumb is sized from the strip it would have had, and only a held
     // thumb uses the extra room.
     let widened = widened_strip(MOBILE, scroll_bar, ctrl.scroll_bar_placement);
-    let sizing_strip = rest_strip_width(widened, track_width, scale);
+    let sizing_strip = rest_strip_width(widened, track_width);
     let rest_thumb_width = match scroll_bar.thumb.width {
-        Dimension::Px(value) => value * scale,
+        Dimension::Px(value) => value,
         Dimension::Percent(percent) => sizing_strip * (percent / 100.0),
         Dimension::Auto => (sizing_strip * 0.6).max(4.0),
     };
     let (thumb_width, thumb_cross_offset) =
-        thumb_cross_layout(track_width, rest_thumb_width, grab_mix, widened, scale);
+        thumb_cross_layout(track_width, rest_thumb_width, grab_mix, widened);
     let button_extent = (
         scroll_bar
             .up_button
             .as_ref()
             .map(|button| {
-                resolve_button_extent(button, is_vertical, track_width, track_length, scale)
+                resolve_button_extent(button, is_vertical, track_width, track_length)
             })
             .unwrap_or(0.0),
         scroll_bar
             .down_button
             .as_ref()
             .map(|button| {
-                resolve_button_extent(button, is_vertical, track_width, track_length, scale)
+                resolve_button_extent(button, is_vertical, track_width, track_length)
             })
             .unwrap_or(0.0),
     );
     let thumb_radius = match scroll_bar.thumb.radius {
-        Dimension::Px(value) => value * scale,
+        Dimension::Px(value) => value,
         Dimension::Percent(percent) => thumb_width * (percent / 100.0),
         Dimension::Auto => thumb_width / 2.0,
     };
@@ -667,7 +663,7 @@ fn scrollbar_geometry(
 
     let usable_track = (track_length - button_extent.0 - button_extent.1).max(0.0);
     let thumb_ratio = (track_length / content_extent).min(1.0);
-    let thumb_length = (usable_track * thumb_ratio).max(20.0 * scale);
+    let thumb_length = (usable_track * thumb_ratio).max(20.0);
     let max_thumb_move = (usable_track - thumb_length).max(0.0);
     let max_scroll = (content_extent - track_length).max(0.0);
     let multiplier = if max_thumb_move > 0.0 {
@@ -811,7 +807,7 @@ fn scrollbar_geometry(
     ];
     if geometry_values
         .iter()
-        .any(|value| !value.is_finite() || !(value / scale).is_finite())
+        .any(|value| !value.is_finite() || !value.is_finite())
         || [up_button, down_button]
             .into_iter()
             .flatten()
@@ -823,7 +819,7 @@ fn scrollbar_geometry(
                     button.size.height,
                 ]
             })
-            .any(|value| !value.is_finite() || !(value / scale).is_finite())
+            .any(|value| !value.is_finite() || !value.is_finite())
     {
         return Err(());
     }
@@ -968,16 +964,16 @@ fn blend_colors(from: Colors, to: Colors, t: f32) -> Color {
     .into()
 }
 
-fn local_rect(pos: Vec2d, size: ResolvedSize, scale: f32) -> Rect {
+fn local_rect(pos: Vec2d, size: ResolvedSize) -> Rect {
     Rect::new(
-        pos.x / scale,
-        pos.y / scale,
-        size.width / scale,
-        size.height / scale,
+        pos.x,
+        pos.y,
+        size.width,
+        size.height,
     )
 }
 
-fn paint_scrollbar_local_v2(canvas: &Canvas, scale: f32, paint: ScrollBarPaint) {
+fn paint_scrollbar_local_v2(canvas: &Canvas, paint: ScrollBarPaint) {
     let track_size = if paint.is_vertical {
         ResolvedSize {
             width: paint.track_width,
@@ -992,21 +988,21 @@ fn paint_scrollbar_local_v2(canvas: &Canvas, scale: f32, paint: ScrollBarPaint) 
     canvas.set_alpha(paint.alpha);
     let (track_red, track_green, track_blue, track_alpha) = paint.track_color.to_rgba();
     canvas.fill_rect(
-        local_rect(Vec2d::ZERO, track_size, scale),
+        local_rect(Vec2d::ZERO, track_size),
         [track_red, track_green, track_blue, track_alpha],
     );
     for button in [paint.up_button, paint.down_button].into_iter().flatten() {
         let (red, green, blue, alpha) = button.color.to_rgba();
         canvas.fill_rect(
-            local_rect(button.pos, button.size, scale),
+            local_rect(button.pos, button.size),
             [red, green, blue, alpha],
         );
     }
     let (thumb_red, thumb_green, thumb_blue, thumb_alpha) = paint.thumb_color.to_rgba();
     canvas.fill_rect_styled(
-        local_rect(paint.thumb_pos, paint.thumb_size, scale),
+        local_rect(paint.thumb_pos, paint.thumb_size),
         V2Color::rgba8(thumb_red, thumb_green, thumb_blue, thumb_alpha),
-        [paint.thumb_radius / scale; 4],
+        [paint.thumb_radius; 4],
         [0.0; 4],
         V2Color::transparent(),
         [0.0; 4],

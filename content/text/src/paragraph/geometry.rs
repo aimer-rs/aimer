@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use aimer_attribute::Bounds;
 use aimer_style::{TextDecoration, TextDecorationLine, TextDecorationStyle};
+use aimer_widget::snap_to_device_pixel;
 
 use crate::paragraph::{PreparedFragment, PreparedLayout};
 use crate::selection::TextHitRegion;
@@ -29,7 +30,7 @@ pub(crate) struct PreparedBackground {
     pub border_width: f32,
 }
 
-/// One highlight rectangle of a selection, in element-local physical pixels.
+/// One highlight rectangle of a selection, in element-local logical pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct PreparedSelection {
     pub line: usize,
@@ -39,7 +40,7 @@ pub(crate) struct PreparedSelection {
     pub height: f32,
 }
 
-/// Paint-independent physical parameters for one text decoration style.
+/// Paint-independent parameters for one text decoration style.
 ///
 /// Position and width belong to the cached fragment geometry, while the
 /// inherited color is resolved during painting so link hover can change it
@@ -55,7 +56,7 @@ pub(crate) struct DecorationPaint {
     pub period: f32,
 }
 
-/// Resolves the style-dependent physical parameters shared by plain and
+/// Resolves the style-dependent parameters shared by plain and
 /// paragraph-backed text.
 ///
 /// Returns `None` for decorations that only request synthetic italic, because
@@ -64,7 +65,7 @@ pub(crate) struct DecorationPaint {
 pub(crate) fn prepare_decoration_paint(
     decoration: TextDecoration,
     font_size: f32,
-    scale: f32,
+    device_scale: f32,
 ) -> Option<DecorationPaint> {
     let lines = decoration.line;
     let has_stroke = lines.contains(TextDecorationLine::UNDERLINE)
@@ -74,17 +75,16 @@ pub(crate) fn prepare_decoration_paint(
         return None;
     }
 
-    let thickness = decoration
-        .thickness
-        .map(|value| value * scale)
-        .unwrap_or((font_size * 0.06).max(1.0));
-    let offset = decoration.offset * scale;
+    // A line or a gap thinner than a device pixel would fade instead of showing.
+    let hairline = 1.0 / device_scale;
+    let thickness = decoration.thickness.unwrap_or((font_size * 0.06).max(hairline));
+    let offset = decoration.offset;
     let (band_height, period) = match decoration.style {
-        TextDecorationStyle::Double => (thickness * 3.0, 1.0),
-        TextDecorationStyle::Dotted => (thickness, (thickness * 2.0).max(2.0)),
-        TextDecorationStyle::Dashed => (thickness, (thickness * 4.0).max(2.0)),
-        TextDecorationStyle::Wavy => (thickness * 4.0, (thickness * 6.0).max(4.0)),
-        TextDecorationStyle::Solid => (thickness, 1.0),
+        TextDecorationStyle::Double => (thickness * 3.0, hairline),
+        TextDecorationStyle::Dotted => (thickness, (thickness * 2.0).max(2.0 * hairline)),
+        TextDecorationStyle::Dashed => (thickness, (thickness * 4.0).max(2.0 * hairline)),
+        TextDecorationStyle::Wavy => (thickness * 4.0, (thickness * 6.0).max(4.0 * hairline)),
+        TextDecorationStyle::Solid => (thickness, hairline),
     };
 
     Some(DecorationPaint {
@@ -131,10 +131,10 @@ pub(crate) fn push_selection_run(runs: &mut Vec<PreparedSelection>, run: Prepare
 
 /// Rounds every run to whole pixels so vertically adjacent lines share an edge
 /// instead of leaving a seam or overlapping.
-pub(crate) fn snap_selection_lines_to_pixels(runs: &mut [PreparedSelection]) {
+pub(crate) fn snap_selection_lines_to_pixels(runs: &mut [PreparedSelection], device_scale: f32) {
     for run in runs {
-        let bottom = (run.y + run.height).round();
-        run.y = run.y.round();
+        let bottom = snap_to_device_pixel(run.y + run.height, device_scale);
+        run.y = snap_to_device_pixel(run.y, device_scale);
         run.height = (bottom - run.y).max(0.0);
     }
 }
@@ -223,16 +223,16 @@ pub(crate) fn prepare_background_runs(
 
 impl PreparedBackground {
     /// The rectangle to draw, `(x, y, width, height)` in logical pixels from the origin `(origin_x, origin_y)`: the
-    /// run, which is laid out in physical pixels at `scale`, trimmed by its inset at the top and at the bottom, and
+    /// run, trimmed by its inset at the top and at the bottom, and
     /// reaching its outset beyond the text at the left and at the right. The inset stops at the middle, so the height
     /// is never negative.
-    pub(crate) fn logical_bounds(&self, scale: f32, origin_x: f32, origin_y: f32) -> (f32, f32, f32, f32) {
-        let height = self.height / scale;
+    pub(crate) fn logical_bounds(&self, origin_x: f32, origin_y: f32) -> (f32, f32, f32, f32) {
+        let height = self.height;
         let inset = self.inset.min(height * 0.5);
         (
-            self.x / scale + origin_x - self.outset,
-            self.y / scale + origin_y + inset,
-            self.width / scale + 2.0 * self.outset,
+            self.x + origin_x - self.outset,
+            self.y + origin_y + inset,
+            self.width + 2.0 * self.outset,
             height - 2.0 * inset,
         )
     }
@@ -241,14 +241,12 @@ impl PreparedBackground {
 /// Appends one hit region per cached grapheme, plus one per line break, in
 /// absolute logical coordinates.
 ///
-/// `abs_x` and `abs_y` are the element's absolute physical translation and
-/// `scale` the device pixel ratio, so the emitted [`Bounds`] can be compared
+/// `abs_x` and `abs_y` are the element's absolute translation, so the emitted [`Bounds`] can be compared
 /// against pointer positions directly.
 pub(crate) fn hit_regions(
     layout: &PreparedLayout,
     abs_x: f32,
     abs_y: f32,
-    scale: f32,
     visible_rect: Option<(f32, f32, f32, f32)>,
     regions: &mut Vec<TextHitRegion>,
 ) {
@@ -261,10 +259,10 @@ pub(crate) fn hit_regions(
         regions.push(TextHitRegion::new(
             grapheme.source_range.clone(),
             Bounds::new(
-                (abs_x + grapheme.x) / scale,
-                (abs_y + top) / scale,
-                grapheme.width / scale,
-                fragment.height / scale,
+                abs_x + grapheme.x,
+                abs_y + top,
+                grapheme.width,
+                fragment.height,
             ),
         ));
     }
@@ -275,10 +273,10 @@ pub(crate) fn hit_regions(
         regions.push(TextHitRegion::new(
             line_break.source_range.start..line_break.source_range.start,
             Bounds::new(
-                (abs_x + line_break.x) / scale,
-                (abs_y + line_break.y) / scale,
-                line_break.hit_width / scale,
-                line_break.height / scale,
+                abs_x + line_break.x,
+                abs_y + line_break.y,
+                line_break.hit_width,
+                line_break.height,
             ),
         ));
     }
@@ -292,6 +290,7 @@ pub(crate) fn selection_runs(
     layout: &PreparedLayout,
     selection: Range<usize>,
     visible_rect: Option<(f32, f32, f32, f32)>,
+    device_scale: f32,
 ) -> Vec<PreparedSelection> {
     let mut runs: Vec<PreparedSelection> = Vec::new();
     let mut fragment_index = usize::MAX;
@@ -347,7 +346,7 @@ pub(crate) fn selection_runs(
     for run in runs {
         push_selection_run(&mut merged, run);
     }
-    snap_selection_lines_to_pixels(&mut merged);
+    snap_selection_lines_to_pixels(&mut merged, device_scale);
     merged
 }
 
@@ -393,7 +392,7 @@ mod tests {
     use crate::text_span::ResolvedTextSpan;
 
     #[test]
-    fn decoration_paint_resolves_physical_stroke_geometry_once() {
+    fn decoration_paint_resolves_stroke_geometry_in_logical_pixels() {
         let paint = prepare_decoration_paint(
             TextDecoration::new()
                 .line(
@@ -411,10 +410,24 @@ mod tests {
 
         assert_eq!(paint.lines.bits(), 0b0111);
         assert_eq!(paint.style, TextDecorationStyle::Wavy);
-        assert_eq!(paint.thickness, 4.0);
-        assert_eq!(paint.offset, 6.0);
-        assert_eq!(paint.band_height, 16.0);
-        assert_eq!(paint.period, 24.0);
+        assert_eq!(paint.thickness, 2.0);
+        assert_eq!(paint.offset, 3.0);
+        assert_eq!(paint.band_height, 8.0);
+        assert_eq!(paint.period, 12.0);
+    }
+
+    #[test]
+    fn a_thin_line_is_never_thinner_than_a_device_pixel() {
+        for device_scale in [1.0, 1.5, 2.0, 3.0] {
+            let paint = prepare_decoration_paint(
+                TextDecoration::new().line(TextDecorationLine::UNDERLINE).style(TextDecorationStyle::Dotted),
+                1.0,
+                device_scale,
+            )
+            .expect("an underline is painted");
+            assert!((paint.thickness * device_scale - 1.0).abs() < 1e-4, "at {device_scale}: {}", paint.thickness);
+            assert!((paint.period * device_scale - 2.0).abs() < 1e-4, "at {device_scale}: {}", paint.period);
+        }
     }
 
     #[test]
@@ -459,7 +472,7 @@ mod tests {
             },
         ];
 
-        snap_selection_lines_to_pixels(&mut highlights);
+        snap_selection_lines_to_pixels(&mut highlights, 1.0);
 
         assert_eq!(highlights.len(), 2);
         assert_eq!(highlights[0].x, 10.0);
@@ -695,10 +708,10 @@ mod tests {
     fn a_background_is_trimmed_by_its_inset_top_and_bottom_in_logical_pixels() {
         let background = |inset: f32| PreparedBackground {
             line: 0,
-            x: 20.0,
-            y: 40.0,
-            width: 60.0,
-            height: 48.0,
+            x: 10.0,
+            y: 20.0,
+            width: 30.0,
+            height: 24.0,
             color: aimer_widget::base::Color::RED,
             radius: 0.0,
             inset,
@@ -706,11 +719,11 @@ mod tests {
             border_color: None,
             border_width: 0.0,
         };
-        // Laid out in physical pixels at a scale of 2, drawn in logical ones from an origin of (5, 7).
-        assert_eq!(background(0.0).logical_bounds(2.0, 5.0, 7.0), (15.0, 27.0, 30.0, 24.0));
-        assert_eq!(background(3.0).logical_bounds(2.0, 5.0, 7.0), (15.0, 30.0, 30.0, 18.0));
+        // Drawn from an origin of (5, 7).
+        assert_eq!(background(0.0).logical_bounds(5.0, 7.0), (15.0, 27.0, 30.0, 24.0));
+        assert_eq!(background(3.0).logical_bounds(5.0, 7.0), (15.0, 30.0, 30.0, 18.0));
         // An inset past half the height leaves a line at the middle and never a negative height.
-        assert_eq!(background(40.0).logical_bounds(2.0, 5.0, 7.0), (15.0, 39.0, 30.0, 0.0));
+        assert_eq!(background(40.0).logical_bounds(5.0, 7.0), (15.0, 39.0, 30.0, 0.0));
     }
 
     #[test]
@@ -742,10 +755,10 @@ mod tests {
     fn a_background_reaches_beyond_its_text_by_its_outset_at_the_left_and_at_the_right_in_logical_pixels() {
         let background = |outset: f32| PreparedBackground {
             line: 0,
-            x: 20.0,
-            y: 40.0,
-            width: 60.0,
-            height: 48.0,
+            x: 10.0,
+            y: 20.0,
+            width: 30.0,
+            height: 24.0,
             color: aimer_widget::base::Color::RED,
             radius: 0.0,
             inset: 0.0,
@@ -753,8 +766,8 @@ mod tests {
             border_color: None,
             border_width: 0.0,
         };
-        // Laid out in physical pixels at a scale of 2, drawn in logical ones from an origin of (5, 7).
-        assert_eq!(background(0.0).logical_bounds(2.0, 5.0, 7.0), (15.0, 27.0, 30.0, 24.0));
-        assert_eq!(background(3.0).logical_bounds(2.0, 5.0, 7.0), (12.0, 27.0, 36.0, 24.0));
+        // Drawn from an origin of (5, 7).
+        assert_eq!(background(0.0).logical_bounds(5.0, 7.0), (15.0, 27.0, 30.0, 24.0));
+        assert_eq!(background(3.0).logical_bounds(5.0, 7.0), (12.0, 27.0, 36.0, 24.0));
     }
 }

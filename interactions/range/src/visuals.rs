@@ -52,13 +52,12 @@ struct RawSliderTrack {
 
 impl RawSliderTrack {
     fn local_size(&self, ctx: &BuildContext) -> Option<(f32, f32)> {
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let size = self.computed_size(ctx);
-        let width = size.width / scale;
-        let height = size.height / scale;
+        let width = size.width;
+        let height = size.height;
         (width.is_finite()
             && height.is_finite()
             && (0.0..=1_000_000.0).contains(&width)
@@ -90,7 +89,7 @@ impl Drawable for RawSliderTrack {
     fn update(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         // let radius = size.height.min(size.width) / 2.0;
     }
 
@@ -131,7 +130,7 @@ impl LayoutElement for RawSliderTrack {
                 .box_constraint
                 .max_width
                 .clamp(ctx.box_constraint.min_width, ctx.box_constraint.max_width),
-            height: (4.0 * ctx.scale.max(0.0))
+            height: 4.0_f32
                 .clamp(ctx.box_constraint.min_height, ctx.box_constraint.max_height),
         }
     }
@@ -284,13 +283,12 @@ struct RawSliderThumb {
 
 impl RawSliderThumb {
     fn local_size(&self, ctx: &BuildContext) -> Option<(f32, f32)> {
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let size = self.computed_size(ctx);
-        let width = size.width / scale;
-        let height = size.height / scale;
+        let width = size.width;
+        let height = size.height;
         (width.is_finite()
             && height.is_finite()
             && (0.0..=1_000_000.0).contains(&width)
@@ -322,9 +320,9 @@ impl Drawable for RawSliderThumb {
     fn update(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
 
-        let radius = (self.radius * ctx.scale)
+        let radius = self.radius
             .min(size.width / 2.0)
             .min(size.height / 2.0)
             .max(0.0);
@@ -362,7 +360,7 @@ impl LayoutElement for RawSliderThumb {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let requested = (self.size.max(0.0) * ctx.scale.max(0.0)).max(0.0);
+        let requested = self.size.max(0.0);
         ResolvedSize {
             width: requested.clamp(ctx.box_constraint.min_width, ctx.box_constraint.max_width),
             height: requested.clamp(ctx.box_constraint.min_height, ctx.box_constraint.max_height),
@@ -549,21 +547,21 @@ impl Drawable for RawSliderTrail {
     fn update(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
 
-        let radius = (self.radius * ctx.scale)
+        let radius = self.radius
             .min(size.width / 2.0)
             .min(size.height / 2.0)
             .max(0.0);
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return false;
         }
         let size = self.computed_size(ctx);
-        let width = size.width / ctx.scale;
-        let height = size.height / ctx.scale;
+        let width = size.width;
+        let height = size.height;
         width.is_finite()
             && height.is_finite()
             && (0.0..=1_000_000.0).contains(&width)
@@ -573,8 +571,8 @@ impl Drawable for RawSliderTrail {
 
     fn paint(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
-        let width = size.width / ctx.scale;
-        let height = size.height / ctx.scale;
+        let width = size.width;
+        let height = size.height;
         let (red, green, blue, alpha) = self.color.to_rgba();
         let radius = self.radius.max(0.0).min(width / 2.0).min(height / 2.0);
         let canvas = Canvas::of(ctx);
@@ -601,9 +599,9 @@ impl LayoutElement for RawSliderTrail {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         let width = self
             .width
-            .resolve(ctx.box_constraint.max_width, ctx.scale)
+            .resolve(ctx.box_constraint.max_width)
             .max(0.0);
-        let height = (self.height.max(0.0) * ctx.scale.max(0.0)).max(0.0);
+        let height = self.height.max(0.0);
         ResolvedSize {
             width: width.clamp(ctx.box_constraint.min_width, ctx.box_constraint.max_width),
             height: height.clamp(ctx.box_constraint.min_height, ctx.box_constraint.max_height),

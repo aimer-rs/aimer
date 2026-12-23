@@ -17,7 +17,7 @@ pub enum RangeField {
     UpperValue,
     /// The pointer position on a track.
     Position,
-    /// The physical length of a track.
+    /// The length of a track.
     TrackLength,
 }
 

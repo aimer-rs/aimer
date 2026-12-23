@@ -164,7 +164,7 @@ impl Drawable for FlightPaintElement {
 
     #[inline]
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     #[inline]
@@ -178,7 +178,6 @@ impl Drawable for FlightPaintElement {
         }
         self.child.sync_paint_geometry(ctx);
         let size = self.child.computed_size(ctx);
-        let size = ResolvedSize { width: size.width / ctx.scale, height: size.height / ctx.scale };
         let presentation = match flight {
             Some(flight) => {
                 // The next frame must come back here to follow the flight on,

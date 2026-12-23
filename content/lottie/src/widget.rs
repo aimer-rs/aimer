@@ -56,7 +56,7 @@ pub(crate) fn fit_destination(viewport: (f32, f32), bounds: (f32, f32), fit: Lot
 
 /// The box of a Lottie: a given axis is used as it is, a missing one follows
 /// the canvas's aspect ratio, and with neither given the canvas's own size is
-/// used. Device pixels, like every layout size.
+/// used. Logical pixels, like every layout size.
 pub(crate) fn lottie_size(
     scene: &LottieScene,
     width: Dimension,
@@ -66,7 +66,7 @@ pub(crate) fn lottie_size(
     let composition = scene.composition();
     let aspect = composition.width / composition.height;
     let axis = |dimension: Dimension, max: f32| {
-        (!matches!(dimension, Dimension::Auto)).then(|| dimension.resolve(max, ctx.scale))
+        (!matches!(dimension, Dimension::Auto)).then(|| dimension.resolve(max))
     };
     let (width, height) = match (
         axis(width, ctx.box_constraint.max_width),
@@ -75,7 +75,7 @@ pub(crate) fn lottie_size(
         (Some(width), Some(height)) => (width, height),
         (Some(width), None) => (width, width / aspect),
         (None, Some(height)) => (height * aspect, height),
-        (None, None) => (composition.width * ctx.scale, composition.height * ctx.scale),
+        (None, None) => (composition.width, composition.height),
     };
     ResolvedSize { width, height }
 }
@@ -365,17 +365,16 @@ pub(crate) struct RawLottie {
 
 impl RawLottie {
     fn paint_target(&self, ctx: &BuildContext) -> Option<(PaintKey, ResolvedSize)> {
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let size = self.computed_size(ctx);
         if !size.width.is_finite() || !size.height.is_finite() || size.width < 0.0 || size.height < 0.0 {
             return None;
         }
-        let key = PaintKey::new(size.width, size.height, scale);
+        let key = PaintKey::new(size.width, size.height, ctx.device_scale);
         // Layout sizes are device-scaled; recorded commands use logical pixels.
-        Some((key, ResolvedSize { width: size.width / scale, height: size.height / scale }))
+        Some((key, size))
     }
 }
 

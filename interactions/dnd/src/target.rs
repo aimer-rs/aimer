@@ -419,7 +419,7 @@ impl<T: 'static> LayoutElement for RawDragTarget<T> {
         let size = self.child.layout(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         size
     }
 
@@ -470,7 +470,7 @@ impl<T: 'static> Drawable for RawDragTarget<T> {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         self.child.update(ctx);
     }
 
@@ -478,7 +478,7 @@ impl<T: 'static> Drawable for RawDragTarget<T> {
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let size = self.child.computed_size(ctx);
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, size.width, size.height);
+            .save(abs_x, abs_y, size.width, size.height);
         self.child.sync_paint_geometry(ctx);
     }
 }

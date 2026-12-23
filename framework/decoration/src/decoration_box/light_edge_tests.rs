@@ -171,8 +171,8 @@ async fn light_edge_preserves_child_layout_and_clipping() {
     assert_eq!(
         element.computed_size(&ctx),
         ResolvedSize {
-            width: 48.0,
-            height: 24.0
+            width: 24.0,
+            height: 12.0
         }
     );
     assert_eq!(element.retained_clip(&ctx), None);

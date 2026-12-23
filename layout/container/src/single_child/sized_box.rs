@@ -166,14 +166,13 @@ pub struct RawSizedBox<E: Element> {
 
 impl<E: Element> RawSizedBox<E> {
     fn local_v2_paint_size(&self, ctx: &BuildContext) -> Option<(f32, f32)> {
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
 
         let size = self.computed_size(ctx);
-        let width = size.width / scale;
-        let height = size.height / scale;
+        let width = size.width;
+        let height = size.height;
         (width.is_finite() && height.is_finite() && width >= 0.0 && height >= 0.0).then_some((width, height))
     }
 }
@@ -203,9 +202,9 @@ impl<E: Element> Drawable for RawSizedBox<E> {
     }
 
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
-        if ctx.scale.is_finite() && ctx.scale > 0.0 {
+        if ctx.device_scale.is_finite() && ctx.device_scale > 0.0 {
             let size = self.computed_size(ctx);
-            self.bounds.measure(&ctx.canvas, ctx.scale, size.width, size.height);
+            self.bounds.measure(&ctx.canvas, size.width, size.height);
         }
     }
 
@@ -294,26 +293,25 @@ impl<E: Element> LayoutElement for RawSizedBox<E> {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let scale_bits = ctx.scale.to_bits();
+        let scale_bits = ctx.device_scale.to_bits();
         if let Some(cached) = self.cache.get_computed(ctx.box_constraint, scale_bits) {
             return cached;
         }
 
-        let scale = ctx.scale;
 
         let mut child_ctx = ctx.clone();
 
-        child_ctx.box_constraint.max_width = self.width.resolve(ctx.box_constraint.max_width, scale);
-        child_ctx.box_constraint.max_height = self.height.resolve(ctx.box_constraint.max_height, scale);
+        child_ctx.box_constraint.max_width = self.width.resolve(ctx.box_constraint.max_width);
+        child_ctx.box_constraint.max_height = self.height.resolve(ctx.box_constraint.max_height);
 
         let width = match self.width {
-            Dimension::Px(w) => w * scale,
+            Dimension::Px(w) => w,
             Dimension::Percent(p) => ctx.box_constraint.max_width * (p / 100.0),
             Dimension::Auto => self.child.computed_size(&child_ctx).width,
         };
 
         let height = match self.height {
-            Dimension::Px(h) => h * scale,
+            Dimension::Px(h) => h,
             Dimension::Percent(p) => ctx.box_constraint.max_height * (p / 100.0),
             Dimension::Auto => self.child.computed_size(&child_ctx).height,
         };

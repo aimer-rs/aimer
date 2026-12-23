@@ -176,7 +176,6 @@ impl RawTextField {
         top: f32,
         height: f32,
         content_ctx: &BuildContext,
-        scale: f32,
     ) {
         let (preedit, cursor) = presentation_preedit(self.input_type, preedit, cursor);
         let Some((start, end)) = cursor else {
@@ -196,9 +195,8 @@ impl RawTextField {
         self.publish_composition_caret(
             start_x,
             caret_top,
-            1.5 * scale,
+            1.5,
             caret_height,
-            scale,
         );
     }
 }

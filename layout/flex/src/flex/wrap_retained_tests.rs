@@ -215,3 +215,29 @@ fn a_flex_places_each_child_in_one_answer_that_matches_the_separate_hooks() {
         assert!(row.child_placement_at(&ctx, stranger.as_ref(), 0).is_none(), "wrap {wrap}");
     }
 }
+
+/// A seam between two children that lands inside a device pixel is blurred, so
+/// a child starts on a whole one whatever the scale of the display.
+#[test]
+fn children_start_on_whole_device_pixels() {
+    for (name, overflow) in [("wrap", OverflowBehavior::Wrap), ("visible", OverflowBehavior::Visible)] {
+        for scale in [1.0, 1.25, 1.5, 2.0, 3.0] {
+            let mut ctx = dummy_build_context(100.0, 100.0, None);
+            ctx.device_scale = scale;
+            let row = Row::new()
+                .overflow(overflow)
+                .children([Fixed(20.3, 10.1), Fixed(30.4, 10.1), Fixed(60.2, 10.1)])
+                .to_element(&ctx);
+            let mut starts = Vec::new();
+            row.visit_retained_children(&mut |index, child| {
+                let (bounds, _) = row.child_geometry_at(&ctx, child, index).expect("a child of a flex has a place");
+                starts.push(bounds.x);
+                for value in [bounds.x * scale, bounds.y * scale] {
+                    assert!((value - value.round()).abs() < 1e-3, "{name} at {scale}: {bounds:?}");
+                }
+            });
+            let half = 0.5 / scale + 1e-3;
+            assert!((starts[1] - 20.3).abs() <= half, "{name} at {scale}: {starts:?}");
+        }
+    }
+}

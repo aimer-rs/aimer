@@ -20,6 +20,7 @@ pub mod hover_reconciliation;
 pub mod inspect;
 pub use inspect::InspectProperties;
 mod created_at;
+mod device_pixels;
 pub use created_at::CreatedAt;
 pub mod key;
 pub mod layout_cache;
@@ -77,6 +78,7 @@ pub static CALLED: CalledCounter = CalledCounter::new();
 
 // #[doc(hidden)]
 pub use crate::content_hash::{ContentHash, ContentHasher, HashContent};
+pub use crate::device_pixels::{ceil_to_device_pixel, snap_to_device_pixel};
 pub use crate::components::context::{InheritedScope, InheritedStates, RetainedNodeHandle};
 // #[doc(hidden)]
 pub use crate::components::drawable::{

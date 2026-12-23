@@ -92,7 +92,7 @@ impl<E: Element> RawScrollableContainer<E> {
                         now,
                     );
                 }
-                let max_v = MAX_SCROLL_VELOCITY * self.ctrl.last_scale.get();
+                let max_v = MAX_SCROLL_VELOCITY;
                 let raw = self.ctrl.smoothed_velocity(now);
                 let sv = Vec2d {
                     x: (raw.x * RELEASE_VELOCITY_GAIN).clamp(-max_v, max_v),

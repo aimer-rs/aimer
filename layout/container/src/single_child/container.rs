@@ -19,6 +19,11 @@ use aimer_widget::{
 mod decoration;
 pub use decoration::RetainedBoxDecoration;
 
+/// The largest extent handed to the render tree, in logical pixels.
+///
+/// A scroll view offers an unbounded axis as `f32::MAX`; added to a position
+/// that overflows to infinity, which the tree rejects. This is far beyond any
+/// viewport, so clamping to it does not change what is visible.
 const LOCAL_V2_CONTAINER_EXTENT_LIMIT: f32 = 1_000_000.0;
 
 /// A decorated single-child layout box with optional size, spacing, and color.
@@ -374,7 +379,7 @@ struct LocalV2ContainerGeometry {
     clip_size: ResolvedSize,
     child_origin: Vec2d,
     content_size: ResolvedSize,
-    /// Corner radii of the child clip in device pixels (top-left, top-right,
+    /// Corner radii of the child clip in logical pixels (top-left, top-right,
     /// bottom-right, bottom-left): the outer radii shrunk by the border, as
     /// the live path computes them.
     clip_radii: [f32; 4],
@@ -426,13 +431,13 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
 
     /// Replaces an extent the child failed to report on a fitted container.
     #[inline]
-    fn fit_fallback(&self, size: ResolvedSize, scale: f32) -> ResolvedSize {
+    fn fit_fallback(&self, size: ResolvedSize) -> ResolvedSize {
         if !self.fits_content() {
             return size;
         }
         ResolvedSize {
-            width: if size.width > 0.0 { size.width } else { FIT_FALLBACK_WIDTH * scale },
-            height: if size.height > 0.0 { size.height } else { FIT_FALLBACK_HEIGHT * scale },
+            width: if size.width > 0.0 { size.width } else { FIT_FALLBACK_WIDTH },
+            height: if size.height > 0.0 { size.height } else { FIT_FALLBACK_HEIGHT },
         }
     }
 
@@ -454,11 +459,10 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     }
 
     fn local_v2_paint_size(&self, ctx: &BuildContext) -> Option<ResolvedSize> {
-        let scale = ctx.scale;
         let parent_width = ctx.box_constraint.max_width;
         let parent_height = ctx.box_constraint.max_height;
-        if !scale.is_finite()
-            || scale <= 0.0
+        if !ctx.device_scale.is_finite()
+            || ctx.device_scale <= 0.0
             || !parent_width.is_finite()
             || !parent_height.is_finite()
             || parent_width < 0.0
@@ -469,14 +473,14 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
 
         let (margin_left, margin_top, margin_right, margin_bottom) = self.margin(ctx);
         let width = match self.width {
-            Dimension::Px(width) => width * scale,
+            Dimension::Px(width) => width,
             Dimension::Percent(percent) => {
                 parent_width * (percent / 100.0) - margin_left - margin_right
             }
             Dimension::Auto => parent_width - margin_left - margin_right,
         };
         let height = match self.height {
-            Dimension::Px(height) => height * scale,
+            Dimension::Px(height) => height,
             Dimension::Percent(percent) => {
                 parent_height * (percent / 100.0) - margin_top - margin_bottom
             }
@@ -505,12 +509,11 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     fn margin(&self, ctx: &BuildContext) -> (f32, f32, f32, f32) {
         let parent_width = ctx.box_constraint.max_width;
         let parent_height = ctx.box_constraint.max_height;
-        let scale = ctx.scale;
 
-        let m_left = self.margin.left.resolve_inset(parent_width, scale);
-        let m_top = self.margin.top.resolve_inset(parent_height, scale);
-        let m_right = self.margin.right.resolve_inset(parent_width, scale);
-        let m_bottom = self.margin.bottom.resolve_inset(parent_height, scale);
+        let m_left = self.margin.left.resolve_inset(parent_width);
+        let m_top = self.margin.top.resolve_inset(parent_height);
+        let m_right = self.margin.right.resolve_inset(parent_width);
+        let m_bottom = self.margin.bottom.resolve_inset(parent_height);
 
         (m_left, m_top, m_right, m_bottom)
     }
@@ -518,17 +521,16 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     fn local_v2_geometry(&self, ctx: &BuildContext) -> Option<LocalV2ContainerGeometry> {
         #[cfg(test)]
         GEOMETRY_PASSES.with(|passes| passes.set(passes.get() + 1));
-        let scale = ctx.scale;
         let size = self.local_v2_paint_size(ctx)?;
         let (margin_left, margin_top, _, _) = self.margin(ctx);
         let width = size.width;
         let height = size.height;
-        let padding_left = self.padding.left.resolve_inset(width, scale);
-        let padding_top = self.padding.top.resolve_inset(height, scale);
-        let padding_right = self.padding.right.resolve_inset(width, scale);
-        let padding_bottom = self.padding.bottom.resolve_inset(height, scale);
+        let padding_left = self.padding.left.resolve_inset(width);
+        let padding_top = self.padding.top.resolve_inset(height);
+        let padding_right = self.padding.right.resolve_inset(width);
+        let padding_bottom = self.padding.bottom.resolve_inset(height);
         let [border_left, border_top, border_right, border_bottom] =
-            self.decoration_insets(width, height, scale);
+            self.decoration_insets(width, height, ctx.device_scale);
         let clip_size = ResolvedSize {
             width: at_least_zero(width - border_left - border_right),
             height: at_least_zero(height - border_top - border_bottom),
@@ -541,22 +543,16 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
             width: at_least_zero(clip_size.width - padding_left - padding_right),
             height: at_least_zero(clip_size.height - padding_top - padding_bottom),
         };
-        let clip = self.decoration().child_clip_radius(
-            ResolvedSize {
-                width: width / scale,
-                height: height / scale,
-            },
-            scale,
-        );
+        let clip = self.decoration().child_clip_radius(ResolvedSize { width, height }, ctx.device_scale);
         // Written out rather than `[f32; 4]::map`: a debug build compiles the
         // array `map` into a chain of non-inlined calls, and this runs for every
         // container on every geometry query.
         let [r0, r1, r2, r3] = clip.unwrap_or([0.0; 4]);
         let clip_radii = [
-            finite_nonnegative(r0) * scale,
-            finite_nonnegative(r1) * scale,
-            finite_nonnegative(r2) * scale,
-            finite_nonnegative(r3) * scale,
+            finite_nonnegative(r0),
+            finite_nonnegative(r1),
+            finite_nonnegative(r2),
+            finite_nonnegative(r3),
         ];
         Some(LocalV2ContainerGeometry {
             clip_origin: Vec2d {
@@ -596,7 +592,6 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     /// and a child context the caller already derived.
     fn placed_child_geometry(
         &self,
-        scale: f32,
         child: &dyn Element,
         geometry: &LocalV2ContainerGeometry,
         child_ctx: &BuildContext<'_>,
@@ -609,16 +604,16 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
         let x = geometry.child_origin.x + position.x;
         let y = geometry.child_origin.y + position.y;
         let bounds = aimer_cupid::draw_cmd::Rect::new(
-            x / scale,
-            y / scale,
-            child_size.width / scale,
-            child_size.height / scale,
+            x,
+            y,
+            child_size.width,
+            child_size.height,
         );
         let clip = aimer_cupid::draw_cmd::Rect::new(
-            (geometry.clip_origin.x - x) / scale,
-            (geometry.clip_origin.y - y) / scale,
-            render_extent(geometry.clip_size.width, scale) / scale,
-            render_extent(geometry.clip_size.height, scale) / scale,
+            geometry.clip_origin.x - x,
+            geometry.clip_origin.y - y,
+            geometry.clip_size.width.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
+            geometry.clip_size.height.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
         );
         let clip = geometry.clips_child.then_some(clip);
         let clip = match (clip, child.retained_clip(child_ctx)) {
@@ -656,13 +651,13 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
 /// Written out rather than `[f32; 4]::map`, which a debug build compiles into a
 /// chain of calls.
 #[inline]
-fn logical_clip_radii(geometry: &LocalV2ContainerGeometry, scale: f32) -> [f32; 4] {
+fn logical_clip_radii(geometry: &LocalV2ContainerGeometry) -> [f32; 4] {
     let [r0, r1, r2, r3] = geometry.clip_radii;
     [
-        (r0 / scale).min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
-        (r1 / scale).min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
-        (r2 / scale).min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
-        (r3 / scale).min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
+        r0.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
+        r1.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
+        r2.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
+        r3.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
     ]
 }
 
@@ -688,17 +683,6 @@ fn finite_nonnegative(value: f32) -> f32 {
     } else {
         0.0
     }
-}
-
-/// Clamps a device-pixel extent to what the render tree can carry.
-///
-/// A scroll view offers an unbounded axis as `f32::MAX`; scaled to device
-/// pixels (or added to a position) that overflows to infinity, which the tree
-/// rejects. `LOCAL_V2_CONTAINER_EXTENT_LIMIT` logical pixels is far beyond any
-/// viewport, so clamping to it does not change what is visible.
-#[inline]
-fn render_extent(device_extent: f32, scale: f32) -> f32 {
-    device_extent.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT * scale)
 }
 
 #[inline]
@@ -783,14 +767,14 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         self.decoration().paint_with_background(
             &canvas,
             Vec2d {
-                x: margin_left / ctx.scale + outset_left,
-                y: margin_top / ctx.scale + outset_top,
+                x: margin_left + outset_left,
+                y: margin_top + outset_top,
             },
             ResolvedSize {
-                width: render_extent(size.width, ctx.scale) / ctx.scale,
-                height: render_extent(size.height, ctx.scale) / ctx.scale,
+                width: size.width.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
+                height: size.height.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
             },
-            ctx.scale,
+            ctx.device_scale,
             self.fallback_background(),
         );
         canvas.finish();
@@ -818,10 +802,10 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         let size = self.local_v2_paint_size(ctx)?;
         let [o0, o1, o2, o3] = self.decoration().paint_outsets(
             ResolvedSize {
-                width: render_extent(size.width, ctx.scale) / ctx.scale,
-                height: render_extent(size.height, ctx.scale) / ctx.scale,
+                width: size.width.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
+                height: size.height.min(LOCAL_V2_CONTAINER_EXTENT_LIMIT),
             },
-            ctx.scale,
+            ctx.device_scale,
         );
         let mut outsets = [
             finite_nonnegative(o0),
@@ -838,8 +822,8 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         // already covered, since the node starts at the layout box.
         let (margin_left, margin_top, _, _) = self.margin(ctx);
         let content = self.content_size(ctx);
-        let overshoot_right = (margin_left + size.width - content.width).max(0.0) / ctx.scale;
-        let overshoot_bottom = (margin_top + size.height - content.height).max(0.0) / ctx.scale;
+        let overshoot_right = (margin_left + size.width - content.width).max(0.0);
+        let overshoot_bottom = (margin_top + size.height - content.height).max(0.0);
         if overshoot_right.is_finite() {
             outsets[2] += overshoot_right;
         }
@@ -867,7 +851,7 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         let Some(geometry) = self.local_v2_geometry(ctx) else {
             return [0.0; 4];
         };
-        logical_clip_radii(&geometry, ctx.scale)
+        logical_clip_radii(&geometry)
     }
 
     fn child_placement_at<'a>(
@@ -884,11 +868,11 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         // context comes first because measuring the child below reads it.
         let geometry = self.local_v2_geometry(ctx)?;
         let context = self.local_v2_child_context_in(ctx, &geometry);
-        let placed = self.placed_child_geometry(ctx.scale, child, &geometry, &context);
+        let placed = self.placed_child_geometry(child, &geometry, &context);
         Some(aimer_widget::ChildPlacement {
             context,
             geometry: Some(placed),
-            clip_radius: logical_clip_radii(&geometry, ctx.scale),
+            clip_radius: logical_clip_radii(&geometry),
         })
     }
 
@@ -905,16 +889,15 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         }
         let geometry = self.local_v2_geometry(ctx)?;
         let child_ctx = self.local_v2_child_context_in(ctx, &geometry);
-        Some(self.placed_child_geometry(ctx.scale, child, &geometry, &child_ctx))
+        Some(self.placed_child_geometry(child, &geometry, &child_ctx))
     }
 
     #[inline]
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         let constraint = ctx.box_constraint;
-        let scale = ctx.scale;
         let (m_left, m_top, m_right, m_bottom) = self.margin(ctx);
         let box_width = match self.width {
-            Dimension::Px(width) => width * scale,
+            Dimension::Px(width) => width,
             Dimension::Percent(percent) => {
                 constraint.max_width * (percent / 100.0) - (m_left + m_right)
             }
@@ -922,7 +905,7 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         }
         .max(0.0);
         let box_height = match self.height {
-            Dimension::Px(height) => height * scale,
+            Dimension::Px(height) => height,
             Dimension::Percent(percent) => {
                 constraint.max_height * (percent / 100.0) - (m_top + m_bottom)
             }
@@ -934,30 +917,29 @@ impl<T: Element, D: Decoration> Drawable for RawContainer<T, D> {
         let computed = self.computed_size(ctx);
         let draw_width = (computed.width - m_left - m_right).max(0.0);
         let draw_height = (computed.height - m_top - m_bottom).max(0.0);
-        if scale.is_finite() && scale > 0.0 {
+        if ctx.device_scale.is_finite() && ctx.device_scale > 0.0 {
             self.bounds.measure_offset(
                 &ctx.canvas,
-                scale,
                 (m_left, m_top),
                 draw_width,
                 draw_height,
             );
         }
 
-        let padding_left = self.padding.left.resolve_inset(box_width, scale);
-        let padding_top = self.padding.top.resolve_inset(box_height, scale);
+        let padding_left = self.padding.left.resolve_inset(box_width);
+        let padding_top = self.padding.top.resolve_inset(box_height);
         let [border_left, border_top, border_right, border_bottom] =
-            self.decoration_insets(box_width, box_height, scale);
+            self.decoration_insets(box_width, box_height, ctx.device_scale);
         let content_width = (box_width
             - padding_left
             - border_left
-            - self.padding.right.resolve_inset(box_width, scale)
+            - self.padding.right.resolve_inset(box_width)
             - border_right)
             .max(0.0);
         let content_height = (box_height
             - padding_top
             - border_top
-            - self.padding.bottom.resolve_inset(box_height, scale)
+            - self.padding.bottom.resolve_inset(box_height)
             - border_bottom)
             .max(0.0);
         let inset_x = m_left + padding_left + border_left;

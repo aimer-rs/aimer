@@ -217,7 +217,7 @@ fn a_painted_field_is_painted_again_while_the_mark_goes_and_for_a_moved_caret_an
 fn pointer_in(field: &RawTextField, ctx: &BuildContext<'_>) {
     use aimer_attribute::position::Vec2d;
     use aimer_events::pointer::{PointerButton, PointerInfo};
-    field.cached_bounds.save(1.0, 0.0, 0.0, 400.0, 300.0);
+    field.cached_bounds.save(0.0, 0.0, 400.0, 300.0);
     let at = Vec2d { x: 40.0, y: 10.0 };
     let _ = field.on_event(&ElementEvent::PointerMove(PointerInfo::mouse(at, PointerButton::Primary)));
     let _ = frame(field, ctx);

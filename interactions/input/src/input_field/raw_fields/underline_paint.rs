@@ -43,14 +43,13 @@ impl RawTextField {
         let len = value.len();
         // Ranges made for the text as it was are moved by what has been done to it since.
         let edit = underlines.text().and_then(|made_for| made_for.diff(&value.snapshot()));
-        let scale = layout.scale;
         let content_top = layout.outline_top + layout.padding_top;
         let (clip_top, clip_height) = self.clip_rows(layout);
         // What the geometry says of a range is in the coordinates of the whole text, a window's offset included.
         let text_top = content_top + layout.base_y - layout.scroll_y;
         let text_left = layout.outline_left + layout.padding_left - layout.scroll_x;
-        let thickness = underlines.line_thickness() * scale;
-        let radius = (underlines.corner_radius() * scale).min(thickness * 0.5);
+        let thickness = underlines.line_thickness();
+        let radius = underlines.corner_radius().min(thickness * 0.5);
         for item in underlines.items() {
             let Some(range) = underline::moved(&item.range(), edit.as_ref()) else {
                 continue;
@@ -72,11 +71,11 @@ impl RawTextField {
                     continue;
                 }
                 // A little above the bottom of the line, which is where a line under a name is read.
-                let top = band_top + rect.height - thickness - scale;
+                let top = band_top + rect.height - thickness - 1.0;
                 canvas.fill_rect_styled(
-                    Rect::new((text_left + rect.x) / scale, top / scale, rect.width / scale, thickness / scale),
+                    Rect::new((text_left + rect.x), top, rect.width, thickness),
                     color,
-                    [radius / scale; 4],
+                    [radius; 4],
                     [0.0; 4],
                     aimer_cupid::utilities::Color::transparent(),
                     [0.0; 4],

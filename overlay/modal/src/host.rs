@@ -168,7 +168,7 @@ impl OverlayLayer {
     /// Hosts `element` above every modal as a retained node of its own.
     ///
     /// `position` is asked for the element's top-left corner every frame, in
-    /// device pixels relative to the overlay (the same unit
+    /// logical pixels relative to the overlay (the same unit
     /// [`LayoutElement::pos`] reports), so the element follows a pointer
     /// without being rebuilt and without the render tree being resynchronized.
     /// The element takes no events: it is not part of the overlay's routed
@@ -334,7 +334,7 @@ struct OverlayFollower {
     child: AnyElement,
     position: Rc<dyn Fn() -> aimer_attribute::Vec2d>,
     presentation: Option<Rc<dyn Fn() -> (f32, f32)>>,
-    /// Where the node was placed, in device pixels. Read on first use rather
+    /// Where the node was placed, in logical pixels. Read on first use rather
     /// than when hosted: `position` may borrow state that its caller still
     /// holds while hosting.
     anchor: Cell<Option<aimer_attribute::Vec2d>>,
@@ -443,9 +443,8 @@ impl Drawable for OverlayFollower {
                 },
             )
         });
-        // The tree is in logical pixels and `position` is in device pixels.
-        let dx = (now.x - anchor.x) / ctx.scale;
-        let dy = (now.y - anchor.y) / ctx.scale;
+        let dx = now.x - anchor.x;
+        let dy = now.y - anchor.y;
         let transform = if (scale - 1.0).abs() > f32::EPSILON {
             let size = self.cached_size.get();
             let cx = size.width * 0.5;
@@ -1490,7 +1489,7 @@ mod tests {
             retained.push((index, child.pos(), child.name()));
         });
         assert_eq!(retained.len(), 1, "{retained:?}");
-        // The element reports its place in device pixels, relative to the overlay.
+        // The element reports its place relative to the overlay.
         assert_eq!(retained[0].1, Some(Vec2d { x: 30.0, y: 40.0 }));
 
         // The node is placed once. Where `position` goes afterwards reaches the

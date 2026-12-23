@@ -21,7 +21,7 @@ aimer_tls::thread_local! {
     static SETTLED_SKIP_ENABLED: Cell<bool> = const { Cell::new(true) };
 }
 
-/// Physical pixels a child may sit beyond the visible window and still be
+/// Logical pixels a child may sit beyond the visible window and still be
 /// treated as inside it, absorbing rounding in the rounded child offsets.
 const WINDOW_MARGIN: f32 = 2.0;
 
@@ -68,7 +68,7 @@ pub fn may_skip_settled_offscreen() -> bool {
     SCROLL_ONLY_FRAME.with(Cell::get) && SETTLED_SKIP_ENABLED.with(Cell::get)
 }
 
-/// The part of an element, in its own physical-pixel space, that is on screen.
+/// The part of an element, in its own space, that is on screen.
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VisibleWindow {
@@ -120,32 +120,23 @@ impl VisibleWindow {
 }
 
 /// Reports where anything drawn by `element` or below it can be seen, in the
-/// element's own physical-pixel space, as the retained render tree currently
+/// element's own space, as the retained render tree currently
 /// clips it.
 ///
 /// The window comes from the clips that apply to the element, not from its own
 /// bounds, so children that overflow it are covered. `None` means no clip is
 /// known to limit the element, or the tree does not place it by a plain
 /// offset: the caller must then treat every child as visible. It is also
-/// returned outside a retained draw, for an element without a render node and
-/// for a scale that is not a positive finite number.
+/// returned outside a retained draw and for an element without a render node.
 #[doc(hidden)]
-pub fn retained_visible_window(element: ElementId, scale: f32) -> Option<VisibleWindow> {
-    if !scale.is_finite() || scale <= 0.0 {
-        return None;
-    }
+pub fn retained_visible_window(element: ElementId) -> Option<VisibleWindow> {
     let context = current_v2_render_context()?;
     let node = context.node_for_element(element)?;
     match context.tree.local_visible_region(node).ok()? {
         LocalVisibleRegion::Unbounded => None,
         LocalVisibleRegion::Nothing => Some(VisibleWindow { rect: None }),
         LocalVisibleRegion::Within(region) => Some(VisibleWindow {
-            rect: Some((
-                region.x * scale,
-                region.y * scale,
-                region.width * scale,
-                region.height * scale,
-            )),
+            rect: Some((region.x, region.y, region.width, region.height)),
         }),
     }
 }
@@ -155,12 +146,12 @@ pub fn retained_visible_window(element: ElementId, scale: f32) -> Option<Visible
 /// A container's `update` does not know its own identity; the traversal that
 /// calls it does. `None` outside such a traversal.
 #[doc(hidden)]
-pub fn retained_visible_window_of_current(scale: f32) -> Option<VisibleWindow> {
+pub fn retained_visible_window_of_current() -> Option<VisibleWindow> {
     // A subtree recorded around this walk depends on the window from here on.
     #[cfg(not(target_arch = "wasm32"))]
     clean_skip::note_window_read();
     let element = DRAW_INVALIDATION_OWNER.with(Cell::get)?;
-    retained_visible_window(element, scale)
+    retained_visible_window(element)
 }
 
 /// Whether `element` holds recorded retained paint that is up to date, so a
@@ -225,41 +216,41 @@ mod tests {
     }
 
     #[test]
-    fn the_window_is_the_clip_in_the_elements_own_physical_space() {
+    fn the_window_is_the_clip_in_the_elements_own_space() {
         let scene = scene();
-        let window = within(&scene, || retained_visible_window(scene.content, 2.0))
+        let window = within(&scene, || retained_visible_window(scene.content))
             .expect("the content is clipped by the viewport");
 
         // The viewport shows logical y 0..100 of the world, which is local
-        // y 150..250 of the content: physical 300..500.
-        assert_eq!(window.rect, Some((0.0, 300.0, 200.0, 200.0)));
-        assert!(window.intersects(0.0, 400.0, 200.0, 80.0));
-        assert!(window.intersects(0.0, 280.0, 200.0, 40.0));
-        assert!(!window.intersects(0.0, 0.0, 200.0, 80.0));
-        assert!(!window.intersects(0.0, 600.0, 200.0, 80.0));
+        // y 150..250 of the content.
+        assert_eq!(window.rect, Some((0.0, 150.0, 100.0, 100.0)));
+        assert!(window.intersects(0.0, 200.0, 100.0, 40.0));
+        assert!(window.intersects(0.0, 140.0, 100.0, 20.0));
+        assert!(!window.intersects(0.0, 0.0, 100.0, 40.0));
+        assert!(!window.intersects(0.0, 300.0, 100.0, 40.0));
         assert!(!window.is_hidden());
     }
 
     #[test]
     fn a_child_just_outside_the_window_still_counts_as_inside_it() {
         let scene = scene();
-        let window = within(&scene, || retained_visible_window(scene.content, 2.0)).unwrap();
+        let window = within(&scene, || retained_visible_window(scene.content)).unwrap();
 
         // Touching the edge, or one rounded pixel past it, is not skipped.
-        assert!(window.intersects(0.0, 220.0, 200.0, 80.0 + WINDOW_MARGIN - 0.5));
-        assert!(!window.intersects(0.0, 220.0, 200.0, 40.0));
+        assert!(window.intersects(0.0, 110.0, 100.0, 40.0 + WINDOW_MARGIN - 0.5));
+        assert!(!window.intersects(0.0, 110.0, 100.0, 20.0));
     }
 
     #[test]
     fn an_element_scrolled_out_of_view_sees_its_own_bounds_outside_its_window() {
         let scene = scene();
-        let window = within(&scene, || retained_visible_window(scene.bottom, 2.0))
+        let window = within(&scene, || retained_visible_window(scene.bottom))
             .expect("the viewport clips the element");
 
         // The viewport is 300 logical pixels above this element's origin, so
         // the element's own 100x40 box lies below everything that can be seen.
         assert!(!window.is_hidden());
-        assert!(!window.intersects(0.0, 0.0, 200.0, 80.0));
+        assert!(!window.intersects(0.0, 0.0, 100.0, 40.0));
     }
 
     #[test]
@@ -274,7 +265,7 @@ mod tests {
         nodes.insert(element, child);
 
         let window = with_v2_render_tree_context(tree, Rc::new(nodes), None, || {
-            retained_visible_window(element, 1.0)
+            retained_visible_window(element)
         })
         .expect("the clips are known");
 
@@ -291,21 +282,10 @@ mod tests {
         nodes.insert(element, root);
 
         let window = with_v2_render_tree_context(tree, Rc::new(nodes), None, || {
-            retained_visible_window(element, 1.0)
+            retained_visible_window(element)
         });
 
         assert!(window.is_none());
-    }
-
-    #[test]
-    fn the_window_is_withheld_for_an_unusable_scale() {
-        let scene = scene();
-        within(&scene, || {
-            assert!(retained_visible_window(scene.content, 0.0).is_none());
-            assert!(retained_visible_window(scene.content, -1.0).is_none());
-            assert!(retained_visible_window(scene.content, f32::NAN).is_none());
-            assert!(retained_visible_window(scene.content, f32::INFINITY).is_none());
-        });
     }
 
     #[test]
@@ -317,15 +297,15 @@ mod tests {
             .set_transform(node, aimer_cupid::utilities::Mat3::scale(2.0, 2.0))
             .unwrap();
 
-        assert!(within(&scene, || retained_visible_window(scene.top, 2.0)).is_none());
+        assert!(within(&scene, || retained_visible_window(scene.top)).is_none());
     }
 
     #[test]
     fn there_is_no_window_without_a_retained_draw_or_a_render_node() {
         let scene = scene();
-        assert!(retained_visible_window(scene.content, 2.0).is_none());
+        assert!(retained_visible_window(scene.content).is_none());
         within(&scene, || {
-            assert!(retained_visible_window(ElementId::next(), 2.0).is_none());
+            assert!(retained_visible_window(ElementId::next()).is_none());
         });
     }
 
@@ -333,13 +313,13 @@ mod tests {
     fn the_current_element_is_the_one_whose_update_is_running() {
         let scene = scene();
         within(&scene, || {
-            assert!(retained_visible_window_of_current(2.0).is_none());
+            assert!(retained_visible_window_of_current().is_none());
             let _owner = DrawInvalidationOwnerGuard::enter(scene.content);
             assert_eq!(
-                retained_visible_window_of_current(2.0),
-                retained_visible_window(scene.content, 2.0)
+                retained_visible_window_of_current(),
+                retained_visible_window(scene.content)
             );
-            assert!(retained_visible_window_of_current(2.0).is_some());
+            assert!(retained_visible_window_of_current().is_some());
         });
     }
 

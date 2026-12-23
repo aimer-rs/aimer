@@ -220,8 +220,8 @@ fn rounded(
 impl Drawable for RawIndicator {
     fn can_paint(&self, ctx: &BuildContext) -> bool {
         let indicator = &self.0;
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && indicator.side.is_finite()
             && indicator.side > 0.0
             && indicator.side <= 1_000_000.0

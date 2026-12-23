@@ -125,7 +125,6 @@ impl RawTextField {
         ctx: &BuildContext,
         geometry: &EditableGeometry,
         style: &TextStyle,
-        scale: f32,
         text_origin: Vec2d,
         content: &Rect,
     ) {
@@ -141,10 +140,10 @@ impl RawTextField {
         // A range that is out of view, as one pulsed in place may be, has no mark: kept inside the view it would be a
         // sliver at the edge.
         let (left, top, right, bottom) = bounds;
-        if text_origin.x + right / scale <= content.x
-            || text_origin.x + left / scale >= content.x + content.width
-            || text_origin.y + bottom / scale <= content.y
-            || text_origin.y + top / scale >= content.y + content.height
+        if text_origin.x + right <= content.x
+            || text_origin.x + left >= content.x + content.width
+            || text_origin.y + bottom <= content.y
+            || text_origin.y + top >= content.y + content.height
         {
             return;
         }
@@ -169,16 +168,16 @@ impl RawTextField {
             .filter(|text| !text.is_empty() && !text.contains('\n'));
         if let Some(text) = single_line {
             let (left, top, right, bottom) = bounds;
-            let cell_w = (right - left) / scale;
-            let cell_h = (bottom - top) / scale;
+            let cell_w = right - left;
+            let cell_h = bottom - top;
             let eased = 1.0 - (1.0 - phase).powi(3);
             let pop_scale = 1.0 + (TEXT_POP_SCALE - 1.0) * (1.0 - eased);
             let settled_w = (cell_w + 2.0 * SETTLED).max(1.0);
             let settled_h = (cell_h + 2.0 * SETTLED).max(1.0);
             let pill_w = settled_w * pop_scale;
             let pill_h = settled_h * pop_scale;
-            let cx = text_origin.x + left / scale + cell_w * 0.5;
-            let cy = text_origin.y + top / scale + cell_h * 0.5;
+            let cx = text_origin.x + left + cell_w * 0.5;
+            let cy = text_origin.y + top + cell_h * 0.5;
             let box_rect = super::within(
                 Rect::new(cx - pill_w * 0.5, cy - pill_h * 0.5, pill_w, pill_h),
                 content,
@@ -194,19 +193,19 @@ impl RawTextField {
                 let glyph_scale = (box_rect.width / settled_w)
                     .min(box_rect.height / settled_h)
                     .max(1.0);
-                let base_font_size = self.scaled_font_size(style, scale) / scale;
+                let base_font_size = self.scaled_font_size(style);
                 let scaled_font_size = base_font_size * glyph_scale;
                 let weight = style.font_weight.numeric().max(600);
                 let metrics = ctx.canvas.measure_text_metrics_styled(
                     text,
-                    scaled_font_size * scale,
+                    scaled_font_size,
                     0.0,
                     style.font_family,
                     style.font_style,
                     weight,
                 );
                 let baseline_offset = if metrics.ascent > 0.0 {
-                    (metrics.ascent + metrics.descent) * 0.5 / scale
+                    (metrics.ascent + metrics.descent) * 0.5
                 } else {
                     scaled_font_size * 0.35
                 };
@@ -228,11 +227,11 @@ impl RawTextField {
                 );
             }
         } else {
-            self.paint_zoom(canvas, bounds, scale, text_origin, content, color, phase);
+            self.paint_zoom(canvas, bounds, text_origin, content, color, phase);
         }
     }
 
-    /// The box of all of the bytes `start` to `end` of the text, as `(left, top, right, bottom)` in physical pixels from the
+    /// The box of all of the bytes `start` to `end` of the text, as `(left, top, right, bottom)` in logical pixels from the
     /// text's origin: a name is on one line, and a range that is not is shown by the box round it. `None` where there is
     /// nothing of it to show.
     pub(super) fn range_box(&self, geometry: &EditableGeometry, start: usize, end: usize) -> Option<(f32, f32, f32, f32)> {
@@ -255,7 +254,7 @@ impl RawTextField {
     ///
     /// The mark is kept inside `content`, the part of the field that shows text: a range at the start of a line is not far enough from the
     /// edge for the mark that begins larger than it, which the clip would cut.
-    pub(super) fn paint_zoom(&self, canvas: &Canvas, bounds: (f32, f32, f32, f32), scale: f32, text_origin: Vec2d, content: &Rect, color: aimer_widget::base::Color, phase: f32) {
+    pub(super) fn paint_zoom(&self, canvas: &Canvas, bounds: (f32, f32, f32, f32), text_origin: Vec2d, content: &Rect, color: aimer_widget::base::Color, phase: f32) {
         let (left, top, right, bottom) = bounds;
         let spread = spread_at(phase);
         let (red, green, blue, alpha) = color.to_rgba();
@@ -265,10 +264,10 @@ impl RawTextField {
         canvas.fill_rect_with_border(
             super::within(
                 Rect::new(
-                    text_origin.x + left / scale - spread,
-                    text_origin.y + top / scale - spread,
-                    (right - left) / scale + 2.0 * spread,
-                    (bottom - top) / scale + 2.0 * spread,
+                    text_origin.x + left - spread,
+                    text_origin.y + top - spread,
+                    (right - left) + 2.0 * spread,
+                    (bottom - top) + 2.0 * spread,
                 ),
                 content,
             ),

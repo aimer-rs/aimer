@@ -57,19 +57,18 @@ impl RawTextField {
     /// How wide the label is, and the pad it asks for, in logical pixels.
     fn inlay_width(&self, ctx: &BuildContext, inlays: &Inlays, inlay: &Inlay) -> f32 {
         let style = self.inlay_style(inlays, inlay.color());
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         let measured = ctx
             .canvas
             .measure_text_metrics_styled(
                 inlay.label(),
-                self.scaled_font_size(&style, ctx.scale),
+                self.scaled_font_size(&style),
                 0.0,
                 style.font_family,
                 style.font_style,
                 style.font_weight.numeric(),
             )
             .width
-            / scale;
+           ;
         let pad = |padded: bool| if padded { inlays.pad() } else { 0.0 };
         let inside = if inlay.has_background() { 2.0 * inlays.text_inset() } else { 0.0 };
         measured + inside + pad(inlay.pad_left()) + pad(inlay.pad_right())
@@ -85,8 +84,8 @@ impl RawTextField {
         let key = InlayKey {
             inlays: inlays.id(),
             revision: self.controller.revision(),
-            font_size_bits: self.scaled_font_size(&style, ctx.scale).to_bits(),
-            scale_bits: ctx.scale.to_bits(),
+            font_size_bits: self.scaled_font_size(&style).to_bits(),
+            scale_bits: ctx.device_scale.to_bits(),
             family: style.font_family,
             weight: style.font_weight.numeric(),
             base,
@@ -129,7 +128,6 @@ impl RawTextField {
         if placed.is_empty() {
             return;
         }
-        let scale = layout.scale;
         let window_top = geometry.window.as_ref().map_or(0.0, |window| window.y_base);
         let content_top = layout.outline_top + layout.padding_top;
         let text_top = content_top + layout.base_y - layout.scroll_y + window_top;
@@ -141,24 +139,23 @@ impl RawTextField {
         let first = placed.partition_point(|place| place.at < from);
         let last = placed.partition_point(|place| place.at <= to);
         for place in &placed[first..last] {
-            let Some((gap_left, baseline)) = geometry.inlay_origin(place, scale) else {
+            let Some((gap_left, baseline)) = geometry.inlay_origin(place) else {
                 continue;
             };
             let mut left = text_left + gap_left;
-            for (offset, width) in place.widths.iter().enumerate() {
+            for (offset, &width) in place.widths.iter().enumerate() {
                 let inlay = &inlays.items()[place.items.start + offset];
-                let width = width * scale;
-                let pad = |padded: bool| if padded { inlays.pad() * scale } else { 0.0 };
+                let pad = |padded: bool| if padded { inlays.pad() } else { 0.0 };
                 let (outer_left, outer_right) = (pad(inlay.pad_left()), pad(inlay.pad_right()));
                 let pill_left = left + outer_left;
                 let pill_width = (width - outer_left - outer_right).max(0.0);
-                self.paint_inlay(canvas, ctx, inlays, inlay, (pill_left, text_top + baseline), pill_width, scale);
+                self.paint_inlay(canvas, ctx, inlays, inlay, (pill_left, text_top + baseline), pill_width);
                 left += width;
             }
         }
     }
 
-    /// Draws one inlay: `left` is where its pill begins and `baseline` where the line stands, in physical pixels from the field's outer
+    /// Draws one inlay: `left` is where its pill begins and `baseline` where the line stands, in logical pixels from the field's outer
     /// origin, and `width` how wide the pill is.
     fn paint_inlay(
         &self,
@@ -168,10 +165,9 @@ impl RawTextField {
         inlay: &Inlay,
         (left, baseline): (f32, f32),
         width: f32,
-        scale: f32,
     ) {
         let style = self.inlay_style(inlays, inlay.color());
-        let font_size = self.scaled_font_size(&style, scale);
+        let font_size = self.scaled_font_size(&style);
         let metrics = ctx.canvas.measure_text_metrics_styled(
             "0",
             font_size,
@@ -185,27 +181,27 @@ impl RawTextField {
         let mut text_left = left;
         if let Some(color) = inlay.pill() {
             // A pill is a hair taller than its text, and never rounder than half of it.
-            let (pad_y, rounded) = (scale.max(1.0), inlays.corner_radius() * scale);
+            let (pad_y, rounded) = (1.0, inlays.corner_radius());
             let (height, red, green, blue, alpha) = {
                 let (red, green, blue, alpha) = color.to_rgba();
                 (label_height + 2.0 * pad_y, red, green, blue, alpha)
             };
             let radius = rounded.min(height * 0.5).min(width * 0.5);
             canvas.fill_rect_styled(
-                Rect::new(left / scale, (top - pad_y) / scale, width / scale, height / scale),
+                Rect::new(left, (top - pad_y), width, height),
                 aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha),
-                [radius / scale; 4],
+                [radius; 4],
                 [0.0; 4],
                 aimer_cupid::utilities::Color::transparent(),
                 [0.0; 4],
                 aimer_cupid::utilities::Color::transparent(),
             );
-            text_left += inlays.text_inset() * scale;
+            text_left += inlays.text_inset();
         }
         let widget = self.build_text_widget(inlay.label(), &style, TextAlign::TopLeft);
         let text_context = field_text_context(ctx, width + 2.0, label_height);
         let _ = widget.computed_size(&text_context);
-        let origin = Vec2d { x: text_left / scale, y: top / scale };
+        let origin = Vec2d { x: text_left, y: top };
         let recorded = widget.record_local_v2_into(canvas, &text_context, origin, false, |_| {});
         debug_assert!(recorded, "the label of an inlay is plain text");
     }

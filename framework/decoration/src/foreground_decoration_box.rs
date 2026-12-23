@@ -233,11 +233,10 @@ impl Drawable for RawOverlayBox {
             return None;
         }
         let size = self.child.computed_size(ctx);
-        let scale = ctx.scale;
-        let valid = scale.is_finite() && scale > 0.0;
+        let valid = ctx.device_scale.is_finite() && ctx.device_scale > 0.0;
         Some((
             if valid {
-                Rect::new(0.0, 0.0, size.width / scale, size.height / scale)
+                Rect::new(0.0, 0.0, size.width, size.height)
             } else {
                 Rect::new(0.0, 0.0, 0.0, 0.0)
             },
@@ -331,7 +330,7 @@ impl<D: Decoration> ForegroundLayer<D> {
         PaintKey {
             revision: self.decoration.revision(),
             background: ctx.paint_background(),
-            geometry: PaintGeometry::new(ctx.parent_size, ctx.scale),
+            geometry: PaintGeometry::new(ctx.parent_size, ctx.device_scale),
         }
     }
 }
@@ -354,8 +353,8 @@ impl<D: Decoration> Drawable for ForegroundLayer<D> {
             self.decoration.paint_layer(
                 &canvas,
                 Vec2d { x: left, y: top },
-                geometry.logical_size(),
-                geometry.scale,
+                geometry.size,
+                geometry.device_scale,
             );
         }
         canvas.finish();
@@ -369,14 +368,14 @@ impl<D: Decoration> Drawable for ForegroundLayer<D> {
 
     fn paint_bounds(&self, ctx: &BuildContext) -> Option<ResolvedSize> {
         Some(
-            PaintGeometry::new(ctx.parent_size, ctx.scale)
+            PaintGeometry::new(ctx.parent_size, ctx.device_scale)
                 .map_or(ResolvedSize::default(), |geometry| geometry.size),
         )
     }
 
     fn paint_outsets(&self, ctx: &BuildContext) -> Option<[f32; 4]> {
         Some(
-            PaintGeometry::new(ctx.parent_size, ctx.scale)
+            PaintGeometry::new(ctx.parent_size, ctx.device_scale)
                 .map_or([0.0; 4], |geometry| sanitized_outsets(&self.decoration, geometry)),
         )
     }

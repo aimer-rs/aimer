@@ -7,6 +7,10 @@ const UNBOUNDED_HEIGHT: f32 = 1_000_000.0;
 
 impl RawTextField {
     pub(super) fn compute_dimensions(&self, ctx: &BuildContext) -> (f32, f32) {
+        // Before anything returns: what is painted snaps to this, and a wheel divides by it.
+        if ctx.device_scale.is_finite() && ctx.device_scale > 0.0 {
+            self.device_scale.set(ctx.device_scale);
+        }
         let constraint = ctx.box_constraint;
         // A field that fills its parent can only do so when the parent offers
         // a height it actually has. Answering an unbounded measuring pass with
@@ -21,7 +25,6 @@ impl RawTextField {
             return (constraint.max_width, constraint.max_height);
         }
 
-        let scale = ctx.scale;
         let width = constraint.max_width;
         // Padding given as a percentage of an unbounded height resolves to
         // nothing rather than to a share of infinity.
@@ -30,12 +33,12 @@ impl RawTextField {
         } else {
             0.0
         };
-        let pad_top = self.padding.top.resolve_inset(height_reference, scale);
-        let pad_bottom = self.padding.bottom.resolve_inset(height_reference, scale);
-        let pad_left = self.padding_left_px(width, scale);
-        let pad_right = self.padding.right.resolve_inset(width, scale);
+        let pad_top = self.padding.top.resolve_inset(height_reference);
+        let pad_bottom = self.padding.bottom.resolve_inset(height_reference);
+        let pad_left = self.padding_left_px(width);
+        let pad_right = self.padding.right.resolve_inset(width);
         let content_width = (width - pad_left - pad_right).max(1.0);
-        let font_size = self.scaled_font_size(&self.text_style, scale);
+        let font_size = self.scaled_font_size(&self.text_style);
         let geometry = self.editable_geometry(ctx, content_width);
         let min_lines = self.min_lines.unwrap_or(1).max(1);
         let style = self.field_text_style();
@@ -97,7 +100,7 @@ mod dimensions_tests {
         let field = focused_single_line_field(TextFieldController::with_initial("hello"));
         let mut ctx = dummy_build_context(400.0, 600.0);
         ctx.box_constraint.max_height = f32::MAX;
-        let font_size = field.scaled_font_size(&field.text_style, ctx.scale);
+        let font_size = field.scaled_font_size(&field.text_style);
         let line_height = ctx
             .canvas
             .measure_text_metrics("", font_size, 0.0)

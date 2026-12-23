@@ -26,7 +26,7 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
             width: if unbounded.0 { ctx.parent_size.width } else { available.0 },
             height: if unbounded.1 { ctx.parent_size.height } else { available.1 },
         };
-        let mut size = self.fit_fallback(self.child.computed_size(&child_ctx), ctx.scale);
+        let mut size = self.fit_fallback(self.child.computed_size(&child_ctx));
 
         let wider = fit.0 && size.width > available.0;
         let taller = fit.1 && size.height > available.1;
@@ -37,7 +37,7 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
             if taller {
                 child_ctx.box_constraint.max_height = available.1;
             }
-            size = self.fit_fallback(self.child.computed_size(&child_ctx), ctx.scale);
+            size = self.fit_fallback(self.child.computed_size(&child_ctx));
         }
         size
     }
@@ -79,29 +79,28 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         self.refresh_decoration_layout();
-        let scale_bits = ctx.scale.to_bits();
+        let scale_bits = ctx.device_scale.to_bits();
         if let Some(cached) = self.cache.get_computed(ctx.box_constraint, scale_bits) {
             return cached;
         }
 
-        let scale = ctx.scale;
         let p_w = ctx.box_constraint.max_width;
         let p_h = ctx.box_constraint.max_height;
         let threshold = 1_000_000.0f32;
 
-        let m_left = self.margin.left.resolve_inset(p_w, scale);
-        let m_right = self.margin.right.resolve_inset(p_w, scale);
-        let m_top = self.margin.top.resolve_inset(p_h, scale);
-        let m_bottom = self.margin.bottom.resolve_inset(p_h, scale);
+        let m_left = self.margin.left.resolve_inset(p_w);
+        let m_right = self.margin.right.resolve_inset(p_w);
+        let m_top = self.margin.top.resolve_inset(p_h);
+        let m_bottom = self.margin.bottom.resolve_inset(p_h);
 
         let box_width = match self.width {
-            Dimension::Px(w) => w * scale,
+            Dimension::Px(w) => w,
             Dimension::Percent(p) => p_w * (p / 100.0) - (m_left + m_right),
             Dimension::Auto => p_w - (m_left + m_right),
         };
 
         let box_height = match self.height {
-            Dimension::Px(h) => h * scale,
+            Dimension::Px(h) => h,
             Dimension::Percent(p) => p_h * (p / 100.0) - (m_top + m_bottom),
             Dimension::Auto => p_h - (m_top + m_bottom),
         };
@@ -120,12 +119,12 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
             let capped_w = box_width.min(threshold);
             let capped_h = box_height.min(threshold);
 
-            let p_left = self.padding.left.resolve_inset(capped_w, scale);
-            let p_right = self.padding.right.resolve_inset(capped_w, scale);
-            let p_top = self.padding.top.resolve_inset(capped_h, scale);
-            let p_bottom = self.padding.bottom.resolve_inset(capped_h, scale);
+            let p_left = self.padding.left.resolve_inset(capped_w);
+            let p_right = self.padding.right.resolve_inset(capped_w);
+            let p_top = self.padding.top.resolve_inset(capped_h);
+            let p_bottom = self.padding.bottom.resolve_inset(capped_h);
 
-            let [bl, bt, br, bb] = self.decoration_insets(capped_w, capped_h, scale);
+            let [bl, bt, br, bb] = self.decoration_insets(capped_w, capped_h, ctx.device_scale);
 
             let child_size = self.measure_child(
                 ctx,
@@ -173,28 +172,27 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
 
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
         self.refresh_decoration_layout();
-        let scale_bits = ctx.scale.to_bits();
+        let scale_bits = ctx.device_scale.to_bits();
         if let Some(cached) = self.cache.get_content(ctx.box_constraint, scale_bits) {
             return cached;
         }
 
-        let scale = ctx.scale;
         let p_w = ctx.box_constraint.max_width;
         let p_h = ctx.box_constraint.max_height;
         let threshold = 1_000_000.0f32;
 
-        let m_left = self.margin.left.resolve_inset(p_w, scale);
-        let m_right = self.margin.right.resolve_inset(p_w, scale);
-        let m_top = self.margin.top.resolve_inset(p_h, scale);
-        let m_bottom = self.margin.bottom.resolve_inset(p_h, scale);
+        let m_left = self.margin.left.resolve_inset(p_w);
+        let m_right = self.margin.right.resolve_inset(p_w);
+        let m_top = self.margin.top.resolve_inset(p_h);
+        let m_bottom = self.margin.bottom.resolve_inset(p_h);
 
         let box_width = match self.width {
-            Dimension::Px(w) => w * scale,
+            Dimension::Px(w) => w,
             Dimension::Percent(p) => p_w * (p / 100.0) - (m_left + m_right),
             Dimension::Auto => p_w - (m_left + m_right),
         };
         let box_height = match self.height {
-            Dimension::Px(h) => h * scale,
+            Dimension::Px(h) => h,
             Dimension::Percent(p) => p_h * (p / 100.0) - (m_top + m_bottom),
             Dimension::Auto => p_h - (m_top + m_bottom),
         };
@@ -211,12 +209,12 @@ impl<T: Element, D: Decoration> LayoutElement for RawContainer<T, D> {
         let capped_w = b_w.min(threshold);
         let capped_h = b_h.min(threshold);
 
-        let p_left = self.padding.left.resolve_inset(capped_w, scale);
-        let p_right = self.padding.right.resolve_inset(capped_w, scale);
-        let p_top = self.padding.top.resolve_inset(capped_h, scale);
-        let p_bottom = self.padding.bottom.resolve_inset(capped_h, scale);
+        let p_left = self.padding.left.resolve_inset(capped_w);
+        let p_right = self.padding.right.resolve_inset(capped_w);
+        let p_top = self.padding.top.resolve_inset(capped_h);
+        let p_bottom = self.padding.bottom.resolve_inset(capped_h);
 
-        let [b_left, b_top, b_right, b_bottom] = self.decoration_insets(capped_w, capped_h, scale);
+        let [b_left, b_top, b_right, b_bottom] = self.decoration_insets(capped_w, capped_h, ctx.device_scale);
 
         let result = if width_unbounded || height_unbounded || width_fit || height_fit {
             let child_size = self.measure_child(

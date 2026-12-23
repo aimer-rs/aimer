@@ -232,13 +232,13 @@ impl Rebuildable for RawEmphasisMark {}
 impl LayoutElement for RawEmphasisMark {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         let (width, height) = self.drawing.borrow().as_ref().map_or((0.0, 0.0), |drawing| drawing.size);
-        ResolvedSize { width: width * ctx.scale, height: height * ctx.scale }
+        ResolvedSize { width, height }
     }
 }
 
 impl Drawable for RawEmphasisMark {
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn sync_paint_state(&self, ctx: &BuildContext) -> bool {
@@ -282,13 +282,13 @@ impl Drawable for RawEmphasisMark {
                 let Some(width) = run.width else { return fit };
                 let heavy = ctx.canvas.measure_text_metrics_styled(
                     &run.text,
-                    run.font_size * ctx.scale,
+                    run.font_size,
                     0.0,
                     run.font_family,
                     run.font_style,
                     run.font_weight.max(INK_WEIGHT),
                 );
-                let heavy = heavy.width / ctx.scale;
+                let heavy = heavy.width;
                 if heavy > width && width > 0.0 { fit.min(width / heavy) } else { fit }
             });
             let ink = ink_on(red, green, blue);

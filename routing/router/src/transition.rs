@@ -419,7 +419,7 @@ impl ResolvedNavigationTransition {
     pub fn curve(&self) -> AnyCurve { self.curve.clone() }
 
     /// Samples already-eased progress, clamped to `0..=1`, for a viewport in
-    /// logical pixels (physical layout dimensions divided by display scale).
+    /// logical pixels.
     /// Returns `None` for non-finite input, invalid viewport sizes, or invalid
     /// sampled presentation, including a negative or non-finite corner radius.
     /// Opacity is clamped to `0..=1`.

@@ -14,7 +14,7 @@ use aimer_attribute::BoxConstraint;
 use aimer_widget::base::{BuildContext, ResolvedSize};
 use aimer_widget::{Element, ElementId};
 
-/// Sizes this close, in physical pixels, are the same size.
+/// Sizes this close, in device pixels, are the same size.
 const SAME_SIZE: f32 = 0.5;
 
 /// How many answers are kept before starting over, so that a long list scrolled
@@ -100,7 +100,7 @@ impl SlotMemo {
         } else {
             (again.width, size.width)
         };
-        let answer = (again - across).abs() > SAME_SIZE;
+        let answer = (again - across).abs() * slot.device_scale > SAME_SIZE;
         let mut answers = self.0.borrow_mut();
         if answers.len() >= REMEMBERED {
             answers.clear();

@@ -349,7 +349,6 @@ pub struct RawRichText {
 
 struct LocalV2RichTextPaint {
     layout: Rc<PreparedLayout>,
-    scale: f32,
     width: f32,
     height: f32,
     /// How far the text spills outside its box; see [`Paragraph::paint_facts`].
@@ -361,7 +360,7 @@ impl RawRichText {
     fn prepare_emphasis_marks(&self, ctx: &BuildContext) {
         let mut drawings = self
             .local_v2_paint_data(ctx)
-            .map(|data| self.paragraph.emphasis_drawings(&data.layout, data.scale))
+            .map(|data| self.paragraph.emphasis_drawings(&data.layout))
             .unwrap_or_default()
             .into_iter();
         for shared in &self.mark_drawings {
@@ -426,11 +425,10 @@ impl RawRichText {
         if !self.paragraph.supports_retained_v2_rich_text() {
             return None;
         }
-        let scale = ctx.scale;
         let width = self.paragraph.available_width(ctx);
         let height = ctx.parent_size.height;
-        if !scale.is_finite()
-            || scale <= 0.0
+        if !ctx.device_scale.is_finite()
+            || ctx.device_scale <= 0.0
             || !width.is_finite()
             || !height.is_finite()
             || width < 0.0
@@ -441,13 +439,12 @@ impl RawRichText {
             return None;
         }
         let layout = self.paragraph.layout_for_paint(ctx);
-        let facts = self.paragraph.paint_facts(&layout, scale);
+        let facts = self.paragraph.paint_facts(&layout);
         if !facts.finite {
             return None;
         }
         Some(LocalV2RichTextPaint {
             layout,
-            scale,
             width,
             height,
             outsets: facts.outsets,
@@ -460,15 +457,14 @@ impl RawRichText {
         data: &LocalV2RichTextPaint,
     ) -> Option<TextSource> {
         let (canvas_x, canvas_y) = ctx.canvas.get_transform_translation();
-        let origin = self.geometry().origin(canvas_x, canvas_y, data.scale);
+        let origin = self.geometry().origin(canvas_x, canvas_y);
         self.paragraph.link_at_point(
             &data.layout,
             ctx.cursor_pos(),
             aimer_attribute::Vec2d {
-                x: origin.x * data.scale,
-                y: origin.y * data.scale,
+                x: origin.x,
+                y: origin.y,
             },
-            data.scale,
         )
     }
 
@@ -903,7 +899,7 @@ impl Drawable for RawRichText {
         self.sync_emphasis_marks(ctx);
         self.sync_paint_geometry(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        let origin = self.geometry().origin(abs_x, abs_y, ctx.scale);
+        let origin = self.geometry().origin(abs_x, abs_y);
         if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin)
         {
             enter_hold(&self.session(), &self.slot(), offset, pointer);
@@ -983,8 +979,8 @@ impl Drawable for RawRichText {
                 aimer_cupid::utilities::Rect::new(
                     origin_offset.x,
                     origin_offset.y,
-                    data.width / data.scale,
-                    data.height / data.scale,
+                    data.width,
+                    data.height,
                 ),
                 [0.0; 4],
             );
@@ -992,7 +988,6 @@ impl Drawable for RawRichText {
         self.paragraph.record_retained_v2_backgrounds(
             &canvas,
             &data.layout,
-            data.scale,
             origin_offset,
         );
         let selected_range = self
@@ -1003,10 +998,10 @@ impl Drawable for RawRichText {
             let draw_rect = |x: f32, y: f32, width: f32, height: f32| {
                 canvas.fill_rect(
                     aimer_cupid::utilities::Rect::new(
-                        x / data.scale + origin_offset.x,
-                        y / data.scale + origin_offset.y,
-                        width / data.scale,
-                        height / data.scale,
+                        x + origin_offset.x,
+                        y + origin_offset.y,
+                        width,
+                        height,
                     ),
                     [red, green, blue, alpha],
                 );
@@ -1017,7 +1012,7 @@ impl Drawable for RawRichText {
                 }
             } else {
                 for rect in
-                    geometry::selection_runs(&data.layout, selection.clone(), ctx.visible_rect())
+                    geometry::selection_runs(&data.layout, selection.clone(), ctx.visible_rect(), ctx.device_scale)
                 {
                     draw_rect(rect.x, rect.y, rect.width, rect.height);
                 }
@@ -1026,7 +1021,7 @@ impl Drawable for RawRichText {
         self.paragraph.record_retained_v2_foreground(
             &canvas,
             &data.layout,
-            data.scale,
+            ctx.device_scale,
             origin_offset,
             hovered_link.as_ref(),
             self.link_hover_color,
@@ -1066,7 +1061,6 @@ impl Drawable for RawRichText {
         let transform = ctx.canvas.get_transform();
         let geometry = self.geometry();
         geometry.save_painted_bounds(
-            data.scale,
             transform,
             data.layout.size.width,
             data.layout.size.height,
@@ -1075,7 +1069,6 @@ impl Drawable for RawRichText {
         geometry.set_shared_interaction_layout(
             data.layout.aimer_interaction.clone(),
             transform,
-            data.scale,
         );
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         if self.selectable {
@@ -1095,14 +1088,14 @@ impl Drawable for RawRichText {
                             cluster.text_range.clone()
                         },
                         Bounds::new(
-                            (abs_x + left) / data.scale,
-                            (abs_y + cluster.y) / data.scale,
+                            abs_x + left,
+                            abs_y + cluster.y,
                             if is_hard_break {
-                                (shared.metrics.width - left).max(data.scale) / data.scale
+                                (shared.metrics.width - left).max(1.0)
                             } else {
-                                (right - left) / data.scale
+                                (right - left)
                             },
-                            cluster.height / data.scale,
+                            cluster.height,
                         ),
                     ));
                 }
@@ -1111,7 +1104,6 @@ impl Drawable for RawRichText {
                     &data.layout,
                     abs_x,
                     abs_y,
-                    data.scale,
                     ctx.visible_rect(),
                     &mut geometry.regions.borrow_mut(),
                 );
@@ -1124,10 +1116,10 @@ impl Drawable for RawRichText {
                 link_regions.push(LinkRegion {
                     target: target.clone(),
                     bounds: Bounds::new(
-                        (abs_x + fragment.x) / data.scale,
-                        (abs_y + fragment.baseline - fragment.ascent) / data.scale,
-                        fragment.width / data.scale,
-                        fragment.height / data.scale,
+                        abs_x + fragment.x,
+                        abs_y + fragment.baseline - fragment.ascent,
+                        fragment.width,
+                        fragment.height,
                     ),
                 });
             });
@@ -1145,7 +1137,7 @@ impl Drawable for RawRichText {
         // Where this frame paints tells a resting finger from a page moving
         // under one, so the hold is polled once the origin is known.
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
-        let origin = self.geometry().origin(abs_x, abs_y, ctx.scale);
+        let origin = self.geometry().origin(abs_x, abs_y);
         if let Some((pointer, offset)) = self.touch_hold.poll_stationary(AnimInstant::now(), origin)
         {
             enter_hold(&self.session(), &self.slot(), offset, pointer);
@@ -1301,7 +1293,7 @@ mod tests {
         *geometry.regions.borrow_mut() = regions;
         geometry
             .bounds
-            .save(1.0, bounds.x, bounds.y, bounds.width, bounds.height);
+            .save(bounds.x, bounds.y, bounds.width, bounds.height);
         text.attached()
     }
 

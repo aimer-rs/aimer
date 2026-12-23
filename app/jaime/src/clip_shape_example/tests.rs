@@ -34,7 +34,7 @@ struct CapturedElement {
 fn collect_tiles(element: &dyn Element, ctx: &BuildContext, tiles: &mut Vec<(f32, f32)>) {
     if element.name() == "Container" {
         let size = element.computed_size(ctx);
-        let (width, height) = (size.width / ctx.scale, size.height / ctx.scale);
+        let (width, height) = (size.width, size.height);
         if (width - TILE_WIDTH).abs() < 0.5 {
             tiles.push((width, height));
         }

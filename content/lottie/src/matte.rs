@@ -134,8 +134,8 @@ impl RawMattes {
 
     fn is_paintable(&self, ctx: &BuildContext) -> bool {
         let size = self.computed_size(ctx);
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && size.width.is_finite()
             && size.height.is_finite()
             && size.width >= 0.0
@@ -177,10 +177,10 @@ impl Drawable for RawMattes {
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
         let bounds = Rect::new(
-            position.x / ctx.scale,
-            position.y / ctx.scale,
-            size.width / ctx.scale,
-            size.height / ctx.scale,
+            position.x,
+            position.y,
+            size.width,
+            size.height,
         );
         let finite = [bounds.x, bounds.y, bounds.width, bounds.height].iter().all(|v| v.is_finite());
         (finite && bounds.width >= 0.0 && bounds.height >= 0.0)
@@ -312,19 +312,14 @@ struct RawPlane {
 
 impl RawPlane {
     fn target(&self, ctx: &BuildContext) -> Option<(PaintKey, ResolvedSize)> {
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let size = self.computed_size(ctx);
         if !size.width.is_finite() || !size.height.is_finite() || size.width < 0.0 || size.height < 0.0 {
             return None;
         }
-        // Layout sizes are device-scaled; recorded commands use logical pixels.
-        Some((
-            PaintKey::new(size.width, size.height, scale),
-            ResolvedSize { width: size.width / scale, height: size.height / scale },
-        ))
+        Some((PaintKey::new(size.width, size.height, ctx.device_scale), size))
     }
 }
 

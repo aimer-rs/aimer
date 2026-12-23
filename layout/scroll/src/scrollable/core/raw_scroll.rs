@@ -135,7 +135,7 @@ impl<E: Element> RawScrollableContainer<E> {
         ScrollLayoutKey {
             constraint: ctx.box_constraint,
             parent_size: ctx.parent_size,
-            scale_bits: ctx.scale.to_bits(),
+            scale_bits: ctx.device_scale.to_bits(),
             axis: self.ctrl.axis,
             scroll_bar_placement: self.ctrl.scroll_bar_placement,
             viewport_w: self.viewport_w,
@@ -421,10 +421,10 @@ impl<E: Element> RawScrollableContainer<E> {
         };
         let user_max = self.ctrl.scroll_behavior.max_scroll;
         if user_max.x != f32::MAX {
-            max_scroll.x = max_scroll.x.max(user_max.x * ctx.scale);
+            max_scroll.x = max_scroll.x.max(user_max.x);
         }
         if user_max.y != f32::MAX {
-            max_scroll.y = max_scroll.y.max(user_max.y * ctx.scale);
+            max_scroll.y = max_scroll.y.max(user_max.y);
         }
         let range_before = self.ctrl.cached_max_scroll.get();
         self.ctrl.cached_max_scroll.set(max_scroll);
@@ -843,7 +843,7 @@ mod tests {
                 ResolvedSize { width: 200.0, height: 100.0 },
             );
             scrollable.ctrl.cached_max_scroll.set(Vec2d { x: room, y: 0.0 });
-            scrollable.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+            scrollable.bounds.save(0.0, 0.0, 100.0, 100.0);
             scrollable.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
             scrollable
         };
@@ -864,13 +864,13 @@ mod tests {
             },
         );
         inner.ctrl.cached_max_scroll.set(Vec2d { x: 100.0, y: 0.0 });
-        inner.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        inner.bounds.save(0.0, 0.0, 100.0, 100.0);
         inner.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
         let inner_ctrl = inner.ctrl.clone();
 
         let outer = raw_scrollable(inner.boxed());
         outer.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 100.0 });
-        outer.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        outer.bounds.save(0.0, 0.0, 100.0, 100.0);
         outer.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
 
         let result = outer.on_event(&ElementEvent::Scroll {
@@ -917,13 +917,13 @@ mod tests {
             },
         );
         inner.ctrl.cached_max_scroll.set(Vec2d { x: 100.0, y: 0.0 });
-        inner.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        inner.bounds.save(0.0, 0.0, 100.0, 100.0);
         inner.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
         let inner_ctrl = inner.ctrl.clone();
 
         let outer = raw_scrollable(inner.boxed());
         outer.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 100.0 });
-        outer.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        outer.bounds.save(0.0, 0.0, 100.0, 100.0);
         outer.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
 
         let result = outer.on_event(&ElementEvent::Scroll {
@@ -953,12 +953,12 @@ mod tests {
             .bouncy = false;
         inner.ctrl.cached_max_scroll.set(Vec2d { x: 100.0, y: 0.0 });
         inner.ctrl.set_scroll_offset(Vec2d { x: -100.0, y: 0.0 });
-        inner.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        inner.bounds.save(0.0, 0.0, 100.0, 100.0);
         inner.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
 
         let outer = raw_scrollable(inner.boxed());
         outer.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 100.0 });
-        outer.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        outer.bounds.save(0.0, 0.0, 100.0, 100.0);
         outer.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
 
         let result = outer.on_event(&ElementEvent::Scroll {
@@ -982,7 +982,7 @@ mod tests {
             },
         );
         inner.ctrl.cached_max_scroll.set(Vec2d { x: 100.0, y: 0.0 });
-        inner.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        inner.bounds.save(0.0, 0.0, 100.0, 100.0);
         inner.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
 
         let wrapper = ScrollBlockingWrapper {
@@ -990,7 +990,7 @@ mod tests {
         };
         let outer = raw_scrollable(wrapper.boxed());
         outer.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 100.0 });
-        outer.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        outer.bounds.save(0.0, 0.0, 100.0, 100.0);
         outer.ctrl.cursor_pos.set(Some(Vec2d { x: 50.0, y: 50.0 }));
 
         let result = outer.on_event(&ElementEvent::Scroll {
@@ -1019,12 +1019,12 @@ mod tests {
             .bouncy = false;
         inner.ctrl.cached_max_scroll.set(Vec2d { x: 100.0, y: 0.0 });
         inner.ctrl.set_scroll_offset(Vec2d { x: -80.0, y: 0.0 });
-        inner.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        inner.bounds.save(0.0, 0.0, 100.0, 100.0);
         let inner_ctrl = inner.ctrl.clone();
 
         let outer = raw_scrollable(inner.boxed());
         outer.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 100.0 });
-        outer.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        outer.bounds.save(0.0, 0.0, 100.0, 100.0);
 
         let pointer = |x: f32, y: f32| PointerInfo::touch(Vec2d { x, y }, 3);
         let _ = outer.on_event(&ElementEvent::PointerDown(pointer(50.0, 50.0)));
@@ -1048,7 +1048,7 @@ mod tests {
             ResolvedSize { width: 300.0, height: 100.0 },
         );
         scrollable.ctrl.cached_max_scroll.set(Vec2d { x: 200.0, y: 0.0 });
-        scrollable.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        scrollable.bounds.save(0.0, 0.0, 100.0, 100.0);
         let finger = PointerKey::new(PointerSource::Touch, 3);
         let pointer = |x: f32| PointerInfo::touch(Vec2d { x, y: 50.0 }, 3);
 
@@ -1074,7 +1074,7 @@ mod tests {
             .scroll_behavior
             .bouncy = false;
         scrollable.ctrl.cached_max_scroll.set(Vec2d { x: 200.0, y: 0.0 });
-        scrollable.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        scrollable.bounds.save(0.0, 0.0, 100.0, 100.0);
         let finger = PointerKey::new(PointerSource::Touch, 3);
         let pointer = |x: f32| PointerInfo::touch(Vec2d { x, y: 50.0 }, 3);
 
@@ -1099,7 +1099,7 @@ mod tests {
             },
         );
         mouse.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 200.0 });
-        mouse.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        mouse.bounds.save(0.0, 0.0, 100.0, 100.0);
         let start = Vec2d { x: 50.0, y: 50.0 };
         let _ = mouse.on_event(&ElementEvent::PointerDown(PointerInfo::mouse(
             start,
@@ -1125,7 +1125,7 @@ mod tests {
             },
         );
         touch.ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 200.0 });
-        touch.bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        touch.bounds.save(0.0, 0.0, 100.0, 100.0);
         let pointer = |y| PointerInfo::touch(Vec2d { x: 50.0, y }, 3);
         let _ = touch.on_event(&ElementEvent::PointerDown(pointer(50.0)));
         let _ = touch.on_event(&ElementEvent::PointerMove(pointer(25.0)));
@@ -1462,7 +1462,7 @@ mod tests {
         });
         state.cached_content_size_valid.set(true);
         state.cached_max_scroll.set(Vec2d { x: 0.0, y: 250.0 });
-        state.last_scale.set(1.0);
+        state.device_scale.set(1.0);
         let ctrl = Rc::new(state);
         let scrollable = RawScrollableContainer {
             child: PrepareBeforeMeasureChild {
@@ -1594,7 +1594,7 @@ mod tests {
                     x: if vertical { 0.0 } else { 250.0 },
                     y: if vertical { 250.0 } else { 0.0 },
                 });
-                state.last_scale.set(1.0);
+                state.device_scale.set(1.0);
                 let ctrl = Rc::new(state);
                 let ctx = drawing_context(Some((0.0, 0.0, 100.0, 100.0)));
                 let painted_y = Rc::new(Cell::new(None));
@@ -1728,7 +1728,7 @@ mod tests {
         ctrl: Rc<ScrollState>,
     ) -> RawScrollableContainer<AnyElement> {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
 
         RawScrollableContainer {
             child: CapturingChild { events }.boxed(),
@@ -1966,7 +1966,7 @@ mod tests {
     fn a_move_outside_the_viewport_releases_the_hover_inside_it() {
         let hovered = Rc::new(Cell::new(false));
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let scrollable = RawScrollableContainer {
             child: HoverChild {
                 hovered: hovered.clone(),
@@ -2012,7 +2012,7 @@ mod tests {
         origin: Vec2d,
     ) -> RawScrollableContainer<AnyElement> {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, origin.x, origin.y, 100.0, 100.0);
+        bounds.save(origin.x, origin.y, 100.0, 100.0);
         use crate::ScrollAxis;
         use aimer_widget::Widget as _;
         let ctx = drawing_context(None);
@@ -2088,7 +2088,7 @@ mod tests {
     /// A container without bars, around content that ignores events.
     fn scrollable_with_thumb(ctrl: Rc<ScrollState>) -> RawScrollableContainer<AnyElement> {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         RawScrollableContainer {
             child: HoverChild {
                 hovered: Rc::new(Cell::new(false)),
@@ -2117,7 +2117,7 @@ mod tests {
         ctrl.bar.v_track_width.set(10.0);
         ctrl.bar.v_thumb_rect.set(Some((90.0, 10.0, 10.0, 40.0)));
         let scrollable = scrollable_with_thumb(ctrl.clone());
-        scrollable.bounds.save(1.0, 50.0, 30.0, 100.0, 100.0);
+        scrollable.bounds.save(50.0, 30.0, 100.0, 100.0);
         (scrollable, ctrl)
     }
 

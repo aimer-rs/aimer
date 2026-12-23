@@ -114,8 +114,8 @@ pub struct ScrollState {
     pub(crate) last_frame_time: Cell<Option<AnimInstant>>,
     pub(crate) v_scroll_multiplier: Cell<f32>,
     pub(crate) h_scroll_multiplier: Cell<f32>,
-    pub(crate) last_scale: Cell<f32>,
-    pub(crate) speed_multiplier: f32,
+    /// The device scale last drawn at, so that what counts as too small to see is measured in device pixels.
+    pub(crate) device_scale: Cell<f32>,
     pub(crate) cursor_pos: Cell<Option<Vec2d>>,
     pub(crate) cached_viewport: Cell<(f32, f32)>,
     pub(crate) key_scroll_strength: f32,
@@ -181,7 +181,7 @@ impl ScrollState {
                 .get()
                 .map(|offset| Self::axis_only(self.axis, offset)),
         );
-        if prev.last_scale.get() == self.last_scale.get() {
+        if prev.device_scale.get() == self.device_scale.get() {
             self.cached_content_size.set(prev.cached_content_size.get());
             self.cached_content_size_valid
                 .set(prev.cached_content_size_valid.get());
@@ -267,8 +267,7 @@ impl ScrollState {
             last_frame_time: Cell::new(None),
             v_scroll_multiplier: Cell::new(0.0),
             h_scroll_multiplier: Cell::new(0.0),
-            last_scale: Cell::new(1.0),
-            speed_multiplier: 1.0,
+            device_scale: Cell::new(1.0),
             cursor_pos: Cell::new(None),
             cached_viewport: Cell::new((0.0, 0.0)),
             cached_content_size: Cell::new(Default::default()),

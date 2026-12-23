@@ -72,7 +72,7 @@ fn svgs(commands: &[DrawCommand]) -> Vec<Rect> {
 fn the_icons_take_their_column_from_the_margin_and_are_drawn_before_the_numbers_of_their_lines() {
     let (plain, _, _) = field(false);
     let (marked, _, ctx) = field(true);
-    assert_eq!(marked.gutter_width(1.0), plain.gutter_width(1.0) + 16.0, "a column as wide as an icon");
+    assert_eq!(marked.gutter_width(), plain.gutter_width() + 16.0, "a column as wide as an icon");
 
     let commands = commands(&marked, &ctx);
     let icons = svgs(&commands);
@@ -107,7 +107,7 @@ fn with_centered_numbers_the_icon_is_as_far_from_the_margins_edge_as_from_the_nu
     let icons = svgs(&commands(&field, &ctx));
     assert_eq!(icons.len(), 1, "{icons:?}");
     let layout = field.local_v2_layout(&ctx).expect("laid out");
-    let margin_left = layout.padding_left - field.gutter_width(1.0);
+    let margin_left = layout.padding_left - field.gutter_width();
     // The numbers' column starts after the gap (12) and the icons' column (16).
     let numbers_left = margin_left + 12.0 + 16.0;
     let before = icons[0].x - margin_left;
@@ -222,13 +222,13 @@ fn a_press_on_what_hangs_from_the_caret_is_not_the_fields_and_leaves_the_caret_w
     let inside = Vec2d { x: caret.x + 60.0, y: caret.y + 50.0 };
     // A field that is not at the corner of the window is told its presses in the window's coordinates: the menu is
     // where the caret is on the field, and the field is where it is on the window.
-    plain.cached_bounds.save(1.0, 50.0, 30.0, 400.0, 300.0);
+    plain.cached_bounds.save(50.0, 30.0, 400.0, 300.0);
     // Near the far corner of the menu: 110 across and 70 down from the caret, which is inside it only once the field's
     // own position is taken off, and just out of it 20 further across.
     let near_corner = Vec2d { x: 50.0 + caret.x + 110.0, y: 30.0 + caret.y + 70.0 };
     assert!(plain.popup_at(near_corner), "on the menu, counted from the corner of the window");
     assert!(!plain.popup_at(Vec2d { x: near_corner.x + 20.0, y: near_corner.y }), "and not past its edge");
-    plain.cached_bounds.save(1.0, 0.0, 0.0, 400.0, 300.0);
+    plain.cached_bounds.save(0.0, 0.0, 400.0, 300.0);
     let host = RawTextFieldHost::new(plain, super::embed_tests::caret_stub());
     let root = host.boxed();
     root.sync_paint_state(&ctx);
@@ -308,7 +308,7 @@ fn a_scroll_and_a_move_over_what_hangs_from_the_caret_are_its_own_and_not_the_fi
     let (plain, _, ctx) = field(false);
     let _ = commands(&plain, &ctx);
     let caret = plain.caret_context.geometry();
-    plain.cached_bounds.save(1.0, 0.0, 0.0, 400.0, 300.0);
+    plain.cached_bounds.save(0.0, 0.0, 400.0, 300.0);
     // A menu that hangs 20 below the caret and begins at it, 120 wide and 60 tall.
     plain.caret_context.set_popup(Some((0.0, 20.0, 120.0, 60.0)));
     let scrolled = Rc::new(std::cell::RefCell::new(Vec::new()));

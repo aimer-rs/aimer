@@ -765,7 +765,7 @@ fn caret_on_a_tall_embed_stays_line_height_and_is_clipped_to_viewport() {
     field.update(&ctx);
     let _ = field.sync_paint_state(&ctx);
 
-    let line_h = field.local_v2_layout(&ctx).expect("laid out").line_height / ctx.scale;
+    let line_h = field.local_v2_layout(&ctx).expect("laid out").line_height;
     let caret_geom = field.caret_context().geometry();
     assert!(
         caret_geom.height <= line_h + 1.0,
@@ -776,7 +776,7 @@ fn caret_on_a_tall_embed_stays_line_height_and_is_clipped_to_viewport() {
     // Partially scrolled caret above the viewport top must be clipped to `y >= 0.0`.
     field.caret_origin.set((0.0, 0.0));
     field.caret_viewport.set(Some((300.0, 100.0)));
-    field.publish_caret(10.0, -8.0, 1.5, 20.0, 1.0);
+    field.publish_caret(10.0, -8.0, 1.5, 20.0);
     let clipped = field.caret_context().geometry();
     assert_eq!(clipped.y, 0.0, "caret top clamped to viewport top");
     assert_eq!(clipped.height, 12.0, "caret height trimmed by top overflow");

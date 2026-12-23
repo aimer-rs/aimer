@@ -11,7 +11,7 @@ use super::*;
 /// How far past the viewport, each way, a window reaches, in viewports, at least.
 const WINDOW_MARGIN_VIEWPORTS: f64 = 1.0;
 
-/// The least a window reaches past the viewport, each way, in physical pixels: a field
+/// The least a window reaches past the viewport, each way, in logical pixels: a field
 /// of a few lines has a window of more than a few.
 const WINDOW_MARGIN_MIN: f64 = 600.0;
 
@@ -108,11 +108,10 @@ impl RawTextField {
             return (top, top + max_lines as f64 * f64::from(line_height));
         }
         if self.scrolls_inside_itself(ctx) {
-            // One that fills its height shows that height from where it has scrolled to. The height
-            // it is given is the viewport: more than it is, if the constraint is in logical pixels
-            // and the heights here are physical ones, which only widens the window.
+            // One that fills its height shows that height from where it has scrolled to: the height
+            // it is given is the viewport.
             let top = f64::from(self.scroll_y.get().max(0.0));
-            let viewport = (ctx.box_constraint.max_height * ctx.scale.max(1.0)).clamp(line_height, 16_000.0);
+            let viewport = ctx.box_constraint.max_height.max(1.0).clamp(line_height, 16_000.0);
             return (top, top + f64::from(viewport));
         }
         // A field that grows with its text is scrolled by what holds it, which says what
@@ -285,9 +284,9 @@ impl RawTextField {
             })
             .filter(|local| !local.is_empty())
             .map(Rc::from);
-        let local_ranges = with_embed_boxes(local_ranges, &boxes, ctx.scale);
+        let local_ranges = with_embed_boxes(local_ranges, &boxes);
         let placed = self.placed_inlays(ctx, text, bytes.start, &boxes);
-        let local_ranges = inlay::with_gaps(local_ranges, &placed, bytes.start, ctx.scale);
+        let local_ranges = inlay::with_gaps(local_ranges, &placed, bytes.start);
 
         let layout_width = if self.wraps_text() { content_width } else { f32::INFINITY };
         let mut layout_ctx = ctx.clone();
@@ -305,7 +304,7 @@ impl RawTextField {
         // out in chunks, the part that is not new is found.
         let interaction = aimer_text::with_chunking_min_bytes(0, || widget.interaction_layout(&layout_ctx));
         refine_from_layout(index, lines, &interaction);
-        RichWindow { interaction: (*interaction).clone(), ranges: local_ranges, boxes, placed, scale: ctx.scale, widget }
+        RichWindow { interaction: (*interaction).clone(), ranges: local_ranges, boxes, placed, widget }
     }
 
     /// The geometry of the lines of the text that are near what is on screen.
@@ -315,7 +314,7 @@ impl RawTextField {
         content_width: f32,
         snapshot: TextSnapshot,
     ) -> Rc<EditableGeometry> {
-        let font_size = self.scaled_font_size(&self.text_style, ctx.scale);
+        let font_size = self.scaled_font_size(&self.text_style);
         let style = self.field_text_style();
         let language = self.controller.input_language();
         let (family, font_style, weight) = (style.font_family, style.font_style, style.font_weight.numeric());
@@ -507,7 +506,7 @@ impl RawTextField {
                 )
                 .with_ranges(window.ranges)
                 .with_embeds(window.boxes)
-                .with_inlays(window.placed, window.scale)
+                .with_inlays(window.placed)
                 .with_display_widget(style, TextAlign::TopLeft, widget)
             }
             None => {
@@ -536,8 +535,6 @@ struct RichWindow {
     boxes: Vec<EmbedBox>,
     /// The room left in it for inlays.
     placed: Rc<[Placed]>,
-    /// How many physical pixels a logical one was, when the room was made.
-    scale: f32,
     /// The widget that laid it out, which paints it.
     widget: Rc<RawTextWidget>,
 }

@@ -95,10 +95,9 @@ fn label(canvas: &Canvas, ctx: &BuildContext, core: &PanelCore, button: Rect) {
     let style = core.text_style();
     let size = if style.font_size == 0 { 14.0 } else { style.font_size as f32 } * 0.85;
     let text = core.runtime.notation.get().label();
-    let scale = ctx.scale.max(f32::EPSILON);
     let metrics = ctx.canvas.measure_text_metrics_styled(
         text,
-        size * scale,
+        size,
         0.0,
         style.font_family,
         style.font_style,
@@ -108,7 +107,7 @@ fn label(canvas: &Canvas, ctx: &BuildContext, core: &PanelCore, button: Rect) {
     canvas.draw_text_styled(
         std::sync::Arc::<str>::from(text),
         aimer_cupid::utilities::Vec2d::new(
-            button.x + (button.width - metrics.width / scale) / 2.0,
+            button.x + (button.width - metrics.width) / 2.0,
             // The letters are capitals, which have nothing under the line they stand on.
             button.y + (button.height + size * 0.7) / 2.0,
         ),

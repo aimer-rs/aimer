@@ -61,16 +61,16 @@ fn a_hint_makes_room_in_its_line_after_the_character_before_it_and_moves_what_fo
 }
 
 #[test]
-fn the_room_is_in_physical_pixels_on_a_screen_that_has_more_of_them() {
+fn the_room_is_the_same_on_a_screen_that_has_more_pixels() {
     let mut ctx = dummy_build_context(400.0, 200.0);
-    ctx.scale = 2.0;
+    ctx.device_scale = 2.0;
     let plain = carets(&field(TEXT, None), &ctx, 8);
     let hinted = field(TEXT, Some(hint(5, ": i32")));
     let moved = carets(&hinted, &ctx, 8);
     let gap = gap_of(&hinted, &ctx);
     assert!(
-        (moved[7] - plain[7] - gap * 2.0).abs() < 0.05,
-        "{} px of room for {gap} logical ones, at a scale of 2: {} and {}",
+        (moved[7] - plain[7] - gap).abs() < 0.05,
+        "{} px of room for {gap}, at a scale of 2: {} and {}",
         moved[7] - plain[7],
         moved[7],
         plain[7]
@@ -253,7 +253,7 @@ fn a_hint_at_the_end_of_a_line_takes_no_room_and_is_drawn_after_the_last_charact
     let geometry = hinted.editable_geometry(&ctx, 380.0);
     let place = geometry.inlays.first().expect("placed");
     assert!(place.eol);
-    let (x, _) = geometry.inlay_origin(place, 1.0).expect("laid out");
+    let (x, _) = geometry.inlay_origin(place).expect("laid out");
     assert!((x - plain[end]).abs() < 0.01, "it starts where the line ends: {x} and {}", plain[end]);
     let (runs, pills) = painted(&hinted, &ctx);
     assert!(runs.iter().any(|run| run == ": u32"), "{runs:?}");

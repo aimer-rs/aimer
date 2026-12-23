@@ -800,8 +800,8 @@ impl Drawable for RawLiquid {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && logical_size(ctx, self.child.computed_size(ctx)).is_some()
     }
 
@@ -813,7 +813,7 @@ impl Drawable for RawLiquid {
             && size.width > 0.0
             && size.height > 0.0
         {
-            paint_decoration(self.decoration.as_ref(), &canvas, size, ctx.scale);
+            paint_decoration(self.decoration.as_ref(), &canvas, size, ctx.device_scale);
             let shape = base.shape_radii(&canvas, size, LiquidMaterial::DEFAULT_CORNER_RADIUS);
             let radii = resolved_radii(shape, size);
             let shadow = with_opacity(base.shadow_color_value(), base.opacity_value());

@@ -172,7 +172,7 @@ impl ContextKey {
             return false;
         }
         if self.size != [ctx.parent_size.width.to_bits(), ctx.parent_size.height.to_bits()]
-            || self.scale != ctx.scale.to_bits()
+            || self.scale != ctx.device_scale.to_bits()
         {
             miss("differs: size or scale");
             return false;
@@ -231,7 +231,7 @@ impl ContextKey {
         let constraint = ctx.box_constraint;
         Self {
             size: [ctx.parent_size.width.to_bits(), ctx.parent_size.height.to_bits()],
-            scale: ctx.scale.to_bits(),
+            scale: ctx.device_scale.to_bits(),
             position: [position.x.to_bits(), position.y.to_bits()],
             cursor: [cursor.x.to_bits(), cursor.y.to_bits()],
             constraint: [
@@ -394,7 +394,7 @@ impl TreeKey {
         let relative = RELATIVE_WINDOW.with(Cell::get);
         // What no walk of the subtree asked for is not part of what it saw, and
         // asking the tree for it would cost a query for nothing.
-        let window = if reads.window { retained_visible_window(element, ctx.scale) } else { None };
+        let window = if reads.window { retained_visible_window(element) } else { None };
         Self {
             window: match window {
                 Some(window) if relative => {

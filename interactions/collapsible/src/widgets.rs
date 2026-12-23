@@ -222,8 +222,7 @@ impl AnimatedCollapseElement {
     }
 
     fn update_bounds(&self, ctx: &BuildContext, size: ResolvedSize) {
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return;
         }
 
@@ -234,7 +233,7 @@ impl AnimatedCollapseElement {
         }
 
         let (start_x, start_y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(scale, start_x, start_y, width, height);
+        self.bounds.save(start_x, start_y, width, height);
     }
 }
 
@@ -867,15 +866,15 @@ mod chevron_tests {
         let inner = Box::leak(Box::new(InnerCanvas::new()));
         let mut ctx = BuildContext::new(
             FrameCanvas::new(inner),
-            ResolvedSize { width: 24.0 * scale, height: 24.0 * scale },
+            ResolvedSize { width: 24.0, height: 24.0 },
             scale,
             Vec2d::ZERO,
             Vec2d::ZERO,
             WindowHandle::headless(Default::default(), f64::from(scale)),
             tokio::runtime::Handle::current(),
         );
-        ctx.box_constraint.max_width = 24.0 * scale;
-        ctx.box_constraint.max_height = 24.0 * scale;
+        ctx.box_constraint.max_width = 24.0;
+        ctx.box_constraint.max_height = 24.0;
         ctx
     }
 

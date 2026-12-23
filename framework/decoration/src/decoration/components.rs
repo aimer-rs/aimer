@@ -110,7 +110,7 @@ impl Decoration for BoxBorder {
 
     #[inline]
     fn content_insets(&self, size: ResolvedSize, _scale: f32) -> [f32; 4] {
-        let (left, top, right, bottom) = self.strokes(size.width, size.height, 1.0);
+        let (left, top, right, bottom) = self.strokes(size.width, size.height);
         [
             super::at_least_zero(left),
             super::at_least_zero(top),
@@ -155,8 +155,8 @@ impl Decoration for BoxOutline {
         if !scale.is_finite() || scale <= 0.0 {
             return [0.0; 4];
         }
-        let (left, top, right, bottom) = self.strokes(size.width * scale, size.height * scale, scale);
-        [left / scale, top / scale, right / scale, bottom / scale]
+        let (left, top, right, bottom) = self.strokes(size.width, size.height);
+        [left, top, right, bottom]
     }
 
     #[inline]
@@ -237,10 +237,7 @@ impl Decoration for BorderRadius {
         if !scale.is_finite() || scale <= 0.0 {
             return;
         }
-        canvas.set_corner_radii(
-            self.resolve(size.width * scale, size.height * scale, scale)
-                .map(|radius| radius / scale),
-        );
+        canvas.set_corner_radii(self.resolve(size.width, size.height));
     }
 
     #[inline]
@@ -255,13 +252,13 @@ impl Decoration for BorderRadius {
     }
 
     #[inline]
-    fn child_clip_radius(&self, size: ResolvedSize, scale: f32) -> Option<[f32; 4]> {
-        let [r0, r1, r2, r3] = self.resolve(size.width * scale, size.height * scale, scale);
+    fn child_clip_radius(&self, size: ResolvedSize, _scale: f32) -> Option<[f32; 4]> {
+        let [r0, r1, r2, r3] = self.resolve(size.width, size.height);
         Some([
-            inset_radius(r0 / scale, 0.0),
-            inset_radius(r1 / scale, 0.0),
-            inset_radius(r2 / scale, 0.0),
-            inset_radius(r3 / scale, 0.0),
+            inset_radius(r0, 0.0),
+            inset_radius(r1, 0.0),
+            inset_radius(r2, 0.0),
+            inset_radius(r3, 0.0),
         ])
     }
 }

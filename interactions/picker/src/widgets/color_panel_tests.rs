@@ -8,7 +8,7 @@ use crate::SwatchId;
 
 fn context(scale: f32) -> BuildContext<'static> {
     let canvas = aimer_canvas::FrameCanvas::new(Box::leak(Box::new(aimer_canvas::InnerCanvas::new())));
-    let size = ResolvedSize { width: 600.0 * scale, height: 600.0 * scale };
+    let size = ResolvedSize { width: 600.0, height: 600.0 };
     let mut ctx = BuildContext::new(
         canvas,
         size,
@@ -155,7 +155,7 @@ async fn only_the_text_is_moved_in_the_panel_and_not_the_panel_in_what_builds_it
     let (geometry, _) = panel.child_geometry_at(&ctx, panel.field.as_ref(), 0).expect("the text has a place");
     assert_eq!((geometry.x, geometry.y), (rect.x, rect.y));
     let inside = panel.child_context_at(&ctx, panel.field.as_ref(), 0).expect("the text has a place");
-    assert_eq!((inside.parent_pos().x, inside.parent_pos().y), (100.0 + rect.x * 2.0, 50.0 + rect.y * 2.0));
+    assert_eq!((inside.parent_pos().x, inside.parent_pos().y), (100.0 + rect.x, 50.0 + rect.y));
     // What builds the panel asks it for the place of the panel too.
     assert!(panel.child_geometry_at(&ctx, &panel, 0).is_none());
     assert!(panel.child_context_at(&ctx, &panel, 0).is_none());

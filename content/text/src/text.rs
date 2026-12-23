@@ -273,8 +273,8 @@ mod tests {
         BuildContext::new(
             canvas,
             ResolvedSize {
-                width: 200.0 * scale,
-                height: 100.0 * scale,
+                width: 200.0,
+                height: 100.0,
             },
             scale,
             Vec2d::default(),
@@ -358,7 +358,6 @@ mod tests {
             .build()
             .unwrap();
         let ctx = context_with_scale(FrameCanvas::new(&inner), &runtime, 2.0);
-        let scale = ctx.scale;
         let raw_text = |text| RawTextWidget {
             text: TextSource::Static(text),
             text_style: TextStyle::default(),
@@ -376,8 +375,8 @@ mod tests {
         let original_bounds = Rect::new(
             0.0,
             0.0,
-            original_size.width / scale,
-            original_size.height / scale,
+            original_size.width,
+            original_size.height,
         );
         let tree = RenderTree::new();
         let text_node = tree.add_root(original_bounds).unwrap();
@@ -385,8 +384,8 @@ mod tests {
             .add_root(Rect::new(
                 original_bounds.width + 20.0,
                 0.0,
-                sibling_size.width / scale,
-                sibling_size.height / scale,
+                sibling_size.width,
+                sibling_size.height,
             ))
             .unwrap();
 

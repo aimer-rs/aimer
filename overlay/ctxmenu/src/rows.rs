@@ -316,14 +316,13 @@ impl RawContextMenuRows {
         widths
     }
 
-    /// The room the rows need, in physical pixels.
+    /// The room the rows need, in logical pixels.
     fn intrinsic_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let scale = scale_of(ctx);
         let (width, height) =
             geometry::content_size(self.shape, &self.style, &self.label_widths(ctx), &self.gaps);
         ResolvedSize {
-            width: width * scale,
-            height: height * scale,
+            width,
+            height,
         }
     }
 
@@ -354,7 +353,7 @@ impl RawContextMenuRows {
         };
         let metrics = ctx.canvas.measure_text_metrics_styled(
             first.label(),
-            self.style.label.font_size as f32 * scale,
+            self.style.label.font_size as f32,
             0.0,
             self.style.label.font_family,
             self.style.label.font_style,
@@ -478,7 +477,6 @@ impl Drawable for RawContextMenuRows {
     }
 
     fn update_retained(&self, ctx: &BuildContext) {
-        let scale = scale_of(ctx);
         let local = self.local_row_rects(ctx);
         for (index, row) in self.row_elements.iter().enumerate() {
             let Some(rect) = local.get(index).copied() else {
@@ -486,15 +484,15 @@ impl Drawable for RawContextMenuRows {
             };
             let mut row_ctx = ctx.clone();
             row_ctx.parent_size = ResolvedSize {
-                width: rect.width * scale,
-                height: rect.height * scale,
+                width: rect.width,
+                height: rect.height,
             };
             row_ctx.box_constraint.max_width = row_ctx.parent_size.width;
             row_ctx.box_constraint.max_height = row_ctx.parent_size.height;
             ctx.canvas.save();
             ctx.canvas.translate(Vec2d {
-                x: rect.x * scale,
-                y: rect.y * scale,
+                x: rect.x,
+                y: rect.y,
             });
             row.update(&row_ctx);
             ctx.canvas.restore();
@@ -510,18 +508,17 @@ impl Drawable for RawContextMenuRows {
             self.rows.borrow_mut().clear();
             return;
         }
-        let scale = scale_of(ctx);
         let local = self.local_row_rects(ctx);
         let (abs_x, abs_y) = ctx.canvas.get_transform_translation();
         let area = self.computed_size(ctx);
         self.bounds
-            .save(ctx.scale, abs_x, abs_y, area.width, area.height);
+            .save(abs_x, abs_y, area.width, area.height);
         *self.rows.borrow_mut() = local
             .iter()
             .map(|rect| {
                 Bounds::new(
-                    rect.x + abs_x / scale,
-                    rect.y + abs_y / scale,
+                    rect.x + abs_x,
+                    rect.y + abs_y,
                     rect.width,
                     rect.height,
                 )
@@ -538,11 +535,10 @@ impl Drawable for RawContextMenuRows {
         child_index: usize,
     ) -> Option<BuildContext<'a>> {
         let rect = self.child_row_rect(ctx, child, child_index)?;
-        let scale = scale_of(ctx);
         let mut child_ctx = ctx.clone();
         child_ctx.parent_size = ResolvedSize {
-            width: rect.width * scale,
-            height: rect.height * scale,
+            width: rect.width,
+            height: rect.height,
         };
         child_ctx.box_constraint.max_width = child_ctx.parent_size.width;
         child_ctx.box_constraint.max_height = child_ctx.parent_size.height;
@@ -591,7 +587,7 @@ impl RawContextMenuRow {
         }
         ctx.canvas.measure_text_metrics_styled(
             &self.label,
-            self.style.label.font_size as f32 * scale,
+            self.style.label.font_size as f32,
             0.0,
             self.style.label.font_family,
             self.style.label.font_style,
@@ -599,16 +595,16 @@ impl RawContextMenuRow {
         )
     }
 
-    fn radii(&self, scale: f32, row_size: ResolvedSize) -> [f32; 4] {
+    fn radii(&self, row_size: ResolvedSize) -> [f32; 4] {
         if !self.shape.is_horizontal() {
-            // Every corner of the wash under a row of a list, in physical pixels like the radii of a pill.
-            return [self.style.highlight_radius.max(0.0) * scale; 4];
+            // Every corner of the wash under a row of a list, like the radii of a pill.
+            return [self.style.highlight_radius.max(0.0); 4];
         }
         let mut panel = self.paint_state.panel_size.get();
         if panel.width <= 0.0 || panel.height <= 0.0 {
             panel = row_size;
         }
-        let [tl, tr, br, bl] = self.style.panel_radius(panel.width, panel.height, scale);
+        let [tl, tr, br, bl] = self.style.panel_radius(panel.width, panel.height);
         let first = self.index == 0;
         let last = self.index + 1 == self.row_count;
         [
@@ -632,10 +628,9 @@ impl Drawable for RawContextMenuRow {
     }
 
     fn paint(&self, ctx: &BuildContext) {
-        let scale = scale_of(ctx);
         let size = ResolvedSize {
-            width: ctx.parent_size.width / scale,
-            height: ctx.parent_size.height / scale,
+            width: ctx.parent_size.width,
+            height: ctx.parent_size.height,
         };
         let metrics = self.text_metrics(ctx);
         let lit = self.paint_state.highlighted.get() == Some(self.index);
@@ -654,8 +649,7 @@ impl Drawable for RawContextMenuRow {
         if lit {
             let (red, green, blue, alpha) = self.style.highlight_color.to_rgba();
             let [tl, tr, br, bl] = self
-                .radii(scale, ctx.parent_size)
-                .map(|radius| radius / scale);
+                .radii(ctx.parent_size);
             canvas.fill_rect_styled(
                 // Kept in from the sides where the style says so, which a rounded wash wants: a list only, for a pill's items touch.
                 aimer_cupid::utilities::Rect::new(inset, top, (size.width - inset * 2.0).max(0.0), body),
@@ -679,7 +673,7 @@ impl Drawable for RawContextMenuRow {
         } else {
             self.style.disabled_label_color
         };
-        let baseline = top + (body - (metrics.ascent - metrics.descent) / scale) * 0.5 + metrics.ascent / scale;
+        let baseline = top + (body - (metrics.ascent - metrics.descent)) * 0.5 + metrics.ascent;
         if let Some(icon) = &self.icon {
             let side = self.style.icon_size;
             canvas.draw_svg(
@@ -708,11 +702,11 @@ impl Drawable for RawContextMenuRow {
             // At the end of the row, whatever the label's length: the hints of a list line up on the right.
             let width = ctx.canvas.measure_text_styled(
                 hint,
-                self.style.label.font_size as f32 * scale,
+                self.style.label.font_size as f32,
                 self.style.label.font_family,
                 self.style.label.font_style,
                 self.style.label.font_weight.numeric(),
-            ) / scale;
+            );
             let (red, green, blue, alpha) = if self.enabled { self.style.hint_color } else { self.style.disabled_label_color }.to_rgba();
             canvas.draw_text_styled(
                 Arc::clone(hint),
@@ -877,8 +871,7 @@ pub(crate) fn icon_lead(style: &ContextMenuStyle, list: bool, items: &[ContextMe
 /// What each of `items` needs across, in logical pixels, measured at `scale`: the room for an icon, the label, and where it has a hint the
 /// room kept before it and the hint. A widget row needs nothing of words.
 pub(crate) fn content_widths(ctx: &BuildContext, items: &[ContextMenuItem], style: &ContextMenuStyle, list: bool, lead: f32) -> Vec<f32> {
-    let scale = scale_of(ctx);
-    let font_size = style.label.font_size as f32 * scale;
+    let font_size = style.label.font_size as f32;
     let measure = |text: &str| {
         ctx.canvas.measure_text_styled(
             text,
@@ -886,7 +879,7 @@ pub(crate) fn content_widths(ctx: &BuildContext, items: &[ContextMenuItem], styl
             style.label.font_family,
             style.label.font_style,
             style.label.font_weight.numeric(),
-        ) / scale
+        )
     };
     items
         .iter()
@@ -903,7 +896,7 @@ pub(crate) fn content_widths(ctx: &BuildContext, items: &[ContextMenuItem], styl
 /// The device pixel ratio, never zero.
 #[inline]
 fn scale_of(ctx: &BuildContext) -> f32 {
-    if ctx.scale > 0.0 { ctx.scale } else { 1.0 }
+    if ctx.device_scale > 0.0 { ctx.device_scale } else { 1.0 }
 }
 
 #[cfg(test)]

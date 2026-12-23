@@ -532,8 +532,7 @@ impl NavigationFrameElement {
     }
 
     fn logical_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        let physical = self.incoming.computed_size(ctx);
-        ResolvedSize { width: physical.width / ctx.scale, height: physical.height / ctx.scale }
+        self.incoming.computed_size(ctx)
     }
 
     fn cleanup(&self) {
@@ -614,7 +613,7 @@ impl Element for NavigationFrameElement {
 }
 
 impl Drawable for NavigationFrameElement {
-    fn can_paint(&self, ctx: &BuildContext) -> bool { ctx.scale.is_finite() && ctx.scale > 0.0 }
+    fn can_paint(&self, ctx: &BuildContext) -> bool { ctx.device_scale.is_finite() && ctx.device_scale > 0.0 }
     fn sync_paint_state(&self, ctx: &BuildContext) -> bool {
         // A trackpad swipe glides on after the fingers lift, and nothing says when it
         // stops but the events drying up, so every frame asks whether they have.

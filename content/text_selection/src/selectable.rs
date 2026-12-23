@@ -85,7 +85,6 @@ pub struct TextGeometry {
 struct InteractionSnapshot {
     layout: Rc<TextInteractionLayout>,
     transform: Mat3,
-    scale: f32,
 }
 
 impl TextGeometry {
@@ -113,9 +112,8 @@ impl TextGeometry {
         &self,
         layout: Option<TextInteractionLayout>,
         transform: Mat3,
-        scale: f32,
     ) {
-        self.set_shared_interaction_layout(layout.map(Rc::new), transform, scale);
+        self.set_shared_interaction_layout(layout.map(Rc::new), transform);
     }
 
     /// Replaces the interaction layout without cloning its immutable geometry.
@@ -126,14 +124,12 @@ impl TextGeometry {
         &self,
         layout: Option<Rc<TextInteractionLayout>>,
         transform: Mat3,
-        scale: f32,
     ) {
         *self.interaction.borrow_mut() = layout
             .filter(|_| transform.inverse_transform_point(0.0, 0.0).is_some())
             .map(|layout| InteractionSnapshot {
                 layout,
                 transform,
-                scale,
             });
     }
 
@@ -148,25 +144,23 @@ impl TextGeometry {
         TextAccessibilitySnapshot::from_layout(
             (*snapshot.layout).clone(),
             snapshot.transform,
-            snapshot.scale,
         )
         .map(|snapshot| snapshot.with_selection(selection))
     }
 
     /// Saves the logical axis-aligned bounds of a paragraph after its canvas
     /// transform has been applied.
-    pub fn save_painted_bounds(&self, scale: f32, transform: Mat3, width: f32, height: f32) {
+    pub fn save_painted_bounds(&self, transform: Mat3, width: f32, height: f32) {
         if transform.inverse_transform_point(0.0, 0.0).is_none() {
             self.bounds.set_bounds(Bounds::new(0.0, 0.0, 0.0, 0.0));
             return;
         }
         let bounds = transformed_rect_bounds(&transform, 0.0, 0.0, width, height);
-        let scale = valid_device_scale(scale);
         self.bounds.set_bounds(Bounds::new(
-            bounds.x / scale,
-            bounds.y / scale,
-            bounds.width / scale,
-            bounds.height / scale,
+            bounds.x,
+            bounds.y,
+            bounds.width,
+            bounds.height,
         ));
     }
 
@@ -180,8 +174,8 @@ impl TextGeometry {
 
     /// The origin this paragraph paints at, in logical pixels: its render
     /// node's once the tree supplies one, otherwise the canvas translation the
-    /// caller read (`canvas_x`/`canvas_y`, device pixels).
-    pub fn origin(&self, canvas_x: f32, canvas_y: f32, scale: f32) -> Vec2d {
+    /// caller read (`canvas_x`/`canvas_y`).
+    pub fn origin(&self, canvas_x: f32, canvas_y: f32) -> Vec2d {
         match self
             .bounds
             .is_adopted()
@@ -192,7 +186,7 @@ impl TextGeometry {
                 x: bounds.x,
                 y: bounds.y,
             },
-            None => crate::touch_hold::frame_origin(canvas_x, canvas_y, scale),
+            None => crate::touch_hold::frame_origin(canvas_x, canvas_y),
         }
     }
 
@@ -218,10 +212,9 @@ impl TextGeometry {
         let (shift_x, shift_y) = self.shift();
         let (x, y) = (x - shift_x, y - shift_y);
         if let Some(snapshot) = self.interaction.borrow().as_ref() {
-            let scale = valid_device_scale(snapshot.scale);
             let Some((local_x, local_y)) = snapshot
                 .transform
-                .inverse_transform_point(x * scale, y * scale)
+                .inverse_transform_point(x, y)
             else {
                 return false;
             };
@@ -258,10 +251,9 @@ impl TextGeometry {
         let (shift_x, shift_y) = self.shift();
         let (x, y) = (x - shift_x, y - shift_y);
         if let Some(snapshot) = self.interaction.borrow().as_ref() {
-            let scale = valid_device_scale(snapshot.scale);
             let Some((local_x, local_y)) = snapshot
                 .transform
-                .inverse_transform_point(x * scale, y * scale)
+                .inverse_transform_point(x, y)
             else {
                 return false;
             };
@@ -329,10 +321,9 @@ impl Selectable for TextGeometry {
         let (shift_x, shift_y) = self.shift();
         let (x, y) = (x - shift_x, y - shift_y);
         if let Some(snapshot) = self.interaction.borrow().as_ref() {
-            let scale = valid_device_scale(snapshot.scale);
             let (local_x, local_y) = snapshot
                 .transform
-                .inverse_transform_point(x * scale, y * scale)?;
+                .inverse_transform_point(x, y)?;
             return snapshot.layout.hit_test(local_x, local_y);
         }
         text_offset_at(&self.regions.borrow(), x, y)
@@ -363,12 +354,11 @@ impl TextGeometry {
                 caret.width,
                 caret.height,
             );
-            let scale = valid_device_scale(snapshot.scale);
             return Some(Bounds::new(
-                bounds.x / scale,
-                bounds.y / scale,
-                bounds.width / scale,
-                bounds.height / scale,
+                bounds.x,
+                bounds.y,
+                bounds.width,
+                bounds.height,
             ));
         }
         let regions = self.regions.borrow();
@@ -392,14 +382,6 @@ impl TextGeometry {
     }
 }
 
-#[inline]
-fn valid_device_scale(scale: f32) -> f32 {
-    if scale.is_finite() && scale > f32::EPSILON {
-        scale
-    } else {
-        1.0
-    }
-}
 
 fn transformed_rect_bounds(transform: &Mat3, x: f32, y: f32, width: f32, height: f32) -> Bounds {
     let points = [
@@ -579,8 +561,8 @@ mod tests {
     fn aimer_interaction_maps_pointer_and_caret_through_the_canvas_transform() {
         let geometry = TextGeometry::new(WindowHandle::headless(PhysicalSize::new(200, 200), 1.0));
         let transform = Mat3::translate(20.0, 30.0).mul(&Mat3::scale(2.0, 3.0));
-        geometry.save_painted_bounds(1.0, transform, 10.0, 20.0);
-        geometry.set_interaction_layout(Some(interaction_layout()), transform, 1.0);
+        geometry.save_painted_bounds(transform, 10.0, 20.0);
+        geometry.set_interaction_layout(Some(interaction_layout()), transform);
 
         assert_eq!(
             geometry.painted_bounds(),
@@ -617,8 +599,8 @@ mod tests {
 
         let geometry = TextGeometry::new(WindowHandle::headless(PhysicalSize::new(200, 200), 1.0));
         let transform = Mat3::translate(20.0, 100.0);
-        geometry.save_painted_bounds(1.0, transform, 10.0, 20.0);
-        geometry.set_interaction_layout(Some(interaction_layout()), transform, 1.0);
+        geometry.save_painted_bounds(transform, 10.0, 20.0);
+        geometry.set_interaction_layout(Some(interaction_layout()), transform);
         let tree = RenderTree::new();
         let node = tree.add_root(Rect::new(20.0, 100.0, 10.0, 20.0)).unwrap();
         geometry.bounds.adopt(aimer_widget::InteractionSource::new(
@@ -654,8 +636,8 @@ mod tests {
         let geometry = TextGeometry::new(WindowHandle::headless(PhysicalSize::new(200, 200), 1.0));
         let mut layout = interaction_layout();
         layout.origin_y = layout.lines[0].baseline;
-        geometry.save_painted_bounds(1.0, Mat3::identity(), 10.0, 20.0);
-        geometry.set_interaction_layout(Some(layout), Mat3::identity(), 1.0);
+        geometry.save_painted_bounds(Mat3::identity(), 10.0, 20.0);
+        geometry.set_interaction_layout(Some(layout), Mat3::identity());
 
         assert!(geometry.contains_point(5.0, 4.0));
         assert!(!geometry.contains_point(5.0, 25.0));

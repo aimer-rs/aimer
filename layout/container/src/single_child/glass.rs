@@ -310,7 +310,7 @@ impl GlassMaterial {
     /// corner style, is kept.
     pub(super) fn shape_radii(self, canvas: &Canvas, size: ResolvedSize, fallback: f32) -> [f32; 4] {
         let radii = match self.border_radius {
-            Some(radius) => radius.resolve(size.width, size.height, 1.0),
+            Some(radius) => radius.resolve(size.width, size.height),
             None => canvas.declared_corner_radii().unwrap_or([fallback; 4]),
         };
         radii.map(|radius| clamp_radius(radius, Self::MAX_CORNER_RADIUS))
@@ -730,8 +730,8 @@ impl Drawable for RawGlass {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && logical_size(ctx, self.child.computed_size(ctx)).is_some()
     }
 
@@ -742,7 +742,7 @@ impl Drawable for RawGlass {
             && size.width > 0.0
             && size.height > 0.0
         {
-            paint_decoration(self.decoration.as_ref(), &canvas, size, ctx.scale);
+            paint_decoration(self.decoration.as_ref(), &canvas, size, ctx.device_scale);
             let shape = material.shape_radii(&canvas, size, GlassMaterial::DEFAULT_CORNER_RADIUS);
             let radii = resolved_radii(shape, size);
             let shadow = material.fallback_shadow();
@@ -892,13 +892,12 @@ fn with_opacity(color: Color, opacity: f32) -> Color {
 
 #[inline]
 pub(super) fn logical_size(ctx: &BuildContext, size: ResolvedSize) -> Option<ResolvedSize> {
-    let scale = ctx.scale;
-    if !scale.is_finite() || scale <= 0.0 || !size.width.is_finite() || !size.height.is_finite() {
+    if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 || !size.width.is_finite() || !size.height.is_finite() {
         return None;
     }
     Some(ResolvedSize {
-        width: size.width / scale,
-        height: size.height / scale,
+        width: size.width,
+        height: size.height,
     })
 }
 
@@ -913,10 +912,10 @@ pub(super) fn shadow_outsets(material: GlassMaterial) -> Option<[f32; 4]> {
 
 /// Paints a surface's optional decoration behind its glass.
 pub(super) fn paint_decoration(
-    decoration: Option<&AnyDecor>, canvas: &Canvas, size: ResolvedSize, scale: f32,
+    decoration: Option<&AnyDecor>, canvas: &Canvas, size: ResolvedSize, device_scale: f32,
 ) {
     if let Some(decoration) = decoration {
-        decoration.paint_layer(canvas, Vec2d::default(), size, scale);
+        decoration.paint_layer(canvas, Vec2d::default(), size, device_scale);
     }
 }
 
@@ -940,7 +939,7 @@ pub(super) fn surface_outsets(
         return shadow;
     };
     let mut merged = shadow.unwrap_or([0.0; 4]);
-    for (outset, candidate) in merged.iter_mut().zip(decoration.paint_outsets(size, ctx.scale)) {
+    for (outset, candidate) in merged.iter_mut().zip(decoration.paint_outsets(size, ctx.device_scale)) {
         // A nonfinite layer must not erase a valid finite outset.
         if candidate.is_finite() {
             *outset = outset.max(candidate);

@@ -414,7 +414,6 @@ impl LayoutElement for RawCalendar {
                 width: ctx.box_constraint.max_width,
                 height: ctx.box_constraint.max_height,
             },
-            ctx.scale,
         );
         ResolvedSize {
             width: requested
@@ -429,7 +428,7 @@ impl LayoutElement for RawCalendar {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         size
     }
 
@@ -462,11 +461,11 @@ impl Drawable for RawCalendar {
         // it sits.
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -488,7 +487,7 @@ impl Drawable for RawCalendar {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 }
 impl Rebuildable for RawCalendar {}
@@ -922,7 +921,6 @@ impl LayoutElement for RawDatePicker {
                 width: ctx.box_constraint.max_width,
                 height: ctx.box_constraint.max_height,
             },
-            ctx.scale,
         );
         ResolvedSize {
             width: requested
@@ -937,7 +935,7 @@ impl LayoutElement for RawDatePicker {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         size
     }
 
@@ -970,11 +968,11 @@ impl Drawable for RawDatePicker {
         // it sits.
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -987,7 +985,7 @@ impl Drawable for RawDatePicker {
                     picker.calendar(),
                     Vec2d::default(),
                     size.width,
-                    (size.height - PICKER_FOOTER_HEIGHT * ctx.scale).max(0.0),
+                    (size.height - PICKER_FOOTER_HEIGHT).max(0.0),
                     self.runtime.focused.get(),
                     &self.tokens,
                 );
@@ -1020,7 +1018,7 @@ impl Drawable for RawDatePicker {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 }
 impl Rebuildable for RawDatePicker {}
@@ -1771,7 +1769,6 @@ impl LayoutElement for RawDateTimePicker {
                 width: ctx.box_constraint.max_width,
                 height: ctx.box_constraint.max_height,
             },
-            ctx.scale,
         );
         ResolvedSize {
             width: requested
@@ -1786,7 +1783,7 @@ impl LayoutElement for RawDateTimePicker {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         size
     }
 
@@ -1820,11 +1817,11 @@ impl Drawable for RawDateTimePicker {
         // it sits.
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -1852,10 +1849,10 @@ impl Drawable for RawDateTimePicker {
                         &calendar,
                         Vec2d {
                             x: 0.0,
-                            y: PICKER_FIELD_HEIGHT * ctx.scale,
+                            y: PICKER_FIELD_HEIGHT,
                         },
                         size.width,
-                        (size.height - (PICKER_FIELD_HEIGHT + PICKER_FOOTER_HEIGHT) * ctx.scale)
+                        (size.height - (PICKER_FIELD_HEIGHT + PICKER_FOOTER_HEIGHT))
                             .max(0.0),
                         self.runtime.focused.get(),
                         &self.tokens,
@@ -1897,7 +1894,7 @@ impl Drawable for RawDateTimePicker {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 }
 

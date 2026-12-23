@@ -175,8 +175,7 @@ impl RawVideo {
     /// The key and logical extent to record for, or `None` while the scale or
     /// size is not a usable number.
     fn paint_target(&self, ctx: &BuildContext) -> Option<(PaintKey, ResolvedSize)> {
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let size = self.computed_size(ctx);
@@ -192,14 +191,14 @@ impl RawVideo {
         let key = PaintKey {
             width: size.width.to_bits(),
             height: size.height.to_bits(),
-            scale: scale.to_bits(),
+            scale: ctx.device_scale.to_bits(),
             generation,
             video,
         };
         // Layout sizes are device-scaled; recorded commands use logical pixels.
         let logical = ResolvedSize {
-            width: size.width / scale,
-            height: size.height / scale,
+            width: size.width,
+            height: size.height,
         };
         Some((key, logical))
     }
@@ -302,7 +301,7 @@ impl LayoutElement for RawVideo {
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         let axis = |dimension: Dimension, max: f32, parent: f32| match dimension {
             Dimension::Auto => parent,
-            dimension => dimension.resolve(max, ctx.scale),
+            dimension => dimension.resolve(max),
         };
         ResolvedSize {
             width: axis(self.width, ctx.box_constraint.max_width, ctx.parent_size.width),

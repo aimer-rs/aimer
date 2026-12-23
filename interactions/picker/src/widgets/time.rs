@@ -616,7 +616,6 @@ impl LayoutElement for RawTimePicker {
                 width: ctx.box_constraint.max_width,
                 height: ctx.box_constraint.max_height,
             },
-            ctx.scale,
         );
         ResolvedSize {
             width: requested
@@ -631,7 +630,7 @@ impl LayoutElement for RawTimePicker {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         size
     }
 
@@ -665,11 +664,11 @@ impl Drawable for RawTimePicker {
         // it sits.
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -713,7 +712,7 @@ impl Drawable for RawTimePicker {
     fn sync_paint_geometry(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 }
 

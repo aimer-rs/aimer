@@ -404,7 +404,7 @@ fn shadowed() -> BoxDecoration {
 /// child's clip and whether it can paint locally.
 fn rounded_child_clip(decoration: BoxDecoration, scale: f32) -> (bool, [f32; 4]) {
     let (mut ctx, _inner) = recording_context();
-    ctx.scale = scale;
+    ctx.device_scale = scale;
     ctx.box_constraint = aimer_attribute::BoxConstraint {
         min_width: 0.0,
         min_height: 0.0,
@@ -899,7 +899,7 @@ impl Decoration for CustomDecoration {
 async fn custom_decoration_geometry_is_applied_in_logical_pixels_through_trait_objects() {
     use aimer_cupid::draw_cmd::Rect;
     let (mut ctx, _) = recording_context();
-    ctx.scale = 2.0;
+    ctx.device_scale = 2.0;
     let decoration: Rc<dyn Decoration> = Rc::new(CustomDecoration {
         insets: [2.0, 4.0, 6.0, 8.0],
         clip: Some([5.0, 6.0, 7.0, 8.0]),
@@ -916,15 +916,15 @@ async fn custom_decoration_geometry_is_applied_in_logical_pixels_through_trait_o
     assert_eq!(
         element.computed_size(&ctx),
         ResolvedSize {
-            width: 180.0,
-            height: 100.0
+            width: 90.0,
+            height: 50.0
         }
     );
     assert_eq!(
         element.content_size(&ctx),
         ResolvedSize {
-            width: 132.0,
-            height: 44.0
+            width: 66.0,
+            height: 22.0
         }
     );
     element.visit_children(&mut |child| {
@@ -984,7 +984,7 @@ async fn custom_decoration_revisions_refresh_paint_and_invalid_insets_are_saniti
 #[tokio::test]
 async fn decoration_method_preserves_box_borders_clipping_and_fallback_color() {
     let (mut ctx, _) = recording_context();
-    ctx.scale = 2.0;
+    ctx.device_scale = 2.0;
     let element = Container::new()
         .width(80)
         .height(40)
@@ -1001,8 +1001,8 @@ async fn decoration_method_preserves_box_borders_clipping_and_fallback_color() {
     assert_eq!(
         element.content_size(&ctx),
         ResolvedSize {
-            width: 144.0,
-            height: 64.0
+            width: 72.0,
+            height: 32.0
         }
     );
     element.visit_children(&mut |child| {
@@ -1103,7 +1103,7 @@ async fn one_pass_places_the_child_as_the_separate_hooks_do() {
         for (max_width, max_height) in [(400.0, 300.0), (120.0, 40.0), (400.0, f32::MAX)] {
             for rounded in [false, true] {
                 let (mut ctx, _inner) = recording_context();
-                ctx.scale = scale;
+                ctx.device_scale = scale;
                 ctx.box_constraint = aimer_attribute::BoxConstraint {
                     min_width: 0.0,
                     min_height: 0.0,

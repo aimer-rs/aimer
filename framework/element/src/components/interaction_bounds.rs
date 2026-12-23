@@ -168,9 +168,9 @@ impl InteractionBounds {
     /// Records the rectangle measured from the canvas transform, scaled to
     /// logical pixels.
     #[inline]
-    pub fn save(&self, scale: f32, x: f32, y: f32, width: f32, height: f32) {
+    pub fn save(&self, x: f32, y: f32, width: f32, height: f32) {
         self.measured_in.set(0);
-        self.canvas.save(scale, x, y, width, height);
+        self.canvas.save(x, y, width, height);
     }
 
     /// Measures the rectangle from the canvas transform at the current place:
@@ -182,8 +182,8 @@ impl InteractionBounds {
     /// counted, so that an element that only moved (a row of a list that scrolls)
     /// is not taken for one that depends on where it is drawn.
     #[inline]
-    pub fn measure(&self, canvas: &aimer_canvas::FrameCanvas<'_>, scale: f32, width: f32, height: f32) {
-        self.measure_offset(canvas, scale, (0.0, 0.0), width, height);
+    pub fn measure(&self, canvas: &aimer_canvas::FrameCanvas<'_>, width: f32, height: f32) {
+        self.measure_offset(canvas, (0.0, 0.0), width, height);
     }
 
     /// [`measure`](Self::measure) for a rectangle that starts `offset` (in the
@@ -192,7 +192,6 @@ impl InteractionBounds {
     pub fn measure_offset(
         &self,
         canvas: &aimer_canvas::FrameCanvas<'_>,
-        scale: f32,
         offset: (f32, f32),
         width: f32,
         height: f32,
@@ -203,7 +202,7 @@ impl InteractionBounds {
             canvas.get_transform_translation()
         };
         self.measured_in.set(crate::components::element::traversal_counts().0 as u32);
-        self.canvas.save(scale, x + offset.0, y + offset.1, width, height);
+        self.canvas.save(x + offset.0, y + offset.1, width, height);
     }
 
     /// Records a rectangle already in logical pixels as the canvas measurement.
@@ -407,7 +406,7 @@ mod tests {
     #[test]
     fn the_canvas_measurement_answers_until_a_source_is_adopted() {
         let bounds = InteractionBounds::new();
-        bounds.save(2.0, 20.0, 20.0, 100.0, 100.0);
+        bounds.save(10.0, 10.0, 50.0, 50.0);
 
         assert!(!bounds.is_adopted());
         assert!(bounds.is_inside(15.0, 15.0));
@@ -417,7 +416,7 @@ mod tests {
     #[test]
     fn an_adopted_source_replaces_the_canvas_measurement() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let (_tree, _node, source) = source_at(200.0, 200.0, (50.0, 50.0));
 
         bounds.adopt(source);
@@ -469,7 +468,7 @@ mod tests {
     fn a_small_rectangle_grows_about_its_centre_to_the_touch_target() {
         with_min_touch_target(44.0, || {
             let bounds = InteractionBounds::new();
-            bounds.save(1.0, 100.0, 200.0, 20.0, 30.0);
+            bounds.save(100.0, 200.0, 20.0, 30.0);
 
             let grown = bounds.touch_bounds().expect("measured");
 
@@ -482,7 +481,7 @@ mod tests {
     fn a_rectangle_already_at_the_touch_target_does_not_grow() {
         with_min_touch_target(44.0, || {
             let bounds = InteractionBounds::new();
-            bounds.save(1.0, 10.0, 10.0, 200.0, 44.0);
+            bounds.save(10.0, 10.0, 200.0, 44.0);
 
             let grown = bounds.touch_bounds().expect("measured");
 
@@ -495,7 +494,7 @@ mod tests {
     fn a_turned_off_touch_target_leaves_the_rectangle_alone() {
         with_min_touch_target(0.0, || {
             let bounds = InteractionBounds::new();
-            bounds.save(1.0, 100.0, 200.0, 20.0, 30.0);
+            bounds.save(100.0, 200.0, 20.0, 30.0);
 
             assert!(!bounds.is_inside_for(95.0, 215.0, PointerSource::Touch));
             assert_eq!(bounds.touch_pos_start_end(), bounds.pos_start_end());
@@ -506,7 +505,7 @@ mod tests {
     fn only_a_touch_hits_the_extra_area() {
         with_min_touch_target(44.0, || {
             let bounds = InteractionBounds::new();
-            bounds.save(1.0, 100.0, 200.0, 20.0, 30.0);
+            bounds.save(100.0, 200.0, 20.0, 30.0);
 
             // Ten pixels left of the rectangle, level with its middle.
             assert!(bounds.is_inside_for(95.0, 215.0, PointerSource::Touch));
@@ -522,7 +521,7 @@ mod tests {
     fn the_hit_rectangle_follows_the_last_pointer_source() {
         with_min_touch_target(44.0, || {
             let bounds = InteractionBounds::new();
-            bounds.save(1.0, 100.0, 200.0, 20.0, 30.0);
+            bounds.save(100.0, 200.0, 20.0, 30.0);
             let exact = bounds.pos_start_end();
 
             aimer_events::pointer::note_pointer_source(PointerSource::Mouse);
@@ -557,7 +556,7 @@ mod tests {
         let (_tree, _node, source) = source_at(200.0, 200.0, (50.0, 50.0));
         bounds.adopt(source);
 
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
 
         assert!(!bounds.is_inside(10.0, 10.0));
         assert!(bounds.is_inside(210.0, 210.0));
@@ -567,7 +566,7 @@ mod tests {
     fn a_disagreement_is_reported_only_beyond_a_pixel() {
         let bounds = InteractionBounds::new();
         let (tree, node, source) = source_at(0.0, 0.0, (100.0, 100.0));
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         assert_eq!(bounds.disagreement("Probe"), None, "nothing adopted yet");
         bounds.adopt(source);
 
@@ -592,21 +591,21 @@ mod tests {
         bounds.adopt(source);
 
         begin_traversal();
-        bounds.measure(&canvas, 1.0, 10.0, 10.0);
+        bounds.measure(&canvas, 10.0, 10.0);
         assert!(bounds.disagreement("test").is_some(), "measured now, 50 pixels from the tree");
 
         begin_traversal();
         assert!(bounds.disagreement("test").is_none(), "measured a traversal ago");
 
         // A measurement taken any other way is always compared.
-        bounds.save(1.0, 0.0, 0.0, 10.0, 10.0);
+        bounds.save(0.0, 0.0, 10.0, 10.0);
         assert!(bounds.disagreement("test").is_some());
     }
 
     #[test]
     fn the_origin_shift_is_how_far_the_node_moved_since_the_canvas_painted() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 100.0, 100.0, 40.0, 20.0);
+        bounds.save(100.0, 100.0, 40.0, 20.0);
         assert_eq!(bounds.origin_shift(), (0.0, 0.0), "nothing adopted yet");
         let (tree, node, _) = source_at(100.0, 100.0, (1.0, 1.0));
         bounds.adopt(InteractionSource::new(tree.clone(), node, (40.0, 20.0)));
@@ -635,7 +634,7 @@ mod tests {
     #[test]
     fn a_vanished_node_falls_back_to_the_canvas_measurement() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let other = RenderTree::new();
         // A node id from a different tree is unknown to this one.
         let (_tree, node, _) = source_at(0.0, 0.0, (1.0, 1.0));

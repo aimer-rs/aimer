@@ -14,15 +14,15 @@ impl RawTextField {
     /// Paints the selection from `start` to `end` (grapheme offsets) behind the text, with the text's top left at `origin` in
     /// logical pixels. A field that was not asked to round it, or whose selection does not have a rectangle to a line, gets a
     /// square one for each line, as it always did.
-    pub(super) fn paint_selection(&self, canvas: &aimer_canvas::Canvas, layout: &LocalFieldLayout, origin: Vec2d, scale: f32, start: usize, end: usize) {
+    pub(super) fn paint_selection(&self, canvas: &aimer_canvas::Canvas, layout: &LocalFieldLayout, origin: Vec2d, start: usize, end: usize) {
         let color = self.selection_color.to_rgba();
         let rects = layout.geometry.selection_rects(start, end);
-        if self.selection_radius > 0.0 && self.paint_rounded_selection(canvas, layout, origin, scale, end, &rects, color) {
+        if self.selection_radius > 0.0 && self.paint_rounded_selection(canvas, layout, origin, end, &rects, color) {
             return;
         }
         for rect in rects {
             canvas.fill_rect(
-                Rect::new(origin.x + rect.x / scale, origin.y + rect.y / scale, rect.width / scale, rect.height / scale),
+                Rect::new(origin.x + rect.x, origin.y + rect.y, rect.width, rect.height),
                 [color.0, color.1, color.2, color.3],
             );
         }
@@ -34,18 +34,17 @@ impl RawTextField {
         canvas: &aimer_canvas::Canvas,
         layout: &LocalFieldLayout,
         origin: Vec2d,
-        scale: f32,
         end: usize,
         rects: &[aimer_cupid::text_layout::SelectionRect],
         color: (u8, u8, u8, u8),
     ) -> bool {
         let rects: Vec<(f32, f32, f32, f32)> = rects.iter().map(|rect| (rect.x, rect.y, rect.width, rect.height)).collect();
-        let Some(rows) = selection_shape::rows_of(&rects, scale, BREAK_REACH, self.selection_ends_after_break(end)) else {
+        let Some(rows) = selection_shape::rows_of(&rects, BREAK_REACH, self.selection_ends_after_break(end)) else {
             return false;
         };
         // What shows, in the coordinates of the rectangles: the text starts `base_y` down in its box, and is scrolled.
-        let top = (layout.scroll_y - layout.base_y) / scale;
-        let rows = selection_shape::visible(&rows, top, top + layout.content_height / scale, OFFSCREEN_ROWS);
+        let top = layout.scroll_y - layout.base_y;
+        let rows = selection_shape::visible(&rows, top, top + layout.content_height, OFFSCREEN_ROWS);
         let (Some(first), Some(last)) = (rows.first(), rows.last()) else {
             return true;
         };

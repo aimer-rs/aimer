@@ -376,8 +376,6 @@ struct OverlayState {
     /// The feedback, once built: hosted by the overlay and taken down with the
     /// drag.
     hosted: Option<OverlayContentHandle>,
-    /// The device scale the follower converts the logical position by.
-    scale: Rc<Cell<f32>>,
     /// The last position the follower reported, kept for the frame after a
     /// spring-back arrives and the feedback is about to go.
     last_position: Rc<Cell<Vec2d>>,
@@ -575,7 +573,6 @@ impl DragOverlay {
                 build: config.build,
                 scope: config.scope,
                 hosted: None,
-                scale: Rc::new(Cell::new(1.0)),
                 last_position: Rc::new(Cell::new(origin_corner)),
                 last_presentation: Rc::new(Cell::new((1.0, 1.0))),
                 grab_offset: config.grab_offset,
@@ -761,7 +758,6 @@ fn tick(ctx: &BuildContext) -> bool {
         let Some(state) = overlay.as_mut() else {
             return (None, None);
         };
-        state.scale.set(ctx.scale);
 
         let mut completed_cb: Option<(Rc<dyn Fn(bool)>, bool)> = None;
         let mut finished_cb: Option<Rc<dyn Fn()>> = None;
@@ -817,7 +813,7 @@ fn tick(ctx: &BuildContext) -> bool {
         if state.hosted.is_none()
             && let Some(build) = state.build.clone()
         {
-            let position = follower_position(&state.scale, &state.last_position);
+            let position = follower_position(&state.last_position);
             let presentation = follower_presentation(&state.last_presentation);
             state.hosted = Some(match &state.scope {
                 Some(scope) => {
@@ -849,28 +845,21 @@ fn tick(ctx: &BuildContext) -> bool {
 }
 
 /// The place the hosted feedback asks for each time the render tree syncs, in
-/// device pixels.
+/// logical pixels.
 ///
 /// The drag's position comes from pointer events and cached element bounds,
 /// which are logical, while the tree places elements in device pixels — so it
 /// is scaled here, at the one place the two spaces meet. Skipping this puts the
 /// feedback at `1 / scale` of its distance from the window origin, which is
 /// invisible on a 1:1 display and half a screen out on a retina one.
-fn follower_position(
-    scale: &Rc<Cell<f32>>,
-    last_position: &Rc<Cell<Vec2d>>,
-) -> Rc<dyn Fn() -> Vec2d> {
-    let scale = Rc::clone(scale);
+fn follower_position(last_position: &Rc<Cell<Vec2d>>) -> Rc<dyn Fn() -> Vec2d> {
     let last_position = Rc::clone(last_position);
     Rc::new(move || {
         let logical = OVERLAY
             .with_borrow(|overlay| overlay.as_ref().and_then(OverlayState::position_now))
             .unwrap_or_else(|| last_position.get());
         last_position.set(logical);
-        Vec2d {
-            x: logical.x * scale.get(),
-            y: logical.y * scale.get(),
-        }
+        logical
     })
 }
 
@@ -906,19 +895,17 @@ mod tests {
         })
     }
 
-    /// Where the hosted feedback asks to be placed, in device pixels.
-    fn device_corner() -> Vec2d {
-        let (scale, last) = OVERLAY.with_borrow(|overlay| {
-            let state = overlay.as_ref().expect("the overlay is showing");
-            (Rc::clone(&state.scale), Rc::clone(&state.last_position))
+    /// Where the hosted feedback asks to be placed.
+    fn hosted_corner() -> Vec2d {
+        let last = OVERLAY.with_borrow(|overlay| {
+            Rc::clone(&overlay.as_ref().expect("the overlay is showing").last_position)
         });
-        follower_position(&scale, &last)()
+        follower_position(&last)()
     }
 
-    /// Coordinates arrive from events in logical units and the canvas draws in
-    /// device pixels, so a display that is not 1:1 is the only place the
-    /// difference shows: at scale 2 an unconverted position lands at half the
-    /// distance from the origin, and the card floats away from the pointer.
+    /// Events and the tree are both in logical units, so a display that is not
+    /// 1:1 places the card exactly where one that is does: a position that was
+    /// converted by the device scale would float away from the pointer.
     #[test]
     fn the_feedback_sits_under_the_pointer_on_a_scaled_display() {
         DragSession::cancel_any();
@@ -944,7 +931,7 @@ mod tests {
         DragSession::update(pointer, Vec2d { x: 260.0, y: 190.0 });
 
         let mut ctx = headless_context(800.0, 600.0);
-        ctx.scale = 2.0;
+        ctx.device_scale = 2.0;
         assert!(tick(&ctx), "the layer stays installed");
 
         assert_eq!(
@@ -953,9 +940,9 @@ mod tests {
             "the corner is the pointer minus the grab offset, whatever the scale"
         );
         assert_eq!(
-            device_corner(),
-            Vec2d { x: 480.0, y: 360.0 },
-            "the tree places it in device pixels"
+            hosted_corner(),
+            Vec2d { x: 240.0, y: 180.0 },
+            "the tree is in the same units as the pointer"
         );
 
         DragSession::cancel_any();
@@ -1077,7 +1064,7 @@ mod tests {
 
         let ctx = headless_context(800.0, 600.0);
         assert!(tick(&ctx));
-        let _ = device_corner();
+        let _ = hosted_corner();
 
         DragSession::cancel(pointer);
         DragOverlay::spring_back();

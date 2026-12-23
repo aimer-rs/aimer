@@ -110,7 +110,7 @@ fn paint_character_grid(geometry: &Rc<TextGeometry>, text: &Rc<str>, top: f32) {
     *geometry.regions.borrow_mut() = character_regions(text, top);
     geometry
         .bounds
-        .save(1.0, bounds.x, bounds.y, bounds.width, bounds.height);
+        .save(bounds.x, bounds.y, bounds.width, bounds.height);
 }
 
 fn mouse_at(x: f32, y: f32) -> PointerInfo {

@@ -96,8 +96,8 @@ async fn multi_decoration_empty_stacks_and_box_child_preserve_layout() {
             assert_eq!(
                 element.computed_size(&ctx),
                 ResolvedSize {
-                    width: 40.0 * scale,
-                    height: 20.0 * scale
+                    width: 40.0,
+                    height: 20.0
                 }
             );
             assert!(record(element.as_ref(), &ctx).is_empty());
@@ -166,8 +166,8 @@ async fn multi_decoration_unions_sanitized_outsets_and_uses_one_logical_origin()
             assert_eq!(
                 element.computed_size(&ctx),
                 ResolvedSize {
-                    width: 40.0 * scale,
-                    height: 20.0 * scale
+                    width: 40.0,
+                    height: 20.0
                 }
             );
             assert_eq!(element.retained_clip(&ctx), None);

@@ -575,7 +575,7 @@ impl<E: Element> LayoutElement for RawMouseRegion<E> {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.child.layout(ctx);
         // Cache our own bounds from the canvas transform for hit-testing
-        self.cached_bounds.measure(&ctx.canvas, ctx.scale, size.width, size.height);
+        self.cached_bounds.measure(&ctx.canvas, size.width, size.height);
         size
     }
 
@@ -593,7 +593,7 @@ impl<E: Element> LayoutElement for RawMouseRegion<E> {
 fn seeded_interaction_bounds(seed: &CacheBounds) -> InteractionBounds {
     let bounds = InteractionBounds::new();
     if let Some(seed) = seed.get_bounds() {
-        bounds.save(1.0, seed.x, seed.y, seed.width, seed.height);
+        bounds.set_bounds(seed);
     }
     bounds
 }
@@ -609,7 +609,7 @@ impl<E: Element> Drawable for RawMouseRegion<E> {
 
     fn update(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
-        self.cached_bounds.measure(&ctx.canvas, ctx.scale, child_size.width, child_size.height);
+        self.cached_bounds.measure(&ctx.canvas, child_size.width, child_size.height);
         self.sync_hover_from_paint(self.pointer_for_hover(ctx));
         self.child.update(ctx);
     }
@@ -649,7 +649,7 @@ impl<E: Element> Drawable for RawMouseRegion<E> {
 
     fn sync_paint_geometry(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
-        self.cached_bounds.measure(&ctx.canvas, ctx.scale, child_size.width, child_size.height);
+        self.cached_bounds.measure(&ctx.canvas, child_size.width, child_size.height);
 
         self.sync_hover_from_paint(self.pointer_for_hover(ctx));
         self.child.forward_paint_geometry(ctx);
@@ -793,7 +793,7 @@ mod tests {
         let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
         let record = seen.clone();
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 50.0, 50.0);
+        bounds.save(0.0, 0.0, 50.0, 50.0);
         let region = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
             on_hover_exit: VoidCallback::default(),
@@ -836,7 +836,7 @@ mod tests {
             window: WindowHandle::headless(PhysicalSize::new(100, 100), 1.0),
             cursor_claim: aimer_utils::cursor::CursorClaim::new(),
         };
-        region.cached_bounds.save(1.0, 0.0, 0.0, 50.0, 50.0);
+        region.cached_bounds.save(0.0, 0.0, 50.0, 50.0);
         (region, seen)
     }
 
@@ -920,7 +920,7 @@ mod tests {
             window: WindowHandle::headless(PhysicalSize::new(100, 100), 1.0),
             cursor_claim: aimer_utils::cursor::CursorClaim::new(),
         };
-        region.cached_bounds.save(1.0, 0.0, 0.0, 50.0, 50.0);
+        region.cached_bounds.save(0.0, 0.0, 50.0, 50.0);
         region
     }
 
@@ -981,7 +981,7 @@ mod tests {
     #[test]
     fn forwards_the_child_event_result_without_losing_redraw() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let region = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
             on_hover_exit: VoidCallback::default(),
@@ -1017,7 +1017,7 @@ mod tests {
         // A region holds what scrolls, such as a card of documentation, and the wheel has to get through it: it is a boundary that
         // hands its child the events by itself, and what it did not name it dropped.
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let region = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
             on_hover_exit: VoidCallback::default(),
@@ -1051,7 +1051,7 @@ mod tests {
     #[test]
     fn a_consumed_hover_move_is_forwarded_without_inventing_a_redraw() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let region = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
             on_hover_exit: VoidCallback::default(),
@@ -1090,7 +1090,7 @@ mod tests {
     #[test]
     fn a_cursor_region_claims_the_hover_move_its_icon_depends_on() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let region = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
             on_hover_exit: VoidCallback::default(),
@@ -1129,7 +1129,7 @@ mod tests {
         let window = WindowHandle::headless(PhysicalSize::new(200, 100), 1.0);
         let region = |x: f32, icon| {
             let bounds = InteractionBounds::new();
-            bounds.save(1.0, x, 0.0, 100.0, 100.0);
+            bounds.save(x, 0.0, 100.0, 100.0);
             RawMouseRegion {
                 on_hover_enter: VoidCallback::default(),
                 on_hover_exit: VoidCallback::default(),
@@ -1182,7 +1182,7 @@ mod tests {
     #[test]
     fn a_region_at_the_window_origin_stays_exited_after_the_pointer_left() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let entered = Rc::new(Cell::new(0));
         let exited = Rc::new(Cell::new(0));
         let region = RawMouseRegion {
@@ -1219,7 +1219,7 @@ mod tests {
         use aimer_cupid::draw_cmd::{Rect, RenderTree};
 
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let state = Rc::new(Cell::new(PointerState::Outside));
         let region = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
@@ -1298,7 +1298,7 @@ mod tests {
         });
 
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let region = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
             on_hover_exit: VoidCallback::default(),
@@ -1332,7 +1332,7 @@ mod tests {
     #[test]
     fn captured_child_receives_move_and_up_outside_region() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let events = Rc::new(Cell::new(0));
         let region = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
@@ -1383,7 +1383,7 @@ mod tests {
         let events = Rc::new(Cell::new(0));
         let inner = capturing_region(events.clone()).boxed();
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        bounds.save(0.0, 0.0, 100.0, 100.0);
         let root = RawMouseRegion {
             on_hover_enter: VoidCallback::default(),
             on_hover_exit: VoidCallback::default(),
@@ -1445,7 +1445,7 @@ mod tests {
     /// captures the pointer it is pressed with.
     fn capturing_region(events: Rc<Cell<usize>>) -> RawMouseRegion<AnyElement> {
         let cached_bounds = InteractionBounds::new();
-        cached_bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        cached_bounds.save(0.0, 0.0, 100.0, 100.0);
 
         RawMouseRegion {
             on_hover_enter: VoidCallback::default(),

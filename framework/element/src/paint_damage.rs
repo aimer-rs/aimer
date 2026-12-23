@@ -164,7 +164,9 @@ fn transformed_bounds_with_padding(
         transform.transform_point(width, 0.0),
         transform.transform_point(0.0, height),
         transform.transform_point(width, height),
-    ];
+    ]
+    // Damage is counted in device pixels, and the canvas is laid out in logical ones.
+    .map(|(x, y)| (x * ctx.device_scale, y * ctx.device_scale));
     if points
         .iter()
         .any(|(x, y)| !x.is_finite() || !y.is_finite())

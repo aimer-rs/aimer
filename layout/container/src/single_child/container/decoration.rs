@@ -67,19 +67,15 @@ impl<E: Element, D: Decoration> RawContainer<E, D> {
     }
 
     #[inline]
-    pub(super) fn decoration_insets(&self, width: f32, height: f32, scale: f32) -> [f32; 4] {
-        let [i0, i1, i2, i3] = self.decoration().content_insets(
-            ResolvedSize {
-                width: width / scale,
-                height: height / scale,
-            },
-            scale,
-        );
+    pub(super) fn decoration_insets(&self, width: f32, height: f32, device_scale: f32) -> [f32; 4] {
+        let [i0, i1, i2, i3] = self
+            .decoration()
+            .content_insets(ResolvedSize { width, height }, device_scale);
         [
-            finite_nonnegative(i0) * scale,
-            finite_nonnegative(i1) * scale,
-            finite_nonnegative(i2) * scale,
-            finite_nonnegative(i3) * scale,
+            finite_nonnegative(i0),
+            finite_nonnegative(i1),
+            finite_nonnegative(i2),
+            finite_nonnegative(i3),
         ]
     }
 

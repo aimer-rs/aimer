@@ -57,15 +57,14 @@ struct RawRail {
 
 impl RawRail {
     fn key(&self, ctx: &BuildContext) -> Option<(Key, f32)> {
-        let scale = ctx.scale;
         let width = self.computed_size(ctx).width;
-        (scale.is_finite() && scale > 0.0 && width.is_finite() && width >= 0.0).then(|| {
+        (ctx.device_scale.is_finite() && ctx.device_scale > 0.0 && width.is_finite() && width >= 0.0).then(|| {
             (
                 Key {
                     width: width.to_bits(),
-                    scale: scale.to_bits(),
+                    scale: ctx.device_scale.to_bits(),
                 },
-                width / scale,
+                width,
             )
         })
     }
@@ -138,7 +137,7 @@ impl LayoutElement for RawRail {
         ResolvedSize {
             // The slider hands its slots its own size.
             width: ctx.parent_size.width.max(0.0),
-            height: self.rail.height * ctx.scale,
+            height: self.rail.height,
         }
     }
 }

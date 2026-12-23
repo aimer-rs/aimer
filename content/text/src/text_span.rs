@@ -78,15 +78,6 @@ impl InlineBox {
         }
     }
 
-    /// The box in device pixels at `scale`.
-    pub(crate) fn scaled(self, scale: f32) -> Self {
-        let this = self.sanitized();
-        Self {
-            width: this.width * scale,
-            height: this.height * scale,
-            baseline: this.baseline * scale,
-        }
-    }
 }
 
 /// Optional run-level overrides for a [`TextSpan`].

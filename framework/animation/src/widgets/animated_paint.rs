@@ -306,7 +306,7 @@ impl Drawable for AnimatedPaintElement {
 
     #[inline]
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     #[inline]
@@ -326,8 +326,8 @@ impl Drawable for AnimatedPaintElement {
         self.child.sync_paint_geometry(ctx);
         let size = self.child.computed_size(ctx);
         let size = ResolvedSize {
-            width: size.width / ctx.scale,
-            height: size.height / ctx.scale,
+            width: size.width,
+            height: size.height,
         };
         let presentation = self.presentation(progress, size, || {
             ctx.local_v2_node_handle()

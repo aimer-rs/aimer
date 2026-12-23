@@ -12,7 +12,7 @@ use aimer_canvas::Canvas;
 use aimer_style::TextTransform;
 use aimer_style::{FontStyle, LineHeight, TextAlign, TextDecorationLine, TextOverflow};
 use aimer_widget::base::{BuildContext, Color};
-use aimer_widget::text_layout_epoch;
+use aimer_widget::{snap_to_device_pixel, text_layout_epoch};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::emphasis::{Drawing, Mark, Run};
@@ -26,7 +26,7 @@ use crate::text_span::{
 };
 
 /// One painted run of text: a maximal slice of a single span that shares a
-/// line, in element-local physical pixels.
+/// line, in element-local logical pixels.
 pub(crate) struct PreparedFragment {
     pub span_index: usize,
     pub text: String,
@@ -55,7 +55,7 @@ pub(crate) struct PreparedDecoration {
     pub overline_center: f32,
 }
 
-/// Cached geometry of one grapheme cluster, in element-local physical pixels.
+/// Cached geometry of one grapheme cluster, in element-local logical pixels.
 ///
 /// Measuring graphemes is the expensive part of hit testing and of painting a
 /// selection, so it happens once per layout instead of once per frame.
@@ -107,7 +107,7 @@ pub(crate) struct PreparedLayout {
 fn prepare_decorations(
     fragments: &[PreparedFragment],
     spans: &[ResolvedTextSpan],
-    scale: f32,
+    device_scale: f32,
 ) -> Vec<PreparedDecoration> {
     fragments
         .iter()
@@ -118,13 +118,13 @@ fn prepare_decorations(
                 // A box paints nothing of its own; whoever owns it draws there.
                 return None;
             }
-            let font_size = span.style.font_size.max(1) as f32 * scale;
-            let paint = prepare_decoration_paint(span.style.text_decoration, font_size, scale)?;
+            let font_size = span.style.font_size.max(1) as f32;
+            let paint = prepare_decoration_paint(span.style.text_decoration, font_size, device_scale)?;
             Some(PreparedDecoration {
                 fragment_index,
                 paint,
                 underline_center: fragment.baseline
-                    + fragment.descent.max(1.0) * 0.5
+                    + fragment.descent.max(1.0 / device_scale) * 0.5
                     + paint.offset,
                 line_through_center: fragment.baseline - fragment.ascent * 0.35 + paint.offset,
                 overline_center: fragment.baseline - fragment.ascent + paint.offset,
@@ -193,9 +193,8 @@ pub(crate) fn decoration_is_shown(
 /// let paragraph = Paragraph::new(spans, TextAlign::TopLeft, TextOverflow::Wrap);
 /// let layout = paragraph.prepare(ctx);
 /// let canvas = Canvas::of(ctx);
-/// let scale = ctx.scale;
-/// paragraph.record_retained_v2_backgrounds(&canvas, &layout, scale, origin);
-/// paragraph.record_retained_v2_foreground(&canvas, &layout, scale, origin, None, None, false);
+/// paragraph.record_retained_v2_backgrounds(&canvas, &layout, origin);
+/// paragraph.record_retained_v2_foreground(&canvas, &layout, ctx.device_scale, origin, None, None, false);
 /// ```
 pub(crate) struct Paragraph {
     spans: Vec<ResolvedTextSpan>,
@@ -226,7 +225,6 @@ struct PaintFactsMemo {
     /// The layout the facts are of, held, so that it cannot be another allocation at the same address
     /// that is answered for.
     layout: Rc<PreparedLayout>,
-    scale_bits: u32,
     facts: PaintFacts,
 }
 
@@ -315,14 +313,13 @@ impl Paragraph {
             })
     }
 
-    /// Whether `layout` is finite and what it spills outside its box, at `scale`.
+    /// Whether `layout` is finite and what it spills outside its box.
     ///
-    /// Asked on every frame by every text the walk visits, and the same until the layout or the scale
-    /// change, so it is worked out once for them: each ask is a comparison of the layout's identity.
-    pub(crate) fn paint_facts(&self, layout: &Rc<PreparedLayout>, scale: f32) -> PaintFacts {
+    /// Asked on every frame by every text the walk visits, and the same until the layout
+    /// changes, so it is worked out once: each ask is a comparison of the layout's identity.
+    pub(crate) fn paint_facts(&self, layout: &Rc<PreparedLayout>) -> PaintFacts {
         if let Some(memo) = self.paint_facts.borrow().as_ref()
             && Rc::ptr_eq(&memo.layout, layout)
-            && memo.scale_bits == scale.to_bits()
         {
             return memo.facts;
         }
@@ -345,11 +342,10 @@ impl Paragraph {
             });
         let facts = PaintFacts {
             finite,
-            outsets: if finite { self.paint_outsets(layout, scale) } else { [0.0; 4] },
+            outsets: if finite { self.paint_outsets(layout) } else { [0.0; 4] },
         };
         *self.paint_facts.borrow_mut() = Some(PaintFactsMemo {
             layout: Rc::clone(layout),
-            scale_bits: scale.to_bits(),
             facts,
         });
         facts
@@ -358,11 +354,7 @@ impl Paragraph {
     pub(crate) fn paint_outsets(
         &self,
         layout: &PreparedLayout,
-        scale: f32,
     ) -> [f32; 4] {
-        if !scale.is_finite() || scale <= 0.0 {
-            return [0.0; 4];
-        }
         let mut min_x = 0.0_f32;
         let mut min_y = 0.0_f32;
         let mut max_x = layout.size.width;
@@ -378,7 +370,7 @@ impl Paragraph {
                     .line
                     .contains(TextDecorationLine::ITALIC)
             {
-                let overhang = style.font_size.max(1) as f32 * scale * 0.5;
+                let overhang = style.font_size.max(1) as f32 * 0.5;
                 left -= overhang;
                 right += overhang;
             }
@@ -392,9 +384,9 @@ impl Paragraph {
             if let Some(shadow) = style.text_shadow
                 && shadow.color.as_u32() >> 24 != 0
             {
-                let offset_x = shadow.offset_x * scale;
-                let offset_y = shadow.offset_y * scale;
-                let blur = shadow.blur.max(0.0) * scale;
+                let offset_x = shadow.offset_x;
+                let offset_y = shadow.offset_y;
+                let blur = shadow.blur.max(0.0);
                 min_x = min_x.min(fragment.x + offset_x - blur);
                 max_x = max_x.max(fragment.x + fragment.width + offset_x + blur);
                 min_y = min_y.min(top + offset_y - blur);
@@ -423,10 +415,10 @@ impl Paragraph {
         }
 
         [
-            (-min_x).max(0.0) / scale,
-            (-min_y).max(0.0) / scale,
-            (max_x - layout.size.width).max(0.0) / scale,
-            (max_y - layout.size.height).max(0.0) / scale,
+            (-min_x).max(0.0),
+            (-min_y).max(0.0),
+            (max_x - layout.size.width).max(0.0),
+            (max_y - layout.size.height).max(0.0),
         ]
     }
 
@@ -434,13 +426,12 @@ impl Paragraph {
         &self,
         canvas: &Canvas,
         layout: &PreparedLayout,
-        scale: f32,
         origin_offset: Vec2d,
     ) {
         for background in &layout.backgrounds {
             let (red, green, blue, alpha) = background.color.to_rgba();
             let (x, y, width, height) =
-                background.logical_bounds(scale, origin_offset.x, origin_offset.y);
+                background.logical_bounds(origin_offset.x, origin_offset.y);
             let rect = aimer_cupid::utilities::Rect::new(x, y, width, height);
             let color = [red, green, blue, alpha];
             if background.radius > 0.0 || background.border_width > 0.0 {
@@ -485,7 +476,7 @@ impl Paragraph {
     /// The marks over the emphasised words of this layout, once settled: one for
     /// each shape the words make, and none when nothing here is emphasised. The
     /// words are marked in the colour of the first of them.
-    pub(crate) fn emphasis_drawings(&self, layout: &PreparedLayout, scale: f32) -> Vec<Drawing> {
+    pub(crate) fn emphasis_drawings(&self, layout: &PreparedLayout) -> Vec<Drawing> {
         let Some(emphasis) = self.spans.iter().find_map(|span| span.emphasis.as_ref()) else {
             return Vec::new();
         };
@@ -497,10 +488,10 @@ impl Paragraph {
                 .map(|fragment| {
                     let top = fragment.baseline - fragment.ascent;
                     [
-                        fragment.x / scale,
-                        top / scale,
-                        (fragment.x + fragment.width) / scale,
-                        (top + fragment.height) / scale,
+                        fragment.x,
+                        top,
+                        fragment.x + fragment.width,
+                        top + fragment.height,
                     ]
                 }),
         );
@@ -511,7 +502,7 @@ impl Paragraph {
                 runs: Vec::new(),
                 color: emphasis.color.to_rgba(),
                 peak: emphasis.scale,
-                size: (layout.size.width / scale, layout.size.height / scale),
+                size: (layout.size.width, layout.size.height),
             })
             .collect();
         for (fragment_index, fragment) in layout.fragments.iter().enumerate() {
@@ -520,7 +511,7 @@ impl Paragraph {
                 continue;
             }
             // The shape whose lines this text is on.
-            let baseline = fragment.baseline / scale;
+            let baseline = fragment.baseline;
             let Some(drawing) = drawings
                 .iter_mut()
                 .find(|drawing| baseline <= drawing.mark.bounds[3])
@@ -531,8 +522,8 @@ impl Paragraph {
             let mut push = |text: &str, x: f32, width: Option<f32>| {
                 drawing.runs.push(Run {
                     text: std::sync::Arc::from(text),
-                    x: x / scale,
-                    width: width.map(|width| width / scale),
+                    x,
+                    width,
                     baseline,
                     font_size: style.font_size.max(1) as f32,
                     font_family: style.font_family,
@@ -557,7 +548,7 @@ impl Paragraph {
         &self,
         canvas: &Canvas,
         layout: &PreparedLayout,
-        scale: f32,
+        device_scale: f32,
         origin_offset: Vec2d,
         hovered_link: Option<&crate::TextSource>,
         link_hover_color: Option<Color>,
@@ -585,9 +576,9 @@ impl Paragraph {
                 }
                 let shadow_color: aimer_cupid::utilities::Color = shadow.color.into();
                 Some(TextShadowRequest {
-                    offset_x: shadow.offset_x * scale,
-                    offset_y: shadow.offset_y * scale,
-                    blur: shadow.blur.max(0.0) * scale,
+                    offset_x: shadow.offset_x,
+                    offset_y: shadow.offset_y,
+                    blur: shadow.blur.max(0.0),
                     color: shadow_color.to_rgba8(),
                 })
             });
@@ -605,8 +596,8 @@ impl Paragraph {
                 canvas.draw_text_styled(
                     std::sync::Arc::<str>::from(text),
                     aimer_cupid::utilities::Vec2d::new(
-                        x.round() / scale + origin_offset.x,
-                        fragment.baseline.round() / scale + origin_offset.y,
+                        snap_to_device_pixel(x, device_scale) + origin_offset.x,
+                        snap_to_device_pixel(fragment.baseline, device_scale) + origin_offset.y,
                     ),
                     font_size,
                     color.into(),
@@ -657,15 +648,15 @@ impl Paragraph {
             let draw_decoration = |center_y: f32| {
                 canvas.draw_text_decoration(
                     aimer_cupid::utilities::Rect::new(
-                        fragment.x / scale + origin_offset.x,
-                        (center_y - paint.band_height / 2.0) / scale + origin_offset.y,
-                        decoration_width / scale,
-                        paint.band_height / scale,
+                        fragment.x + origin_offset.x,
+                        (center_y - paint.band_height / 2.0) + origin_offset.y,
+                        decoration_width,
+                        paint.band_height,
                     ),
                     color.into(),
                     paint.style.id(),
-                    paint.thickness / scale,
-                    paint.period / scale,
+                    paint.thickness,
+                    paint.period,
                 );
             };
             if paint.lines.contains(TextDecorationLine::UNDERLINE) {
@@ -705,13 +696,9 @@ impl Paragraph {
         layout: &PreparedLayout,
         point: Vec2d,
         origin: Vec2d,
-        scale: f32,
     ) -> Option<crate::TextSource> {
-        if !scale.is_finite() || scale <= 0.0 {
-            return None;
-        }
-        let x = point.x * scale - origin.x;
-        let y = point.y * scale - origin.y;
+        let x = point.x - origin.x;
+        let y = point.y - origin.y;
         layout.fragments.iter().find_map(|fragment| {
             let target = self.spans[fragment.span_index].link.as_ref()?;
             let top = fragment.baseline - fragment.ascent;
@@ -768,7 +755,7 @@ impl Paragraph {
     /// text disappeared on each step of a window resize.
     pub(crate) fn layout_for_paint(&self, ctx: &BuildContext) -> Rc<PreparedLayout> {
         let width_bits = self.wrap_width(ctx).to_bits();
-        let scale_bits = ctx.scale.to_bits();
+        let scale_bits = ctx.device_scale.to_bits();
         let layout_generation = text_layout_epoch();
         if let Some((cached, layout)) = self.layout_cache.borrow().as_ref()
             && cached.width_bits == width_bits
@@ -788,7 +775,7 @@ impl Paragraph {
         let width = self.wrap_width(ctx);
         let key = PreparedLayoutKey {
             width_bits: width.to_bits(),
-            scale_bits: ctx.scale.to_bits(),
+            scale_bits: ctx.device_scale.to_bits(),
             layout_generation: text_layout_epoch(),
             include_graphemes,
         };
@@ -840,7 +827,7 @@ impl Paragraph {
 
         Some(ctx.canvas.layout_text_styled_shared(
             &span.text,
-            style.font_size.max(1) as f32 * ctx.scale,
+            style.font_size.max(1) as f32,
             self.wrap_width(ctx),
             style.font_family,
             style.font_style,
@@ -925,7 +912,7 @@ impl Paragraph {
             let style = self.spans[fragment.span_index].style;
             let fragment_layout = ctx.canvas.layout_text_styled_shared(
                 &fragment.text,
-                style.font_size.max(1) as f32 * ctx.scale,
+                style.font_size.max(1) as f32,
                 0.0,
                 style.font_family,
                 style.font_style,
@@ -1160,20 +1147,20 @@ impl Paragraph {
             self.text_indent
         } else {
             0.0
-        }) * ctx.scale;
-        // Boxes are given in logical pixels; the layout works in device pixels.
-        let scaled_spans;
+        });
+        // Boxes come from the app, so unusable numbers are repaired first.
+        let sanitized_spans;
         let spans: &[ResolvedTextSpan] = if self.spans.iter().any(|span| span.inline_box.is_some()) {
-            scaled_spans = self
+            sanitized_spans = self
                 .spans
                 .iter()
                 .map(|span| {
                     let mut span = span.clone();
-                    span.inline_box = span.inline_box.map(|inline_box| inline_box.scaled(ctx.scale));
+                    span.inline_box = span.inline_box.map(crate::InlineBox::sanitized);
                     span
                 })
                 .collect::<Vec<_>>();
-            &scaled_spans
+            &sanitized_spans
         } else {
             &self.spans
         };
@@ -1182,7 +1169,7 @@ impl Paragraph {
             wrap_width,
             first_line_indent,
             |text, style| {
-                let font_size = style.font_size.max(1) as f32 * ctx.scale;
+                let font_size = style.font_size.max(1) as f32;
                 ctx.canvas.measure_text_styled(
                     text,
                     font_size,
@@ -1197,7 +1184,7 @@ impl Paragraph {
                 adjusted_width(text, style, &mut |text, style| {
                     ctx.canvas.measure_text_styled(
                         text,
-                        style.font_size.max(1) as f32 * ctx.scale,
+                        style.font_size.max(1) as f32,
                         style.font_family,
                         style.font_style,
                         style.font_weight.numeric(),
@@ -1225,7 +1212,7 @@ impl Paragraph {
             let style = self.spans[fragment.span_index].style;
             let metrics = ctx.canvas.measure_text_metrics_styled(
                 &fragment.text,
-                style.font_size.max(1) as f32 * ctx.scale,
+                style.font_size.max(1) as f32,
                 0.0,
                 style.font_family,
                 style.font_style,
@@ -1235,14 +1222,14 @@ impl Paragraph {
             line_descent[fragment.line] = line_descent[fragment.line].max(-metrics.descent);
             line_gap[fragment.line] = line_gap[fragment.line].max(metrics.line_gap);
             line_font_size[fragment.line] =
-                line_font_size[fragment.line].max(style.font_size.max(1) as f32 * ctx.scale);
+                line_font_size[fragment.line].max(style.font_size.max(1) as f32);
             line_width[fragment.line] = line_width[fragment.line].max(fragment.x + fragment.width);
         }
         for line_break in &layout.line_breaks {
             let style = self.spans[line_break.span_index].style;
             let metrics = ctx.canvas.measure_text_metrics_styled(
                 " ",
-                style.font_size.max(1) as f32 * ctx.scale,
+                style.font_size.max(1) as f32,
                 0.0,
                 style.font_family,
                 style.font_style,
@@ -1304,7 +1291,7 @@ impl Paragraph {
                 }
             })
             .collect::<Vec<_>>();
-        let decorations = prepare_decorations(&fragments, &self.spans, ctx.scale);
+        let decorations = prepare_decorations(&fragments, &self.spans, ctx.device_scale);
         let aimer_interaction = if force_composed {
             None
         } else {
@@ -1334,8 +1321,8 @@ impl Paragraph {
                     line: line_break.line,
                     x,
                     y: line_top[line_break.line],
-                    hit_width: (width - x).max(ctx.scale),
-                    selection_width: ctx.scale,
+                    hit_width: (width - x).max(1.0),
+                    selection_width: 1.0,
                     height: line_heights[line_break.line],
                 }
             })
@@ -1408,7 +1395,7 @@ impl Paragraph {
         let mut paint_runs = vec![Vec::new(); fragments.len()];
         for (fragment_index, fragment) in fragments.iter().enumerate() {
             let style = self.spans[fragment.span_index].style;
-            let font_size = style.font_size.max(1) as f32 * ctx.scale;
+            let font_size = style.font_size.max(1) as f32;
             let mut x = fragment.x;
             let rendered_graphemes = fragment.text.graphemes(true).collect::<Vec<_>>();
             for (index, (offset, grapheme)) in fragment.text.grapheme_indices(true).enumerate() {
@@ -2385,12 +2372,29 @@ mod tests {
         }
 
         #[test]
-        fn a_box_scales_with_the_device() {
+        fn a_line_height_in_pixels_is_as_tall_on_every_device() {
+            for scale in [1.0, 1.5, 2.0, 3.0] {
+                with_context(scale, |context| {
+                    let layout = Paragraph::with_layout(
+                        vec![text("first\nsecond")],
+                        TextAlign::TopLeft,
+                        TextOverflow::Wrap,
+                        aimer_style::LineHeight::Px(40.0),
+                        0.0,
+                    )
+                    .prepare(context);
+                    assert_eq!(layout.line_heights, vec![40.0, 40.0], "at {scale}");
+                });
+            }
+        }
+
+        #[test]
+        fn a_box_is_as_large_on_every_device() {
             with_context(2.0, |context| {
                 let layout = paragraph(vec![text("ab"), boxed("XYZ", InlineBox::new(20.0, 40.0))]).prepare(context);
 
-                assert_eq!(layout.fragments[1].width, 40.0);
-                assert!(layout.line_heights[0] >= 80.0);
+                assert_eq!(layout.fragments[1].width, 20.0);
+                assert!((40.0 - 0.01..80.0).contains(&layout.line_heights[0]));
             });
         }
 
@@ -2483,7 +2487,7 @@ mod tests {
                     text("Error"),
                 ]);
                 let layout = para.prepare(context);
-                let scale = context.scale;
+                let scale = context.device_scale;
 
                 let painted_xs = |origin_x: f32| -> Vec<f32> {
                     use aimer_cupid::draw_cmd::RenderTree;
@@ -2499,7 +2503,7 @@ mod tests {
                         para.record_retained_v2_foreground(
                             &canvas,
                             &layout,
-                            scale,
+                            1.0,
                             Vec2d { x: origin_x, y: 0.0 },
                             None,
                             None,
@@ -2512,7 +2516,7 @@ mod tests {
                         .iter()
                         .filter_map(|cmd| match cmd {
                             DrawCommand::DrawText { position, .. } => {
-                                Some((position.x * scale).round())
+                                Some(position.x.round())
                             }
                             _ => None,
                         })

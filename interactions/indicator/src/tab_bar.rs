@@ -515,8 +515,8 @@ impl TabBarState {
         }
     }
 
-    /// The bar's outer size at `scale`, margin excluded.
-    fn bar_extent(&self, scale: f32) -> ResolvedSize {
+    /// The bar's outer size, margin excluded.
+    fn bar_extent(&self, device_scale: f32) -> ResolvedSize {
         let count = self.items.len() as f32;
         let content = match self.orientation {
             Orientation::Horizontal => ResolvedSize {
@@ -528,7 +528,7 @@ impl TabBarState {
                 height: self.item_size.height * count,
             },
         };
-        self.chrome.extent(content, scale)
+        self.chrome.extent(content, device_scale)
     }
 
     /// The tint of item `index`: the selected color if it is the selected item,
@@ -642,7 +642,7 @@ impl State<TabBar> for TabBarState {
             .enumerate()
             .map(|(index, item)| this.item(index, item))
             .collect();
-        let size = this.bar_extent(ctx.scale);
+        let size = this.bar_extent(ctx.device_scale);
         let items = match this.orientation {
             Orientation::Horizontal => Row::new().children(items).boxed(),
             Orientation::Vertical => Column::new().children(items).boxed(),

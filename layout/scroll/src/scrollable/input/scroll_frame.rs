@@ -120,7 +120,16 @@ pub(crate) fn apply_scroll_frame(
     // not every target trusts with a rubber band.
     ctrl.set_overscroll_source(OverscrollSource::Wheel);
 
-    let scroll_delta = ctrl.axis.mask(delta);
+    // A wheel's delta counts device pixels of content: that is what sets how fast
+    // it scrolls on each screen, and it is laid out in logical ones.
+    let device_scale = match ctrl.device_scale.get() {
+        scale if scale.is_finite() && scale > 0.0 => scale,
+        _ => 1.0,
+    };
+    let scroll_delta = ctrl.axis.mask(Vec2d {
+        x: delta.x / device_scale,
+        y: delta.y / device_scale,
+    });
 
     // Platforms that cannot report a lift have it reconstructed from the raw
     // stream, so the rest of this function reads one contact signal whatever
@@ -234,6 +243,22 @@ mod tests {
             first_stretch,
             TouchPhase::Ended,
         ));
+    }
+
+    #[test]
+    fn a_wheel_scrolls_the_same_device_pixels_on_every_screen() {
+        for device_scale in [1.0, 1.5, 2.0, 3.0] {
+            for kind in [ScrollDeltaKind::Pixel, ScrollDeltaKind::Line] {
+                let ctrl = ScrollState::for_test_at(Vec2d::ZERO);
+                ctrl.cached_viewport.set((100.0, 100.0));
+                ctrl.cached_max_scroll.set(Vec2d { x: 0.0, y: 1000.0 });
+                ctrl.device_scale.set(device_scale);
+                let delta = Vec2d { x: 0.0, y: -30.0 };
+                assert!(apply_scroll_frame(&ctrl, delta, kind, TouchPhase::Moved, false));
+                let moved = ctrl.scroll_offset.get().y.abs() * device_scale;
+                assert!((moved - 30.0).abs() < 1e-3, "{kind:?} at {device_scale}: {moved}");
+            }
+        }
     }
 
     #[test]

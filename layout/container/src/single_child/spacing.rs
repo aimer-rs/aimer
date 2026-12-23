@@ -227,12 +227,12 @@ impl ResolvedSpacing {
 }
 
 #[inline]
-fn resolve_spacing(spacing: LayoutSpacing, width: f32, height: f32, scale: f32) -> ResolvedSpacing {
+fn resolve_spacing(spacing: LayoutSpacing, width: f32, height: f32) -> ResolvedSpacing {
     ResolvedSpacing {
-        left: spacing.left.resolve_inset(width, scale),
-        top: spacing.top.resolve_inset(height, scale),
-        right: spacing.right.resolve_inset(width, scale),
-        bottom: spacing.bottom.resolve_inset(height, scale),
+        left: spacing.left.resolve_inset(width),
+        top: spacing.top.resolve_inset(height),
+        right: spacing.right.resolve_inset(width),
+        bottom: spacing.bottom.resolve_inset(height),
     }
 }
 
@@ -293,8 +293,8 @@ macro_rules! impl_spacing_element {
             fn can_paint(&self, ctx: &BuildContext) -> bool {
                 let spacing = self.resolved(ctx);
                 let size = self.computed_size(ctx);
-                ctx.scale.is_finite()
-                    && ctx.scale > 0.0
+                ctx.device_scale.is_finite()
+                    && ctx.device_scale > 0.0
                     && spacing.left.is_finite()
                     && spacing.top.is_finite()
                     && spacing.right.is_finite()
@@ -317,7 +317,7 @@ macro_rules! impl_spacing_element {
                 // A transparent wrapper (a stateful element) forwards the
                 // question with *itself* as the child; answering would offset
                 // this element by its own spacing a second time.
-                if !self.is_child(child) || !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+                if !self.is_child(child) || !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
                     return None;
                 }
                 Some(translated_context(ctx, self.resolved(ctx)))
@@ -331,7 +331,7 @@ macro_rules! impl_spacing_element {
                 aimer_cupid::draw_cmd::Rect,
                 Option<aimer_cupid::draw_cmd::Rect>,
             )> {
-                if !self.is_child(child) || !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+                if !self.is_child(child) || !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
                     return None;
                 }
                 let spacing = self.resolved(ctx);
@@ -341,10 +341,10 @@ macro_rules! impl_spacing_element {
                     .unwrap_or_else(|| child.content_size(&child_ctx));
                 let position = child.pos().unwrap_or_default();
                 let bounds = aimer_cupid::draw_cmd::Rect::new(
-                    (spacing.left + position.x) / ctx.scale,
-                    (spacing.top + position.y) / ctx.scale,
-                    size.width / ctx.scale,
-                    size.height / ctx.scale,
+                    spacing.left + position.x,
+                    spacing.top + position.y,
+                    size.width,
+                    size.height,
                 );
                 if !bounds.x.is_finite()
                     || !bounds.y.is_finite()
@@ -481,7 +481,6 @@ macro_rules! impl_spacing_element {
                     self.$field,
                     spacing_basis(ctx.box_constraint.max_width),
                     spacing_basis(ctx.box_constraint.max_height),
-                    ctx.scale,
                 )
             }
         }
@@ -711,12 +710,12 @@ mod tests {
         element.update(&ctx);
 
         let observed = observation.get();
-        assert_eq!(observed.max_width, 68.0);
-        assert_eq!(observed.max_height, 48.0);
-        assert_eq!(observed.parent_width, 68.0);
-        assert_eq!(observed.parent_height, 48.0);
-        assert_eq!(observed.translation_x, 16.0);
-        assert_eq!(observed.translation_y, 16.0);
+        assert_eq!(observed.max_width, 84.0);
+        assert_eq!(observed.max_height, 64.0);
+        assert_eq!(observed.parent_width, 84.0);
+        assert_eq!(observed.parent_height, 64.0);
+        assert_eq!(observed.translation_x, 8.0);
+        assert_eq!(observed.translation_y, 8.0);
     }
 
     #[tokio::test]

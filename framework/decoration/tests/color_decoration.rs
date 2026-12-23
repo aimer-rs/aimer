@@ -151,7 +151,7 @@ async fn color_decoration_works_in_containers_and_propagates_to_later_layers() {
     };
     let container = Container::new().width(80).height(40).color(Color::RED)
         .decoration(Color::BLUE).child(SizedBox::new()).to_element(&ctx);
-    assert_eq!(container.content_size(&ctx), ResolvedSize { width: 160.0, height: 80.0 });
+    assert_eq!(container.content_size(&ctx), ResolvedSize { width: 80.0, height: 40.0 });
     let decorated = DecorationBox::new().decoration(Color::BLUE)
         .child(SizedBox::new().width(80).height(40)).to_element(&ctx);
     let layered = MultiDecorationBox::new().decoration(Color::BLUE).decoration(BackgroundProbe)

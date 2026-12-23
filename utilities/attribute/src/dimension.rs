@@ -94,9 +94,14 @@ impl From<u32> for Dimension {
 }
 
 impl Dimension {
-    pub fn resolve(&self, parent_value: f32, scale: f32) -> f32 {
+    /// Resolves this dimension to logical pixels: a length is itself, a
+    /// percentage is a share of `parent_value`, and [`Dimension::Auto`] fills it.
+    ///
+    /// Everything in layout is in logical pixels; the renderer alone applies the
+    /// device scale.
+    pub fn resolve(&self, parent_value: f32) -> f32 {
         match self {
-            Dimension::Px(v) => v * scale,
+            Dimension::Px(v) => *v,
             Dimension::Percent(p) => parent_value * (p / 100.0),
             Dimension::Auto => parent_value,
         }
@@ -108,9 +113,9 @@ impl Dimension {
     /// is `0.0`. An inset nobody asked for takes no room, where an automatic
     /// size fills its parent.
     #[inline(always)]
-    pub fn resolve_inset(&self, parent_value: f32, scale: f32) -> f32 {
+    pub fn resolve_inset(&self, parent_value: f32) -> f32 {
         match self {
-            Dimension::Px(v) => v * scale,
+            Dimension::Px(v) => *v,
             Dimension::Percent(p) => parent_value * (p / 100.0),
             Dimension::Auto => 0.0,
         }
@@ -303,13 +308,8 @@ impl CacheBounds {
         }
     }
 
-    pub fn save(&self, scale: f32, x: f32, y: f32, width: f32, height: f32) {
-        let cache_x = x / scale;
-        let cache_y = y / scale;
-        let cache_w = width / scale;
-        let cache_h = height / scale;
-        let bound = Bounds::new(cache_x, cache_y, cache_w, cache_h);
-        self.set_bounds(bound);
+    pub fn save(&self, x: f32, y: f32, width: f32, height: f32) {
+        self.set_bounds(Bounds::new(x, y, width, height));
     }
 
     pub fn is_inside(&self, x: f32, y: f32) -> bool {
@@ -391,7 +391,7 @@ mod number_ext_tests {
 
     #[test]
     fn absolute_units_are_plain_pixels_for_layout() {
-        assert_eq!(1.inch().resolve(0.0, 2.0), 192.0);
+        assert_eq!(1.inch().resolve(0.0), 96.0);
     }
 
     #[test]
@@ -404,8 +404,8 @@ mod number_ext_tests {
 
     #[test]
     fn resolves_like_the_equivalent_variant() {
-        assert_eq!(40.px().resolve(200.0, 2.0), 80.0);
-        assert_eq!(25.pc().resolve(200.0, 2.0), 50.0);
+        assert_eq!(40.px().resolve(200.0), 40.0);
+        assert_eq!(25.pc().resolve(200.0), 50.0);
     }
 }
 
@@ -425,7 +425,7 @@ mod cache_bounds_tests {
             "empty bounds contain nothing"
         );
 
-        bounds.save(1.0, 10.0, 20.0, 100.0, 50.0);
+        bounds.save(10.0, 20.0, 100.0, 50.0);
         assert!(
             bounds.is_inside(50.0, 40.0),
             "point inside must be detected after save"
@@ -443,12 +443,12 @@ mod resolve_inset_tests {
 
     #[test]
     fn inset_treats_auto_as_nothing() {
-        assert_eq!(Dimension::Auto.resolve_inset(200.0, 2.0), 0.0);
+        assert_eq!(Dimension::Auto.resolve_inset(200.0), 0.0);
     }
 
     #[test]
     fn inset_resolves_lengths_like_resolve() {
-        assert_eq!(Dimension::Px(8.0).resolve_inset(200.0, 2.0), 16.0);
-        assert_eq!(Dimension::Percent(25.0).resolve_inset(200.0, 2.0), 50.0);
+        assert_eq!(Dimension::Px(8.0).resolve_inset(200.0), 8.0);
+        assert_eq!(Dimension::Percent(25.0).resolve_inset(200.0), 50.0);
     }
 }

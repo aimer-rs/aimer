@@ -294,7 +294,7 @@ pub trait Drawable {
     }
 
     /// Opts this element into render-tree interaction bounds and reports the
-    /// size of the rectangle it hit-tests against, in device pixels.
+    /// size of the rectangle it hit-tests against, in logical pixels.
     ///
     /// An element that returns `Some` is handed a live reference to its render
     /// node through [`Self::adopt_interaction_source`] after every
@@ -313,7 +313,7 @@ pub trait Drawable {
     }
 
     /// Where the interaction rectangle starts relative to this element's render
-    /// node, in device pixels (a margin, for instance). Zero by default.
+    /// node, in logical pixels (a margin, for instance). Zero by default.
     #[doc(hidden)]
     #[inline]
     fn interaction_offset(&self, _ctx: &BuildContext) -> (f32, f32) {

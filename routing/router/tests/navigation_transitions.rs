@@ -1720,10 +1720,10 @@ fn a_route_keeps_its_flex_factor_through_the_transition_host() {
 fn high_dpi_transitions_sample_and_clip_the_logical_viewport() {
     use aimer_cupid::draw_cmd::{Rect, RenderTree};
     let mut ctx = context();
-    ctx.scale = 2.0;
+    ctx.device_scale = 2.0;
     ctx.parent_size = ResolvedSize {
-        width: 400.0,
-        height: 200.0,
+        width: 200.0,
+        height: 100.0,
     };
     let sampled_size = Rc::new(Cell::new(ResolvedSize::default()));
     let observed = sampled_size.clone();

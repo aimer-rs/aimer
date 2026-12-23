@@ -38,7 +38,7 @@ fn frame(
     let full_before = window_tree.sync_counts.full;
     let started = Instant::now();
     window_tree
-        .sync(Some(root), context, (400, 800), context.scale)
+        .sync(Some(root), context, (400, 800), context.device_scale)
         .expect("synchronize before drawing");
     let before_draw = started.elapsed().as_secs_f64() * 1e3;
 
@@ -54,7 +54,7 @@ fn frame(
 
     let started = Instant::now();
     let sync = window_tree
-        .sync(Some(root), context, (400, 800), context.scale)
+        .sync(Some(root), context, (400, 800), context.device_scale)
         .expect("synchronize after drawing");
     let after_draw = started.elapsed().as_secs_f64() * 1e3;
     let added = sync.added_render_nodes.len();

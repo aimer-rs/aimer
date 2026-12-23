@@ -116,17 +116,17 @@ fn round(corners: &[(f32, f32)], radius: f32, path: &mut Vec<SvgPathCommand>) {
     path.push(SvgPathCommand::Close);
 }
 
-/// The rows of the rectangles a layout gives for a selection, as `(x, y, width, height)` in physical pixels at `scale`, in
+/// The rows of the rectangles a layout gives for a selection, as `(x, y, width, height)` in
 /// logical pixels. A line that is selected to its end goes on to the next, so its break is selected too, and it is drawn
 /// reaching past the end of its text by `reach` of its height: that is what makes a blank line in a selection show, and what
 /// shows that the selection runs on. The last line does it only when `breaks_last`, the selection ending after a break.
 ///
 /// `None` where the rectangles are not one to a line, in order down: a line of text that runs both ways has two on it,
 /// and what is not one span is not drawn as one shape.
-pub fn rows_of(rects: &[(f32, f32, f32, f32)], scale: f32, reach: f32, breaks_last: bool) -> Option<Vec<Row>> {
+pub fn rows_of(rects: &[(f32, f32, f32, f32)], reach: f32, breaks_last: bool) -> Option<Vec<Row>> {
     let mut rows: Vec<Row> = Vec::with_capacity(rects.len());
     for &(x, y, width, height) in rects {
-        let row = Row { left: x / scale, right: (x + width) / scale, top: y / scale, bottom: (y + height) / scale };
+        let row = Row { left: x, right: (x + width), top: y, bottom: (y + height) };
         if rows.last().is_some_and(|last| row.top < last.bottom - SAME_PLACE) {
             return None;
         }
@@ -329,15 +329,15 @@ mod tests {
         assert_eq!(controls(&path), [(60.0, 0.0), (100.0, 0.0), (100.0, 40.0), (0.0, 40.0), (0.0, 20.0), (60.0, 20.0)]);
     }
 
-    /// A rectangle as a layout gives it, in physical pixels at `scale` 2: 20 logical pixels tall.
+    /// A rectangle as a layout gives it, 20 logical pixels tall.
     fn rect(x: f32, line: usize, width: f32) -> (f32, f32, f32, f32) {
-        (x, line as f32 * 40.0, width, 40.0)
+        (x, line as f32 * 20.0, width, 20.0)
     }
 
     #[test]
     fn the_rows_are_the_rectangles_in_logical_pixels_and_every_line_but_the_last_reaches_past_its_end() {
-        let rects = [rect(20.0, 0, 200.0), rect(20.0, 1, 2.0), rect(20.0, 2, 100.0)];
-        let rows = rows_of(&rects, 2.0, 0.4, false).expect("one rectangle to a line");
+        let rects = [rect(10.0, 0, 100.0), rect(10.0, 1, 1.0), rect(10.0, 2, 50.0)];
+        let rows = rows_of(&rects, 0.4, false).expect("one rectangle to a line");
         // The reach is a share of the height of the line: 0.4 of 20.
         assert_eq!(rows[0], Row { left: 10.0, right: 118.0, top: 0.0, bottom: 20.0 });
         assert_eq!(rows[1], Row { left: 10.0, right: 19.0, top: 20.0, bottom: 40.0 }, "a blank line is a stub: its break, and the reach");
@@ -346,16 +346,16 @@ mod tests {
 
     #[test]
     fn the_last_line_reaches_too_when_the_selection_ends_after_its_line_break() {
-        let rows = rows_of(&[rect(0.0, 0, 200.0)], 2.0, 0.4, true).expect("one rectangle");
+        let rows = rows_of(&[rect(0.0, 0, 100.0)], 0.4, true).expect("one rectangle");
         assert_eq!(rows[0].right, 108.0);
     }
 
     #[test]
     fn lines_with_more_than_one_rectangle_or_out_of_order_are_not_made_into_rows() {
         // Text that runs both ways has pieces on one line, which are not one span.
-        assert_eq!(rows_of(&[rect(0.0, 0, 50.0), rect(100.0, 0, 50.0)], 2.0, 0.4, false), None);
-        assert_eq!(rows_of(&[rect(0.0, 1, 50.0), rect(0.0, 0, 50.0)], 2.0, 0.4, false), None);
-        assert_eq!(rows_of(&[], 2.0, 0.4, false), Some(Vec::new()));
+        assert_eq!(rows_of(&[rect(0.0, 0, 50.0), rect(100.0, 0, 50.0)], 0.4, false), None);
+        assert_eq!(rows_of(&[rect(0.0, 1, 50.0), rect(0.0, 0, 50.0)], 0.4, false), None);
+        assert_eq!(rows_of(&[], 0.4, false), Some(Vec::new()));
     }
 
     #[test]

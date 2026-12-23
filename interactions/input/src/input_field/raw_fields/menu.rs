@@ -321,7 +321,7 @@ mod tests {
         let controller = TextFieldController::new();
         controller.set_text(text.to_owned());
         let field = focused_field(controller);
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         field.test_clock.set(Some(AnimInstant::now()));
         field
     }
@@ -379,7 +379,7 @@ mod tests {
         let controller = TextFieldController::new();
         let mut field = focused_field(controller);
         field.read_only = true;
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         field.context_menu_extras = Some(Rc::new(|_: &ContextMenuRequest| ContextMenuExtras { before: Vec::new(), after: vec![ContextMenuItem::new("Usages")] }));
 
         field.request_menu(MenuOrigin::Hold);
@@ -490,7 +490,7 @@ mod tests {
         let old = field("hello world");
         old.request_menu(MenuOrigin::Hold);
         let new = rebuilt(&old);
-        new.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        new.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
         new.raise_pending_menu();
         assert!(new.menu_is_open(), "the press was not lost with the field that took it");
     }
@@ -662,7 +662,7 @@ mod tests {
         let controller = TextFieldController::new();
         let mut field = focused_field(controller);
         field.read_only = true;
-        field.cached_bounds.save(1.0, 0.0, 0.0, 200.0, 32.0);
+        field.cached_bounds.save(0.0, 0.0, 200.0, 32.0);
 
         field.request_menu(MenuOrigin::Hold);
         field.raise_pending_menu();

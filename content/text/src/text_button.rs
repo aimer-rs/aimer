@@ -223,7 +223,6 @@ struct TextHitBounds {
 impl TextHitBounds {
     fn save(
         &self,
-        scale: f32,
         x: f32,
         y: f32,
         line_widths: &[f32],
@@ -236,10 +235,10 @@ impl TextHitBounds {
         for (index, width) in line_widths.iter().copied().enumerate() {
             let offset_y = index as f32 * line_height;
             let height = line_height.min((total_height - offset_y).max(0.0));
-            lines.push((width / scale, offset_y / scale, height / scale));
+            lines.push((width, offset_y, height));
             widest = widest.max(width);
         }
-        self.block.save(scale, x, y, widest, total_height);
+        self.block.save(x, y, widest, total_height);
     }
 
     fn is_inside(&self, x: f32, y: f32) -> bool {
@@ -341,7 +340,7 @@ impl RawTextButton {
         let measured = text.computed_size(&text_ctx);
         let size = if wraps { measured } else { intrinsic_size };
         let (line_widths, line_height) = if wraps {
-            let font_size = text.font_size(text_ctx.scale);
+            let font_size = text.font_size();
             let metrics = text_ctx.canvas.measure_text_metrics_styled(
                 &text.text,
                 font_size,
@@ -388,9 +387,9 @@ impl RawTextButton {
             // differ by a fraction of a pixel. Anything larger is a real
             // resize: the node's bounds follow the state the button is in, so
             // the label is painted in that state rather than the cursor's.
-            sizes_differ = (normal.2.width - hover_size.width).abs()
-                > Self::SUBPIXEL_SIZE_TOLERANCE
-                || (normal.2.height - hover_size.height).abs() > Self::SUBPIXEL_SIZE_TOLERANCE;
+            let tolerance = Self::SUBPIXEL_SIZE_TOLERANCE / ctx.device_scale;
+            sizes_differ = (normal.2.width - hover_size.width).abs() > tolerance
+                || (normal.2.height - hover_size.height).abs() > tolerance;
             if hover_text.text_style.text_shadow.is_some()
                 || hover_text.text_style.background_color.is_some()
                 || !hover_text.can_paint(hover_ctx)
@@ -440,7 +439,7 @@ impl RawTextButton {
     ) {
         let (x, y) = ctx.canvas.get_transform_translation();
         self.bounds
-            .save(ctx.scale, x, y, line_widths, line_height, size.height);
+            .save(x, y, line_widths, line_height, size.height);
     }
 
     /// Fires one press callback.

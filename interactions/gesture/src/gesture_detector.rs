@@ -601,7 +601,7 @@ impl<E: Element> LayoutElement for RawGestureDetector<E> {
 
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let size = self.child.layout(ctx);
-        self.cached_bounds.measure(&ctx.canvas, ctx.scale, size.width, size.height);
+        self.cached_bounds.measure(&ctx.canvas, size.width, size.height);
         size
     }
 
@@ -627,7 +627,7 @@ impl<E: Element> Drawable for RawGestureDetector<E> {
 
     fn update(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
-        self.cached_bounds.measure(&ctx.canvas, ctx.scale, child_size.width, child_size.height);
+        self.cached_bounds.measure(&ctx.canvas, child_size.width, child_size.height);
         self.poll_held_gestures();
         self.child.update(ctx);
     }
@@ -667,7 +667,7 @@ impl<E: Element> Drawable for RawGestureDetector<E> {
 
     fn sync_paint_geometry(&self, ctx: &BuildContext<'_>) {
         let child_size = self.child.computed_size(ctx);
-        self.cached_bounds.measure(&ctx.canvas, ctx.scale, child_size.width, child_size.height);
+        self.cached_bounds.measure(&ctx.canvas, child_size.width, child_size.height);
         self.child.forward_paint_geometry(ctx);
     }
 }
@@ -782,7 +782,7 @@ mod tests {
         handlers.set_on_tap(move || taps.set(taps.get() + 1));
 
         let cached_bounds = InteractionBounds::new();
-        cached_bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        cached_bounds.save(0.0, 0.0, 100.0, 100.0);
 
         RawGestureDetector {
             child: TestElement,
@@ -869,7 +869,7 @@ mod tests {
         events: Rc<std::cell::Cell<usize>>,
     ) -> AnyElement {
         let cached_bounds = InteractionBounds::new();
-        cached_bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        cached_bounds.save(0.0, 0.0, 100.0, 100.0);
 
         RawGestureDetector {
             child: RecordingElement { events }.boxed(),
@@ -1088,7 +1088,7 @@ mod tests {
     #[test]
     fn a_press_inside_the_cached_bounds_is_accepted() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 10.0, 20.0, 100.0, 50.0);
+        bounds.save(10.0, 20.0, 100.0, 50.0);
         let pointer = touch(25.0, 35.0, 7);
 
         assert!(should_accept_pointer_event(
@@ -1102,7 +1102,7 @@ mod tests {
     #[test]
     fn a_press_outside_the_cached_bounds_is_rejected() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 10.0, 20.0, 100.0, 50.0);
+        bounds.save(10.0, 20.0, 100.0, 50.0);
         let pointer = touch(200.0, 35.0, 7);
 
         assert!(!should_accept_pointer_event(
@@ -1116,7 +1116,7 @@ mod tests {
     #[test]
     fn a_release_outside_the_bounds_is_accepted_for_a_pointer_being_tracked() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 10.0, 20.0, 100.0, 50.0);
+        bounds.save(10.0, 20.0, 100.0, 50.0);
         let state = pressing(touch(25.0, 35.0, 7));
         let outside = touch(115.0, 35.0, 7);
 
@@ -1146,7 +1146,7 @@ mod tests {
     #[test]
     fn a_move_outside_the_bounds_is_accepted_for_a_pointer_being_tracked() {
         let bounds = InteractionBounds::new();
-        bounds.save(1.0, 10.0, 20.0, 100.0, 50.0);
+        bounds.save(10.0, 20.0, 100.0, 50.0);
         let state = pressing(touch(25.0, 35.0, 7));
         let outside = touch(115.0, 35.0, 7);
 
@@ -1198,7 +1198,7 @@ mod tests {
     /// A detector over a 20x20 control, the kind of target a fingertip misses.
     fn small_control(taps: Rc<std::cell::Cell<usize>>) -> RawGestureDetector<TestElement> {
         let detector = counting_detector(taps);
-        detector.cached_bounds.save(1.0, 100.0, 100.0, 20.0, 20.0);
+        detector.cached_bounds.save(100.0, 100.0, 20.0, 20.0);
         detector
     }
 
@@ -1280,7 +1280,7 @@ mod tests {
             let counted = taps.clone();
             handlers.set_on_tap(move || counted.set(counted.get() + 1));
             let cached_bounds = InteractionBounds::new();
-            cached_bounds.save(1.0, 100.0, 100.0, 20.0, 20.0);
+            cached_bounds.save(100.0, 100.0, 20.0, 20.0);
             let detector = RawGestureDetector {
                 child: RecordingElement { events: Rc::default() }.boxed(),
                 cached_bounds,
@@ -1463,7 +1463,7 @@ mod tests {
         configure(&mut handlers);
 
         let cached_bounds = InteractionBounds::new();
-        cached_bounds.save(1.0, 0.0, 0.0, 100.0, 100.0);
+        cached_bounds.save(0.0, 0.0, 100.0, 100.0);
 
         RawGestureDetector {
             child: TestElement,

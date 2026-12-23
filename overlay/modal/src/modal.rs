@@ -296,10 +296,10 @@ impl Drawable for RawModal {
         let (size, offset, _) = self.retained_child_layout(ctx)?;
         Some((
             aimer_cupid::draw_cmd::Rect::new(
-                offset.x / ctx.scale,
-                offset.y / ctx.scale,
-                size.width / ctx.scale,
-                size.height / ctx.scale,
+                offset.x,
+                offset.y,
+                size.width,
+                size.height,
             ),
             None,
         ))
@@ -341,7 +341,7 @@ impl RawModal {
         &self,
         ctx: &BuildContext<'a>,
     ) -> Option<(ResolvedSize, Vec2d, BuildContext<'a>)> {
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
 

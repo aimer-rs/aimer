@@ -394,11 +394,11 @@ impl LayoutElement for PictureElement {
     // As for `ImageElement`: resolving is cheaper than a lookup, and it reads
     // the parent size.
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        Size::new(Dimension::Auto, Dimension::Auto).resolve(&ctx.parent_size, ctx.scale)
+        Size::new(Dimension::Auto, Dimension::Auto).resolve(&ctx.parent_size)
     }
 
     fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        Size::new(Dimension::Auto, Dimension::Auto).resolve(&ctx.parent_size, ctx.scale)
+        Size::new(Dimension::Auto, Dimension::Auto).resolve(&ctx.parent_size)
     }
 }
 

@@ -67,13 +67,12 @@ impl ScrollState {
     /// offset is `distance - max`. Before the first layout `max` is zero, which
     /// yields the seed form described in the module docs.
     pub(crate) fn internal_for_position(&self, position: Vec2d) -> Vec2d {
-        let scale = self.last_scale.get().max(f32::EPSILON);
         if !self.reverse {
             return Self::axis_only(
                 self.axis,
                 Vec2d {
-                    x: -position.x * scale,
-                    y: -position.y * scale,
+                    x: -position.x,
+                    y: -position.y,
                 },
             );
         }
@@ -81,8 +80,8 @@ impl ScrollState {
         Self::axis_only(
             self.axis,
             Vec2d {
-                x: position.x * scale - max.x,
-                y: position.y * scale - max.y,
+                x: position.x - max.x,
+                y: position.y - max.y,
             },
         )
     }
@@ -98,20 +97,19 @@ impl ScrollState {
     /// from the content start for a forward engine, from the end for a reverse
     /// one. See [`ScrollController`](crate::ScrollController).
     pub(crate) fn logical_position(&self, offset: Vec2d) -> Vec2d {
-        let scale = self.last_scale.get().max(f32::EPSILON);
         let o = Self::axis_only(self.axis, offset);
         if !self.reverse {
             return Vec2d {
-                x: -o.x / scale,
-                y: -o.y / scale,
+                x: -o.x,
+                y: -o.y,
             };
         }
         let max = self.cached_max_scroll.get();
         Self::axis_only(
             self.axis,
             Vec2d {
-                x: (o.x + max.x) / scale,
-                y: (o.y + max.y) / scale,
+                x: o.x + max.x,
+                y: o.y + max.y,
             },
         )
     }
@@ -125,10 +123,9 @@ impl ScrollState {
         if self.reverse {
             return self.logical_position(offset);
         }
-        let scale = self.last_scale.get().max(f32::EPSILON);
         Vec2d {
-            x: offset.x / scale,
-            y: offset.y / scale,
+            x: offset.x,
+            y: offset.y,
         }
     }
 }

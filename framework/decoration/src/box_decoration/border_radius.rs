@@ -126,22 +126,22 @@ impl BorderRadius {
         self
     }
 
-    /// Resolves the radii to physical pixels as `[top_left, top_right, bottom_right,
+    /// Resolves the radii to logical pixels as `[top_left, top_right, bottom_right,
     /// bottom_left]`.
     ///
     /// The sign carries the [`CornerStyle`] to the renderer: continuous corners
     /// resolve to negative values. A negative radius resolves to `0.0`.
     ///
-    /// `Px` values are multiplied by `scale`. `Percent` values are taken from
-    /// `box_width` for the top corners and from `box_height` for the bottom corners.
+    /// All of it is logical pixels. `Percent` values are taken from `box_width`
+    /// for the top corners and from `box_height` for the bottom corners.
     #[inline]
-    pub fn resolve(&self, box_width: f32, box_height: f32, scale: f32) -> [f32; 4] {
+    pub fn resolve(&self, box_width: f32, box_height: f32) -> [f32; 4] {
         let style = self.style;
         [
-            style.encode(resolve_dim(self.top_left, box_width, scale)),
-            style.encode(resolve_dim(self.top_right, box_width, scale)),
-            style.encode(resolve_dim(self.bottom_right, box_height, scale)),
-            style.encode(resolve_dim(self.bottom_left, box_height, scale)),
+            style.encode(resolve_dim(self.top_left, box_width)),
+            style.encode(resolve_dim(self.top_right, box_width)),
+            style.encode(resolve_dim(self.bottom_right, box_height)),
+            style.encode(resolve_dim(self.bottom_left, box_height)),
         ]
     }
 }
@@ -207,13 +207,13 @@ mod tests {
     #[test]
     fn corners_are_circular_unless_asked_otherwise() {
         assert_eq!(BorderRadius::all(8.0).style, CornerStyle::Circular);
-        assert_eq!(BorderRadius::from(8.0).resolve(100.0, 100.0, 2.0), [16.0; 4]);
+        assert_eq!(BorderRadius::from(8.0).resolve(100.0, 100.0), [8.0; 4]);
     }
 
     #[test]
     fn a_continuous_corner_resolves_to_a_negative_radius() {
         let radius = BorderRadius::new().top_left(8.0).bottom_right(4.0).style(CornerStyle::Continuous);
-        assert_eq!(radius.resolve(100.0, 100.0, 2.0), [-16.0, 0.0, -8.0, 0.0]);
+        assert_eq!(radius.resolve(100.0, 100.0), [-8.0, 0.0, -4.0, 0.0]);
         assert_eq!(radius.child_clip_radius(SIZE, 2.0), Some([-8.0, 0.0, -4.0, 0.0]));
     }
 
@@ -221,7 +221,7 @@ mod tests {
     fn a_negative_radius_is_square_in_either_style() {
         for style in [CornerStyle::Circular, CornerStyle::Continuous] {
             let radius = BorderRadius::all(-4.0).style(style);
-            assert_eq!(radius.resolve(100.0, 100.0, 1.0), [0.0; 4], "{style:?}");
+            assert_eq!(radius.resolve(100.0, 100.0), [0.0; 4], "{style:?}");
         }
     }
 

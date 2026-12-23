@@ -50,7 +50,7 @@ pub(crate) struct EditableGeometryKey {
 }
 
 /// A range of the text an embedded widget stands in for, with the size of the
-/// box that was reserved for it, in physical pixels.
+/// box that was reserved for it, in logical pixels.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct EmbedBox {
     pub key: u64,
@@ -62,7 +62,7 @@ pub(crate) struct EmbedBox {
     pub descent: f32,
 }
 
-/// Where an embed's box sits in the laid-out text, in physical pixels from the
+/// Where an embed's box sits in the laid-out text, in logical pixels from the
 /// text's own origin.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct EmbedRect {
@@ -87,8 +87,6 @@ pub(crate) struct EditableGeometry {
     pub embeds: Vec<EmbedBox>,
     /// The room left in the lines for inlays, with the labels that are drawn in it.
     pub inlays: Rc<[Placed]>,
-    /// How many physical pixels a logical one was when the room for inlays was made.
-    inlay_scale: f32,
     line_offsets: Vec<f32>,
     /// Where every [`GRAPHEME_STRIDE`]th grapheme of `display` starts, made the first
     /// time an offset has to be converted. See [`Self::display_byte_offset`].
@@ -199,7 +197,6 @@ impl EditableGeometry {
             ranges: None,
             embeds: Vec::new(),
             inlays: Rc::from(Vec::new()),
-            inlay_scale: 1.0,
             line_offsets,
             grapheme_checkpoints: OnceCell::new(),
             ordered_clusters: OnceCell::new(),
@@ -324,9 +321,8 @@ impl EditableGeometry {
 
     /// Records the room that was left for inlays.
     #[inline]
-    pub(crate) fn with_inlays(mut self, inlays: Rc<[Placed]>, scale: f32) -> Self {
+    pub(crate) fn with_inlays(mut self, inlays: Rc<[Placed]>) -> Self {
         self.inlays = inlays;
-        self.inlay_scale = scale;
         self
     }
 
@@ -338,17 +334,17 @@ impl EditableGeometry {
             && !self.inlays[found].eol
             && !self.inlays[found].word
         {
-            caret.x -= self.inlays[found].gap * self.inlay_scale;
+            caret.x -= self.inlays[found].gap;
         }
         caret
     }
 
-    /// Where the room of `place` begins, in physical pixels from the origin of what was laid out, which for a window of a long text
-    /// is the window's: how far along its line, and the baseline of the line. `scale` is how many physical pixels a logical one is, which is what the room was asked for in.
+    /// Where the room of `place` begins, in logical pixels from the origin of what was laid out, which for a window of a long text
+    /// is the window's: how far along its line, and the baseline of the line.
     ///
     /// The room is spread by the letter spacing after the character before `place.at`, so it ends where the cluster of that
     /// character does. None where that character is not laid out, which is a text that is windowed and not there.
-    pub(crate) fn inlay_origin(&self, place: &Placed, scale: f32) -> Option<(f32, f32)> {
+    pub(crate) fn inlay_origin(&self, place: &Placed) -> Option<(f32, f32)> {
         let layout = self.interaction.as_ref()?;
         let byte_base = self.window.as_ref().map_or(0, |window| window.byte_base);
         let local = place.at.checked_sub(byte_base)?;
@@ -362,7 +358,7 @@ impl EditableGeometry {
             return None;
         }
         // At the end of a line the labels are after the last character, where the room is not spread.
-        let room = if place.eol { 0.0 } else { place.gap * scale };
+        let room = if place.eol { 0.0 } else { place.gap };
         Some((cluster.end_x - room, cluster.end_y))
     }
 
@@ -599,7 +595,7 @@ impl EditableGeometry {
             && !self.inlays[found].eol
             && !self.inlays[found].word
         {
-            last.width = (last.width - self.inlays[found].gap * self.inlay_scale).max(0.0);
+            last.width = (last.width - self.inlays[found].gap).max(0.0);
         }
     }
 
@@ -1076,8 +1072,7 @@ mod tests {
                 ranges: None,
                 embeds: Vec::new(),
                 inlays: std::rc::Rc::from(Vec::new()),
-                inlay_scale: 1.0,
-                line_offsets: Vec::new(),
+                    line_offsets: Vec::new(),
                 grapheme_checkpoints: std::cell::OnceCell::new(),
                 ordered_clusters: std::cell::OnceCell::new(),
                 display_widget: None,

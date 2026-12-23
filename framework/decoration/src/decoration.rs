@@ -77,7 +77,9 @@ pub trait Decoration {
     ///
     /// `origin` locates the decorated box inside its retained paint list,
     /// including any left/top paint outsets. `size` is finite and nonnegative,
-    /// and `scale` is finite and positive. Add `origin` to local coordinates.
+    /// both in logical pixels, and `scale` is how many device pixels one of them
+    /// is: finite and positive, and of use only to snap to the device or to
+    /// draw a line one device pixel wide. Add `origin` to local coordinates.
     /// Balance any canvas state scopes; unbalanced scopes panic when the
     /// wrapper commits the list. Do not draw children, open or finish another
     /// canvas, change layout, or perform application side effects here.
@@ -240,13 +242,7 @@ impl Decoration for BoxDecoration {
 
     #[inline]
     fn paint(&self, canvas: &Canvas, origin: Vec2d, size: ResolvedSize, scale: f32) {
-        self.record_local_v2(
-            canvas,
-            origin,
-            size.width * scale,
-            size.height * scale,
-            scale,
-        );
+        self.record_local_v2(canvas, origin, size.width, size.height, scale);
     }
 
     #[inline]
@@ -261,8 +257,8 @@ impl Decoration for BoxDecoration {
         self.record_local_v2_with_background(
             canvas,
             origin,
-            size.width * scale,
-            size.height * scale,
+            size.width,
+            size.height,
             scale,
             background,
         );
@@ -270,7 +266,7 @@ impl Decoration for BoxDecoration {
 
     #[inline]
     fn paint_outsets(&self, size: ResolvedSize, scale: f32) -> [f32; 4] {
-        self.local_v2_paint_outsets(size.width * scale, size.height * scale, scale)
+        self.local_v2_paint_outsets(size.width, size.height, scale)
     }
 
     #[inline]
@@ -296,14 +292,12 @@ impl Decoration for BoxDecoration {
         // Written out rather than `[f32; 4]::map`, `max` and `max(0.0)`: a debug
         // build turns each into non-inlined calls, and a container asks for this
         // on every geometry query.
-        let [r0, r1, r2, r3] = self
-            .border_radius
-            .resolve(size.width * scale, size.height * scale, scale);
+        let [r0, r1, r2, r3] = self.border_radius.resolve(size.width, size.height);
         Some([
-            inset_radius(r0 / scale, larger(top, left)),
-            inset_radius(r1 / scale, larger(top, right)),
-            inset_radius(r2 / scale, larger(bottom, right)),
-            inset_radius(r3 / scale, larger(bottom, left)),
+            inset_radius(r0, larger(top, left)),
+            inset_radius(r1, larger(top, right)),
+            inset_radius(r2, larger(bottom, right)),
+            inset_radius(r3, larger(bottom, left)),
         ])
     }
 

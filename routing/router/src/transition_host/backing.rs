@@ -121,7 +121,7 @@ impl Rebuildable for BackingLayer {}
 impl Drawable for BackingLayer {
     fn update(&self, _: &BuildContext) {}
 
-    fn can_paint(&self, ctx: &BuildContext) -> bool { ctx.scale.is_finite() && ctx.scale > 0.0 }
+    fn can_paint(&self, ctx: &BuildContext) -> bool { ctx.device_scale.is_finite() && ctx.device_scale > 0.0 }
 
     fn paint(&self, ctx: &BuildContext) {
         let canvas = Canvas::of(ctx);
@@ -149,7 +149,7 @@ impl Drawable for BackingLayer {
         // The host publishes `(0, 0)` until it has a size, which is also the size recorded
         // for it: nothing is painted, so there is nothing to bound.
         let (width, height) = self.host.get();
-        Some(ResolvedSize { width: width * ctx.scale, height: height * ctx.scale })
+        Some(ResolvedSize { width, height })
     }
 }
 

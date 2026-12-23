@@ -359,8 +359,8 @@ impl ContextMenuStyle {
     /// The panel's corner radius for a panel of `width` by `height` physical
     /// pixels, which is also the radius of a tiled item at either end.
     #[inline]
-    pub fn panel_radius(&self, width: f32, height: f32, scale: f32) -> [f32; 4] {
-        self.panel.border_radius.resolve(width, height, scale)
+    pub fn panel_radius(&self, width: f32, height: f32) -> [f32; 4] {
+        self.panel.border_radius.resolve(width, height)
     }
 }
 
@@ -405,7 +405,7 @@ mod tests {
         let pill = ContextMenuStyle::pill();
 
         assert_eq!(
-            pill.panel_radius(200.0, PILL_HEIGHT, 1.0),
+            pill.panel_radius(200.0, PILL_HEIGHT),
             [PILL_HEIGHT * 0.5; 4]
         );
     }

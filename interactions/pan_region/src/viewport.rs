@@ -50,10 +50,9 @@ unsafe impl Sync for RawPanViewport {}
 impl RawPanViewport {
     /// Tells the controller what the layout of this frame says, in logical pixels.
     fn record(&self, ctx: &BuildContext, size: ResolvedSize) {
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         let (x, y) = ctx.canvas.get_transform_translation();
         self.controller
-            .set_viewport((x / scale, y / scale), (size.width / scale, size.height / scale));
+            .set_viewport((x, y), (size.width, size.height));
     }
 }
 

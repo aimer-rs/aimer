@@ -42,7 +42,7 @@ impl Decoration for InsetSurface {
 async fn custom_decoration_geometry_follows_feedback_at_both_scales() {
     for scale in [1.0, 2.0] {
         let mut ctx = button_context();
-        ctx.scale = scale;
+        ctx.device_scale = scale;
         let builds = Rc::new(Cell::new(0));
         let root = Button::new().decoration(Surface(Color::WHITE))
             .hover_decoration(InsetSurface)
@@ -54,7 +54,7 @@ async fn custom_decoration_geometry_follows_feedback_at_both_scales() {
         let _ = dispatcher.dispatch(root.as_ref(), pointer.pos, &ElementEvent::PointerMove(pointer));
         root.rebuild_if_dirty(&ctx);
         assert_eq!(child_geometry(root.as_ref(), &ctx),
-            (100.0 - 6.0 * scale, 40.0 - 6.0 * scale, [9.0; 4]));
+            (100.0 - 6.0, 40.0 - 6.0, [9.0; 4]));
         assert_eq!(builds.get(), 1);
     }
 }
@@ -145,7 +145,7 @@ async fn button_accepts_light_edge_and_inherits_background_for_contrast() {
 
     for scale in [1.0, 2.0] {
         let mut ctx = button_context();
-        ctx.scale = scale;
+        ctx.device_scale = scale;
         let root = Container::new().color(Color::WHITE)
             .child(Button::new().decoration(vec![BorderRadius::from(12.0).notype(), LightEdge::new().notype()])
                 .child(SizedBox::new().width(60).height(24)))

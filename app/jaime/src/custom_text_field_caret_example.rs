@@ -149,9 +149,9 @@ impl ThemedCaretElement {
 impl Drawable for ThemedCaretElement {
     #[inline]
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale
+        ctx.device_scale
             .is_finite()
-            && ctx.scale > 0.0
+            && ctx.device_scale > 0.0
     }
 
     #[inline]
@@ -164,16 +164,15 @@ impl Drawable for ThemedCaretElement {
         self.painted
             .set(Some((visible, composing)));
         let canvas = aimer::canvas::Canvas::of(ctx);
-        let scale = ctx.scale;
         let width = ctx
             .parent_size
             .width
             .max(2.0)
-            / scale;
+           ;
         let height = ctx
             .parent_size
             .height
-            / scale;
+           ;
         if visible && height > 0.0 {
             let rgba = self
                 .paint_color(composing)

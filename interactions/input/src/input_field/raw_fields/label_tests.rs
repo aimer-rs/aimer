@@ -383,8 +383,8 @@ fn a_label_is_placed_after_an_end_of_line_inlay_hint_without_overlapping_it() {
         .iter()
         .find(|p| p.at == eol_offset && p.eol)
         .expect("end-of-line inlay is placed");
-    let (gap_left, _) = layout.geometry.inlay_origin(place, layout.scale).expect("inlay origin");
-    let inlay_right = (layout.outline_left + layout.padding_left - layout.scroll_x + gap_left) / layout.scale + place.gap;
+    let (gap_left, _) = layout.geometry.inlay_origin(place).expect("inlay origin");
+    let inlay_right = (layout.outline_left + layout.padding_left - layout.scroll_x + gap_left) + place.gap;
     let (label_x, _) = drawn_text(&drawn, "2 usages").expect("label is drawn");
     assert!(
         label_x >= inlay_right + GAP as f32 - 1.0,

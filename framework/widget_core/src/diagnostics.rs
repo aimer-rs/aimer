@@ -110,11 +110,10 @@ impl ErrorElement {
     /// leaves the carets pointing at whatever happens to sit above them.
     pub fn record_message(ctx: &BuildContext, message: &str) {
         let size = diagnostic_bounds(ctx);
-        let scale = ctx.scale;
         let (pos_y, font_size) = if cfg!(target_os = "ios") || cfg!(target_os = "android") {
-            (400.0, 40.0)
+            (140.0, 14.0)
         } else {
-            (200.0, 34.0)
+            (100.0, 17.0)
         };
 
         #[cfg(debug_assertions)]
@@ -131,18 +130,18 @@ impl ErrorElement {
             aimer_cupid::utilities::Rect::new(
                 0.0,
                 0.0,
-                size.width / scale,
-                size.height / scale,
+                size.width,
+                size.height,
             ),
             [background_red, background_green, background_blue, background_alpha],
         );
         let (red, green, blue, alpha) = Color::YELLOW.to_rgba();
         canvas.draw_text_styled(
             std::sync::Arc::<str>::from(text),
-            aimer_cupid::utilities::Vec2d::new(24.0 / scale, pos_y / scale),
-            font_size / scale,
+            aimer_cupid::utilities::Vec2d::new(12.0, pos_y),
+            font_size,
             aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha),
-            Some((size.width - 24.0).max(0.0) / scale),
+            Some((size.width - 12.0).max(0.0)),
             None,
             aimer_cupid::text_pipeline::TextOverflowMode::Wrap,
             aimer_cupid::text_pipeline::text_layout::TextHorizontalAlign::Left,
@@ -158,8 +157,8 @@ impl ErrorElement {
     /// Whether [`Self::record_message`] has finite, usable bounds to fill.
     pub fn can_record_message(ctx: &BuildContext) -> bool {
         let size = diagnostic_bounds(ctx);
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && size.width.is_finite()
             && size.height.is_finite()
             && size.width >= 0.0
@@ -302,7 +301,7 @@ impl Drawable for RawOverflowIndicator {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -342,8 +341,7 @@ impl Drawable for RawOverflowIndicator {
         Option<aimer_cupid::draw_cmd::Rect>,
     )> {
         let child_ctx = self.child_context_at(ctx, child, child_index)?;
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let paint = self.paint.get();
@@ -354,17 +352,17 @@ impl Drawable for RawOverflowIndicator {
             let position = child.pos().unwrap_or_default();
             return Some((
                 aimer_cupid::draw_cmd::Rect::new(
-                    position.x / scale,
-                    position.y / scale,
-                    size.width / scale,
-                    size.height / scale,
+                    position.x,
+                    position.y,
+                    size.width,
+                    size.height,
                 ),
                 self.clip.then(|| {
                     aimer_cupid::draw_cmd::Rect::new(
                         0.0,
                         0.0,
-                        paint.bounds.width / scale,
-                        paint.bounds.height / scale,
+                        paint.bounds.width,
+                        paint.bounds.height,
                     )
                 }),
             ));
@@ -373,8 +371,8 @@ impl Drawable for RawOverflowIndicator {
             aimer_cupid::draw_cmd::Rect::new(
                 0.0,
                 0.0,
-                paint.bounds.width / scale,
-                paint.bounds.height / scale,
+                paint.bounds.width,
+                paint.bounds.height,
             ),
             None,
         ))
@@ -416,8 +414,8 @@ impl Drawable for RawOverflowDecoration {
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
         let paint = self.paint.get();
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && paint.bounds.width.is_finite()
             && paint.bounds.height.is_finite()
             && paint.bounds.width >= 0.0
@@ -427,7 +425,6 @@ impl Drawable for RawOverflowDecoration {
     #[cfg(debug_assertions)]
     fn paint(&self, ctx: &BuildContext) {
         let paint = self.paint.get();
-        let scale = ctx.scale;
         let canvas = aimer_canvas::Canvas::of(ctx);
         if !paint.overflow.has_overflow()
             || paint.bounds.width <= 0.0
@@ -435,7 +432,7 @@ impl Drawable for RawOverflowDecoration {
         {
             canvas.finish();
             self.last_v2_paint
-                .set(Some((paint, scale.to_bits())));
+                .set(Some((paint, ctx.device_scale.to_bits())));
             return;
         }
 
@@ -454,10 +451,10 @@ impl Drawable for RawOverflowDecoration {
                 };
                 canvas.fill_rect(
                     aimer_cupid::utilities::Rect::new(
-                        x / scale,
-                        y / scale,
-                        STRIPE.min(paint.bounds.width - x) / scale,
-                        THICKNESS.min(paint.bounds.height) / scale,
+                        x,
+                        y,
+                        STRIPE.min(paint.bounds.width - x),
+                        THICKNESS.min(paint.bounds.height),
                     ),
                     [red, green, blue, alpha],
                 );
@@ -476,10 +473,10 @@ impl Drawable for RawOverflowDecoration {
                 };
                 canvas.fill_rect(
                     aimer_cupid::utilities::Rect::new(
-                        x / scale,
-                        y / scale,
-                        THICKNESS.min(paint.bounds.width) / scale,
-                        STRIPE.min(paint.bounds.height - y) / scale,
+                        x,
+                        y,
+                        THICKNESS.min(paint.bounds.width),
+                        STRIPE.min(paint.bounds.height - y),
                     ),
                     [red, green, blue, alpha],
                 );
@@ -508,16 +505,16 @@ impl Drawable for RawOverflowDecoration {
             aimer_cupid::utilities::Rect::new(
                 0.0,
                 0.0,
-                width / scale,
-                18.0_f32.min(paint.bounds.height) / scale,
+                width,
+                18.0_f32.min(paint.bounds.height),
             ),
             [black_red, black_green, black_blue, black_alpha],
         );
         let (yellow_red, yellow_green, yellow_blue, yellow_alpha) = Color::YELLOW.to_rgba();
         canvas.draw_text_styled(
             std::sync::Arc::<str>::from(text),
-            aimer_cupid::utilities::Vec2d::new(4.0 / scale, 13.0 / scale),
-            10.0 / scale,
+            aimer_cupid::utilities::Vec2d::new(4.0, 13.0),
+            10.0,
             aimer_cupid::utilities::Color::rgba8(
                 yellow_red,
                 yellow_green,
@@ -536,18 +533,18 @@ impl Drawable for RawOverflowDecoration {
         );
         canvas.finish();
         self.last_v2_paint
-            .set(Some((paint, scale.to_bits())));
+            .set(Some((paint, ctx.device_scale.to_bits())));
     }
 
     #[cfg(not(debug_assertions))]
     fn paint(&self, ctx: &BuildContext) {
         aimer_canvas::Canvas::of(ctx).finish();
         self.last_v2_paint
-            .set(Some((self.paint.get(), ctx.scale.to_bits())));
+            .set(Some((self.paint.get(), ctx.device_scale.to_bits())));
     }
 
     fn paint_needs_recording(&self, ctx: &BuildContext) -> bool {
-        self.last_v2_paint.get() != Some((self.paint.get(), ctx.scale.to_bits()))
+        self.last_v2_paint.get() != Some((self.paint.get(), ctx.device_scale.to_bits()))
     }
 }
 

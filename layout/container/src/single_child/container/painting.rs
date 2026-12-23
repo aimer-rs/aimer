@@ -8,18 +8,17 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
 
         let parent_width = constraint.max_width;
         let parent_height = constraint.max_height;
-        let scale = ctx.scale;
 
         let (m_left, m_top, m_right, m_bottom) = self.margin(ctx);
 
         let box_width = match self.width {
-            Dimension::Px(w) => w * scale,
+            Dimension::Px(w) => w,
             Dimension::Percent(p) => parent_width * (p / 100.0) - (m_left + m_right),
             Dimension::Auto => parent_width - m_left - m_right,
         };
 
         let box_height = match self.height {
-            Dimension::Px(h) => h * scale,
+            Dimension::Px(h) => h,
             Dimension::Percent(p) => parent_height * (p / 100.0) - (m_top + m_bottom),
             Dimension::Auto => parent_height - m_top - m_bottom,
         };
@@ -45,7 +44,6 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
         // translate and span the actually-drawn size (`draw_width`/`draw_height`).
         self.bounds.measure_offset(
             &ctx.canvas,
-            scale,
             (m_left, m_top),
             draw_width,
             draw_height,
@@ -59,21 +57,21 @@ impl<T: Element, D: Decoration> RawContainer<T, D> {
             y: m_top,
         });
 
-        let p_left = self.padding.left.resolve_inset(box_width, scale);
-        let p_top = self.padding.top.resolve_inset(box_height, scale);
-        let _p_right = self.padding.right.resolve_inset(box_width, scale);
-        let _p_bottom = self.padding.bottom.resolve_inset(box_height, scale);
+        let p_left = self.padding.left.resolve_inset(box_width);
+        let p_top = self.padding.top.resolve_inset(box_height);
+        let _p_right = self.padding.right.resolve_inset(box_width);
+        let _p_bottom = self.padding.bottom.resolve_inset(box_height);
 
         let [b_left, b_top, b_right, b_bottom] =
-            self.decoration_insets(box_width, box_height, scale);
+            self.decoration_insets(box_width, box_height, ctx.device_scale);
         let clips_child = self
             .decoration()
             .child_clip_radius(
                 ResolvedSize {
-                    width: box_width / scale,
-                    height: box_height / scale,
+                    width: box_width,
+                    height: box_height,
                 },
-                scale,
+                ctx.device_scale,
             )
             .is_some();
 

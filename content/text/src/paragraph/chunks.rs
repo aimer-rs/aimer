@@ -391,7 +391,7 @@ impl Paragraph {
     /// What outside a chunk its layout depends on; see [`ChunkKey`].
     fn chunk_signature(&self, ctx: &BuildContext, include_graphemes: bool) -> u64 {
         let mut hash = mix(0, u64::from(self.wrap_width(ctx).to_bits()));
-        hash = mix(hash, u64::from(ctx.scale.to_bits()));
+        hash = mix(hash, u64::from(ctx.device_scale.to_bits()));
         hash = mix(hash, text_layout_epoch());
         hash = mix(hash, u64::from(include_graphemes));
         hash = hash_bytes(hash, format!("{:?}", ctx.canvas.text_language()).as_bytes());
@@ -598,7 +598,7 @@ impl Paragraph {
                     hit_width: if wrapped {
                         line_break.hit_width
                     } else {
-                        (width - line_break.x).max(ctx.scale)
+                        (width - line_break.x).max(1.0)
                     },
                     selection_width: line_break.selection_width,
                     height: line_break.height,
@@ -652,7 +652,7 @@ impl Paragraph {
         clusters.append(&mut break_clusters);
         let height = y_offset;
         let line_count = line_heights.len().max(1);
-        let decorations = prepare_decorations(&fragments, &self.spans, ctx.scale);
+        let decorations = prepare_decorations(&fragments, &self.spans, ctx.device_scale);
         let backgrounds = prepare_background_runs(&fragments, &self.spans);
         Some(PreparedLayout {
             fragments: track(fragments),

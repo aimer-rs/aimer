@@ -46,16 +46,15 @@ impl RawContextMenuPanel {
         Self { child, style }.boxed()
     }
 
-    /// The padding around the content, in physical pixels.
+    /// The padding around the content, in logical pixels.
     fn insets(&self, ctx: &BuildContext) -> (f32, f32, f32, f32) {
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         let width = ctx.box_constraint.max_width;
         let height = ctx.box_constraint.max_height;
         (
-            self.style.padding.left.resolve_inset(width, scale),
-            self.style.padding.top.resolve_inset(height, scale),
-            self.style.padding.right.resolve_inset(width, scale),
-            self.style.padding.bottom.resolve_inset(height, scale),
+            self.style.padding.left.resolve_inset(width),
+            self.style.padding.top.resolve_inset(height),
+            self.style.padding.right.resolve_inset(width),
+            self.style.padding.bottom.resolve_inset(height),
         )
     }
 
@@ -88,8 +87,8 @@ impl RawContextMenuPanel {
             .retained_panel_metrics(ctx)
             .map_or([0.0; 4], |metrics| metrics.paint_outsets);
         let offset = Vec2d {
-            x: left + outsets[0] * ctx.scale,
-            y: top + outsets[1] * ctx.scale,
+            x: left + outsets[0],
+            y: top + outsets[1],
         };
         let child_size = ResolvedSize {
             width: (size.width - left - right).max(0.0),
@@ -111,61 +110,59 @@ impl RawContextMenuPanel {
     }
 
     fn retained_panel_metrics(&self, ctx: &BuildContext) -> Option<RetainedPanelMetrics> {
-        retained_panel_metrics(&self.style.panel, self.panel_size(ctx), ctx.scale)
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
+            return None;
+        }
+        retained_panel_metrics(&self.style.panel, self.panel_size(ctx), ctx.device_scale)
     }
 }
 
 fn retained_panel_metrics(
     decoration: &BoxDecoration,
     size: ResolvedSize,
-    scale: f32,
+    device_scale: f32,
 ) -> Option<RetainedPanelMetrics> {
-    if !scale.is_finite()
-        || scale <= 0.0
-        || !size.width.is_finite()
+    if !size.width.is_finite()
         || !size.height.is_finite()
         || size.width <= 0.0
         || size.height <= 0.0
-        || !(size.width / scale).is_finite()
-        || !(size.height / scale).is_finite()
     {
         return None;
     }
 
     let radii = decoration
         .border_radius
-        .resolve(size.width, size.height, scale)
-        .map(|radius| radius / scale);
+        .resolve(size.width, size.height);
     if !radii.iter().all(|radius| radius.is_finite()) {
         return None;
     }
 
     let (border_left, border_top, border_right, border_bottom) =
-        decoration.border.strokes(size.width, size.height, scale);
+        decoration.border.strokes(size.width, size.height);
     let (outline_left, outline_top, outline_right, outline_bottom) =
-        decoration.outline.strokes(size.width, size.height, scale);
+        decoration.outline.strokes(size.width, size.height);
     let has_border = decoration
         .border
-        .has_visible_border(size.width, size.height, scale);
+        .has_visible_border(size.width, size.height);
     let has_outline = decoration
         .outline
-        .has_visible_outline(size.width, size.height, scale);
+        .has_visible_outline(size.width, size.height);
     let border_width = if has_border {
         [
-            border_top / scale,
-            border_right / scale,
-            border_bottom / scale,
-            border_left / scale,
+            border_top,
+            border_right,
+            border_bottom,
+            border_left,
         ]
     } else {
         [0.0; 4]
     };
     let outline_width = if has_outline {
         [
-            outline_top / scale,
-            outline_right / scale,
-            outline_bottom / scale,
-            outline_left / scale,
+            outline_top,
+            outline_right,
+            outline_bottom,
+            outline_left,
         ]
     } else {
         [0.0; 4]
@@ -184,7 +181,7 @@ fn retained_panel_metrics(
         if shadow.color == Color::Transparent {
             continue;
         }
-        let Some((params, _)) = retained_shadow_parameters(shadow, scale) else {
+        let Some((params, _)) = retained_shadow_parameters(shadow, device_scale) else {
             return None;
         };
         shadow_x = shadow_x.max(params[2] + params[3].abs() + params[0].abs());
@@ -197,14 +194,14 @@ fn retained_panel_metrics(
     let border_color = if has_border {
         decoration
             .border
-            .effective_color(size.width, size.height, scale)
+            .effective_color(size.width, size.height)
     } else {
         Color::Transparent
     };
     let outline_color = if has_outline {
         decoration
             .outline
-            .effective_color(size.width, size.height, scale)
+            .effective_color(size.width, size.height)
     } else {
         Color::Transparent
     };
@@ -230,13 +227,13 @@ fn retained_panel_metrics(
 fn retained_panel_commands(
     decoration: &BoxDecoration,
     metrics: RetainedPanelMetrics,
-    scale: f32,
+    device_scale: f32,
 ) -> Vec<aimer_cupid::draw_cmd::DrawCommand> {
     use aimer_cupid::draw_cmd::{DrawCommand, Rect};
 
     let mut commands = Vec::with_capacity(decoration.box_shadow.len() + 1);
     for shadow in decoration.box_shadow.iter().filter(|shadow| !shadow.inset) {
-        if let Some(command) = retained_shadow_command(shadow, metrics, scale) {
+        if let Some(command) = retained_shadow_command(shadow, metrics, device_scale) {
             commands.push(command);
         }
     }
@@ -245,8 +242,8 @@ fn retained_panel_commands(
             rect: Rect::new(
                 metrics.paint_outsets[0],
                 metrics.paint_outsets[1],
-                metrics.size.width / scale,
-                metrics.size.height / scale,
+                metrics.size.width,
+                metrics.size.height,
             ),
             color: metrics
                 .background
@@ -260,7 +257,7 @@ fn retained_panel_commands(
         });
     }
     for shadow in decoration.box_shadow.iter().filter(|shadow| shadow.inset) {
-        if let Some(command) = retained_shadow_command(shadow, metrics, scale) {
+        if let Some(command) = retained_shadow_command(shadow, metrics, device_scale) {
             commands.push(command);
         }
     }
@@ -270,14 +267,14 @@ fn retained_panel_commands(
 fn retained_shadow_command(
     shadow: &BoxShadow,
     metrics: RetainedPanelMetrics,
-    scale: f32,
+    device_scale: f32,
 ) -> Option<aimer_cupid::draw_cmd::DrawCommand> {
     use aimer_cupid::draw_cmd::{DrawCommand, Rect};
 
     if shadow.color == Color::Transparent {
         return None;
     }
-    let (params, side) = retained_shadow_parameters(shadow, scale)?;
+    let (params, side) = retained_shadow_parameters(shadow, device_scale)?;
     if params[2] == 0.0 && params[3] == 0.0 && params[0] == 0.0 && params[1] == 0.0 && !shadow.inset
     {
         return None;
@@ -286,8 +283,8 @@ fn retained_shadow_command(
         rect: Rect::new(
             metrics.paint_outsets[0],
             metrics.paint_outsets[1],
-            metrics.size.width / scale,
-            metrics.size.height / scale,
+            metrics.size.width,
+            metrics.size.height,
         ),
         shadow_color: retained_color(shadow.color),
         shadow_params: params,
@@ -297,20 +294,20 @@ fn retained_shadow_command(
     })
 }
 
-fn retained_shadow_parameters(shadow: &BoxShadow, scale: f32) -> Option<([f32; 4], [f32; 3])> {
+/// The lengths of a [`BoxShadow`] are device pixels, and the panel is painted
+/// in logical ones.
+fn retained_shadow_parameters(shadow: &BoxShadow, device_scale: f32) -> Option<([f32; 4], [f32; 3])> {
     if ![shadow.offset_x, shadow.offset_y, shadow.blur, shadow.spread]
         .iter()
         .all(|value| value.is_finite())
     {
         return None;
     }
-    // The legacy decoration painter supplies shadow sizes in physical pixels;
-    // retained local commands are logical and receive the device scale later.
     let params = [
-        shadow.offset_x / scale,
-        shadow.offset_y / scale,
-        shadow.blur.max(0.0) / scale,
-        shadow.spread / scale,
+        shadow.offset_x / device_scale,
+        shadow.offset_y / device_scale,
+        shadow.blur.max(0.0) / device_scale,
+        shadow.spread / device_scale,
     ];
     let side = shadow.side.to_shader_params();
     [
@@ -356,7 +353,7 @@ impl Drawable for RawContextMenuPanel {
             .retained_panel_metrics(ctx)
             .expect("retained panel paint was checked before recording");
         let canvas = aimer_canvas::Canvas::of(ctx);
-        for command in retained_panel_commands(&self.style.panel, metrics, ctx.scale) {
+        for command in retained_panel_commands(&self.style.panel, metrics, ctx.device_scale) {
             canvas.push_command(command);
         }
         canvas.finish();
@@ -400,13 +397,12 @@ impl Drawable for RawContextMenuPanel {
             return None;
         }
         let (offset, child_size, _) = self.retained_child_layout(ctx);
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         Some((
             aimer_cupid::draw_cmd::Rect::new(
-                offset.x / scale,
-                offset.y / scale,
-                child_size.width / scale,
-                child_size.height / scale,
+                offset.x,
+                offset.y,
+                child_size.width,
+                child_size.height,
             ),
             None,
         ))
@@ -484,8 +480,8 @@ mod tests {
         let metrics = retained_panel_metrics(
             &decoration,
             ResolvedSize {
-                width: 200.0,
-                height: 80.0,
+                width: 100.0,
+                height: 40.0,
             },
             2.0,
         )
@@ -559,8 +555,8 @@ mod tests {
             retained_panel_metrics(
                 &decoration,
                 ResolvedSize {
-                    width: 200.0,
-                    height: 80.0,
+                    width: 100.0,
+                    height: 40.0,
                 },
                 2.0,
             )

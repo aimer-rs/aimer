@@ -95,9 +95,7 @@ impl From<RangeFull> for DimensionRange {
 /// builder starts. [`BoxConstraint::default`] is all zeros: a box with no room,
 /// as a build context holds before it is given any.
 ///
-/// The struct carries no unit. The constraints a build context carries during
-/// layout are in physical pixels; the ones given to `ConstrainedBox` are in
-/// logical pixels.
+/// All constraints are in logical pixels.
 #[derive(Default, Clone, Copy, PartialEq, Debug)]
 pub struct BoxConstraint {
     pub min_width: f32,

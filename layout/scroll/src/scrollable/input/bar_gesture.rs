@@ -26,7 +26,7 @@ pub(crate) enum BarHit {
     Track,
 }
 
-/// One bar's thumb along its axis, in viewport-relative device pixels.
+/// One bar's thumb along its axis, in viewport-relative logical pixels.
 struct BarAxis {
     vertical: bool,
     thumb_start: f32,

@@ -23,24 +23,24 @@ pub(crate) struct MarkerHit {
 }
 
 impl RawTextField {
-    /// The width of the column of icons before the numbers, in physical pixels: none without them.
-    fn marker_column_width(&self, scale: f32) -> f32 {
-        self.gutter_markers.as_ref().map_or(0.0, |markers| markers.size * scale)
+    /// The width of the column of icons before the numbers: none without them.
+    fn marker_column_width(&self) -> f32 {
+        self.gutter_markers.as_ref().map_or(0.0, |markers| markers.size)
     }
 
-    /// The width of the margin of line numbers, in physical pixels: none without line numbers.
+    /// The width of the margin of line numbers: none without line numbers.
     /// Rounded to whole device pixels so the text origin shares the same pixel phase as the
     /// field's outer edge and gutter numbers.
-    pub(super) fn gutter_width(&self, scale: f32) -> f32 {
+    pub(super) fn gutter_width(&self) -> f32 {
         let Some(numbers) = self.line_numbers else {
             return 0.0;
         };
         let digits = digits_of(self.controller.value().line_count()).max(numbers.min_digits);
-        let digit = self.scaled_font_size(&self.text_style, scale) * DIGIT_ADVANCE;
-        ((numbers.gap_before + numbers.gap_after) * scale
-            + digits as f32 * digit
-            + self.marker_column_width(scale))
-        .round()
+        let digit = self.scaled_font_size(&self.text_style) * DIGIT_ADVANCE;
+        aimer_widget::snap_to_device_pixel(
+            (numbers.gap_before + numbers.gap_after) + digits as f32 * digit + self.marker_column_width(),
+            self.device_scale.get(),
+        )
     }
 
     /// Which line (counted from zero) the pointer is vertically over, using the row bands recorded
@@ -91,10 +91,10 @@ impl RawTextField {
         })
     }
 
-    /// The left padding in physical pixels: the one asked for, and the margin of line numbers.
+    /// The left padding in logical pixels: the one asked for, and the margin of line numbers.
     #[inline]
-    pub(super) fn padding_left_px(&self, width: f32, scale: f32) -> f32 {
-        self.padding.left.resolve_inset(width, scale) + self.gutter_width(scale)
+    pub(super) fn padding_left_px(&self, width: f32) -> f32 {
+        self.padding.left.resolve_inset(width) + self.gutter_width()
     }
 
     /// Fills the band behind the line the caret is on, from the left edge of the field to its right
@@ -113,7 +113,6 @@ impl RawTextField {
         if layout.geometry.embeds.iter().any(|embed| embed.range.start <= local && local < embed.range.end.max(embed.range.start + 1)) {
             return;
         }
-        let scale = layout.scale;
         let top = layout.outline_top + layout.padding_top + layout.base_y + caret.y - layout.scroll_y;
         let height = line_box_height(caret.height, layout.line_height);
         let (view_top, clip_height) = self.clip_rows(layout);
@@ -126,10 +125,10 @@ impl RawTextField {
         let (red, green, blue, alpha) = color.to_rgba();
         canvas.fill_rect(
             Rect::new(
-                layout.outline_left / scale,
-                clipped_top / scale,
-                layout.box_width / scale,
-                (clipped_bottom - clipped_top) / scale,
+                layout.outline_left,
+                clipped_top,
+                layout.box_width,
+                clipped_bottom - clipped_top,
             ),
             [red, green, blue, alpha],
         );
@@ -142,20 +141,19 @@ impl RawTextField {
         let Some(numbers) = self.line_numbers else {
             return;
         };
-        let scale = layout.scale;
         let value = self.controller.value();
         let text = value.snapshot();
         let caret_line = text.byte_to_line(value.byte_of_grapheme(self.cursor.offset()));
 
-        let gutter_width = self.gutter_width(scale);
-        let inner_width = (gutter_width - (numbers.gap_before + numbers.gap_after) * scale).max(1.0);
-        let markers_left = layout.outline_left + layout.padding_left - gutter_width + numbers.gap_before * scale;
-        let marker_column = self.marker_column_width(scale);
+        let gutter_width = self.gutter_width();
+        let inner_width = (gutter_width - (numbers.gap_before + numbers.gap_after)).max(1.0);
+        let markers_left = layout.outline_left + layout.padding_left - gutter_width + numbers.gap_before;
+        let marker_column = self.marker_column_width();
         let left = markers_left + marker_column;
         let inner_width = (inner_width - marker_column).max(1.0);
         // With centered numbers the icons are centered too: in the room before the numbers' column (the
         // gap and the icons' own column), as far from the left edge of the margin as from the numbers.
-        let icons_left = if numbers.align == LineNumberAlign::Center { markers_left - numbers.gap_before * scale * 0.5 } else { markers_left };
+        let icons_left = if numbers.align == LineNumberAlign::Center { markers_left - numbers.gap_before * 0.5 } else { markers_left };
         self.marker_hits.borrow_mut().clear();
         self.swatch_hits.borrow_mut().clear();
         self.gutter_line_bands.borrow_mut().clear();
@@ -169,7 +167,7 @@ impl RawTextField {
         };
 
         // The numbers' own text metrics: where a number's baseline is in its box.
-        let font_size = self.scaled_font_size(&self.text_style, scale);
+        let font_size = self.scaled_font_size(&self.text_style);
         let metrics = ctx.canvas.measure_text_metrics_styled(
             "0",
             font_size,
@@ -190,10 +188,10 @@ impl RawTextField {
 
         canvas.push_clip(
             Rect::new(
-                (layout.outline_left + layout.padding_left - gutter_width) / scale,
-                clip_top / scale,
-                gutter_width / scale,
-                clip_height / scale,
+                layout.outline_left + layout.padding_left - gutter_width,
+                clip_top,
+                gutter_width,
+                clip_height,
             ),
             [0.0; 4].into(),
         );
@@ -223,7 +221,7 @@ impl RawTextField {
                         return None;
                     }
                     if band_visible {
-                        bands.push((number, band_top / scale, band_bottom / scale));
+                        bands.push((number, band_top, band_bottom));
                     }
                     starts_line.then_some((
                         number,
@@ -241,7 +239,7 @@ impl RawTextField {
                 .collect(),
             // An empty text still has its first line, and its number.
             _ => {
-                bands.push((0, text_top / scale, (text_top + layout.line_height) / scale));
+                bands.push((0, text_top, (text_top + layout.line_height)));
                 vec![(0, layout.line_height, layout.line_height, 0.0, false)]
             }
         };
@@ -260,17 +258,17 @@ impl RawTextField {
             let widget = self.build_text_widget(&label, &style, align);
             let text_context = field_text_context(ctx, inner_width, number_height);
             let _ = widget.computed_size(&text_context);
-            let origin = Vec2d { x: left / scale, y: top / scale };
+            let origin = Vec2d { x: left, y: top };
             let recorded = widget.record_local_v2_into(canvas, &text_context, origin, false, |_| {});
             debug_assert!(recorded, "the line numbers are plain text");
-            self.paint_marker(canvas, number, top + number_height * 0.5, icons_left, scale, hovered_line);
-            self.paint_swatch(canvas, number, (top + number_height * 0.5) / scale, (layout.outline_left + layout.padding_left) / scale, numbers.gap_after);
+            self.paint_marker(canvas, number, top + number_height * 0.5, icons_left, hovered_line);
+            self.paint_swatch(canvas, number, (top + number_height * 0.5), (layout.outline_left + layout.padding_left), numbers.gap_after);
         }
-        self.paint_gutter_rules(canvas, icons_left / scale);
+        self.paint_gutter_rules(canvas, icons_left);
         canvas.pop_clip();
     }
 
-    /// Draws the icon of line `number`, if it has one, centred on `center_y` (physical pixels, from the
+    /// Draws the icon of line `number`, if it has one, centred on `center_y` (logical pixels, from the
     /// field's outer origin), and notes where it is for a press to find. `center_y` is the middle of the
     /// number's own box, so the icon is level with its number on any row, plain or tall.
     fn paint_marker(
@@ -279,7 +277,6 @@ impl RawTextField {
         number: usize,
         center_y: f32,
         left: f32,
-        scale: f32,
         hovered_line: Option<usize>,
     ) {
         let Some(markers) = self.gutter_markers.as_ref() else {
@@ -295,7 +292,7 @@ impl RawTextField {
             }
         }
         let size = markers.size;
-        let rect = Rect::new(left / scale, center_y / scale - size * 0.5, size, size);
+        let rect = Rect::new(left, center_y - size * 0.5, size, size);
         canvas.draw_svg(Arc::clone(&marker.scene), rect, Arc::from(Vec::new()));
         self.marker_hits.borrow_mut().push(MarkerHit { x: rect.x, y: rect.y, size, on_press: marker.on_press });
     }
@@ -400,7 +397,6 @@ impl RawTextField {
         let Some(interaction) = layout.geometry.interaction.as_ref() else {
             return;
         };
-        let scale = layout.scale;
         let value = self.controller.value();
         let text = value.snapshot();
         let context = self.highlight_context(&|| text.slice(0..text.len()), None);
@@ -412,7 +408,7 @@ impl RawTextField {
         let (clip_top, clip_height) = self.clip_rows(layout);
 
         canvas.push_clip(
-            Rect::new(content_left / scale, clip_top / scale, layout.content_width / scale, clip_height / scale),
+            Rect::new(content_left, clip_top, layout.content_width, clip_height),
             [0.0; 4].into(),
         );
         // The line a row belongs to, and what it was asked, so a line that wraps is asked once. The list is kept from line to
@@ -441,7 +437,7 @@ impl RawTextField {
             for bar in &list {
                 let (red, green, blue, alpha) = bar.color.to_rgba();
                 canvas.fill_rect(
-                    Rect::new((text_left + (bar.offset * scale).round()) / scale, top / scale, bar.width.unwrap_or(bars.width), height / scale),
+                    Rect::new((text_left + aimer_widget::snap_to_device_pixel(bar.offset, self.device_scale.get())), top, bar.width.unwrap_or(bars.width), height),
                     [red, green, blue, alpha],
                 );
             }

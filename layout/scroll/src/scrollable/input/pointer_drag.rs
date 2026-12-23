@@ -64,11 +64,9 @@ impl<E: Element> RawScrollableContainer<E> {
             // moves within the same drag don't re-fire.
             self.ctrl.begin_scroll();
             if let Some(last) = self.ctrl.last_pointer_pos.get() {
-                let speed_multiplier = self.ctrl.speed_multiplier;
                 let delta = pointer_drag_delta(
                     last,
                     *p,
-                    speed_multiplier,
                     pending_content_drag_won,
                 );
                 let dx = delta.x;

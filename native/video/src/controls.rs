@@ -243,7 +243,7 @@ impl State<VideoControls> for VideoControlsState {
         layers = layers.add_child(watch);
 
         if visible {
-            let width = (ctx.parent_size.width / ctx.scale.max(f32::EPSILON)).max(0.0);
+            let width = ctx.parent_size.width.max(f32::EPSILON);
             layers = layers.add_child(
                 Positioned::new()
                     .left(0)

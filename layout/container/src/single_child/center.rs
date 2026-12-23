@@ -130,7 +130,7 @@ fn centered_offset(available: f32, child: f32) -> f32 {
 }
 
 impl RawCenter {
-    /// Child size and its offset inside this widget, both in physical pixels.
+    /// Child size and its offset inside this widget, both in logical pixels.
     #[inline]
     fn place(&self, ctx: &BuildContext) -> (Vec2d, ResolvedSize) {
         let child = hugged_size(&*self.child, ctx);
@@ -175,7 +175,7 @@ impl RawCenter {
     /// `None` when the layout is not a finite, paintable one.
     #[inline]
     fn retained_layout<'a>(&self, ctx: &BuildContext<'a>) -> Option<(Vec2d, BuildContext<'a>)> {
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let (offset, size) = self.place(ctx);
@@ -217,10 +217,10 @@ impl Drawable for RawCenter {
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
         let bounds = aimer_cupid::draw_cmd::Rect::new(
-            (offset.x + position.x) / ctx.scale,
-            (offset.y + position.y) / ctx.scale,
-            size.width / ctx.scale,
-            size.height / ctx.scale,
+            offset.x + position.x,
+            offset.y + position.y,
+            size.width,
+            size.height,
         );
         if !bounds.x.is_finite()
             || !bounds.y.is_finite()
@@ -495,9 +495,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn offsets_are_in_physical_pixels() {
-        // The probe reports physical pixels, so the 100x80 parent is already
-        // scaled; the offset must not be scaled a second time.
+    async fn offsets_do_not_depend_on_the_device_scale() {
+        // Layout is logical, so the same boxes are placed the same way on
+        // every display.
         let ctx = context(100.0, 80.0, 2.0);
         let (element, observation) = centered(20.0, 10.0, &ctx);
 
@@ -519,7 +519,7 @@ mod tests {
         });
 
         let rect = bounds.expect("center provides retained child geometry");
-        assert_eq!((rect.x, rect.y), (20.0, 17.5));
-        assert_eq!((rect.width, rect.height), (10.0, 5.0));
+        assert_eq!((rect.x, rect.y), (40.0, 35.0));
+        assert_eq!((rect.width, rect.height), (20.0, 10.0));
     }
 }

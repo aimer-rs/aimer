@@ -105,7 +105,7 @@ impl LayoutElement for ProbeElement {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: ctx.box_constraint.max_width, height: self.height * ctx.scale }
+        ResolvedSize { width: ctx.box_constraint.max_width, height: self.height }
     }
 }
 
@@ -239,7 +239,7 @@ impl LayoutElement for LoggedElement {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: ctx.box_constraint.max_width, height: 60.0 * ctx.scale }
+        ResolvedSize { width: ctx.box_constraint.max_width, height: 60.0 }
     }
 }
 
@@ -411,7 +411,7 @@ fn a_highlighted_range_under_an_embed_is_dropped_and_the_embed_wins() {
     ]);
     let boxes = [EmbedBox { key: 1, range: 4..10, width: 100.0, height: 40.0, descent: 0.0 }];
 
-    let merged = with_embed_boxes(Some(ranges), &boxes, 1.0).unwrap();
+    let merged = with_embed_boxes(Some(ranges), &boxes).unwrap();
 
     let spans: Vec<_> = merged.iter().map(|styled| (styled.range.clone(), styled.style.inline_box.is_some())).collect();
     assert_eq!(spans, [(0..3, false), (12..14, false), (4..10, true)]);
@@ -441,7 +441,7 @@ fn a_highlighted_range_that_reaches_into_an_embed_keeps_the_parts_outside_it() {
         EmbedBox { key: 3, range: 50..55, width: 100.0, height: 40.0, descent: 0.0 },
     ];
 
-    let merged = with_embed_boxes(Some(ranges), &boxes, 1.0).unwrap();
+    let merged = with_embed_boxes(Some(ranges), &boxes).unwrap();
 
     let pieces: Vec<_> = merged
         .iter()
@@ -656,7 +656,7 @@ impl LayoutElement for PointingElement {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: ctx.box_constraint.max_width, height: 60.0 * ctx.scale }
+        ResolvedSize { width: ctx.box_constraint.max_width, height: 60.0 }
     }
 }
 
@@ -1345,7 +1345,7 @@ impl LayoutElement for TallElement {
     }
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
-        ResolvedSize { width: ctx.box_constraint.max_width, height: 2000.0 * ctx.scale }
+        ResolvedSize { width: ctx.box_constraint.max_width, height: 2000.0 }
     }
 }
 

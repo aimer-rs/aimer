@@ -83,7 +83,7 @@ async fn a_masked_box_repaints_on_scale_changes_like_any_decoration_box() {
         .to_element(&ctx);
     record(&element, &ctx);
     assert!(!element.paint_needs_recording(&ctx));
-    ctx.scale = 2.0;
+    ctx.device_scale = 2.0;
     assert!(element.paint_needs_recording(&ctx));
     assert!(record(&element, &ctx).first().is_some_and(is_marker));
 }

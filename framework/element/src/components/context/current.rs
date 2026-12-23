@@ -88,7 +88,7 @@ impl Drop for BuildScope {
 ///
 /// ```ignore
 /// fn build(&self, ctx: &BuildContext) -> impl Widget {
-///     let scale = BuildContext::current().get().scale;
+///     let scale = BuildContext::current().get().device_scale;
 ///     // ...
 /// }
 /// ```

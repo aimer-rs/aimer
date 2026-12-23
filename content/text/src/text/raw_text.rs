@@ -108,7 +108,6 @@ pub struct RawTextWidget {
 }
 
 struct LocalV2TextPaint {
-    scale: f32,
     width: f32,
     height: f32,
     font_size: f32,
@@ -123,7 +122,6 @@ struct LocalV2TextPaint {
 
 struct LocalV2ParagraphPaint {
     layout: Rc<crate::paragraph::PreparedLayout>,
-    scale: f32,
     width: f32,
     height: f32,
     outsets: [f32; 4],
@@ -131,13 +129,13 @@ struct LocalV2ParagraphPaint {
 }
 
 impl RawTextWidget {
-    pub(crate) fn font_size(&self, scale: f32) -> f32 {
+    pub(crate) fn font_size(&self) -> f32 {
         let base = if self.text_style.font_size == 0 {
             14.0
         } else {
             self.text_style.font_size as f32
         };
-        base * scale
+        base
     }
 
     /// Whether the plain glyph recorder covers this text. Paragraph layout and
@@ -152,8 +150,7 @@ impl RawTextWidget {
             return None;
         }
 
-        let scale = ctx.scale;
-        if !scale.is_finite() || scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let overflow = match self.text_style.text_overflow {
@@ -179,7 +176,7 @@ impl RawTextWidget {
             return None;
         }
 
-        let font_size = self.font_size(scale);
+        let font_size = self.font_size();
         if !font_size.is_finite() {
             return None;
         }
@@ -203,21 +200,20 @@ impl RawTextWidget {
             TextAlign::TopRight | TextAlign::MidRight | TextAlign::BotRight => TextHorizontalAlign::Right,
         };
         let italic_outset = if self.text_style.font_style == FontStyle::Italic {
-            font_size / scale * 0.5
+            font_size * 0.5
         } else {
             0.0
         };
 
         #[cfg(debug_assertions)]
         let aligned = (
-            horizontal_alignment_offset(self.text_align, width, size.width) / scale,
-            (baseline - baseline_offset) / scale,
+            horizontal_alignment_offset(self.text_align, width, size.width),
+            baseline - baseline_offset,
         );
 
         Some(LocalV2TextPaint {
             #[cfg(debug_assertions)]
             aligned,
-            scale,
             width,
             height,
             font_size,
@@ -241,10 +237,9 @@ impl RawTextWidget {
         if !self.uses_paragraph_layout() {
             return None;
         }
-        let scale = ctx.scale;
         let (width, height) = self.with_paragraph(|paragraph| (paragraph.available_width(ctx), ctx.parent_size.height));
-        if !scale.is_finite()
-            || scale <= 0.0
+        if !ctx.device_scale.is_finite()
+            || ctx.device_scale <= 0.0
             || !width.is_finite()
             || !height.is_finite()
             || width < 0.0
@@ -259,7 +254,7 @@ impl RawTextWidget {
                 .supports_retained_v2_rich_text()
                 .then(|| paragraph.layout_for_paint(ctx))
         })?;
-        let key = [scale.to_bits(), width.to_bits(), height.to_bits()];
+        let key = [ctx.device_scale.to_bits(), width.to_bits(), height.to_bits()];
         let remembered = self.cache.with_extra(|slot: &mut Option<RawTextAuxCache>| {
             slot.as_ref()
                 .and_then(|aux| aux.paragraph_paint.as_ref())
@@ -288,7 +283,7 @@ impl RawTextWidget {
         {
             return None;
         }
-        let paint_outsets = self.with_paragraph(|paragraph| paragraph.paint_outsets(&layout, scale));
+        let paint_outsets = self.with_paragraph(|paragraph| paragraph.paint_outsets(&layout));
         let vertical_offset = match self.text_align {
             TextAlign::TopLeft | TextAlign::TopCenter | TextAlign::TopRight => 0.0,
             TextAlign::MidLeft | TextAlign::MidCenter | TextAlign::MidRight => {
@@ -298,7 +293,6 @@ impl RawTextWidget {
         };
         let paint = Rc::new(LocalV2ParagraphPaint {
             layout,
-            scale,
             width,
             height,
             outsets: paint_outsets,
@@ -336,12 +330,12 @@ impl RawTextWidget {
             let outset_top = if include_paint_outsets { data.outsets[1] } else { 0.0 };
             let draw_origin = Vec2d {
                 x: origin_offset.x + outset_left,
-                y: origin_offset.y + outset_top + data.vertical_offset / data.scale,
+                y: origin_offset.y + outset_top + data.vertical_offset,
             };
             #[cfg(debug_assertions)]
             self.note_painted_offset((
-                horizontal_alignment_offset(self.text_align, data.width, data.layout.size.width) / data.scale,
-                data.vertical_offset / data.scale,
+                horizontal_alignment_offset(self.text_align, data.width, data.layout.size.width),
+                data.vertical_offset,
             ));
             let clipped = self.with_paragraph(|paragraph| paragraph.needs_clip());
             if clipped {
@@ -349,21 +343,21 @@ impl RawTextWidget {
                     aimer_cupid::utilities::Rect::new(
                         draw_origin.x,
                         draw_origin.y,
-                        data.width / data.scale,
-                        data.height / data.scale,
+                        data.width,
+                        data.height,
                     ),
                     [0.0; 4],
                 );
             }
             self.with_paragraph(|paragraph| {
-                paragraph.record_retained_v2_backgrounds(canvas, &data.layout, data.scale, draw_origin);
+                paragraph.record_retained_v2_backgrounds(canvas, &data.layout, draw_origin);
             });
             before_foreground.take().expect("foreground callback is used once")(canvas);
             self.with_paragraph(|paragraph| {
                 paragraph.record_retained_v2_foreground(
                     canvas,
                     &data.layout,
-                    data.scale,
+                    ctx.device_scale,
                     draw_origin,
                     None,
                     None,
@@ -404,11 +398,11 @@ impl RawTextWidget {
         let Some(chunks) = chunks else {
             canvas.draw_text_styled(
                 std::sync::Arc::<str>::from(self.text.as_str()),
-                aimer_cupid::utilities::Vec2d::new(draw_origin.x, draw_origin.y + data.baseline / data.scale),
-                data.font_size / data.scale,
+                aimer_cupid::utilities::Vec2d::new(draw_origin.x, draw_origin.y + data.baseline),
+                data.font_size,
                 self.text_style.color.into(),
-                Some(data.width / data.scale),
-                Some(data.height / data.scale),
+                Some(data.width),
+                Some(data.height),
                 data.overflow,
                 data.horizontal_align,
                 self.text_style.font_family,
@@ -440,11 +434,11 @@ impl RawTextWidget {
             };
             canvas.draw_text_styled(
                 std::sync::Arc::<str>::from(part),
-                aimer_cupid::utilities::Vec2d::new(draw_origin.x, draw_origin.y + (top + data.baseline) / data.scale),
-                data.font_size / data.scale,
+                aimer_cupid::utilities::Vec2d::new(draw_origin.x, draw_origin.y + (top + data.baseline)),
+                data.font_size,
                 self.text_style.color.into(),
-                Some(data.width / data.scale),
-                Some(height / data.scale),
+                Some(data.width),
+                Some(height),
                 data.overflow,
                 data.horizontal_align,
                 self.text_style.font_family,
@@ -484,7 +478,7 @@ impl RawTextWidget {
         .unwrap_or(0.0);
         Rc::new(ctx.canvas.layout_text_styled(
             &self.text,
-            self.font_size(ctx.scale),
+            self.font_size(),
             max_width,
             self.text_style.font_family,
             self.text_style.font_style,
@@ -654,12 +648,12 @@ impl LayoutElement for RawTextWidget {
         if self.uses_paragraph_layout() {
             return self.with_paragraph(|paragraph| paragraph.prepare_for_paint(ctx).size);
         }
-        let scale_bits = ctx.scale.to_bits();
+        let scale_bits = ctx.device_scale.to_bits();
         if let Some(cached) = self.cache.get_computed(ctx.box_constraint, scale_bits) {
             return cached;
         }
 
-        let font_size = self.font_size(ctx.scale);
+        let font_size = self.font_size();
 
         let result = match self.text_style.text_overflow {
             TextOverflow::Wrap => {
@@ -679,7 +673,7 @@ impl LayoutElement for RawTextWidget {
 
                 ResolvedSize {
                     width,
-                    height: metrics.height.ceil(),
+                    height: aimer_widget::ceil_to_device_pixel(metrics.height, ctx.device_scale),
                 }
             }
             _ => {
@@ -692,8 +686,8 @@ impl LayoutElement for RawTextWidget {
                     self.text_style.font_weight.numeric(),
                 );
                 ResolvedSize {
-                    width: metrics.width.ceil(),
-                    height: metrics.height.ceil(),
+                    width: aimer_widget::ceil_to_device_pixel(metrics.width, ctx.device_scale),
+                    height: aimer_widget::ceil_to_device_pixel(metrics.height, ctx.device_scale),
                 }
             }
         };

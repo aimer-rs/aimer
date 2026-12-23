@@ -376,8 +376,7 @@ struct SliderVisualGeometry {
     clip: Option<Rect>,
 }
 
-/// Where a [`RawSlider`] puts its visuals. Offsets are device pixels; the
-/// trail's clip is logical, in its geometry.
+/// Where a [`RawSlider`] puts its visuals.
 struct SliderPlacement {
     track: SliderVisualGeometry,
     trail: SliderVisualGeometry,
@@ -590,12 +589,12 @@ impl<T: RangeValue> RawSlider<T> {
         // thumb remains inside the slider bounds at both ends.
         let inset = inset.max(0.0).min(width / 2.0);
         let track_width = (width - inset * 2.0).max(0.0);
-        let logical_width = (track_width / ctx.scale).max(0.0);
+        let logical_width = track_width.max(0.0);
         let position = self
             .model
             .position_for_value(self.runtime.current.get(), logical_width as f64)
             .unwrap_or(0.0) as f32
-            * ctx.scale;
+           ;
         (inset + position).clamp(inset, width - inset)
     }
 
@@ -610,9 +609,8 @@ impl<T: RangeValue> RawSlider<T> {
         let size = self.computed_size(ctx);
         let thumb_inset = self.thumb_inset(ctx, size);
         self.visual_inset
-            .set((thumb_inset / ctx.scale.max(f32::EPSILON)).max(0.0));
+            .set(thumb_inset.max(0.0));
         let child_ctx = child_context(ctx, size);
-        let logical_scale = ctx.scale.max(f32::EPSILON);
 
         let track_size = self.track.computed_size(&child_ctx);
         let track = SliderVisualGeometry {
@@ -635,8 +633,8 @@ impl<T: RangeValue> RawSlider<T> {
             clip: Some(Rect::new(
                 0.0,
                 0.0,
-                trail_width / logical_scale,
-                trail_height / logical_scale,
+                trail_width,
+                trail_height,
             )),
         };
 
@@ -800,7 +798,6 @@ impl<T: RangeValue> LayoutElement for RawSlider<T> {
                 width: ctx.box_constraint.max_width,
                 height: ctx.box_constraint.max_height,
             },
-            ctx.scale,
         );
         ResolvedSize {
             width: requested
@@ -815,7 +812,7 @@ impl<T: RangeValue> LayoutElement for RawSlider<T> {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let (size, placement) = self.place_visuals(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         let child_ctx = child_context(ctx, size);
         layout_child(&self.track, &child_ctx, placement.track.position);
         layout_child(&self.trail, &child_ctx, placement.trail.position);
@@ -851,10 +848,10 @@ impl<T: RangeValue> Drawable for RawSlider<T> {
     fn update(&self, ctx: &BuildContext) {
         let (size, placement) = self.place_visuals(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         let child_ctx = child_context(ctx, size);
 
-        let track_height = (4.0 * ctx.scale).min(size.height.max(0.0));
+        let track_height = 4.0_f32.min(size.height.max(0.0));
         if size.width <= 0.0 || track_height <= 0.0 {
             return;
         }
@@ -874,12 +871,12 @@ impl<T: RangeValue> Drawable for RawSlider<T> {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return false;
         }
         let size = self.computed_size(ctx);
-        let width = size.width / ctx.scale;
-        let height = size.height / ctx.scale;
+        let width = size.width;
+        let height = size.height;
         width.is_finite()
             && height.is_finite()
             && width > 0.0
@@ -1218,12 +1215,12 @@ impl<T: RangeValue> RawRangeSlider<T> {
         // widths.
         let inset = inset.max(0.0).min(width / 2.0);
         let track_width = (width - inset * 2.0).max(0.0);
-        let logical_width = (track_width / ctx.scale).max(0.0);
+        let logical_width = track_width.max(0.0);
         let position = self
             .model
             .position_for_value(value, logical_width as f64)
             .unwrap_or(0.0) as f32
-            * ctx.scale;
+           ;
         (inset + position).clamp(inset, width - inset)
     }
 
@@ -1234,9 +1231,8 @@ impl<T: RangeValue> RawRangeSlider<T> {
         let size = self.computed_size(ctx);
         let thumb_inset = self.thumb_inset(ctx, size);
         self.visual_inset
-            .set((thumb_inset / ctx.scale.max(f32::EPSILON)).max(0.0));
+            .set(thumb_inset.max(0.0));
         let child_ctx = child_context(ctx, size);
-        let logical_scale = ctx.scale.max(f32::EPSILON);
 
         let track_size = self.track.computed_size(&child_ctx);
         let track = SliderVisualGeometry {
@@ -1259,10 +1255,10 @@ impl<T: RangeValue> RawRangeSlider<T> {
                 y: (size.height - trail_size.height) / 2.0,
             },
             clip: Some(Rect::new(
-                clip_x / logical_scale,
+                clip_x,
                 0.0,
-                clip_width / logical_scale,
-                trail_height / logical_scale,
+                clip_width,
+                trail_height,
             )),
         };
 
@@ -1462,7 +1458,6 @@ impl<T: RangeValue> LayoutElement for RawRangeSlider<T> {
                 width: ctx.box_constraint.max_width,
                 height: ctx.box_constraint.max_height,
             },
-            ctx.scale,
         );
         ResolvedSize {
             width: requested
@@ -1477,7 +1472,7 @@ impl<T: RangeValue> LayoutElement for RawRangeSlider<T> {
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         let (size, placement) = self.place_visuals(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         let child_ctx = child_context(ctx, size);
         layout_child(&self.track, &child_ctx, placement.track.position);
         layout_child(&self.trail, &child_ctx, placement.trail.position);
@@ -1514,9 +1509,9 @@ impl<T: RangeValue> Drawable for RawRangeSlider<T> {
     fn update(&self, ctx: &BuildContext) {
         let (size, placement) = self.place_visuals(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
         let child_ctx = child_context(ctx, size);
-        let track_height = (4.0 * ctx.scale).min(size.height.max(0.0));
+        let track_height = 4.0_f32.min(size.height.max(0.0));
         if size.width <= 0.0 || track_height <= 0.0 {
             return;
         }
@@ -1536,12 +1531,12 @@ impl<T: RangeValue> Drawable for RawRangeSlider<T> {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return false;
         }
         let size = self.computed_size(ctx);
-        let width = size.width / ctx.scale;
-        let height = size.height / ctx.scale;
+        let width = size.width;
+        let height = size.height;
         width.is_finite()
             && height.is_finite()
             && width > 0.0

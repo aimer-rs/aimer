@@ -195,7 +195,7 @@ impl Drawable for IndicatorSurfaceElement {
 
     #[inline]
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     #[inline]
@@ -222,7 +222,7 @@ impl IndicatorSurfaceElement {
     fn save_bounds(&self, ctx: &BuildContext) {
         let size = self.child.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 }
 

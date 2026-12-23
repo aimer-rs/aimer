@@ -321,7 +321,7 @@ impl WindowRenderTree {
             self.scoped_cursor = aimer_widget::scoped_rebuild_cursor();
             let mut added = Vec::new();
             if let (Some(root), Some(dirty)) = (root, dirty)
-                && self.sync_scoped(root, ctx, scale, &dirty, &mut added)
+                && self.sync_scoped(root, ctx, &dirty, &mut added)
             {
                 self.sync_counts.scoped += 1;
                 return Ok(RenderTreeSyncResult {
@@ -354,7 +354,6 @@ impl WindowRenderTree {
                 false,
                 None,
                 ctx,
-                scale,
                 &self.element_nodes,
                 &mut specs,
                 &mut element_ids,
@@ -388,7 +387,7 @@ impl WindowRenderTree {
         self.synced = Some(stamp);
         self.invalid_bounds = invalid_bounds;
         aimer_utils::frame_trace("sync_cached", 0.0, 0.0);
-        self.adopt_interaction_bounds(&interactive, &render_ids, scale);
+        self.adopt_interaction_bounds(&interactive, &render_ids);
         self.interaction_adopted = interactive.len();
         self.interaction_adopted_by_type.clear();
         for (_, element, _, _) in &interactive {
@@ -455,7 +454,6 @@ impl WindowRenderTree {
         &self,
         interactive: &[(usize, &dyn Element, ResolvedSize, (f32, f32))],
         render_ids: &[RenderNodeId],
-        scale: f32,
     ) {
         for (index, element, size, offset) in interactive {
             let Some(node) = render_ids.get(*index) else {
@@ -465,9 +463,9 @@ impl WindowRenderTree {
                 aimer_widget::InteractionSource::new(
                     self.tree.clone(),
                     *node,
-                    (size.width / scale, size.height / scale),
+                    (size.width, size.height),
                 )
-                .with_offset((offset.0 / scale, offset.1 / scale)),
+                .with_offset((offset.0, offset.1)),
             );
         }
     }
@@ -542,7 +540,6 @@ struct NodeFrame {
 fn node_frame(
     element: &dyn Element,
     ctx: &BuildContext<'_>,
-    scale: f32,
     geometry: Option<(RenderRect, Option<RenderRect>)>,
     origin_shift: (f32, f32),
 ) -> NodeFrame {
@@ -551,10 +548,10 @@ fn node_frame(
     let (mut bounds, clip) = geometry.unwrap_or_else(|| {
         (
             RenderRect::new(
-                position.x / scale,
-                position.y / scale,
-                size.width / scale,
-                size.height / scale,
+                position.x,
+                position.y,
+                size.width,
+                size.height,
             ),
             element.retained_clip(ctx),
         )
@@ -723,7 +720,6 @@ fn collect_render_tree_nodes<'element, 'context>(
     out_of_view: bool,
     parent_index: Option<usize>,
     ctx: &BuildContext<'context>,
-    scale: f32,
     existing: &ElementNodeMap,
     specs: &mut Vec<RenderNodeSpec>,
     element_ids: &mut Vec<ElementId>,
@@ -748,7 +744,7 @@ fn collect_render_tree_nodes<'element, 'context>(
         bounds,
         clip,
         own_outset,
-    } = node_frame(element, ctx, scale, geometry, origin_shift);
+    } = node_frame(element, ctx, geometry, origin_shift);
     // A node whose size or position is not a finite, non-negative rectangle
     // (for example a percentage of an unbounded axis) has nothing drawable.
     // Collapse it instead of failing the whole synchronization, which would put
@@ -786,7 +782,7 @@ fn collect_render_tree_nodes<'element, 'context>(
             node_index,
             element,
             interaction_size,
-            (offset.0 + own_outset.0 * scale, offset.1 + own_outset.1 * scale),
+            (offset.0 + own_outset.0, offset.1 + own_outset.1),
         ));
     }
     // One lookup: whether the element has a node, and which.
@@ -836,7 +832,6 @@ fn collect_render_tree_nodes<'element, 'context>(
             painted.as_ref().is_some_and(|painted| !painted.contains(&index)),
             Some(node_index),
             &child_ctx,
-            scale,
             existing,
             specs,
             element_ids,
@@ -1735,12 +1730,16 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
         let texture_epoch_before = canvas.texture_cache_epoch();
         let inner_canvas = canvas;
         let frame_canvas = aimer_canvas::FrameCanvas::new(canvas);
+        // Layout is in logical pixels; only the target is in device ones. A scale
+        // that cannot be used draws nothing below, so any finite size will do.
+        let layout_scale = if self.scale.is_finite() && self.scale > 0.0 { self.scale } else { 1.0 };
+        let logical_size = ResolvedSize {
+            width: width as f32 / layout_scale,
+            height: height as f32 / layout_scale,
+        };
         let mut build_ctx = BuildContext::new(
             frame_canvas,
-            ResolvedSize {
-                width: width as f32,
-                height: height as f32,
-            },
+            logical_size,
             self.scale,
             Default::default(),
             self.cursor_pos,
@@ -1751,8 +1750,8 @@ impl<'a, W: Widget + 'static> FrameDrawer<'a, W> {
         build_ctx.box_constraint = BoxConstraint {
             min_width: 0.0,
             min_height: 0.0,
-            max_width: width as f32,
-            max_height: height as f32,
+            max_width: logical_size.width,
+            max_height: logical_size.height,
         };
         // A window opened to share its opener's providers starts every frame
         // with them. Scoped providers are added and removed on this map as the
@@ -3160,7 +3159,7 @@ mod tests {
             root.rebuild_if_dirty(context);
             let _ = aimer_widget::take_unmapped_draws();
             window_tree
-                .sync(Some(root), context, (100, 80), context.scale)
+                .sync(Some(root), context, (100, 80), context.device_scale)
                 .expect("synchronize the scroll render tree");
             context.canvas.begin_frame();
             aimer_widget::begin_paint_frame(100, 80);
@@ -3172,7 +3171,7 @@ mod tests {
                 context.canvas.restore();
             });
             let sync = window_tree
-                .sync(Some(root), context, (100, 80), context.scale)
+                .sync(Some(root), context, (100, 80), context.device_scale)
                 .expect("refresh the scroll render tree after drawing");
             if !sync.refreshed
                 || !sync.added_nodes
@@ -3200,7 +3199,7 @@ mod tests {
         let render_id = window_tree.node_for_element(element_id).unwrap();
         assert_eq!(
             window_tree.tree().element_bounds(render_id).unwrap(),
-            Rect::new(2.0, 3.0, 24.0, 12.0)
+            Rect::new(4.0, 6.0, 24.0, 12.0)
         );
         let unchanged = window_tree.sync(Some(&root), &context, (100, 80), 2.0).unwrap();
         assert!(!unchanged.refreshed);
@@ -3214,7 +3213,7 @@ mod tests {
         assert_eq!(window_tree.node_for_element(element_id), Some(render_id));
         assert_eq!(
             window_tree.tree().element_bounds(render_id).unwrap(),
-            Rect::new(2.0, 3.0, 36.0, 12.0)
+            Rect::new(4.0, 6.0, 36.0, 12.0)
         );
     }
 

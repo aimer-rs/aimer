@@ -583,15 +583,15 @@ struct ColorPanelElement {
 }
 
 impl ColorPanelElement {
-    fn field_offset(&self, scale: f32) -> Vec2d {
+    fn field_offset(&self) -> Vec2d {
         let rect = self.core.layout.field();
-        Vec2d { x: rect.x * scale, y: rect.y * scale }
+        Vec2d { x: rect.x, y: rect.y }
     }
 
     fn save_bounds(&self, ctx: &BuildContext) {
         let size = self.computed_size(ctx);
         let (x, y) = ctx.canvas.get_transform_translation();
-        self.bounds.save(ctx.scale, x, y, size.width, size.height);
+        self.bounds.save(x, y, size.width, size.height);
     }
 
     /// Where `pos` is in the panel, wherever that is.
@@ -685,14 +685,14 @@ impl LayoutElement for ColorPanelElement {
 
     fn computed_size(&self, ctx: &BuildContext) -> ResolvedSize {
         ResolvedSize {
-            width: self.core.layout.width * ctx.scale,
-            height: self.core.layout.height() * ctx.scale,
+            width: self.core.layout.width,
+            height: self.core.layout.height(),
         }
     }
 
     fn layout(&self, ctx: &BuildContext) -> ResolvedSize {
         self.save_bounds(ctx);
-        layout_child(&self.field, ctx, self.field_offset(ctx.scale));
+        layout_child(&self.field, ctx, self.field_offset());
         self.computed_size(ctx)
     }
 
@@ -720,11 +720,11 @@ impl Drawable for ColorPanelElement {
     fn update(&self, ctx: &BuildContext) {
         // The panel is painted by `paint`; this publishes where it is and visits the text.
         self.save_bounds(ctx);
-        draw_child(&self.field, ctx, self.field_offset(ctx.scale));
+        draw_child(&self.field, ctx, self.field_offset());
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn paint(&self, ctx: &BuildContext) {
@@ -742,7 +742,7 @@ impl Drawable for ColorPanelElement {
         if !std::ptr::eq(child, self.field.as_ref()) {
             return None;
         }
-        let offset = self.field_offset(ctx.scale);
+        let offset = self.field_offset();
         let mut child_ctx = ctx.clone();
         let origin = ctx.parent_pos();
         child_ctx.set_parent_pos(Vec2d { x: origin.x + offset.x, y: origin.y + offset.y });

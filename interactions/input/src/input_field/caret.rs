@@ -470,8 +470,8 @@ struct DefaultCaretElement {
 
 impl Drawable for DefaultCaretElement {
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && ctx.parent_size.width.is_finite()
             && ctx.parent_size.height.is_finite()
             && ctx.parent_size.width >= 0.0
@@ -486,8 +486,8 @@ impl Drawable for DefaultCaretElement {
                 Rect::new(
                     0.0,
                     0.0,
-                    ctx.parent_size.width / ctx.scale,
-                    ctx.parent_size.height / ctx.scale,
+                    ctx.parent_size.width,
+                    ctx.parent_size.height,
                 ),
                 [red, green, blue, alpha],
             );

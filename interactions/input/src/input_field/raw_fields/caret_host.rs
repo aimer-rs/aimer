@@ -112,7 +112,6 @@ impl RawTextFieldHost {
     fn sync_caret_placement(&self, ctx: &BuildContext) {
         let context = self.field.caret_context();
         let geometry = context.geometry();
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
         let available = context.is_focused() && context.is_available();
         let placement = if available {
             let mut rect = CaretRect {
@@ -138,12 +137,12 @@ impl RawTextFieldHost {
             }
             CaretPlacement {
                 offset: Vec2d {
-                    x: rect.x * scale,
-                    y: rect.y * scale,
+                    x: rect.x,
+                    y: rect.y,
                 },
                 size: ResolvedSize {
-                    width: rect.width * scale,
-                    height: rect.height * scale,
+                    width: rect.width,
+                    height: rect.height,
                 },
             }
         } else {
@@ -152,7 +151,7 @@ impl RawTextFieldHost {
             CaretPlacement::default()
         };
         let previous = self.caret_placement.replace(placement);
-        if previous != placement && !self.move_caret_node(previous, placement, scale) {
+        if previous != placement && !self.move_caret_node(previous, placement) {
             // The caret node's transform is read from `pos()` when the render
             // tree synchronizes, and a synchronization is skipped while nothing
             // it depends on has moved. The field publishes the caret while it
@@ -170,15 +169,15 @@ impl RawTextFieldHost {
 impl RawTextFieldHost {
     /// Moves the render node of the caret from where it was placed to where it is now, if it is the
     /// size it was, as it is when the field scrolls. Returns whether it did.
-    fn move_caret_node(&self, from: CaretPlacement, to: CaretPlacement, scale: f32) -> bool {
+    fn move_caret_node(&self, from: CaretPlacement, to: CaretPlacement) -> bool {
         use aimer_cupid::draw_cmd::Rect;
-        if from.size != to.size || !scale.is_finite() {
+        if from.size != to.size {
             return false;
         }
         // What the synchronization makes of `RawCaretPlacement::pos` and `content_size`.
         let place = |placement: CaretPlacement| {
             let (offset, size) = (placement.offset, placement.size);
-            (Rect::new(offset.x / scale, offset.y / scale, size.width / scale, size.height / scale), None)
+            (Rect::new(offset.x, offset.y, size.width, size.height), None)
         };
         aimer_widget::move_v2_render_node(self.caret.id(), place(from), place(to))
     }
@@ -205,8 +204,7 @@ impl RawTextFieldHost {
     /// Moves the embedded widgets to where the field laid their boxes out, and
     /// drops the ones it no longer shows.
     fn sync_embed_placement(&self, ctx: &BuildContext) {
-        let scale = if ctx.scale > 0.0 { ctx.scale } else { 1.0 };
-        if self.field.embeds.sync(scale) {
+        if self.field.embeds.sync() {
             // The render tree reads each placement when it synchronises, and a
             // synchronisation is skipped while nothing it depends on has moved,
             // as for the caret. An embed that moved or went is a change of this
@@ -361,7 +359,7 @@ impl Drawable for RawTextFieldHost {
         ctx: &BuildContext,
         child: &dyn Element,
     ) -> Option<(aimer_cupid::draw_cmd::Rect, Option<aimer_cupid::draw_cmd::Rect>)> {
-        let (bounds, clip) = self.field.embeds.geometry_of(child, ctx.scale)?;
+        let (bounds, clip) = self.field.embeds.geometry_of(child)?;
         Some((bounds, Some(clip)))
     }
 

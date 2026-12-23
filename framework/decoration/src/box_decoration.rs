@@ -110,39 +110,34 @@ impl BoxDecoration {
         position: Vec2d,
         box_width: f32,
         box_height: f32,
-        scale: f32,
+        device_scale: f32,
     ) {
-        self.record_local_v2_with_background(canvas, position, box_width, box_height, scale, None);
+        self.record_local_v2_with_background(canvas, position, box_width, box_height, device_scale, None);
     }
 
     /// Records the background, shadows, border and outline into `canvas`.
     ///
     /// `background` overrides the decoration's own fill when it is `Some`; the
-    /// record is skipped when `scale` is not a positive finite number.
+    /// record is skipped when `device_scale` is not a positive finite number.
     pub(crate) fn record_local_v2_with_background(
         &self,
         canvas: &aimer_canvas::Canvas,
         position: Vec2d,
         box_width: f32,
         box_height: f32,
-        scale: f32,
+        device_scale: f32,
         background: Option<Color>,
     ) {
-        if !scale.is_finite() || scale <= 0.0 {
+        if !device_scale.is_finite() || device_scale <= 0.0 {
             return;
         }
 
-        let logical_width = box_width / scale;
-        let logical_height = box_height / scale;
-        let radii = self
-            .border_radius
-            .resolve(box_width, box_height, scale)
-            .map(|radius| radius / scale);
+        let radii = self.border_radius.resolve(box_width, box_height);
         let rect = aimer_cupid::utilities::Rect::new(
             position.x,
             position.y,
-            logical_width,
-            logical_height,
+            box_width,
+            box_height,
         );
 
         // Only an explicit radius declares the box shape. Border, outline and
@@ -154,17 +149,17 @@ impl BoxDecoration {
 
         for shadow in &self.box_shadow {
             if !shadow.inset {
-                shadow.record_local_v2(canvas, rect, &radii, scale);
+                shadow.record_local_v2(canvas, rect, &radii, device_scale);
             }
         }
 
-        if self.border.has_visible_border(box_width, box_height, scale)
+        if self.border.has_visible_border(box_width, box_height)
             || self
                 .outline
-                .has_visible_outline(box_width, box_height, scale)
+                .has_visible_outline(box_width, box_height)
         {
-            let border = self.border.strokes(box_width, box_height, scale);
-            let outline = self.outline.strokes(box_width, box_height, scale);
+            let border = self.border.strokes(box_width, box_height);
+            let outline = self.outline.strokes(box_width, box_height);
             canvas.fill_rect_styled(
                 rect,
                 self.background_color
@@ -173,13 +168,13 @@ impl BoxDecoration {
                     .unwrap_or(Color::Transparent)
                     .into(),
                 radii,
-                [border.1, border.2, border.3, border.0].map(|width| width / scale),
+                [border.1, border.2, border.3, border.0],
                 self.border
-                    .effective_color(box_width, box_height, scale)
+                    .effective_color(box_width, box_height)
                     .into(),
-                [outline.1, outline.2, outline.3, outline.0].map(|width| width / scale),
+                [outline.1, outline.2, outline.3, outline.0],
                 self.outline
-                    .effective_color(box_width, box_height, scale)
+                    .effective_color(box_width, box_height)
                     .into(),
             );
         } else if let Some(color) = self.background_color.get().or(background) {
@@ -196,26 +191,21 @@ impl BoxDecoration {
 
         for shadow in &self.box_shadow {
             if shadow.inset {
-                shadow.record_local_v2(canvas, rect, &radii, scale);
+                shadow.record_local_v2(canvas, rect, &radii, device_scale);
             }
         }
     }
 
     /// Returns logical paint outsets for outlines and outer shadows.
     #[doc(hidden)]
-    pub fn local_v2_paint_outsets(&self, box_width: f32, box_height: f32, scale: f32) -> [f32; 4] {
-        if !scale.is_finite() || scale <= 0.0 {
+    pub fn local_v2_paint_outsets(&self, box_width: f32, box_height: f32, device_scale: f32) -> [f32; 4] {
+        if !device_scale.is_finite() || device_scale <= 0.0 {
             return [0.0; 4];
         }
-        let outline = self.outline.strokes(box_width, box_height, scale);
-        let mut outsets = [
-            outline.0 / scale,
-            outline.1 / scale,
-            outline.2 / scale,
-            outline.3 / scale,
-        ];
+        let outline = self.outline.strokes(box_width, box_height);
+        let mut outsets = [outline.0, outline.1, outline.2, outline.3];
         for shadow in self.box_shadow.iter().filter(|shadow| !shadow.inset) {
-            let shadow_outsets = shadow.local_v2_paint_outsets(scale);
+            let shadow_outsets = shadow.local_v2_paint_outsets(device_scale);
             outsets[0] = outsets[0].max(shadow_outsets[0]);
             outsets[1] = outsets[1].max(shadow_outsets[1]);
             outsets[2] = outsets[2].max(shadow_outsets[2]);

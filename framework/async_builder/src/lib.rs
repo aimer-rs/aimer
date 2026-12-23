@@ -705,7 +705,7 @@ mod tests {
 
     impl LayoutElement for CachingParent {
         fn content_size(&self, ctx: &BuildContext) -> ResolvedSize {
-            let scale_bits = ctx.scale.to_bits();
+            let scale_bits = ctx.device_scale.to_bits();
             if let Some(cached) = self.cache.get_content(ctx.box_constraint, scale_bits) {
                 return cached;
             }

@@ -165,13 +165,13 @@ struct RawConstrainedBox {
 }
 
 impl RawConstrainedBox {
-    /// One axis of this box within the parent's, in physical pixels: the room
+    /// One axis of this box within the parent's, in logical pixels: the room
     /// the child gets, as a minimum and a maximum, and this box's own minimum.
     #[inline]
-    fn axis(range: DimensionRange, outer_min: f32, outer_max: f32, scale: f32) -> (f32, f32, f32) {
+    fn axis(range: DimensionRange, outer_min: f32, outer_max: f32) -> (f32, f32, f32) {
         let resolve = |size: Dimension| match size {
             // A number that is no size (`f32::MAX`, infinity, NaN) limits nothing.
-            Dimension::Px(value) if value <= LARGEST_LIMIT => Some((value * scale).max(0.0)),
+            Dimension::Px(value) if value <= LARGEST_LIMIT => Some(value.max(0.0)),
             Dimension::Percent(percent) if outer_max <= LARGEST_LIMIT => {
                 Some((outer_max * (percent / 100.0)).max(0.0))
             }
@@ -190,9 +190,9 @@ impl RawConstrainedBox {
     fn layout_child<'a>(&self, ctx: &BuildContext<'a>) -> (ResolvedSize, BuildContext<'a>) {
         let outer = ctx.box_constraint;
         let (min_width, max_width, own_min_width) =
-            Self::axis(self.width, outer.min_width, outer.max_width, ctx.scale);
+            Self::axis(self.width, outer.min_width, outer.max_width);
         let (min_height, max_height, own_min_height) =
-            Self::axis(self.height, outer.min_height, outer.max_height, ctx.scale);
+            Self::axis(self.height, outer.min_height, outer.max_height);
         let mut child_ctx = ctx.clone();
         child_ctx.box_constraint = BoxConstraint {
             min_width,
@@ -213,7 +213,7 @@ impl RawConstrainedBox {
     fn measure(&self, ctx: &BuildContext, size: ResolvedSize) {
         if self.can_paint(ctx) {
             self.bounds
-                .measure(&ctx.canvas, ctx.scale, size.width, size.height);
+                .measure(&ctx.canvas, size.width, size.height);
         }
     }
 }
@@ -231,7 +231,7 @@ impl Drawable for RawConstrainedBox {
     }
 
     fn can_paint(&self, ctx: &BuildContext) -> bool {
-        ctx.scale.is_finite() && ctx.scale > 0.0
+        ctx.device_scale.is_finite() && ctx.device_scale > 0.0
     }
 
     fn paint(&self, _ctx: &BuildContext) {}
@@ -393,7 +393,7 @@ mod tests {
         }
     }
 
-    /// A context with `width` by `height` physical pixels of room.
+    /// A context with `width` by `height` logical pixels of room.
     fn context(scale: f32, width: f32, height: f32) -> BuildContext<'static> {
         let canvas = {
             let inner = Box::leak(Box::new(aimer_canvas::InnerCanvas::new()));
@@ -438,8 +438,8 @@ mod tests {
         ctx.canvas.begin_frame();
         element.update(&ctx);
 
-        assert_eq!(room.get(), (200.0, 80.0));
-        assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 200.0, height: 80.0 });
+        assert_eq!(room.get(), (100.0, 40.0));
+        assert_eq!(element.computed_size(&ctx), ResolvedSize { width: 100.0, height: 40.0 });
     }
 
     #[tokio::test]
@@ -450,7 +450,7 @@ mod tests {
             .height(50.0..)
             .child(sized(30.0, 10.0));
 
-        assert_eq!(measured(widget, &ctx), (200.0, 100.0));
+        assert_eq!(measured(widget, &ctx), (100.0, 50.0));
     }
 
     #[tokio::test]
@@ -479,7 +479,7 @@ mod tests {
         let ctx = context(2.0, 800.0, f32::MAX);
         let widget = ConstrainedBox::new().height(..300.0).child(filling());
 
-        assert_eq!(measured(widget, &ctx), (800.0, 600.0));
+        assert_eq!(measured(widget, &ctx), (800.0, 300.0));
     }
 
     #[tokio::test]
@@ -487,9 +487,9 @@ mod tests {
         let ctx = context(2.0, 800.0, 600.0);
 
         let widget = ConstrainedBox::new().width(100).height(Dimension::Px(40.0)).child(filling());
-        assert_eq!(measured(widget, &ctx), (200.0, 80.0));
+        assert_eq!(measured(widget, &ctx), (100.0, 40.0));
         let widget = ConstrainedBox::new().width(100.0).child(sized(30.0, 10.0));
-        assert_eq!(measured(widget, &ctx), (200.0, 10.0));
+        assert_eq!(measured(widget, &ctx), (100.0, 10.0));
         let widget = ConstrainedBox::new().width(Dimension::Auto).child(sized(30.0, 10.0));
         assert_eq!(measured(widget, &ctx), (30.0, 10.0));
     }

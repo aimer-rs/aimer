@@ -143,8 +143,8 @@ impl SafeAreaInsets {
 
     /// Returns the insets multiplied by `factor`.
     ///
-    /// The paint pass works in scaled units while the platform reports logical
-    /// ones, so a painter converts with the frame's scale factor.
+    /// The insets are logical, like layout; a caller that needs device pixels
+    /// multiplies by the frame's device scale.
     ///
     /// # Examples
     ///

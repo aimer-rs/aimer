@@ -24,11 +24,11 @@ pub struct TextAccessibilityLine {
     pub baseline_start: (f32, f32),
     /// The transformed end of the line baseline.
     pub baseline_end: (f32, f32),
-    /// The line ascent in the layout's local physical coordinate space.
+    /// The line ascent in the layout's local coordinate space.
     pub ascent: f32,
-    /// The line descent in the layout's local physical coordinate space.
+    /// The line descent in the layout's local coordinate space.
     pub descent: f32,
-    /// The line gap in the layout's local physical coordinate space.
+    /// The line gap in the layout's local coordinate space.
     pub line_gap: f32,
     /// Whether the source range ends at an explicit hard break.
     pub hard_break: bool,
@@ -83,8 +83,7 @@ pub struct TextAccessibilitySelectionRect {
 /// geometry to implement text navigation without consulting a second shaping
 /// or font stack.
 ///
-/// The snapshot accepts the same physical-space canvas transform and device
-/// scale used by the painter. Its public rectangles and points are returned in
+/// The snapshot accepts the same canvas transform the painter used. Its public rectangles and points are returned in
 /// absolute logical coordinates, matching pointer and selection APIs.
 #[derive(Clone, Debug)]
 pub struct TextAccessibilitySnapshot {
@@ -94,19 +93,16 @@ pub struct TextAccessibilitySnapshot {
     lines: Vec<TextAccessibilityLine>,
     clusters: Vec<TextAccessibilityCluster>,
     transform: Mat3,
-    scale: f32,
     selection: Option<Range<usize>>,
 }
 
 impl TextAccessibilitySnapshot {
     /// Builds a snapshot from the layout used to paint the text.
     ///
-    /// `transform` is the physical-space canvas transform and `scale` is the
-    /// device scale used by the frame. Singular or non-finite transforms return
+    /// `transform` is the canvas transform, in logical pixels. Singular or non-finite transforms return
     /// `None`, because they cannot provide a reliable inverse hit-test mapping.
-    pub fn from_layout(layout: TextInteractionLayout, transform: Mat3, scale: f32) -> Option<Self> {
+    pub fn from_layout(layout: TextInteractionLayout, transform: Mat3) -> Option<Self> {
         transform.inverse_transform_point(0.0, 0.0)?;
-        let scale = valid_device_scale(scale);
         if !metrics_are_finite(&layout.metrics)
             || layout.metrics.line_count != layout.lines.len()
             || layout
@@ -121,7 +117,7 @@ impl TextAccessibilitySnapshot {
             return None;
         }
         let local_bounds = paragraph_bounds(&layout);
-        let bounds = map_rect(&transform, scale, local_bounds);
+        let bounds = map_rect(&transform, local_bounds);
         if !bounds_are_finite(bounds) {
             return None;
         }
@@ -135,13 +131,12 @@ impl TextAccessibilitySnapshot {
                 TextAccessibilityLine {
                     index,
                     source_range: line.text_range.clone(),
-                    bounds: map_rect(&transform, scale, local_bounds),
+                    bounds: map_rect(&transform, local_bounds),
                     baseline_start: map_point(
                         &transform,
-                        scale,
                         line_baseline_start(&layout, line),
                     ),
-                    baseline_end: map_point(&transform, scale, line_baseline_end(&layout, line)),
+                    baseline_end: map_point(&transform, line_baseline_end(&layout, line)),
                     ascent: line.ascent,
                     descent: line.descent,
                     line_gap: line.line_gap,
@@ -156,9 +151,9 @@ impl TextAccessibilitySnapshot {
                 source_range: cluster.text_range.clone(),
                 line_index: cluster.line_index,
                 level: cluster.level,
-                bounds: map_rect(&transform, scale, cluster_bounds(&layout, cluster)),
-                start: map_point(&transform, scale, (cluster.start_x, cluster.start_y)),
-                end: map_point(&transform, scale, (cluster.end_x, cluster.end_y)),
+                bounds: map_rect(&transform, cluster_bounds(&layout, cluster)),
+                start: map_point(&transform, (cluster.start_x, cluster.start_y)),
+                end: map_point(&transform, (cluster.end_x, cluster.end_y)),
             })
             .collect();
         if lines.iter().any(|line| {
@@ -180,7 +175,6 @@ impl TextAccessibilitySnapshot {
             lines,
             clusters,
             transform,
-            scale,
             selection: None,
         })
     }
@@ -195,14 +189,14 @@ impl TextAccessibilitySnapshot {
     ///
     /// This escape hatch is useful for adapters that need a layout-specific
     /// field not duplicated by this portable semantic model. The returned layout
-    /// remains in local physical coordinates; use the snapshot geometry methods
+    /// remains in local coordinates; use the snapshot geometry methods
     /// for absolute logical coordinates.
     #[inline]
     pub fn layout(&self) -> &TextInteractionLayout {
         &self.layout
     }
 
-    /// Returns aggregate paragraph metrics in local physical coordinates.
+    /// Returns aggregate paragraph metrics in local coordinates.
     #[inline]
     pub fn metrics(&self) -> &ParagraphMetrics {
         &self.layout.metrics
@@ -308,7 +302,7 @@ impl TextAccessibilitySnapshot {
 
     fn local_point(&self, x: f32, y: f32) -> Option<(f32, f32)> {
         self.transform
-            .inverse_transform_point(x * self.scale, y * self.scale)
+            .inverse_transform_point(x, y)
     }
 
     /// Reports whether an absolute logical point is inside the transformed
@@ -335,7 +329,6 @@ impl TextAccessibilitySnapshot {
             line_index: caret.line_index,
             bounds: map_rect(
                 &self.transform,
-                self.scale,
                 Bounds::new(caret.x, caret.y, caret.width, caret.height),
             ),
         })
@@ -359,8 +352,7 @@ impl TextAccessibilitySnapshot {
                 line_index: rect.line_index,
                 bounds: map_rect(
                     &self.transform,
-                    self.scale,
-                    Bounds::new(rect.x, rect.y, rect.width, rect.height),
+                        Bounds::new(rect.x, rect.y, rect.width, rect.height),
                 ),
             })
             .collect()
@@ -383,7 +375,6 @@ impl PartialEq for TextAccessibilitySnapshot {
             && self.lines == other.lines
             && self.clusters == other.clusters
             && self.transform.cols == other.transform.cols
-            && self.scale == other.scale
             && self.selection == other.selection
     }
 }
@@ -478,19 +469,18 @@ fn union_bounds(left: Bounds, right: Bounds) -> Bounds {
     Bounds::new(min_x, min_y, max_x - min_x, max_y - min_y)
 }
 
-fn map_point(transform: &Mat3, scale: f32, point: (f32, f32)) -> (f32, f32) {
+fn map_point(transform: &Mat3, point: (f32, f32)) -> (f32, f32) {
     let point = transform.transform_point(point.0, point.1);
-    (point.0 / scale, point.1 / scale)
+    (point.0, point.1)
 }
 
-fn map_rect(transform: &Mat3, scale: f32, rect: Bounds) -> Bounds {
+fn map_rect(transform: &Mat3, rect: Bounds) -> Bounds {
     let points = [
-        map_point(transform, scale, (rect.x, rect.y)),
-        map_point(transform, scale, (rect.x + rect.width, rect.y)),
-        map_point(transform, scale, (rect.x, rect.y + rect.height)),
+        map_point(transform, (rect.x, rect.y)),
+        map_point(transform, (rect.x + rect.width, rect.y)),
+        map_point(transform, (rect.x, rect.y + rect.height)),
         map_point(
             transform,
-            scale,
             (rect.x + rect.width, rect.y + rect.height),
         ),
     ];
@@ -536,13 +526,6 @@ fn source_range_is_valid(text: &str, range: &Range<usize>) -> bool {
         && text.is_char_boundary(range.end)
 }
 
-fn valid_device_scale(scale: f32) -> f32 {
-    if scale.is_finite() && scale > f32::EPSILON {
-        scale
-    } else {
-        1.0
-    }
-}
 
 fn normalize_range(text: &str, selection: Range<usize>) -> Option<Range<usize>> {
     let start = clamp_to_char_boundary(text, selection.start.min(selection.end));
@@ -729,24 +712,23 @@ mod tests {
         let snapshot = TextAccessibilitySnapshot::from_layout(
             layout(),
             Mat3::translate(50.0, 70.0).mul(&Mat3::scale(2.0, 3.0)),
-            2.0,
         )
         .expect("finite affine text layout");
 
         assert_eq!(snapshot.text(), "aאב");
         assert_eq!(snapshot.clusters()[1].source_range, 1..5);
         assert!(snapshot.clusters()[1].level.is_rtl());
-        assert_eq!(snapshot.bounds(), Bounds::new(25.0, 41.0, 30.0, 30.0));
+        assert_eq!(snapshot.bounds(), Bounds::new(50.0, 82.0, 60.0, 60.0));
         assert_eq!(
             snapshot.caret_rect(1),
-            Some(Bounds::new(55.0, 41.0, 0.0, 30.0))
+            Some(Bounds::new(110.0, 82.0, 0.0, 60.0))
         );
-        assert_eq!(snapshot.hit_test(27.5, 40.0), Some(0));
+        assert_eq!(snapshot.hit_test(55.0, 80.0), Some(0));
     }
 
     #[test]
     fn snapshot_normalizes_selection_and_preserves_visual_selection_geometry() {
-        let snapshot = TextAccessibilitySnapshot::from_layout(layout(), Mat3::identity(), 1.0)
+        let snapshot = TextAccessibilitySnapshot::from_layout(layout(), Mat3::identity())
             .expect("finite affine text layout")
             .with_selection(Some(4..0));
 
@@ -769,7 +751,6 @@ mod tests {
         let snapshot = TextAccessibilitySnapshot::from_layout(
             vertical_layout(),
             Mat3::translate(5.0, 7.0),
-            1.0,
         )
         .expect("finite affine text layout")
         .with_selection(Some(0..2));
@@ -791,14 +772,10 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_rejects_singular_transforms_and_accepts_invalid_scale_as_one() {
+    fn snapshot_rejects_singular_transforms() {
         assert!(
-            TextAccessibilitySnapshot::from_layout(layout(), Mat3::scale(0.0, 1.0), 1.0,).is_none()
+            TextAccessibilitySnapshot::from_layout(layout(), Mat3::scale(0.0, 1.0)).is_none()
         );
-
-        let snapshot = TextAccessibilitySnapshot::from_layout(layout(), Mat3::identity(), f32::NAN)
-            .expect("invalid device scales use the compatibility scale");
-        assert_eq!(snapshot.bounds(), Bounds::new(0.0, 4.0, 30.0, 20.0));
     }
 
     #[test]
@@ -806,21 +783,21 @@ mod tests {
         let mut malformed_range = layout();
         malformed_range.lines[0].text_range = 0..6;
         assert!(
-            TextAccessibilitySnapshot::from_layout(malformed_range, Mat3::identity(), 1.0,)
+            TextAccessibilitySnapshot::from_layout(malformed_range, Mat3::identity())
                 .is_none()
         );
 
         let mut malformed_line = layout();
         malformed_line.clusters[0].line_index = 1;
         assert!(
-            TextAccessibilitySnapshot::from_layout(malformed_line, Mat3::identity(), 1.0,)
+            TextAccessibilitySnapshot::from_layout(malformed_line, Mat3::identity())
                 .is_none()
         );
     }
 
     #[test]
     fn snapshot_maps_to_a_generic_semantic_text_node() {
-        let snapshot = TextAccessibilitySnapshot::from_layout(layout(), Mat3::identity(), 1.0)
+        let snapshot = TextAccessibilitySnapshot::from_layout(layout(), Mat3::identity())
             .expect("finite affine text layout");
         let node = snapshot.to_semantic_node(aimer_accessibility::NodeId::new(42));
 
@@ -843,7 +820,6 @@ mod tests {
         let snapshot = TextAccessibilitySnapshot::from_layout(
             unicode_matrix_layout(),
             Mat3::translate(20.0, 30.0).mul(&Mat3::scale(2.0, 2.0)),
-            2.0,
         )
         .expect("the full Unicode accessibility layout should be valid");
 

@@ -43,7 +43,11 @@ pub(crate) fn device_contact_for_frame(
     crate::scrollable::web_overscroll::web_device_contact(
         &ctrl.overscroll.web_decay,
         is_direct_manipulation,
-        delta,
+        // The shape of the stream is judged in device pixels.
+        Vec2d {
+            x: delta.x * ctrl.device_scale.get(),
+            y: delta.y * ctrl.device_scale.get(),
+        },
         phase,
     )
 }

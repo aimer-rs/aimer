@@ -38,7 +38,7 @@ pub fn hugged_size<E: LayoutElement + ?Sized>(
 
     let hug = |free: bool, declared: Dimension, measured: f32| match declared {
         Dimension::Px(logical) if free && logical.is_finite() && logical > 0.0 => {
-            (logical * ctx.scale).min(measured)
+            logical.min(measured)
         }
         _ => measured,
     };

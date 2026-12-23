@@ -144,8 +144,8 @@ impl RawAlign {
         &self,
         ctx: &BuildContext<'a>,
     ) -> Option<(Vec2d, BuildContext<'a>)> {
-        if !ctx.scale.is_finite()
-            || ctx.scale <= 0.0
+        if !ctx.device_scale.is_finite()
+            || ctx.device_scale <= 0.0
             || !ctx.parent_size.width.is_finite()
             || !ctx.parent_size.height.is_finite()
             || ctx.parent_size.width < 0.0
@@ -236,10 +236,10 @@ impl Drawable for RawAlign {
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
         let bounds = aimer_cupid::draw_cmd::Rect::new(
-            (offset.x + position.x) / ctx.scale,
-            (offset.y + position.y) / ctx.scale,
-            size.width / ctx.scale,
-            size.height / ctx.scale,
+            offset.x + position.x,
+            offset.y + position.y,
+            size.width,
+            size.height,
         );
         if !bounds.x.is_finite()
             || !bounds.y.is_finite()

@@ -65,7 +65,7 @@ impl RawTextField {
         let constraint = ctx.box_constraint;
         LayoutKey {
             text_epoch: aimer_widget::text_layout_epoch(),
-            scale: ctx.scale.to_bits(),
+            scale: ctx.device_scale.to_bits(),
             constraint: [constraint.min_width, constraint.min_height, constraint.max_width, constraint.max_height]
                 .map(f32::to_bits),
             parent: [ctx.parent_size.width.to_bits(), ctx.parent_size.height.to_bits()],
@@ -235,7 +235,7 @@ mod tests {
         let before = LAYOUTS.get();
 
         field.embeds.publish(Vec::new());
-        field.embeds.sync(1.0);
+        field.embeds.sync();
         assert_eq!(field.embeds.len(), 0, "premise: the widgets are gone");
         let _ = field.local_v2_layout(&ctx);
 

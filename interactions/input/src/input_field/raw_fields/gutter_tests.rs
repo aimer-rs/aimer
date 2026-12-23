@@ -59,18 +59,18 @@ fn the_margin_is_part_of_the_left_padding_and_grows_with_the_number_of_digits() 
     let (numbered, _) = field(&lines(5), Some(LineNumbers::new()), None, true);
     let plain_layout = plain.local_v2_layout(&ctx).expect("laid out");
     let numbered_layout = numbered.local_v2_layout(&ctx).expect("laid out");
-    assert_eq!(plain.gutter_width(1.0), 0.0);
-    let margin = numbered.gutter_width(1.0);
+    assert_eq!(plain.gutter_width(), 0.0);
+    let margin = numbered.gutter_width();
     assert!(margin > 24.0, "gaps and two digits: {margin}");
     assert_eq!(numbered_layout.padding_left, plain_layout.padding_left + margin);
     assert_eq!(numbered_layout.content_width, plain_layout.content_width - margin);
 
     // Past 99 lines a third digit is needed; 999 and 9999 widen it again.
     let (hundred, _) = field(&lines(120), Some(LineNumbers::new()), None, true);
-    assert!(hundred.gutter_width(1.0) > margin, "three digits are wider than two");
+    assert!(hundred.gutter_width() > margin, "three digits are wider than two");
     // The least digits keeps it from growing as a file does.
     let (steady, _) = field(&lines(5), Some(LineNumbers::new().min_digits(4)), None, true);
-    assert!(steady.gutter_width(1.0) > margin);
+    assert!(steady.gutter_width() > margin);
 }
 
 #[test]
@@ -128,8 +128,8 @@ fn centering_the_numbers_does_not_widen_the_margin_beyond_the_icons_column() {
     let centered = with_icons(LineNumberAlign::Center);
     let right = with_icons(LineNumberAlign::Right);
     // The icons take one column before the numbers whatever the alignment: centering must not add more.
-    assert_eq!(centered.gutter_width(1.0), plain.gutter_width(1.0) + 10.0);
-    assert_eq!(right.gutter_width(1.0), plain.gutter_width(1.0) + 10.0);
+    assert_eq!(centered.gutter_width(), plain.gutter_width() + 10.0);
+    assert_eq!(right.gutter_width(), plain.gutter_width() + 10.0);
 }
 
 #[test]
@@ -489,7 +489,7 @@ fn a_swatch_is_in_the_middle_of_the_gap_between_the_numbers_and_the_text_and_tak
 
     let (mut plain, _) = field("one\ntwo\nthree", Some(LineNumbers::new().gaps(12, 16)), None, false);
     plain.gutter_markers = Some(GutterMarkers::new(10, |_| None));
-    assert_eq!(marked.gutter_width(1.0), plain.gutter_width(1.0));
+    assert_eq!(marked.gutter_width(), plain.gutter_width());
     assert!(marked.swatch_hits.borrow().is_empty(), "nothing is done with it, so it is no button");
 }
 

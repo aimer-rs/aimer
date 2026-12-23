@@ -193,8 +193,8 @@ struct RawAspectRatio {
 impl Drawable for RawAspectRatio {
     fn can_paint(&self, ctx: &BuildContext) -> bool {
         let size = self.computed_size(ctx);
-        ctx.scale.is_finite()
-            && ctx.scale > 0.0
+        ctx.device_scale.is_finite()
+            && ctx.device_scale > 0.0
             && size.width.is_finite()
             && size.height.is_finite()
             && size.width >= 0.0

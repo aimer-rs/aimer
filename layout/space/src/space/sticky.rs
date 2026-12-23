@@ -226,7 +226,7 @@ impl<E: Element> RawStickyElement<E> {
             || self.right != Dimension::Auto
     }
 
-    /// How far the child is shifted from its natural slot in `ctx`, in physical
+    /// How far the child is shifted from its natural slot in `ctx`, in logical
     /// pixels. Zero without a scroll viewport.
     fn shift_in(&self, ctx: &BuildContext, size: ResolvedSize) -> Vec2d {
         if !self.sticks() {
@@ -238,17 +238,16 @@ impl<E: Element> RawStickyElement<E> {
         let (cx, cy, cw, ch) = ctx
             .container_rect()
             .unwrap_or((-UNBOUNDED, -UNBOUNDED, 2.0 * UNBOUNDED, 2.0 * UNBOUNDED));
-        let scale = ctx.scale;
         Vec2d {
             x: shift(
                 size.width,
-                AxisInsets::resolve(self.left, self.right, vw, scale),
+                AxisInsets::resolve(self.left, self.right, vw),
                 Span { start: vx, len: vw },
                 Span { start: cx, len: cw },
             ),
             y: shift(
                 size.height,
-                AxisInsets::resolve(self.top, self.bottom, vh, scale),
+                AxisInsets::resolve(self.top, self.bottom, vh),
                 Span { start: vy, len: vh },
                 Span { start: cy, len: ch },
             ),
@@ -258,7 +257,7 @@ impl<E: Element> RawStickyElement<E> {
     /// The child's offset in `ctx`, and the context the child lays out and
     /// paints in. `None` for a scale or size the layout cannot place.
     fn placement<'a>(&self, ctx: &BuildContext<'a>) -> Option<(Vec2d, BuildContext<'a>)> {
-        if !ctx.scale.is_finite() || ctx.scale <= 0.0 {
+        if !ctx.device_scale.is_finite() || ctx.device_scale <= 0.0 {
             return None;
         }
         let size = self.child.computed_size(ctx);
@@ -338,10 +337,10 @@ impl<E: Element> Drawable for RawStickyElement<E> {
             .paint_bounds(&child_ctx)
             .unwrap_or_else(|| child.content_size(&child_ctx));
         let bounds = aimer_cupid::draw_cmd::Rect::new(
-            position.x / ctx.scale,
-            position.y / ctx.scale,
-            size.width / ctx.scale,
-            size.height / ctx.scale,
+            position.x,
+            position.y,
+            size.width,
+            size.height,
         );
         if !bounds.x.is_finite()
             || !bounds.y.is_finite()
@@ -363,7 +362,6 @@ impl<E: Element> Drawable for RawStickyElement<E> {
         let size = self.child.computed_size(&child_ctx);
         let (start_x, start_y) = ctx.canvas.get_transform_translation();
         self.bounds.save(
-            ctx.scale,
             start_x + offset.x,
             start_y + offset.y,
             size.width,
@@ -385,7 +383,7 @@ impl<E: Element> Drawable for RawStickyElement<E> {
         let size = self.child.computed_size(&child_ctx);
         let (start_x, start_y) = ctx.canvas.get_transform_translation();
         self.bounds
-            .save(ctx.scale, start_x, start_y, size.width, size.height);
+            .save(start_x, start_y, size.width, size.height);
         self.child.update(&child_ctx);
         ctx.canvas.restore();
     }
