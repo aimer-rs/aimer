@@ -81,8 +81,7 @@ impl StatelessWidget for PickerExample {
                 Hsva::try_new(210, 80, 90, 100).expect("example color is valid"),
                 true,
             ))
-            .width(280.0)
-            .height(260.0);
+            .width(280.0);
 
         Container::new()
             .width(Dimension::Percent(100.0))

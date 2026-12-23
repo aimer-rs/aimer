@@ -715,6 +715,8 @@ pub(crate) struct RawTextField {
     pub(super) inlay_memo: RefCell<Option<InlayMemo>>,
     /// Where each button of a label was drawn the last time, in logical pixels from the field's outer origin.
     pub label_hits: RefCell<Vec<LabelHit>>,
+    /// Where the swatches after the numbers were drawn that can be pressed; see [`Self::label_hits`].
+    pub(super) swatch_hits: RefCell<Vec<LabelHit>>,
     /// Where each icon was drawn the last time, in logical pixels from the field's outer origin, and
     /// what pressing it does: what a press is judged by.
     pub marker_hits: RefCell<Vec<MarkerHit>>,
@@ -1099,6 +1101,7 @@ impl RawTextField {
             underlines: config.underlines,
             inlay_memo: RefCell::new(None),
             label_hits: RefCell::new(Vec::new()),
+            swatch_hits: RefCell::new(Vec::new()),
             marker_hits: RefCell::new(Vec::new()),
             gutter_line_bands: RefCell::new(Vec::new()),
             has_hover_markers: Cell::new(false),

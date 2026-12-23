@@ -67,11 +67,16 @@ impl RawTextField {
             .find(|hit| x >= hit.x && x <= hit.x + hit.size && y >= hit.y && y <= hit.y + hit.size)
             .map(|hit| Rc::clone(&hit.on_press));
         // A button of a label after a line is pressed as an icon of the margin is: it is called with where it is.
+        // So is a swatch after a number.
         icon.or_else(|| {
-            self.label_hits
-                .borrow()
-                .iter()
-                .find(|hit| x >= hit.x && x <= hit.x + hit.width && y >= hit.y && y <= hit.y + hit.height)
+            [&self.label_hits, &self.swatch_hits]
+                .into_iter()
+                .find_map(|hits| {
+                    hits.borrow()
+                        .iter()
+                        .find(|hit| x >= hit.x && x <= hit.x + hit.width && y >= hit.y && y <= hit.y + hit.height)
+                        .cloned()
+                })
                 .map(|hit| {
                     let press = Rc::clone(&hit.on_press);
                     let spot = crate::input_field::line_labels::FieldSpot {
@@ -152,6 +157,7 @@ impl RawTextField {
         // gap and the icons' own column), as far from the left edge of the margin as from the numbers.
         let icons_left = if numbers.align == LineNumberAlign::Center { markers_left - numbers.gap_before * scale * 0.5 } else { markers_left };
         self.marker_hits.borrow_mut().clear();
+        self.swatch_hits.borrow_mut().clear();
         self.gutter_line_bands.borrow_mut().clear();
         self.has_hover_markers.set(false);
         let mut style = self.field_text_style();
@@ -258,6 +264,7 @@ impl RawTextField {
             let recorded = widget.record_local_v2_into(canvas, &text_context, origin, false, |_| {});
             debug_assert!(recorded, "the line numbers are plain text");
             self.paint_marker(canvas, number, top + number_height * 0.5, icons_left, scale, hovered_line);
+            self.paint_swatch(canvas, number, (top + number_height * 0.5) / scale, (layout.outline_left + layout.padding_left) / scale, numbers.gap_after);
         }
         self.paint_gutter_rules(canvas, icons_left / scale);
         canvas.pop_clip();
@@ -291,6 +298,51 @@ impl RawTextField {
         let rect = Rect::new(left / scale, center_y / scale - size * 0.5, size, size);
         canvas.draw_svg(Arc::clone(&marker.scene), rect, Arc::from(Vec::new()));
         self.marker_hits.borrow_mut().push(MarkerHit { x: rect.x, y: rect.y, size, on_press: marker.on_press });
+    }
+
+    /// Draws the square of the colors of line `number`, if it has any, in the middle of the `gap` between the numbers and the text,
+    /// which ends at `right`, and centred on `center_y`, all in logical pixels from the field's outer origin. Notes where it is for a
+    /// press to find.
+    fn paint_swatch(&self, canvas: &Canvas, number: usize, center_y: f32, right: f32, gap: f32) {
+        /// What sets the square apart from what is behind it, where the two are alike.
+        const EDGE: (u8, u8, u8, u8) = (128, 128, 128, 190);
+        /// The room that is left between the square and what is on each side of it.
+        const CLEAR: f32 = 1.0;
+        let Some((markers, swatch_of_line)) = self.gutter_markers.as_ref().and_then(|markers| Some((markers, markers.swatch_of_line.as_ref()?))) else {
+            return;
+        };
+        let side = markers.size.min(gap - 2.0 * CLEAR).floor();
+        if side < 1.0 {
+            return;
+        }
+        let Some(swatch) = swatch_of_line(number).filter(|swatch| !swatch.colors.is_empty()) else {
+            return;
+        };
+        let square = Rect::new((right - (gap + side) * 0.5).round(), (center_y - side * 0.5).round(), side, side);
+        let radius = side * 0.2;
+        let clear = aimer_cupid::utilities::Color::transparent();
+        let edge = aimer_cupid::utilities::Color::rgba8(EDGE.0, EDGE.1, EDGE.2, EDGE.3);
+        // Whole pixels, so that no line of what is behind shows between two colors.
+        let count = swatch.colors.len();
+        let left_of = |index: usize| (side * index as f32 / count as f32).round();
+        for (index, color) in swatch.colors.iter().enumerate() {
+            let (from, to) = (left_of(index), left_of(index + 1));
+            let (first, last) = (if index == 0 { radius } else { 0.0 }, if index + 1 == count { radius } else { 0.0 });
+            let (red, green, blue, alpha) = color.to_rgba();
+            canvas.fill_rect_styled(
+                Rect::new(square.x + from, square.y, to - from, side),
+                aimer_cupid::utilities::Color::rgba8(red, green, blue, alpha),
+                [first, last, last, first],
+                [0.0; 4],
+                clear,
+                [0.0; 4],
+                clear,
+            );
+        }
+        canvas.fill_rect_styled(square, clear, [radius; 4], [1.0; 4], edge, [0.0; 4], clear);
+        if let Some(on_press) = swatch.on_press {
+            self.swatch_hits.borrow_mut().push(LabelHit { x: square.x, y: square.y, width: side, height: side, on_press });
+        }
     }
 
     /// Draws the rules of the column of icons, which is at `left` (logical pixels from the field's outer origin), beside each

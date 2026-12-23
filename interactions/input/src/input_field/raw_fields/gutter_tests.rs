@@ -1,5 +1,9 @@
 //! The margin of line numbers, the band behind the caret's line, and the caret's line and column.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use aimer_attribute::Vec2d;
 use aimer_cupid::draw_cmd::{Color as DrawColor, DrawCommand, Rect, RenderTree};
 use aimer_widget::base::{BuildContext, Color};
 use aimer_widget::{Drawable, LayoutElement};
@@ -8,7 +12,8 @@ use super::test_support::{dummy_build_context, focused_multiline_field};
 use super::RawTextField;
 use crate::TextEditingController;
 use crate::editable_text::TextEditingValue;
-use crate::input_field::gutter::{LineNumberAlign, LineNumbers};
+use crate::input_field::gutter::{GutterMarkers, GutterSwatch, LineNumberAlign, LineNumbers};
+use crate::input_field::line_labels::FieldSpot;
 
 const BAND: Color = Color::Rgba(40, 60, 90, 255);
 
@@ -439,4 +444,97 @@ fn no_band_is_drawn_for_a_caret_inside_an_embedded_widget_deep_in_the_text() {
     };
     assert_eq!(bands(start + 2), 0, "the caret is inside the embedded line");
     assert_eq!(bands(start + 12), 1, "a caret on the line after it still has its band");
+}
+
+/// The margin's own fills of `color`, which no test's text is drawn in.
+fn fills(field: &RawTextField, ctx: &BuildContext<'_>, color: (u8, u8, u8)) -> Vec<Rect> {
+    super::marker_tests::commands(field, ctx)
+        .iter()
+        .filter_map(|command| match command {
+            DrawCommand::FillRect { rect, color: fill, .. } if (fill.r, fill.g, fill.b) == color && fill.a == 255 => Some(*rect),
+            _ => None,
+        })
+        .collect()
+}
+
+const RED: (u8, u8, u8) = (255, 0, 0);
+const BLUE: (u8, u8, u8) = (0, 0, 255);
+
+fn swatched(gap: u32, colors: &'static [Color], on_press: Option<Rc<dyn Fn(FieldSpot)>>) -> (RawTextField, BuildContext<'static>) {
+    let (mut field, ctx) = field("one\ntwo\nthree", Some(LineNumbers::new().gaps(12, gap)), None, false);
+    field.gutter_markers = Some(GutterMarkers::new(10, |_| None).swatches(move |line| {
+        let swatch = GutterSwatch::new(colors.iter().copied());
+        (line == 1).then(|| match on_press.clone() {
+            Some(on_press) => swatch.on_press(move |spot| on_press(spot)),
+            None => swatch,
+        })
+    }));
+    field.update(&ctx);
+    (field, ctx)
+}
+
+#[test]
+fn a_swatch_is_in_the_middle_of_the_gap_between_the_numbers_and_the_text_and_takes_no_room() {
+    let (marked, ctx) = swatched(16, &[Color::RED], None);
+    let squares = fills(&marked, &ctx, RED);
+    assert_eq!(squares.len(), 1, "only the line that has one: {squares:?}");
+    let square = squares[0];
+    assert_eq!((square.width, square.height), (10.0, 10.0));
+    let layout = marked.local_v2_layout(&ctx).expect("laid out");
+    let text_left = layout.outline_left + layout.padding_left;
+    assert_eq!((text_left - square.x - square.width, square.x - (text_left - 16.0)), (3.0, 3.0));
+    let middle = square.y + 5.0;
+    let line = layout.outline_top + layout.padding_top + layout.line_height;
+    assert!(middle > line && middle < line + layout.line_height, "on the second line");
+
+    let (mut plain, _) = field("one\ntwo\nthree", Some(LineNumbers::new().gaps(12, 16)), None, false);
+    plain.gutter_markers = Some(GutterMarkers::new(10, |_| None));
+    assert_eq!(marked.gutter_width(1.0), plain.gutter_width(1.0));
+    assert!(marked.swatch_hits.borrow().is_empty(), "nothing is done with it, so it is no button");
+}
+
+#[test]
+fn a_swatch_is_made_smaller_for_a_narrow_gap_and_left_out_where_there_is_none() {
+    let (narrow, ctx) = swatched(8, &[Color::RED], None);
+    assert_eq!(fills(&narrow, &ctx, RED)[0].width, 6.0);
+    let (none, ctx) = swatched(0, &[Color::RED], None);
+    assert!(fills(&none, &ctx, RED).is_empty());
+    let (colorless, ctx) = swatched(16, &[], Some(Rc::new(|_| {})));
+    let _ = super::marker_tests::commands(&colorless, &ctx);
+    assert!(colorless.swatch_hits.borrow().is_empty());
+}
+
+#[test]
+fn the_colors_of_a_line_share_one_square_without_a_seam() {
+    let (field, ctx) = swatched(16, &[Color::RED, Color::BLUE, Color::RED], None);
+    let (red, blue) = (fills(&field, &ctx, RED), fills(&field, &ctx, BLUE));
+    assert_eq!((red.len(), blue.len()), (2, 1));
+    assert_eq!(red[0].x + red[0].width, blue[0].x);
+    assert_eq!(blue[0].x + blue[0].width, red[1].x);
+    assert_eq!(red[1].x + red[1].width - red[0].x, 10.0);
+    assert_eq!(GutterSwatch::new([Color::RED; 9]).colors.len(), GutterSwatch::MOST);
+}
+
+#[test]
+fn a_press_on_a_swatch_says_where_it_is_and_leaves_the_caret() {
+    use aimer_events::element::ElementEvent;
+    use aimer_events::pointer::{PointerButton, PointerInfo};
+    use aimer_widget::Element;
+
+    let pressed = Rc::new(RefCell::new(Vec::new()));
+    let seen = Rc::clone(&pressed);
+    let (field, ctx) = swatched(16, &[Color::RED], Some(Rc::new(move |spot| seen.borrow_mut().push(spot))));
+    let square = fills(&field, &ctx, RED)[0];
+    let controller = field.controller.clone();
+    let caret = controller.cursor_position();
+    let root = super::RawTextFieldHost::new(field, super::embed_tests::caret_stub()).boxed();
+    root.sync_paint_state(&ctx);
+    root.update(&ctx);
+    let at = Vec2d { x: square.x + 5.0, y: square.y + 5.0 };
+    let down = ElementEvent::PointerDown(PointerInfo::mouse(at, PointerButton::Primary));
+    assert!(aimer_widget::dispatch_event(root.as_ref(), at, &down).is_consumed());
+    let spots = pressed.borrow();
+    assert_eq!(spots.len(), 1);
+    assert_eq!((spots[0].x, spots[0].y, spots[0].width, spots[0].height), (square.x, square.y, 10.0, 10.0));
+    assert_eq!(controller.cursor_position(), caret);
 }

@@ -99,8 +99,11 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
             };
             self.ctrl.axis.unbound(&mut child_ctx.box_constraint);
             let offset = snap_scroll_offset(self.ctrl.visual_offset(self.ctrl.scroll_offset.get()));
-            child_ctx.parent_pos().x += offset.x;
-            child_ctx.parent_pos().y += offset.y;
+            let origin = ctx.parent_pos();
+            child_ctx.set_parent_pos(Vec2d {
+                x: origin.x + offset.x,
+                y: origin.y + offset.y,
+            });
             child_ctx.set_visible_rect(Some(cache_rect(
                 self.ctrl.axis,
                 Vec2d {
@@ -129,10 +132,15 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 width: self.vertical_bar_width,
                 height: bar_h,
             };
-            bar_ctx.parent_pos().x += self
+            let origin = ctx.parent_pos();
+            let across = self
                 .ctrl
                 .scroll_bar_placement
                 .cross_offset(viewport_w, self.vertical_bar_width);
+            bar_ctx.set_parent_pos(Vec2d {
+                x: origin.x + across,
+                y: origin.y,
+            });
             return Some(bar_ctx);
         }
         if self
@@ -147,10 +155,15 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 width: bar_w,
                 height: self.horizontal_bar_height,
             };
-            bar_ctx.parent_pos().y += self
+            let origin = ctx.parent_pos();
+            let down = self
                 .ctrl
                 .scroll_bar_placement
                 .cross_offset(viewport_h, self.horizontal_bar_height);
+            bar_ctx.set_parent_pos(Vec2d {
+                x: origin.x,
+                y: origin.y + down,
+            });
             return Some(bar_ctx);
         }
         None
@@ -566,13 +579,11 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                 let ((), mut shift) = self.anchored(visible, child_window, || {
                     if aimer_widget::has_active_v2_render_tree() {
                         self.child.rebuild_if_dirty(&child_ctx);
-                        let mut v2_child_ctx = child_ctx.clone();
-                        v2_child_ctx.parent_pos().x += offset_x;
-                        v2_child_ctx.parent_pos().y += offset_y;
-                        self.child.update(&v2_child_ctx);
-                    } else {
-                        self.child.update(&child_ctx);
                     }
+                    // The position is left as the viewport's: where the content is drawn is in the canvas
+                    // transform. A position that moved with the scroll would be another context for every
+                    // row in every frame, and none could be left alone while it only moves.
+                    self.child.update(&child_ctx);
                 });
                 // Content brought a remembered item back during its update, as a
                 // list nested below other content does: the viewport moved
@@ -590,8 +601,6 @@ impl<E: Element> Drawable for RawScrollableContainer<E> {
                     let mut v2_child_ctx = child_ctx.clone();
                     v2_child_ctx.set_visible_rect(Some(window));
                     v2_child_ctx.set_scroll_viewport((visible.x, visible.y, viewport_w, viewport_h));
-                    v2_child_ctx.parent_pos().x += moved.x;
-                    v2_child_ctx.parent_pos().y += moved.y;
                     shift += self.anchored(visible, window, || self.child.update(&v2_child_ctx)).1;
                 }
                 // A remembered item has one frame to be brought back; content

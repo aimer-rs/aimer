@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use aimer_animation::AnimInstant;
-use aimer_cupid::draw_cmd::DrawCommand;
+use aimer_cupid::draw_cmd::{DrawCommand, Rect};
 use aimer_events::element::ElementEvent;
 use aimer_text_buffer::TextSnapshot;
 use aimer_widget::base::{BuildContext, Color};
@@ -596,3 +596,125 @@ fn mark_pulse_keeps_requesting_frames_even_when_a_tick_skips_repaint() {
     );
 }
 
+
+/// A field of `text`, with room for all of its lines, that marks `ranges` when the caret comes to its end.
+fn field_marking(text: &str, ranges: Vec<Range<usize>>) -> (RawTextField, TextEditingController, BuildContext<'static>) {
+    let controller = TextEditingController::with_text(text);
+    let end = text.len();
+    let mut config = field_config(controller.clone());
+    config.max_lines = Some(8);
+    config.wrap = false;
+    config.caret_marks = Some(CaretMarks::new(move |_, selection| {
+        if selection == (end..end) {
+            ranges.iter().map(|range| CaretMark::new(range.clone(), PINK)).collect()
+        } else {
+            Vec::new()
+        }
+    }));
+    let field = RawTextField::new(config, CaretBlink::new(), FocusNode::new());
+    field.test_clock.set(Some(AnimInstant::now()));
+    let _ = field.on_event(&ElementEvent::FocusGained);
+    let ctx = dummy_build_context(800.0, 300.0);
+    field.update(&ctx);
+    let _ = commands(&field, &ctx);
+    move_caret(&field, &controller, 0);
+    let _ = frame(&field, &ctx);
+    move_caret(&field, &controller, end);
+    (field, controller, ctx)
+}
+
+/// The boxes of the marks, each as where it is and how opaque its inside is.
+fn pills(commands: &[DrawCommand]) -> Vec<(Rect, u8)> {
+    commands
+        .iter()
+        .filter_map(|command| match command {
+            DrawCommand::FillRect { rect, color, border_width, .. } if border_width.iter().any(|width| *width > 0.0) => Some((*rect, color.a)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// How much larger than the text the overlay of `marked` is.
+fn growth_of(field: &RawTextField, commands: &[DrawCommand], marked: &str) -> Option<f32> {
+    commands.iter().find_map(|command| match command {
+        DrawCommand::DrawText { text, font_size, bounds_width: Some(_), .. } if text.as_ref() == marked && *font_size > field.text_style.font_size as f32 => {
+            Some(*font_size / field.text_style.font_size as f32)
+        }
+        _ => None,
+    })
+}
+
+#[test]
+fn the_text_of_a_long_mark_is_never_larger_than_its_box_all_through_the_mark() {
+    // At the start of a line, where the box cannot grow to the left, and further on in one; and two that touch.
+    for (text, ranges) in [
+        ("\n<body>\n", vec![1..7]),
+        ("\n        <body class=\"a\">x</body>\n", vec![9..25, 26..33]),
+        ("\n<p></p>\n", vec![1..4, 4..8]),
+        ("\n{}\n", vec![1..2, 2..3]),
+    ] {
+        let (field, _, ctx) = field_marking(text, ranges.clone());
+        let settled_widths: Vec<f32> = {
+            let layout = field.local_v2_layout(&ctx).expect("laid out");
+            ranges.iter().map(|range| field.range_box(&layout.geometry, range.start, range.end).map(|(left, _, right, _)| right - left).expect("on screen")).collect()
+        };
+        for step in 0..12 {
+            let drawn = frame(&field, &ctx);
+            if step == 0 {
+                assert!(growth_of(&field, &drawn, &text[ranges[0].clone()]).is_some_and(|growth| growth > 1.05), "{text:?}: it grows");
+            }
+            for ((range, width), (pill, _)) in ranges.iter().zip(&settled_widths).zip(pills(&drawn)) {
+                let growth = growth_of(&field, &drawn, &text[range.clone()]).unwrap_or(1.0);
+                assert!(width * growth <= pill.width + 0.1, "{text:?} at {step}: text of {} in a box of {}", width * growth, pill.width);
+            }
+            later(&field, Duration::from_millis(50));
+        }
+    }
+}
+
+#[test]
+fn the_box_of_a_long_mark_grows_as_much_as_its_text_and_not_over_the_lines_around() {
+    let (field, _, ctx) = field_marking("\n\n    <section>\n\n", vec![6..15]);
+    let drawn = frame(&field, &ctx);
+    let growth = growth_of(&field, &drawn, "<section>").expect("the text grows");
+    let start = pills(&drawn)[0].0;
+    later(&field, Duration::from_secs(5));
+    let settled = pills(&frame(&field, &ctx))[0].0;
+    assert!((start.height / settled.height - growth).abs() < 0.05, "box {} text {growth}", start.height / settled.height);
+    let middle = |rect: Rect| rect.y + rect.height * 0.5;
+    assert!((middle(start) - middle(settled)).abs() < 0.1, "it stays on its line");
+}
+
+#[test]
+fn a_mark_of_several_lines_lets_its_text_show_as_it_is_not_drawn_again() {
+    let (field, _, ctx) = field_marking("\n<div\n  id=x>\n", vec![1..13]);
+    let drawn = pills(&frame(&field, &ctx));
+    assert_eq!(drawn.len(), 1);
+    assert!(drawn[0].1 < 128, "the text is seen through the box: {}", drawn[0].1);
+}
+
+#[test]
+fn the_marks_of_a_pair_grow_by_the_same_amount_wherever_they_are() {
+    // The first is at the start of a line, where its box has less room; or is longer than the other; or the two touch.
+    for (text, ranges) in [
+        ("\n<h1>Hello</h1>\n", vec![1..5, 10..15]),
+        ("\n    <div class=\"a\">x</div>\n", vec![5..20, 21..27]),
+        ("\n<p></p>\n", vec![1..4, 4..8]),
+        ("\n{ a }\n", vec![1..2, 5..6]),
+    ] {
+        let (field, _, ctx) = field_marking(text, ranges.clone());
+        for step in 0..8 {
+            let drawn = frame(&field, &ctx);
+            let growths: Vec<f32> = ranges.iter().filter_map(|range| growth_of(&field, &drawn, &text[range.clone()])).collect();
+            if step == 0 {
+                assert_eq!(growths.len(), 2, "{text:?}: both grow");
+            }
+            if let [first, second] = growths[..] {
+                assert!((first - second).abs() < 0.01, "{text:?} at {step}: {first} and {second}");
+                let boxes = pills(&drawn);
+                assert!((boxes[0].0.height - boxes[1].0.height).abs() < 0.1, "{text:?} at {step}: {:?}", boxes);
+            }
+            later(&field, Duration::from_millis(50));
+        }
+    }
+}

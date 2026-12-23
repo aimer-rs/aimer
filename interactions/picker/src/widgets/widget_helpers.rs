@@ -1,60 +1,12 @@
-use std::rc::Rc;
-
 use aimer_attribute::position::Vec2d;
 use aimer_events::element::{Modifiers, NamedKey};
-use aimer_range::Slider;
-use aimer_widget::base::BuildContext;
-use aimer_widget::{AnyElement, Widget};
 
 use super::{
-    CALENDAR_HEADER, CALENDAR_WEEKDAYS, Calendar, CalendarNavigation, ColorChannel, Date,
+    CALENDAR_HEADER, CALENDAR_WEEKDAYS, Calendar, CalendarNavigation, Date,
     DateSelection, DateTime, DateTimePicker, DateTimePickerPolicy, PICKER_FIELD_HEIGHT,
     PICKER_FOOTER_HEIGHT, TimeOfDay, TimeZonePolicy,
 };
-use crate::Rgba;
 use crate::TimePicker;
-
-pub(super) fn color_sliders(
-    runtime: &Rc<super::color::ColorPickerRuntime>,
-    width: f32,
-    ctx: &BuildContext,
-) -> Vec<AnyElement> {
-    let picker = runtime.picker.borrow();
-    let draft = picker.draft();
-    let channels = [
-        (ColorChannel::Hue, draft.hue(), 360_u16),
-        (
-            ColorChannel::Saturation,
-            u16::from(draft.saturation()),
-            100_u16,
-        ),
-        (ColorChannel::Value, u16::from(draft.value()), 100_u16),
-        (ColorChannel::Alpha, u16::from(draft.alpha()), 100_u16),
-    ];
-    let open = picker.is_open();
-    let alpha_enabled = picker.alpha_enabled();
-    channels
-        .into_iter()
-        .map(|(channel, value, maximum)| {
-            let runtime = Rc::clone(runtime);
-            Slider::new()
-                .range(0_u16..maximum)
-                .step(1_u16)
-                .value(value)
-                .width((width - 48.0).max(0.0))
-                .height(super::COLOR_CHANNEL_ROW_HEIGHT)
-                .disabled(!open || (channel == ColorChannel::Alpha && !alpha_enabled))
-                .on_change(move |value| {
-                    runtime.channel.set(channel);
-                    let _ = runtime
-                        .picker
-                        .borrow_mut()
-                        .set_channel_value(channel, value);
-                })
-                .to_element(ctx)
-        })
-        .collect()
-}
 
 pub(super) fn default_datetime_picker() -> DateTimePicker {
     let value = DateTime::try_new(default_date(), TimeOfDay::midnight(), TimeZonePolicy::Utc)
@@ -175,14 +127,4 @@ pub(super) fn format_time(time: TimeOfDay, use_24_hours: bool) -> String {
 #[inline]
 fn hour12(hour: u8) -> u8 {
     if hour % 12 == 0 { 12 } else { hour % 12 }
-}
-
-pub(super) fn format_rgba(value: Rgba) -> String {
-    format!(
-        "#{:02X}{:02X}{:02X}{:02X}",
-        value.red(),
-        value.green(),
-        value.blue(),
-        value.alpha()
-    )
 }

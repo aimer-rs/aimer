@@ -525,3 +525,33 @@ async fn a_bar_for_an_axis_that_does_not_scroll_is_not_there() {
 
     assert_eq!(ctrl.bar.h_thumb_rect.get(), None);
 }
+
+// ── position ─────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn what_is_inside_is_told_where_it_is_and_not_where_the_viewport_is() {
+    use aimer_widget::Widget;
+
+    let mut scrollable = both(ResolvedSize { width: 300.0, height: 400.0 });
+    let state = Rc::clone(&scrollable.ctrl);
+    let bar = |axis| ScrollBar::default().for_scrollable(Rc::clone(&state), axis).to_element(&drawing_context(None));
+    scrollable.vertical_scroll_bar = Some(bar(ScrollAxis::Vertical));
+    scrollable.horizontal_scroll_bar = Some(bar(ScrollAxis::Horizontal));
+    scrollable.vertical_bar_width = 10.0;
+    scrollable.horizontal_bar_height = 8.0;
+    scrollable.ctrl.cached_max_scroll.set(Vec2d { x: 200.0, y: 300.0 });
+    scrollable.ctrl.scroll_offset.set(Vec2d { x: -30.0, y: -45.0 });
+    let mut ctx = context_with(100.0, 100.0, ResolvedSize { width: 100.0, height: 100.0 });
+    ctx.set_parent_pos(Vec2d { x: 7.0, y: 9.0 });
+
+    let place = |child: &dyn Element| scrollable.child_context(&ctx, child).expect("a child of it").parent_pos();
+    let across = |viewport, thickness| scrollable.ctrl.scroll_bar_placement.cross_offset(viewport, thickness);
+    let (width, height) = scrollable.viewport_size(&ctx);
+
+    assert_eq!(place(&scrollable.child), Vec2d { x: -23.0, y: -36.0 }, "moved by the scroll");
+    let vertical = scrollable.vertical_scroll_bar.as_ref().unwrap();
+    assert_eq!(place(vertical), Vec2d { x: 7.0 + across(width, 10.0), y: 9.0 }, "at the right edge");
+    let horizontal = scrollable.horizontal_scroll_bar.as_ref().unwrap();
+    assert_eq!(place(horizontal), Vec2d { x: 7.0, y: 9.0 + across(height, 8.0) }, "at the bottom edge");
+    assert!(across(width, 10.0) > 0.0 && across(height, 8.0) > 0.0);
+}

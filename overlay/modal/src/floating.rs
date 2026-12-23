@@ -69,6 +69,7 @@ pub struct Floating<W = RequiredChild> {
     animation: Option<ModalAnimation>,
     barrier_dismissible: bool,
     escape_dismissible: bool,
+    on_escape: Option<Rc<dyn Fn()>>,
     viewport_margin: f32,
     respect_safe_area: bool,
     scope: Option<ModalScope>,
@@ -98,6 +99,7 @@ impl Floating {
             animation: None,
             barrier_dismissible: true,
             escape_dismissible: true,
+            on_escape: None,
             viewport_margin: 0.0,
             respect_safe_area: true,
             scope: None,
@@ -192,6 +194,17 @@ impl Floating {
         self
     }
 
+    /// Calls `on_escape` when the Escape key is what dismisses the panel, before it goes.
+    ///
+    /// Escape is the panel's and does not reach its content, so this is how a
+    /// panel that applies what is done in it as it is done takes it back: a
+    /// press outside of it keeps what was done.
+    #[inline]
+    pub fn on_escape(mut self, on_escape: impl Fn() + 'static) -> Self {
+        self.on_escape = Some(Rc::new(on_escape));
+        self
+    }
+
     /// Sets a margin the panel keeps from every edge of the viewport.
     ///
     /// It is folded into the region the system already reserves, so it only
@@ -234,6 +247,7 @@ impl Floating {
             animation: self.animation,
             barrier_dismissible: self.barrier_dismissible,
             escape_dismissible: self.escape_dismissible,
+            on_escape: self.on_escape,
             viewport_margin: self.viewport_margin,
             respect_safe_area: self.respect_safe_area,
             scope: self.scope,
@@ -298,6 +312,7 @@ impl<W: Widget + 'static> Floating<W> {
             id,
             barrier_dismissible: self.barrier_dismissible,
             escape_dismissible: self.escape_dismissible,
+            on_escape: self.on_escape,
             viewport_margin: self.viewport_margin,
             respect_safe_area: self.respect_safe_area,
             child_bounds: RefCell::new(None),
@@ -357,6 +372,7 @@ struct RawFloating {
     id: Option<ModalId>,
     barrier_dismissible: bool,
     escape_dismissible: bool,
+    on_escape: Option<Rc<dyn Fn()>>,
     viewport_margin: f32,
     respect_safe_area: bool,
     child_bounds: RefCell<Option<(Vec2d, Vec2d)>>,
@@ -579,7 +595,12 @@ impl EventElement for RawFloating {
                 key: NamedKey::Escape,
                 action: KeyAction::Pressed,
                 ..
-            } if self.escape_dismissible => true,
+            } if self.escape_dismissible => {
+                if let Some(on_escape) = &self.on_escape {
+                    on_escape();
+                }
+                true
+            }
             _ => false,
         };
         if dismiss && let Some(id) = self.id {

@@ -2,155 +2,159 @@
 
 use core::fmt;
 
+use aimer_widget::base::Color;
+
+use crate::notation::hue_of;
+
 use super::{
     CancelReason, FocusRestorer, FocusTarget, OverlayConsumer, OverlayRequest, PickerOutcome,
     PickerOverlay, PickerSession, PickerSessionError,
 };
 
-/// An RGBA color with byte channels.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct Rgba {
-    red: u8,
-    green: u8,
-    blue: u8,
-    alpha: u8,
-}
-
-impl Rgba {
-    /// Creates an RGBA value from byte channels.
-    #[inline]
-    pub const fn new(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
-        Self {
-            red,
-            green,
-            blue,
-            alpha,
-        }
-    }
-
-    /// Returns the red channel.
-    #[inline]
-    pub const fn red(self) -> u8 {
-        self.red
-    }
-
-    /// Returns the green channel.
-    #[inline]
-    pub const fn green(self) -> u8 {
-        self.green
-    }
-
-    /// Returns the blue channel.
-    #[inline]
-    pub const fn blue(self) -> u8 {
-        self.blue
-    }
-
-    /// Returns the alpha channel.
-    #[inline]
-    pub const fn alpha(self) -> u8 {
-        self.alpha
-    }
-}
-
-/// A validated hue/saturation/value/alpha color.
+/// A hue/saturation/value/alpha color, exact enough that every [`Color`] comes back from it as it was.
 ///
-/// Hue is expressed in degrees in `0..=360`; saturation, value, and alpha are
-/// integer percentages in `0..=100`. The inclusive hue endpoint is retained
-/// as a useful keyboard boundary even though it converts to the same RGB hue
-/// as zero.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+/// Hue is in degrees in `0.0..=360.0`; saturation, value and alpha are percentages in `0.0..=100.0`. The inclusive hue endpoint is
+/// retained as a useful boundary even though it is the same hue as zero. A gray has a hue and black a saturation here, which a
+/// [`Color`] does not: it is why a picker keeps this and not that.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hsva {
-    hue: u16,
-    saturation: u8,
-    value: u8,
-    alpha: u8,
+    hue: f32,
+    saturation: f32,
+    value: f32,
+    alpha: f32,
 }
 
 impl Hsva {
-    /// Creates a validated HSVA value.
+    /// Creates a validated HSVA value from whole degrees and percentages.
     pub fn try_new(hue: u16, saturation: u16, value: u16, alpha: u16) -> Result<Self, ColorError> {
         if hue > 360 {
             return Err(ColorError::InvalidHue(hue));
         }
-        let saturation =
-            u8::try_from(saturation).map_err(|_| ColorError::InvalidSaturation(saturation))?;
-        let value = u8::try_from(value).map_err(|_| ColorError::InvalidValue(value))?;
-        let alpha = u8::try_from(alpha).map_err(|_| ColorError::InvalidAlpha(alpha))?;
         if saturation > 100 {
-            return Err(ColorError::InvalidSaturation(u16::from(saturation)));
+            return Err(ColorError::InvalidSaturation(saturation));
         }
         if value > 100 {
-            return Err(ColorError::InvalidValue(u16::from(value)));
+            return Err(ColorError::InvalidValue(value));
         }
         if alpha > 100 {
-            return Err(ColorError::InvalidAlpha(u16::from(alpha)));
+            return Err(ColorError::InvalidAlpha(alpha));
         }
         Ok(Self {
-            hue,
-            saturation,
-            value,
-            alpha,
+            hue: f32::from(hue),
+            saturation: f32::from(saturation),
+            value: f32::from(value),
+            alpha: f32::from(alpha),
         })
+    }
+
+    /// Creates an HSVA value from `color`. A gray has the hue zero, and black the saturation zero.
+    pub fn from_color(color: Color) -> Self {
+        let (red, green, blue, alpha) = color.to_rgba();
+        let (hue, max, min) = hue_of(red, green, blue);
+        Self {
+            hue,
+            saturation: if max == 0.0 { 0.0 } else { (max - min) / max * 100.0 },
+            value: max * 100.0,
+            alpha: f32::from(alpha) / 255.0 * 100.0,
+        }
+    }
+
+    /// The HSVA value of `color` that is nearest to this one: where the color has no hue or no saturation of its own, they stay
+    /// what they are, and so does everything if it is the color this already is.
+    pub fn with_color(self, color: Color) -> Self {
+        if self.to_color() == color {
+            return self;
+        }
+        let mut next = Self::from_color(color);
+        if next.saturation == 0.0 {
+            next.hue = self.hue;
+        }
+        if next.value == 0.0 {
+            next.saturation = self.saturation;
+        }
+        next
+    }
+
+    /// This color with one channel replaced, held inside what the channel can be. What is not a number changes nothing.
+    pub fn with_channel(mut self, channel: ColorChannel, value: f32) -> Self {
+        if value.is_nan() {
+            return self;
+        }
+        let value = value.clamp(0.0, channel.maximum());
+        match channel {
+            ColorChannel::Hue => self.hue = value,
+            ColorChannel::Saturation => self.saturation = value,
+            ColorChannel::Value => self.value = value,
+            ColorChannel::Alpha => self.alpha = value,
+        }
+        self
+    }
+
+    /// Returns one channel: degrees for the hue, a percentage for the others.
+    #[inline]
+    pub const fn channel(self, channel: ColorChannel) -> f32 {
+        match channel {
+            ColorChannel::Hue => self.hue,
+            ColorChannel::Saturation => self.saturation,
+            ColorChannel::Value => self.value,
+            ColorChannel::Alpha => self.alpha,
+        }
     }
 
     /// Returns the hue in degrees.
     #[inline]
-    pub const fn hue(self) -> u16 {
+    pub const fn hue(self) -> f32 {
         self.hue
     }
 
     /// Returns saturation as a percentage.
     #[inline]
-    pub const fn saturation(self) -> u8 {
+    pub const fn saturation(self) -> f32 {
         self.saturation
     }
 
     /// Returns value/brightness as a percentage.
     #[inline]
-    pub const fn value(self) -> u8 {
+    pub const fn value(self) -> f32 {
         self.value
     }
 
     /// Returns alpha as a percentage.
     #[inline]
-    pub const fn alpha(self) -> u8 {
+    pub const fn alpha(self) -> f32 {
         self.alpha
     }
 
-    /// Converts this HSV value to byte-channel RGBA using deterministic
-    /// nearest-integer rounding.
-    pub fn to_rgba(self) -> Rgba {
-        // Keep the normalized channels over a common integer denominator so
-        // midpoint values round consistently across platforms and toolchains.
-        let saturation = u64::from(self.saturation);
-        let value = u64::from(self.value);
-        let chroma = saturation * value;
-        let minimum = value * (100 - saturation) * 60;
-        let hue = self.hue % 360;
-        let sector = hue / 60;
-        let offset = u64::from(hue % 60);
-        let x_factor = match sector {
-            0 | 2 | 4 => offset,
-            _ => 60 - offset,
+    /// Converts this HSV value to a [`Color`], each channel rounded to the nearest byte.
+    pub fn to_color(self) -> Color {
+        let value = self.value / 100.0;
+        let chroma = value * self.saturation / 100.0;
+        let sector = (self.hue % 360.0) / 60.0;
+        let x = chroma * (1.0 - (sector % 2.0 - 1.0).abs());
+        let (red, green, blue) = match sector as u8 {
+            0 => (chroma, x, 0.0),
+            1 => (x, chroma, 0.0),
+            2 => (0.0, chroma, x),
+            3 => (0.0, x, chroma),
+            4 => (x, 0.0, chroma),
+            _ => (chroma, 0.0, x),
         };
-        let x = chroma * x_factor;
-        let chroma = chroma * 60;
-        let (red, green, blue) = match sector {
-            0 => (chroma, x, 0),
-            1 => (x, chroma, 0),
-            2 => (0, chroma, x),
-            3 => (0, x, chroma),
-            4 => (x, 0, chroma),
-            _ => (chroma, 0, x),
-        };
-        let to_byte = |channel: u64| ((channel + minimum) * 255 + 300_000) / 600_000;
-        Rgba::new(
-            to_byte(red) as u8,
-            to_byte(green) as u8,
-            to_byte(blue) as u8,
-            ((u64::from(self.alpha) * 255 + 50) / 100) as u8,
-        )
+        // A hair is added so that a channel that is halfway between two bytes is not rounded down for what a float left out.
+        let byte = |channel: f32| (channel * 255.0 + 1e-4).round() as u8;
+        let minimum = value - chroma;
+        Color::Rgba(byte(red + minimum), byte(green + minimum), byte(blue + minimum), byte(self.alpha / 100.0))
+    }
+}
+
+impl From<Color> for Hsva {
+    fn from(color: Color) -> Self {
+        Self::from_color(color)
+    }
+}
+
+impl From<Hsva> for Color {
+    fn from(color: Hsva) -> Self {
+        color.to_color()
     }
 }
 
@@ -165,6 +169,17 @@ pub enum ColorChannel {
     Value,
     /// Alpha/transparency percentage.
     Alpha,
+}
+
+impl ColorChannel {
+    /// The most the channel can be: degrees for the hue, a percentage for the others. The least is zero.
+    #[inline]
+    pub const fn maximum(self) -> f32 {
+        match self {
+            Self::Hue => 360.0,
+            Self::Saturation | Self::Value | Self::Alpha => 100.0,
+        }
+    }
 }
 
 /// Keyboard operations supported by a color axis.
@@ -199,7 +214,7 @@ impl SwatchId {
 }
 
 /// A selectable or disabled color swatch.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Swatch {
     id: SwatchId,
     color: Hsva,
@@ -298,7 +313,7 @@ impl fmt::Display for ColorError {
 impl std::error::Error for ColorError {}
 
 /// A transactional color picker model with keyboard and swatch seams.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ColorPicker {
     session: PickerSession<Hsva>,
     alpha_enabled: bool,
@@ -367,10 +382,10 @@ impl ColorPicker {
         super::ColorPickerSemantics::from_picker(self)
     }
 
-    /// Returns the current confirmed color as RGBA.
+    /// Returns the last confirmed color as a [`Color`].
     #[inline]
-    pub fn rgba(&self) -> Rgba {
-        self.value().to_rgba()
+    pub fn color(&self) -> Color {
+        self.value().to_color()
     }
 
     /// Sets non-zero hue and channel keyboard increments.
@@ -440,34 +455,7 @@ impl ColorPicker {
             ColorChannel::Alpha if value > 100 => return Err(ColorError::InvalidAlpha(value)),
             _ => {}
         }
-        let current = self.draft();
-        let next = match channel {
-            ColorChannel::Hue => Hsva::try_new(
-                value,
-                u16::from(current.saturation()),
-                u16::from(current.value()),
-                u16::from(current.alpha()),
-            ),
-            ColorChannel::Saturation => Hsva::try_new(
-                current.hue(),
-                value,
-                u16::from(current.value()),
-                u16::from(current.alpha()),
-            ),
-            ColorChannel::Value => Hsva::try_new(
-                current.hue(),
-                u16::from(current.saturation()),
-                value,
-                u16::from(current.alpha()),
-            ),
-            ColorChannel::Alpha => Hsva::try_new(
-                current.hue(),
-                u16::from(current.saturation()),
-                u16::from(current.value()),
-                value,
-            ),
-        }
-        .expect("validated color channel values stay within HSVA bounds");
+        let next = self.draft().with_channel(channel, f32::from(value));
         self.session.set_draft(next).map_err(|_| ColorError::Closed)
     }
 
@@ -479,29 +467,33 @@ impl ColorPicker {
         if channel == ColorChannel::Alpha && !self.alpha_enabled {
             return Err(ColorError::AlphaDisabled);
         }
-        let current = self.draft();
-        let (minimum, maximum, step) = match channel {
-            ColorChannel::Hue => (0_i32, 360_i32, i32::from(self.hue_step)),
+        let step = match channel {
+            ColorChannel::Hue => f32::from(self.hue_step),
             ColorChannel::Saturation | ColorChannel::Value | ColorChannel::Alpha => {
-                (0, 100, i32::from(self.channel_step))
+                f32::from(self.channel_step)
             }
         };
-        let current = match channel {
-            ColorChannel::Hue => i32::from(current.hue()),
-            ColorChannel::Saturation => i32::from(current.saturation()),
-            ColorChannel::Value => i32::from(current.value()),
-            ColorChannel::Alpha => i32::from(current.alpha()),
-        };
+        let current = self.draft();
         let next = match key {
-            ColorKey::Increase => current.saturating_add(step).min(maximum),
-            ColorKey::Decrease => current.saturating_sub(step).max(minimum),
-            ColorKey::Home => minimum,
-            ColorKey::End => maximum,
+            ColorKey::Increase => current.channel(channel) + step,
+            ColorKey::Decrease => current.channel(channel) - step,
+            ColorKey::Home => 0.0,
+            ColorKey::End => channel.maximum(),
         };
-        self.set_channel_value(
-            channel,
-            u16::try_from(next).expect("color channel bounds are non-negative"),
-        )
+        self.session
+            .set_draft(current.with_channel(channel, next))
+            .map_err(|_| ColorError::Closed)
+    }
+
+    /// Replaces the open draft, as a panel that edits the whole color at once does. A picker that has no alpha keeps the draft
+    /// opaque or as see-through as it is.
+    pub fn set_draft(&mut self, color: Hsva) -> Result<(), ColorError> {
+        let color = if self.alpha_enabled {
+            color
+        } else {
+            color.with_channel(ColorChannel::Alpha, self.draft().alpha())
+        };
+        self.session.set_draft(color).map_err(|_| ColorError::Closed)
     }
 
     /// Confirms the current draft.

@@ -8,6 +8,7 @@ use aimer_cupid::svg::SvgScene;
 use aimer_widget::base::Color;
 
 use crate::input_field::highlight::HighlightContext;
+use crate::input_field::line_labels::FieldSpot;
 
 /// Which side of the margin the line numbers are set against.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -194,6 +195,44 @@ impl GutterRule {
     }
 }
 
+/// A small square of the colors that are written in one line of a text area, in the margin between the line's number and its
+/// text. A line with several colors has them side by side in the one square, the first [`MOST`](Self::MOST) of them.
+///
+/// # Examples
+///
+/// ```
+/// use aimer_input::input::{GutterMarkers, GutterSwatch};
+/// use aimer_widget::base::Color;
+///
+/// // The third line says red, and pressing its square says where the square is, to open something beside it.
+/// let markers = GutterMarkers::new(10, |_line| None).swatches(|line| {
+///     (line == 2).then(|| GutterSwatch::new([Color::RED]).on_press(|spot| println!("{} {}", spot.x, spot.y)))
+/// });
+/// # let _ = markers;
+/// ```
+#[derive(Clone)]
+pub struct GutterSwatch {
+    pub(crate) colors: Vec<Color>,
+    pub(crate) on_press: Option<Rc<dyn Fn(FieldSpot)>>,
+}
+
+impl GutterSwatch {
+    /// The most colors that are told apart in one square.
+    pub const MOST: usize = 4;
+
+    /// A square of `colors`, which does nothing when pressed. Without a color there is no square.
+    pub fn new(colors: impl IntoIterator<Item = Color>) -> Self {
+        Self { colors: colors.into_iter().take(Self::MOST).collect(), on_press: None }
+    }
+
+    /// Makes the square a button, which calls `on_press` with where it is in the text area. The caret does not move.
+    #[must_use]
+    pub fn on_press(mut self, on_press: impl Fn(FieldSpot) + 'static) -> Self {
+        self.on_press = Some(Rc::new(on_press));
+        self
+    }
+}
+
 /// The column of [`GutterMarker`]s in the margin of a text area, before the line numbers: which line
 /// has one, and how big the column is.
 ///
@@ -215,6 +254,7 @@ impl GutterRule {
 pub struct GutterMarkers {
     pub(crate) of_line: Rc<dyn Fn(usize) -> Option<GutterMarker>>,
     pub(crate) rule_of_line: Option<Rc<dyn Fn(usize) -> Option<GutterRule>>>,
+    pub(crate) swatch_of_line: Option<Rc<dyn Fn(usize) -> Option<GutterSwatch>>>,
     pub(crate) size: f32,
 }
 
@@ -222,7 +262,7 @@ impl GutterMarkers {
     /// A column of markers `size` logical pixels wide, in which `of_line` says what each line, counted
     /// from zero, has, if anything.
     pub fn new(size: u32, of_line: impl Fn(usize) -> Option<GutterMarker> + 'static) -> Self {
-        Self { of_line: Rc::new(of_line), rule_of_line: None, size: size as f32 }
+        Self { of_line: Rc::new(of_line), rule_of_line: None, swatch_of_line: None, size: size as f32 }
     }
 
     /// The same column, with the [`GutterRule`] `of_line` gives each line, counted from zero. As the markers are, it is asked
@@ -230,6 +270,15 @@ impl GutterMarkers {
     #[must_use]
     pub fn rules(mut self, of_line: impl Fn(usize) -> Option<GutterRule> + 'static) -> Self {
         self.rule_of_line = Some(Rc::new(of_line));
+        self
+    }
+
+    /// The same column, with the [`GutterSwatch`] `of_line` gives each line, counted from zero, on the other side of the
+    /// numbers. It is as large as a marker, or as fits in the gap after the numbers (see [`LineNumbers::gaps`]), which it takes no
+    /// room besides. As the markers are, it is asked only about the lines in view, each time the area is drawn.
+    #[must_use]
+    pub fn swatches(mut self, of_line: impl Fn(usize) -> Option<GutterSwatch> + 'static) -> Self {
+        self.swatch_of_line = Some(Rc::new(of_line));
         self
     }
 }

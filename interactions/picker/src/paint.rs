@@ -6,7 +6,7 @@ use aimer_canvas::Canvas;
 use aimer_style::{ThemeTokens, apply_state_layer};
 use aimer_widget::base::{BuildContext, Color};
 
-use super::{Calendar, ColorChannel, ColorPicker, TimeOfDay};
+use super::{Calendar, TimeOfDay};
 
 pub(crate) trait PickerPaintCanvas {
     fn scale(&self) -> f32;
@@ -447,95 +447,6 @@ fn draw_action_footer(
         tokens.typography.label.font_size * 0.925 * scale,
         text_color,
         weight,
-    );
-}
-
-pub(crate) fn draw_color_picker(
-    ctx: &impl PickerPaintCanvas,
-    picker: &ColorPicker,
-    width: f32,
-    height: f32,
-    active_channel: ColorChannel,
-    tokens: &ThemeTokens,
-) {
-    let scale = ctx.scale().max(f32::EPSILON);
-    let draft = picker.draft();
-    let rgba = draft.to_rgba();
-    ctx.fill_color_rect(
-        Vec2d {
-            x: 0.0,
-            y: 48.0 * scale,
-        },
-        ResolvedSize {
-            width,
-            height: 30.0 * scale,
-        },
-        Color::Rgba(rgba.red(), rgba.green(), rgba.blue(), rgba.alpha()),
-        [tokens.shape.small * scale; 4],
-    );
-    for (index, swatch) in picker.swatches().iter().enumerate() {
-        let color = swatch.color().to_rgba();
-        ctx.fill_color_rect(
-            Vec2d {
-                x: index as f32 * 32.0 * scale,
-                y: 82.0 * scale,
-            },
-            ResolvedSize {
-                width: 26.0 * scale,
-                height: 22.0 * scale,
-            },
-            Color::Rgba(color.red(), color.green(), color.blue(), color.alpha()),
-            [tokens.shape.small * scale; 4],
-        );
-        if swatch.is_disabled() {
-            ctx.draw_text(
-                "×",
-                Vec2d {
-                    x: index as f32 * 32.0 * scale + 8.0 * scale,
-                    y: 99.0 * scale,
-                },
-                tokens.typography.body.font_size * 0.875 * scale,
-                apply_state_layer(tokens.colors.on_surface, tokens.state.disabled),
-                text_weight(tokens.typography.label.font_weight),
-            );
-        }
-    }
-    let channels = [
-        (ColorChannel::Hue, "H", draft.hue().to_string()),
-        (
-            ColorChannel::Saturation,
-            "S",
-            draft.saturation().to_string(),
-        ),
-        (ColorChannel::Value, "V", draft.value().to_string()),
-        (ColorChannel::Alpha, "A", draft.alpha().to_string()),
-    ];
-    for (index, (channel, label, value)) in channels.into_iter().enumerate() {
-        let y = 116.0 + index as f32 * 30.0;
-        let disabled = channel == ColorChannel::Alpha && !picker.alpha_enabled();
-        ctx.draw_text(
-            &format!("{label} {value}"),
-            Vec2d {
-                x: 2.0 * scale,
-                y: (y + 8.0) * scale,
-            },
-            tokens.typography.label.font_size * 0.8 * scale,
-            if disabled {
-                apply_state_layer(tokens.colors.on_surface, tokens.state.disabled)
-            } else if channel == active_channel {
-                tokens.colors.primary
-            } else {
-                tokens.colors.on_surface
-            },
-            text_weight(tokens.typography.label.font_weight),
-        );
-    }
-    draw_footer(
-        ctx,
-        width,
-        height,
-        active_channel == ColorChannel::Alpha,
-        tokens,
     );
 }
 

@@ -464,3 +464,30 @@ fn the_focused_field_of_the_page_gets_the_keyboard_back_when_the_modal_closes() 
         "the field should have the keyboard again once the modal is gone"
     );
 }
+
+#[test]
+fn escape_closes_what_is_over_a_field_with_the_keyboard_and_a_floating_panel_says_so_first() {
+    let _serial = VIRTUALIZED_RENDER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let (mut app, controller) = page_with_focused_field();
+
+    let modal = Modal::new().child(SizedBox::new().width(100.0).height(100.0)).show();
+    app.pump_frames(3);
+    press(&mut app, NamedKey::Escape);
+    assert!(!modal.is_showing(), "Escape closes the modal");
+
+    let escaped = std::rc::Rc::new(std::cell::Cell::new(0));
+    let said = std::rc::Rc::clone(&escaped);
+    let anchor = aimer_modal::AnchorHandle::new();
+    anchor.set_bounds(aimer_attribute::bounds::Bounds::new(10.0, 10.0, 10.0, 10.0));
+    let panel = aimer_modal::Floating::new()
+        .anchor(anchor)
+        .on_escape(move || said.set(said.get() + 1))
+        .child(TextField::new().controller(TextEditingController::with_text("")))
+        .show();
+    app.pump_frames(3);
+    press(&mut app, NamedKey::Escape);
+    assert_eq!((panel.is_showing(), escaped.get()), (false, 1));
+    assert_eq!(controller.value().text().to_string(), "ab");
+}

@@ -5,6 +5,7 @@ mod calendar;
 mod color;
 mod date;
 mod datetime;
+mod notation;
 mod overlay;
 mod paint;
 mod picker;
@@ -24,12 +25,13 @@ pub use calendar::{
     Calendar, CalendarCell, CalendarCellId, CalendarError, CalendarNavigation, DateRangePolicy,
     DateSelection, DateSelectionMode, RangeOrderPolicy,
 };
-pub use color::{ColorChannel, ColorError, ColorKey, ColorPicker, Hsva, Rgba, Swatch, SwatchId};
+pub use color::{ColorChannel, ColorError, ColorKey, ColorPicker, Hsva, Swatch, SwatchId};
 pub use date::{Date, DateBounds, DateError, Month, Weekday};
 pub use datetime::{
     DateTime, DateTimeBounds, DateTimeError, DateTimePicker, DateTimePickerError,
     DateTimePickerPolicy, TimeError, TimeOfDay, TimePicker, TimePickerError, TimeZonePolicy,
 };
+pub use notation::{ColorNotation, hsl_of};
 pub use overlay::{
     CancelReason, FocusRestorer, FocusTarget, OverlayAnchor, OverlayConsumer, OverlayRequest,
     PickerOutcome, PickerOverlay, PickerSession, PickerSessionError,
@@ -40,7 +42,8 @@ pub use semantics::{
     DatePickerSemantics, DateTimePickerSemantics, TimePickerSemantics,
 };
 pub use widgets::{
-    CalendarSelectionCallback, CalendarView, CalendarViewState, ColorPickerView,
+    CalendarSelectionCallback, CalendarView, CalendarViewState, ColorChangeCallback, ColorPanel,
+    ColorPanelState, ColorPickerView,
     ColorPickerViewState, ColorSelectionCallback, DatePickerView, DatePickerViewState,
     DateSelectionCallback, DateTimePickerView, DateTimePickerViewState, DateTimeSelectionCallback,
     TimePickerView, TimePickerViewState, TimeSelectionCallback,
@@ -168,22 +171,22 @@ mod tests {
     #[test]
     fn color_boundaries_keyboard_steps_and_disabled_swatches_are_explicit() {
         let red = Hsva::try_new(0, 100, 100, 100).unwrap();
-        assert_eq!(red.to_rgba(), Rgba::new(255, 0, 0, 255));
+        assert_eq!(red.to_color(), aimer_widget::base::Color::RED);
         assert!(Hsva::try_new(361, 100, 100, 100).is_err());
 
         let mut picker = ColorPicker::new(red, true);
         picker.open();
         picker.set_steps(30, 10).unwrap();
         picker.handle_key(ColorChannel::Hue, ColorKey::End).unwrap();
-        assert_eq!(picker.draft().hue(), 360);
+        assert_eq!(picker.draft().hue(), 360.0);
         picker
             .handle_key(ColorChannel::Hue, ColorKey::Increase)
             .unwrap();
-        assert_eq!(picker.draft().hue(), 360);
+        assert_eq!(picker.draft().hue(), 360.0);
         picker
             .handle_key(ColorChannel::Hue, ColorKey::Decrease)
             .unwrap();
-        assert_eq!(picker.draft().hue(), 330);
+        assert_eq!(picker.draft().hue(), 330.0);
 
         let disabled = Swatch::new(
             SwatchId::new(1),
@@ -202,7 +205,7 @@ mod tests {
             Err(ColorError::DisabledSwatch(SwatchId::new(1)))
         );
         picker.select_swatch(SwatchId::new(2)).unwrap();
-        assert_eq!(picker.draft().hue(), 240);
+        assert_eq!(picker.draft().hue(), 240.0);
 
         let mut no_alpha = ColorPicker::new(red, false);
         no_alpha.open();

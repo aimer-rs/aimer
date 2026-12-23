@@ -435,7 +435,7 @@ async fn date_time_picker_scrolls_the_selected_period_column() {
 
 #[tokio::test]
 async fn color_picker_view_stays_compact_when_its_overlay_is_closed() {
-    let view = ColorPickerView::new().height(260.0);
+    let view = ColorPickerView::new();
     let ctx = context();
     let element = view.to_element(&ctx);
 
@@ -532,28 +532,16 @@ async fn color_picker_overlay_paints_a_separating_border() {
 }
 
 #[tokio::test]
-async fn date_time_and_color_views_open_edit_and_confirm_through_keyboard() {
+async fn date_time_view_opens_edits_and_confirms_through_keyboard() {
     let date_time_values = Rc::new(RefCell::new(Vec::new()));
     let observed_date_time = Rc::clone(&date_time_values);
     let date_time = DateTimePickerView::new()
         .use_24_hours(true)
         .on_selection(move |value| observed_date_time.borrow_mut().push(value));
-    let color_values = Rc::new(RefCell::new(Vec::new()));
-    let observed_color = Rc::clone(&color_values);
-    let color = ColorPickerView::new()
-        .picker(ColorPicker::new(
-            Hsva::try_new(0, 100, 100, 100).unwrap(),
-            true,
-        ))
-        .on_selection(move |value| observed_color.borrow_mut().push(value));
-
     let ctx = context();
     let date_time_element = date_time.to_element(&ctx);
     date_time_element.layout(&ctx);
     date_time_element.update(&ctx);
-    let color_element = color.to_element(&ctx);
-    color_element.layout(&ctx);
-    color_element.update(&ctx);
     let mut dispatcher = EventDispatcher::new();
 
     for event in [
@@ -598,18 +586,6 @@ async fn date_time_and_color_views_open_edit_and_confirm_through_keyboard() {
                 .is_consumed()
         );
     }
-    for event in [
-        key(NamedKey::Enter),
-        key(NamedKey::ArrowRight),
-        key(NamedKey::Enter),
-    ] {
-        assert!(
-            dispatcher
-                .dispatch(color_element.as_ref(), Vec2d::default(), &event)
-                .is_consumed()
-        );
-    }
-
     assert_eq!(date_time_values.borrow().len(), 1);
     assert_eq!(
         date_time_values.borrow()[0].unwrap().date(),
@@ -618,10 +594,6 @@ async fn date_time_and_color_views_open_edit_and_confirm_through_keyboard() {
     assert_eq!(
         date_time_values.borrow()[0].unwrap().time(),
         TimeOfDay::try_new(1, 1, 1, 0).unwrap()
-    );
-    assert_eq!(
-        color_values.borrow().as_slice(),
-        &[Hsva::try_new(1, 100, 100, 100).unwrap()]
     );
 }
 
@@ -924,134 +896,95 @@ async fn time_picker_uses_one_period_label_and_allows_switching_to_pm() {
     );
 }
 
-#[tokio::test]
-async fn color_picker_view_routes_pointer_swatches_through_the_public_boundary() {
-    let disabled = Swatch::new(
-        SwatchId::new(1),
-        Hsva::try_new(120, 100, 100, 100).unwrap(),
-        true,
-    );
-    let enabled_color = Hsva::try_new(240, 100, 100, 100).unwrap();
-    let mut picker = ColorPicker::new(Hsva::try_new(0, 100, 100, 100).unwrap(), true);
-    picker.add_swatch(disabled).unwrap();
-    picker
-        .add_swatch(Swatch::new(SwatchId::new(2), enabled_color, false))
-        .unwrap();
+/// A mounted color picker whose panel is open, and what it selected.
+struct OpenPicker {
+    element: aimer_widget::AnyElement,
+    ctx: BuildContext<'static>,
+    dispatcher: EventDispatcher,
+    selected: Rc<RefCell<Vec<Hsva>>>,
+}
 
-    let selected = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&selected);
-    let view = ColorPickerView::new()
-        .picker(picker)
-        .on_selection(move |value| observed.borrow_mut().push(value));
-    let ctx = context();
-    let element = ModalHost::new().child(view).to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
+impl OpenPicker {
+    /// Where the panel is, which hangs under the field.
+    const PANEL_TOP: f32 = 46.0;
 
-    let open = PointerInfo::mouse(Vec2d { x: 10.0, y: 10.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), open.pos, &ElementEvent::PointerDown(open))
-            .is_consumed()
-    );
-    element.update(&ctx);
-    let disabled_press = PointerInfo::mouse(Vec2d { x: 5.0, y: 136.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                disabled_press.pos,
-                &ElementEvent::PointerDown(disabled_press),
-            )
-            .is_consumed()
-    );
-    let enabled_press = PointerInfo::mouse(Vec2d { x: 37.0, y: 136.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                enabled_press.pos,
-                &ElementEvent::PointerDown(enabled_press),
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), Vec2d::default(), &key(NamedKey::Enter))
-            .is_consumed()
-    );
+    fn new(picker: ColorPicker) -> Self {
+        let selected = Rc::new(RefCell::new(Vec::new()));
+        let observed = Rc::clone(&selected);
+        let view = ColorPickerView::new()
+            .picker(picker)
+            .on_selection(move |value| observed.borrow_mut().push(value));
+        let ctx = context();
+        let element = ModalHost::new().child(view).to_element(&ctx);
+        element.layout(&ctx);
+        element.update(&ctx);
+        let mut this = Self { element, ctx, dispatcher: EventDispatcher::new(), selected };
+        this.press(10.0, 10.0);
+        this
+    }
 
-    assert_eq!(selected.borrow().as_slice(), &[enabled_color]);
+    fn send(&mut self, at: Vec2d, event: &ElementEvent) -> bool {
+        let consumed = self.dispatcher.dispatch(self.element.as_ref(), at, event).is_consumed();
+        self.element.update(&self.ctx);
+        consumed
+    }
+
+    fn press(&mut self, x: f32, y: f32) {
+        let down = PointerInfo::mouse(Vec2d { x, y }, PointerButton::Primary);
+        assert!(self.send(down.pos, &ElementEvent::PointerDown(down)));
+        self.send(down.pos, &ElementEvent::PointerUp(down));
+    }
+
+    fn drag(&mut self, from: (f32, f32), to: (f32, f32)) {
+        let at = |(x, y): (f32, f32)| PointerInfo::mouse(Vec2d { x, y: y + Self::PANEL_TOP }, PointerButton::Primary);
+        assert!(self.send(at(from).pos, &ElementEvent::PointerDown(at(from))));
+        assert!(self.send(at(to).pos, &ElementEvent::PointerMove(at(to))));
+        assert!(self.send(at(to).pos, &ElementEvent::PointerUp(at(to))));
+    }
+}
+
+fn red_picker() -> ColorPicker {
+    ColorPicker::new(Hsva::try_new(0, 100, 100, 100).unwrap(), true)
 }
 
 #[tokio::test]
-async fn color_picker_view_selects_a_value_through_a_channel_slider_drag() {
-    let selected = Rc::new(RefCell::new(Vec::new()));
-    let observed = Rc::clone(&selected);
-    let view = ColorPickerView::new()
-        .picker(ColorPicker::new(
-            Hsva::try_new(0, 100, 100, 100).unwrap(),
-            true,
-        ))
-        .on_selection(move |value| observed.borrow_mut().push(value));
-    let ctx = context();
-    let element = ModalHost::new().child(view).to_element(&ctx);
-    element.layout(&ctx);
-    element.update(&ctx);
-    let mut dispatcher = EventDispatcher::new();
+async fn color_picker_view_takes_an_enabled_swatch_and_not_a_disabled_one() {
+    let enabled = Hsva::try_new(240, 100, 100, 100).unwrap();
+    let mut picker = red_picker();
+    picker
+        .add_swatch(Swatch::new(SwatchId::new(1), Hsva::try_new(120, 100, 100, 100).unwrap(), true))
+        .unwrap();
+    picker.add_swatch(Swatch::new(SwatchId::new(2), enabled, false)).unwrap();
+    let mut open = OpenPicker::new(picker);
+    // The swatches are the last row of the panel: under the area, the bars and the text.
+    let row = OpenPicker::PANEL_TOP + 12.0 + 140.0 + 10.0 + 34.0 + 10.0 + 28.0 + 10.0 + 9.0;
+    open.press(21.0, row);
+    open.press(45.0, row);
+    open.send(Vec2d::default(), &key(NamedKey::Enter));
+    assert_eq!(open.selected.borrow().as_slice(), &[enabled]);
+}
 
-    let open = PointerInfo::mouse(Vec2d { x: 10.0, y: 10.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(element.as_ref(), open.pos, &ElementEvent::PointerDown(open))
-            .is_consumed()
-    );
-    element.update(&ctx);
-    let hue_track = PointerInfo::mouse(Vec2d { x: 24.0, y: 162.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                hue_track.pos,
-                &ElementEvent::PointerDown(hue_track),
-            )
-            .is_consumed()
-    );
-    let hue_drag = PointerInfo::mouse(Vec2d { x: 256.0, y: 162.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                hue_drag.pos,
-                &ElementEvent::PointerMove(hue_drag),
-            )
-            .is_consumed()
-    );
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                hue_drag.pos,
-                &ElementEvent::PointerUp(hue_drag),
-            )
-            .is_consumed()
-    );
-    let confirm = PointerInfo::mouse(Vec2d { x: 240.0, y: 280.0 }, PointerButton::Primary);
-    assert!(
-        dispatcher
-            .dispatch(
-                element.as_ref(),
-                confirm.pos,
-                &ElementEvent::PointerDown(confirm),
-            )
-            .is_consumed()
-    );
-
+#[tokio::test]
+async fn color_picker_view_drags_the_hue_to_its_end_and_a_press_outside_confirms() {
+    let mut open = OpenPicker::new(red_picker());
+    open.drag((60.0, 168.0), (400.0, 168.0));
+    assert!(open.selected.borrow().is_empty(), "not before the panel is closed");
+    open.press(410.0, 410.0);
+    open.element.update(&open.ctx);
     assert_eq!(
-        selected.borrow().as_slice(),
+        open.selected.borrow().as_slice(),
         &[Hsva::try_new(360, 100, 100, 100).unwrap()]
     );
+}
+
+#[tokio::test]
+async fn color_picker_view_keeps_the_color_it_had_when_escape_closes_it() {
+    let mut open = OpenPicker::new(red_picker());
+    open.drag((60.0, 168.0), (200.0, 168.0));
+    open.send(Vec2d::default(), &key(NamedKey::Escape));
+    open.element.update(&open.ctx);
+    assert!(open.selected.borrow().is_empty());
+    assert!(!aimer_modal::ModalController::is_showing());
 }
 
 #[tokio::test]
@@ -1091,4 +1024,14 @@ async fn calendar_view_maps_pointer_selection_to_its_clamped_layout_size() {
         selected.borrow().as_slice(),
         &[DateSelection::Single(Some(focused))]
     );
+}
+
+#[tokio::test]
+async fn color_picker_view_opens_edits_and_confirms_through_keyboard() {
+    let mut open = OpenPicker::new(red_picker());
+    // From the area to the bar of the hues, and one degree on.
+    for name in [NamedKey::Tab, NamedKey::ArrowRight, NamedKey::Enter] {
+        open.send(Vec2d::default(), &key(name));
+    }
+    assert_eq!(open.selected.borrow().as_slice(), &[Hsva::try_new(1, 100, 100, 100).unwrap()]);
 }

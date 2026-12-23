@@ -39,6 +39,13 @@ pub(super) fn contrast_ink(red: u8, green: u8, blue: u8, alpha: u8) -> aimer_cup
     }
 }
 
+/// How many times its size a text `text_width` wide can be drawn in a box `box_width` wide, with the room that the settled box
+/// has beside it. Less than `1.0` for a box that is cut to less than the text.
+fn growth_within(box_width: f32, text_width: f32) -> f32 {
+    let room = (box_width - text_width).clamp(0.0, 2.0 * BOX_SPREAD);
+    (box_width - room) / text_width.max(1.0)
+}
+
 /// `rect` cut to `content`, the part of the field that shows text: a box that reaches past the text's edge, as one round a character at
 /// the start of a line does, is pulled in and not cut off by the clip, which would take its side away.
 pub(super) fn within(rect: Rect, content: &Rect) -> Rect {
@@ -143,8 +150,13 @@ impl RawTextField {
     }
 
     /// Draws the mark over each of `marks`, closing on it as a solid pop-and-shrink pill with the
-    /// marked glyph scaled to match the pulsing box, transitioning to settled opacity starting at
+    /// marked text scaled to match the pulsing box, transitioning to settled opacity starting at
     /// 60% progress.
+    ///
+    /// The text grows as much as fits the box both ways: a bracket as much as the box is taller, and a long
+    /// mark, such as a tag, only as much as it is wider, with the box no taller than that. All of the marks grow
+    /// by the same amount, that of the one with the least room. A mark of several
+    /// lines, or one that is cut by the edge of the field, is not drawn again, and shows through its box.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_mark_pulses(
         &self,
@@ -174,7 +186,6 @@ impl RawTextField {
         let glyph_opacity = 1.0 - fade;
         let eased = 1.0 - (1.0 - phase).powi(3);
         let spread = BOX_SPREAD + GROW * (1.0 - eased);
-        let radius = BOX_RADIUS + (spread - BOX_SPREAD) * 0.5;
         let base_font_size = self.scaled_font_size(style, scale) / scale;
         let value = self.controller.value();
 
@@ -182,9 +193,34 @@ impl RawTextField {
             mark: &'a CaretMark,
             cell_y: f32,
             cell_w: f32,
+            cell_h: f32,
+            one_line: bool,
             box_rect: Rect,
             glyph_scale: f32,
         }
+
+        // Gives all of the items the growth of the one with the least room, with their boxes made smaller to match.
+        let grow_alike = |items: &mut [PulseItem<'_>]| {
+            for item in items.iter_mut() {
+                // The edge of the field may have cut the box to less than its text.
+                item.one_line &= growth_within(item.box_rect.width, item.cell_w) > 0.99;
+            }
+            let shared = items
+                .iter()
+                .filter(|item| item.one_line)
+                .map(|item| item.glyph_scale.min(growth_within(item.box_rect.width, item.cell_w)))
+                .fold(f32::INFINITY, f32::min)
+                .max(1.0);
+            for item in items.iter_mut().filter(|item| item.one_line && item.glyph_scale > shared) {
+                let width = (item.box_rect.width * shared / item.glyph_scale).max((item.cell_w * shared).min(item.box_rect.width));
+                // A box at the edge stays at it, and any other round its middle.
+                if item.box_rect.x > content.x {
+                    item.box_rect.x += (item.box_rect.width - width) * 0.5;
+                }
+                item.box_rect.width = width;
+                item.glyph_scale = shared;
+            }
+        };
 
         let mut items: Vec<PulseItem<'_>> = Vec::with_capacity(marks.len());
         for mark in marks {
@@ -204,9 +240,16 @@ impl RawTextField {
                 content,
             );
             let settled_h = (cell_h + 2.0 * BOX_SPREAD).max(1.0);
-            let glyph_scale = (box_rect.height / settled_h).max(1.0);
-            items.push(PulseItem { mark, cell_y, cell_w, box_rect, glyph_scale });
+            let glyph_scale = (box_rect.height / settled_h).min(growth_within(box_rect.width, cell_w)).max(1.0);
+            // A range that is wrapped has no line break in it, and is taller than its first character.
+            let first = value.ceil_to_boundary(mark.range.start + 1);
+            let one_line = self
+                .range_box(geometry, mark.range.start, first)
+                .is_some_and(|(_, first_top, _, first_bottom)| bottom - top < 1.5 * (first_bottom - first_top));
+            items.push(PulseItem { mark, cell_y, cell_w, cell_h, one_line, box_rect, glyph_scale });
         }
+
+        grow_alike(&mut items);
 
         // When two marks share a line and sit close together (e.g. `{}` or `()`), nudge their
         // pulsing pills apart horizontally so the scaled glyphs sit cleanly side-by-side and slide
@@ -223,16 +266,31 @@ impl RawTextField {
                 if dx < min_gap {
                     let push = (min_gap - dx) * 0.5;
                     let (left_idx, right_idx) = if cx_i <= cx_j { (i, j) } else { (j, i) };
-                    items[left_idx].box_rect.x -= push;
-                    items[left_idx].box_rect = within(items[left_idx].box_rect, content);
-                    items[right_idx].box_rect.x += push;
+                    // What the left one cannot move, at the start of a line, the right one moves for it.
+                    let from = items[left_idx].box_rect.x;
+                    items[left_idx].box_rect.x = (from - push).max(content.x.min(from));
+                    let moved = from - items[left_idx].box_rect.x;
+                    items[right_idx].box_rect.x += 2.0 * push - moved;
                     items[right_idx].box_rect = within(items[right_idx].box_rect, content);
                 }
             }
         }
 
+        grow_alike(&mut items);
+        for item in items.iter_mut().filter(|item| item.one_line) {
+            let height = ((item.cell_h + 2.0 * BOX_SPREAD) * item.glyph_scale).min(item.box_rect.height);
+            let lowest = item.box_rect.y + item.box_rect.height - height;
+            // Not `clamp`, which panics where rounding puts the lowest place above the highest.
+            item.box_rect.y = (item.cell_y + (item.cell_h - height) * 0.5).min(lowest).max(item.box_rect.y);
+            item.box_rect.height = height;
+        }
+
         // Pass 1: draw all pulsing pills first so no pill paints over a neighbouring brace glyph.
         for item in &items {
+            // A text that is not drawn again on the pill is seen through it.
+            let fill_opacity = if item.one_line { fill_opacity } else { BOX_FILL * border_opacity };
+            let grown = (item.box_rect.height - item.cell_h) * 0.5 - BOX_SPREAD;
+            let radius = BOX_RADIUS + grown.max(0.0) * 0.5;
             let (red, green, blue, alpha) = item.mark.color.to_rgba();
             let line = aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * BOX_LINE * border_opacity).round() as u8);
             let fill = aimer_cupid::utilities::Color::rgba8(red, green, blue, (alpha as f32 * fill_opacity).round() as u8);
@@ -244,7 +302,7 @@ impl RawTextField {
         for item in &items {
             let (red, green, blue, alpha) = item.mark.color.to_rgba();
             let glyph_alpha = (alpha as f32 * glyph_opacity).round() as u8;
-            if glyph_alpha == 0 {
+            if glyph_alpha == 0 || !item.one_line {
                 continue;
             }
             let start = value.floor_to_boundary(item.mark.range.start);
@@ -253,7 +311,7 @@ impl RawTextField {
                 continue;
             }
             let slice = value.slice(start..end);
-            if slice.is_empty() || slice.contains('\n') {
+            if slice.is_empty() {
                 continue;
             }
             let scaled_font_size = base_font_size * item.glyph_scale;

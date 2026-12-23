@@ -21,17 +21,19 @@ use aimer_widget::{
 };
 
 use super::{
-    Calendar, CalendarNavigation, CalendarSemantics, ColorChannel, ColorError, ColorKey,
-    ColorPicker, ColorPickerSemantics, Date, DateBounds, DatePickerSemantics, DateSelection,
+    Calendar, CalendarNavigation, CalendarSemantics, ColorPicker, ColorPickerSemantics, Date, DateBounds, DatePickerSemantics, DateSelection,
     DateTime, DateTimePicker, DateTimePickerPolicy, DateTimePickerSemantics, Hsva, PickerOutcome,
     TimeOfDay, TimeZonePolicy,
 };
 use super::{paint, theme};
 mod color;
+mod color_panel;
+mod color_panel_paint;
 mod time;
 mod time_wheel;
 mod widget_helpers;
 pub use color::{ColorPickerView, ColorPickerViewState};
+pub use color_panel::{ColorChangeCallback, ColorPanel, ColorPanelState};
 pub use time::{TimePickerView, TimePickerViewState, TimeSelectionCallback};
 use time_wheel::{
     TimeWheelDrag, column_at, row_at, scroll_steps, time_from_drag, time_from_row,
@@ -41,9 +43,6 @@ use widget_helpers::{
     calendar_date_at, calendar_navigation, default_date, default_datetime_picker, format_datetime,
     format_time, popup_height, selection_label,
 };
-
-const COLOR_CHANNEL_FIRST_Y: f32 = 116.0;
-const COLOR_CHANNEL_ROW_HEIGHT: f32 = 30.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum DateTimeField {
@@ -1911,15 +1910,6 @@ impl Widget for RawDateTimePicker {
 
     fn name(&self) -> &'static str {
         "RawDateTimePicker"
-    }
-}
-
-fn color_slider_offset(index: usize, scale: f32) -> Vec2d {
-    Vec2d {
-        x: 24.0 * scale,
-        y: (COLOR_CHANNEL_FIRST_Y - COLOR_CHANNEL_ROW_HEIGHT / 2.0
-            + index as f32 * COLOR_CHANNEL_ROW_HEIGHT)
-            * scale,
     }
 }
 

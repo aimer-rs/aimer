@@ -96,6 +96,8 @@ pub use aimer_shape as shape;
 pub use aimer_storage as storage;
 pub use aimer_time as time;
 pub mod modal {
+    /// What [`AnchorHandle::set_bounds`] takes: where in the window a popup is to hang from.
+    pub use aimer_attribute::bounds::Bounds;
     pub use aimer_modal::{
         Anchor, AnchorHandle, Floating, FloatingAlign, FloatingPlacement, FloatingSide, Modal, ModalAnimation,
         ModalController, ModalHandle, ModalHost, ModalId, ModalScope, OverflowPolicy, OverlayLayer, OverlayLayerHandle,

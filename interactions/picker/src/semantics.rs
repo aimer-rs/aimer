@@ -169,7 +169,7 @@ impl DatePickerSemantics {
 }
 
 /// An accessibility snapshot of one caller-owned color swatch.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ColorSwatchSemantics {
     id: SwatchId,
     color: Hsva,
@@ -204,7 +204,7 @@ impl ColorSwatchSemantics {
 }
 
 /// An accessibility snapshot of a transactional color picker.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ColorPickerSemantics {
     value: Hsva,
     draft: Hsva,
