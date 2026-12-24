@@ -1,0 +1,24 @@
+stale_callback_v1: loaded
+stale_callback_v2: REFUSED, a callback from before the edit uses the removed field `label` of `Item`
+  old button shows "1 label 1"
+stale_same_v1: loaded
+stale_same_v2: loaded
+  old button shows "only 1"
+stale_generic_v1: loaded
+stale_generic_v2: REFUSED, a callback from before the edit uses the removed field `label` of `Item<u32>`
+  old button shows "1 label 1"
+stale_frame_v1: loaded
+  while running: REFUSED, `stale::work` is running and uses the removed field `label` of `Item`
+  0 label 0, 1 label 1, 2 label 2, 
+stale_frame_v2: loaded
+  only 0, only 1, only 2, 
+stale_enum_v1: loaded
+  while running: REFUSED, `stale::work` is running and does not know the new variants of `Kind`
+  a b 
+stale_enum_v2: loaded
+  a c 
+stale_thread_v1: loaded
+stale_thread_v2: REFUSED, `stale::busy` is running and uses the removed field `label` of `Item`
+  thread saw "3 label 3"
+stale_thread_v2: loaded
+  only 4

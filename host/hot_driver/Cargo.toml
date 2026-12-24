@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+# Not part of Aimer's workspace: the driver needs the `rustc-dev` component, which nobody else should.
+members = ["driver", "xtask", "tests/mini", "tests/host"]
+exclude = ["tests/counter", "tests/ios", "tests/saltty"]
+# The VM and format are optimized even in dev builds; everything else is plain debug.
+[profile.dev.package.host]
+opt-level = 3
+[profile.dev.package.driver]
+opt-level = 3
+debug-assertions = false
+codegen-units = 1
+[profile.dev.package.aimer_bytecode]
+opt-level = 3
+[profile.dev.package.aimer_vm]
+opt-level = 3
+[profile.vm0]
+inherits = "dev"
+[profile.vm0.package.host]
+opt-level = 0
+[profile.vm0.package.aimer_vm]
+opt-level = 0

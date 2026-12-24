@@ -1,0 +1,11 @@
+# Builds and checks everything: `cargo xtask`.
+[package]
+name = "xtask"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+aimer_hot_build = { path = "../../hot_build" }
+bc = { package = "aimer_bytecode", path = "../../../cores/bytecode" }
+serde_json = "1.0"

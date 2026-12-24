@@ -1,0 +1,6 @@
+[package]
+name = "driver"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+bc = { package = "aimer_bytecode", path = "../../../cores/bytecode" }

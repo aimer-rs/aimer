@@ -1,0 +1,19 @@
+gen_v1: loaded
+  a <Unknown> [pa: ca] [pb: [1, 2]] | 7x1 "why"x1 | ["idle", "failed bad", "done \"d2\""] done 9 | Some(0) | 4I am node | 25
+gen_v2: loaded
+  a <Unknown> [pa: ca hits 1 cache None] [pb: [1, 2] hits 1 cache None] | 7x2~ "why"x2~ | ["idle", "failed bad", "done \"d2\" None", "busy \"b3\" 8", "done \"two\" Some(extra)"] done 9 None | Some(1) seen [1] | 4I am node | 35
+  a <Unknown> [pa: ca hits 2 cache None] [pb: [1, 2] hits 2 cache None] | 7x3~~ "why"x3~~ | ["idle", "failed bad", "done \"d2\" None", "busy \"b3\" 8", "done \"two\" Some(extra)", "busy \"b5\" 8", "done \"two\" Some(extra)"] done 9 None | Some(2) seen [1, 2] | 4I am node | 35
+  b <Unknown> [pa: ca hits 51 cache Some(cached)] [pb: [1, 2] hits 61 cache None] | 7x1new~ "why"x1new~ | ["idle", "failed bad", "busy \"b2\" 8", "done \"two\" Some(extra)"] done 9 None | Some(0) seen [0] | 4I am node | 35
+    log: 
+gen_v3: loaded
+  a <Unknown> [ca hits 3 cache None] [[1, 2] hits 3 cache None] | 7x4~~~ "why"x4~~~ | ["idle", "failed bad", "done \"d2\" None", "busy \"b3\" 8", "done \"two\" Some(extra)", "busy \"b5\" 8", "done \"two\" Some(extra)", "busy \"b7\" 8", "done \"two\" Some(extra)"] done 9 None | Some(3) seen [1, 2, 3] | 4I am node | 35
+  b <Unknown> [ca hits 52 cache Some(cached)] [[1, 2] hits 62 cache None] | 7x2new~~ "why"x2new~~ | ["idle", "failed bad", "busy \"b2\" 8", "done \"two\" Some(extra)", "busy \"b4\" 8", "done \"two\" Some(extra)"] done 9 None | Some(1) seen [0, 1] | 4I am node | 35
+    log: 
+gen_nodefault: REFUSED, `Panel<Noisy>` has a new field `spare`, and `Noisy` has no `Default`
+  a <Unknown> [ca hits 4 cache None] [[1, 2] hits 4 cache None] | 7x5~~~~ "why"x5~~~~ | ["idle", "failed bad", "done \"d2\" None", "busy \"b3\" 8", "done \"two\" Some(extra)", "busy \"b5\" 8", "done \"two\" Some(extra)", "busy \"b7\" 8", "done \"two\" Some(extra)", "busy \"b9\" 8", "done \"two\" Some(extra)"] done 9 None | Some(4) seen [1, 2, 3, 4] | 4I am node | 35
+  dropped a
+    log: drop ca, drop pa, drop pb, drop bad, drop extra, drop extra, drop extra, drop extra, drop node
+  dropped b
+    log: drop cached, drop ca, drop pa, drop pb, drop bad, drop extra, drop extra, drop node
+  dropped idle
+    log: drop ca, drop pa, drop pb, drop bad, drop node

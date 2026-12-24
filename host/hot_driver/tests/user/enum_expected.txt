@@ -1,0 +1,20 @@
+enum_v1: loaded
+  a <Unknown> Night=1 was Some(Day) night true default true after-day true Night | Line(3, 4) | [Quit, Text("n1")] | only | 1Some(Night) 2None 3Some(Day)
+enum_v2: loaded
+  a <Unknown> Night=3 was Some(Dusk) night true default true after-day true Night | Square(1.5, 2.5) | [Quit, Text("n1", 0), Big { at: [2, 2, 2, 2, 2, 2], who: big }] | only | 0Some(Dusk) 1Some(Night) 2None 3Some(Day)
+  a <Unknown> Night=3 was Some(Dusk) night true default true after-day true Night | Square(1.5, 2.5) | [Quit, Text("n1", 0), Big { at: [2, 2, 2, 2, 2, 2], who: big }, Text("n3", 77)] | only | 0Some(Dusk) 1Some(Night) 2None 3Some(Day)
+  b <Unknown> Night=3 was Some(Dusk) night true default true after-day true Night | Square(1.5, 2.5) | [Quit, Text("n1", 77)] | two | 0Some(Dusk) 1Some(Night) 2None 3Some(Day)
+    log: 
+enum_v3: loaded
+  a <Unknown> Night=3 was Some(Dusk) night true default true after-day true Night | Square(1.5, 2.5) | [Quit, Text("n1", 0, []), Big { at: [2, 2, 2, 2, 2, 2] }, Text("n3", 77, []), Big { at: [4, 4, 4, 4, 4, 4] }] | only | 0Some(Dusk) 1Some(Night) 2None 3Some(Day)
+  a <Unknown> Night=3 was Some(Dusk) night true default true after-day true Night | Square(1.5, 2.5) | [Quit, Text("n1", 0, []), Big { at: [2, 2, 2, 2, 2, 2] }, Text("n3", 77, []), Big { at: [4, 4, 4, 4, 4, 4] }, Text("n5", 78, [1])] | only | 0Some(Dusk) 1Some(Night) 2None 3Some(Day)
+  b <Unknown> Night=3 was Some(Dusk) night true default true after-day true Night | Square(1.5, 2.5) | [Quit, Text("n1", 77, []), Big { at: [2, 2, 2, 2, 2, 2] }] | two | 0Some(Dusk) 1Some(Night) 2None 3Some(Day)
+  dropped a
+    log: drop big, drop only
+  dropped b
+    log: drop two, drop three
+  dropped idle
+    log: drop only
+enum_gone: REFUSED, `Msg` lost its variant `Image`, which a value may still be
+enum_gone: loaded
+  c <Unknown> Night=3 was Some(Dusk) night true default true after-day true Night | Square(1.5, 2.5) | [Quit, Text("n1", 78, [1])] | two | 0Some(Dusk) 1Some(Night) 2None 3Some(Day)

@@ -1,0 +1,188 @@
+# Hot reload: the driver and its checks
+
+Runs Rust programs from bytecode, for hot reload while developing [Aimer](https://github.com/aimer-rs/aimer) apps.
+Saving a file replaces only the functions that changed, and the running program keeps its state. This also works where
+new machine code is not allowed, such as iOS.
+
+User code is compiled by rustc's frontend to MIR, lowered to bytecode, and interpreted. Libraries stay
+machine code. No bindings are written by hand: the driver lists every symbol of the compiled libraries,
+and the bytecode carries rustc's own calling convention for each call.
+
+To use it, run an app with
+
+    aimer run --hot
+
+on macOS, the iOS Simulator, an iPhone or an iPad. It finds the driver here, in the Aimer checkout the app uses, and builds
+it the first time. AArch64 macOS only so far.
+
+This directory is a workspace of its own and not a member of Aimer's, because the driver needs the `rustc-dev` component.
+Run the commands below in it.
+
+`cargo xtask` builds and checks all of this, and lists what it can do:
+
+| Command | What it does |
+| --- | --- |
+| `cargo xtask small` | Compares 57 features with native Rust, runs the reload, struct, enum, generic, cache and version scenarios |
+| `cargo xtask small asan` / `simulator` | The same under AddressSanitizer / inside the booted iOS simulator |
+| `cargo xtask counter` / `counter simulator` | A headless Aimer app from bytecode, next to the same one compiled by rustc |
+| `cargo xtask app` | An iOS app in the booted simulator: clicks, edits while it runs, and its picture |
+| `cargo xtask all` | All of these that need no simulator, and Saltty's that need no window, if there is a checkout beside Aimer's |
+
+The scenarios run twice: with whole modules, and with only the changes between them.
+
+## Rust version
+Everything is built by the stable compiler pinned in `rust-toolchain.toml`. The driver, the libraries and the host must
+come from the same version, because bytecode contains its struct layouts and symbol names. Only the driver uses
+compiler internals; `.cargo/config.toml` allows it that. They change between versions, so an upgrade starts with the driver.
+
+## The crates
+| Directory | What it is |
+| --- | --- |
+| `driver/` | rustc with a different backend: MIR to bytecode, and `bindgen` |
+| `tests/host`, `tests/mini`, `tests/user` | The interpreter's tests, a small library for them, and the programs they run |
+| `xtask/` | Builds and checks everything |
+| `tests/counter`, `tests/saltty`, `tests/ios` | Programs that use `aimer::hot_reload`: a headless comparison, Saltty, and an iOS app |
+
+The other parts are members of Aimer's workspace:
+
+| In the Aimer repository | What it is |
+| --- | --- |
+| `cores/bytecode` (`aimer_bytecode`) | The bytecode format; `bc` in the driver's source |
+| `cores/vm` (`aimer_vm`) | The interpreter. Knows nothing of widgets |
+| `framework/hot_reload` (`aimer_hot_reload`) | Runs an app from bytecode and reloads it: `Host`, and `Source` for where new bytecode comes from |
+| `host/hot_build` (`aimer_hot_build`) | The developer's computer's side: lists the libraries' symbols, compiles on every edit, sends what changed |
+
+Aimer offers the last as `aimer::hot_reload` with its feature `hot-reload`.
+
+An app needs no changes: interpreted, its `main` hands its `AimerApp` to the program around it instead of starting it.
+The test apps here have no `main`, but `pub fn root() -> AnyWidget` and maybe `pub fn setup()`. `aimer run --hot` writes
+the program around the app, which is short:
+
+    fn main() {
+        Host::new("my_app", symbols!()).source(Source::from_env()).run()
+    }
+
+`symbols!()` links the table bindgen made, whose directory the program's build script names in `AIMER_SYMBOLS`
+(see `tests/counter/build.rs`).
+
+## Only what changed is sent
+The Mac compares the new module with the one the app runs, because it is faster than a phone. An app says which version
+it has, by a number in the module's header, when it connects and after everything it received:
+- If the Mac knows that version, it sends the functions, constants and layouts that differ. On the demo counter that is
+  6 KB of 9.7 MB, and an iPad Pro installs it in 1 to 3 ms.
+- If the app's state does not fit the change, the app goes on, and gets the whole module to start again with.
+- An app that was busy or in the background gets one change to the newest version, not every one in between.
+
+An app without any code yet is blank until the first module arrives, so nothing has to be put into its bundle.
+
+## Bytecode that does not fit
+Bytecode for other library layouts would read and write the wrong memory, so it is refused, and a running app goes on
+with the code it has:
+- The driver refuses to compile when a library is not the one bindgen saw, and names it. A changed private field is enough.
+- A program takes only bytecode made for the symbol table it was linked with.
+- Bytecode of another format, half a file, or something else entirely is recognised by its header. The format's
+  version is a fingerprint of `aimer_bytecode`'s source, so it cannot be forgotten.
+
+The interpreter is one of Aimer's libraries now, so a change to it also asks for bindgen. What remains is a changed
+driver with the same format: compile the bytecode again after changing it.
+
+## Panics
+A panic in interpreted code runs destructors on its way up and can be caught, also across compiled code and threads. Each
+function has its cleanup code behind its normal code, and a table (`Func::pads`) of which instructions lead there.
+`panics.rs` in `aimer_vm` runs it frame by frame. A panic in a destructor during another panic ends the program, as in compiled
+Rust. The text of the VM's own checks, such as an index out of bounds, is shorter than rustc's.
+
+## Reload rules
+- A changed function is replaced; code already running finishes with its old version.
+- A closure that captures something else is a new closure; existing ones keep their old code.
+- A changed struct or enum of the user crate that cannot be patched in place (see below) is refused until the host drops its state and calls `Vm::restart`.
+- A changed function signature or async block is a new function; whoever holds the old one keeps it.
+- Threads can keep running during a patch. After a struct change the host clears the widget tree, draws a
+  frame, then restarts: old and new versions of a type share a `TypeId`, so they must never meet.
+
+## Saltty
+`tests/saltty` runs the real Saltty from the sibling checkout. Its source is read in place and never written.
+
+| Command | What it does |
+| --- | --- |
+| `cargo xtask saltty compare` | Runs the same scripted session from bytecode and compiled |
+| `cargo xtask saltty cache` | Compares cached and uncached builds after 26 difficult edits, on fresh and on patched layouts |
+| `cargo xtask saltty edits` / `demo` | An editing session, headless / in a window |
+| `cargo xtask saltty structs` | Changes to the struct that owns the shells, headless and in a window |
+| `cargo xtask saltty window` | Real window; saving a file in `Saltty/src` reloads it |
+
+A reload calls `aimer::quiver::rebuild_all_widgets()`, which builds every widget again and keeps its state.
+Rebuilding a parent makes Aimer create and discard a second state for its stateful children, and Saltty starts
+a shell there. `pass.rs` in `aimer_hot_reload` therefore sits above the app's root, so the root itself is not made again.
+An app that starts something in the `create` of a deeper widget still starts it again on every reload.
+A restart opens a new shell, and the old one keeps running until the window closes.
+
+## Changing a struct or enum while it is in use
+With `ABC_LAYOUTS=<file>` every ordinary struct of the user crate ends in a hidden pointer, its tail, and the
+file records where each field is. A build with `ABC_PATCH=1` keeps those places. New fields go into a block
+behind the tail, which the VM makes when an old value is first asked for one, using the field's `Default`.
+So values never move, and adding, removing or retyping a field needs no restart. Renaming a field, or changing
+its type, counts as removing it and adding another: it starts again from its default.
+
+Enums can gain variants anywhere, reorder them, and change the fields of a variant like those of a struct. Each
+variant keeps the one-byte tag it first got, and code translates it to rustc's number, so `as u8` and ordering
+follow the source. An enum that is `Copy` has no tail: a new variant must fit in the space it has (16 bytes or
+more when some variant has data, none otherwise), and its existing variants cannot change.
+
+Each instance of a generic type, such as `Panel<u32>`, has its own record. `driver/src/names.rs` names the closures in
+a type by where they are defined, what they capture and what the function around them is generic over, because
+rustc prints only a line number, which moves with every edit.
+
+Still a restart: a removed or renamed variant, since a value may still be one; a new field without `Default`;
+trait method lists; structs that are `Copy` or empty; structs with a `T: ?Sized` last field; anything with a `repr`; enums with a number
+above 255 or an uninhabited variant; a `const` or `static` whose initial value contains a struct or variant
+with an added field.
+
+Old code must not look for a removed field in a value made after the patch, which never had it. So a patch
+that removes a field is also refused, and needs a restart, if a callback that the new version no longer has
+uses that field, or if a function using it is still running after 0.1 s. Callbacks the new version still has
+simply get their new code. The same goes for old code that tells the variants of an enum apart when a patch
+adds one. Install patches between frames, where the UI thread runs no interpreted code.
+
+Limits: another thread that enters such a function in the few milliseconds between the check and the
+installation is only noticed afterwards. A struct that needed no `Drop` leaks its added block.
+A size check such as `assert!(size_of::<S>() == 16)` fails, because of the tail.
+
+`std::mem::discriminant` values and numbers stored before a patch that renumbers variants keep the old number.
+
+`cargo xtask small` checks all this on small programs, `cargo xtask saltty structs` on Saltty's shell-owning struct.
+
+## Compile cache
+`ABC_CACHE` names a file holding lowered library functions that mention no type of the user crate. No edit
+can change those, so they are reused until the driver, the libraries or the flags change. The next section covers
+the other library functions. An empty `ABC_CACHE` turns both off; `cargo xtask diff` compares two builds.
+
+## iOS
+`tests/ios` is an iOS app for `cargo xtask app`, linked with the Swift launcher the `aimer` tool generates. For an app of your
+own, `aimer run --hot` does everything, including signing on a real device.
+
+The app connects to the Mac (`RELOAD`), since a phone cannot watch the Mac's files. A simulator uses the loopback address.
+A device uses the tunnel that Xcode's tools keep to it, by cable or Wi-Fi, or else the local network. The Mac sends the
+app's code only to who knows the password in `RELOAD`, which is new for every run, but nothing is encrypted.
+Clicks in the check enter through `aimer_ios_pointer_event`, where the launcher reports a mouse, not as finger touches.
+
+A real device enforces code signing, which the simulator does not. `aimer run --hot` was tried on an iPad Pro (iPadOS 27.4)
+with taps and five edits, by cable. A free Apple account allows three such apps per device, and its profiles expire after
+seven days.
+
+## Reusing library code specialised for the program's types
+`Vec<Tab>::push` depends on the program, so the compile cache cannot hold it. `driver/src/reuse.rs` keeps such functions
+in a second file, `$ABC_CACHE.types`, and takes one again only if
+- every type, trait, impl, constant and `const fn` of the program is the same (one fingerprint, about 1 ms);
+- its type arguments are the same all the way down: what closures capture, what async blocks hold, `impl Trait`;
+- the recorded struct and enum layouts are the same;
+- every function of the program it can reach still exists with the same signature.
+
+Functions of the program itself are always lowered. Changing a definition lowers everything once. `ABC_NO_REUSE=1`
+turns it off. `cargo xtask saltty cache` was tried with drivers that each lack one of these rules except the layout one, and
+noticed every time.
+
+## Where the compile time goes
+Saving a body edit in Saltty takes about 0.48 s: rustc's own checks 0.27 s (with `-Zthreads=4`, which the driver adds),
+lowering 0.15 s, the caches and the file 0.05 s. After a changed definition it is about 0.78 s. `ABC_VERBOSE=1` prints
+the parts. Of 8,700 functions that depend on the program, 7,100 are library functions, which are kept.

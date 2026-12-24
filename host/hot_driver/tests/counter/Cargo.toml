@@ -1,0 +1,19 @@
+# Runs a real Aimer app from bytecode. A workspace of its own, to be built like an app.
+[package]
+name = "aimer-host"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+vm = { package = "aimer_vm", path = "../../../../cores/vm" } # for the tests in counter/src/main.rs
+aimer = { path = "../../../..", features = ["hot-reload"] }
+
+[workspace]
+[profile.dev.package.aimer-host]
+opt-level = 3
+[profile.dev.package.aimer_hot_reload]
+opt-level = 3
+[profile.dev.package.aimer_vm]
+opt-level = 3
+[profile.dev.package.aimer_bytecode]
+opt-level = 3

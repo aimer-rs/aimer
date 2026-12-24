@@ -1,0 +1,53 @@
+use mini::*;
+use std::{cell::Cell, rc::Rc};
+
+pub struct Counter {
+    count: Rc<Cell<i32>>,
+    step: i32,
+}
+impl Drop for Counter {
+    fn drop(&mut self) {
+        println!("  counter dropped at {}", self.count.get())
+    }
+}
+impl Widget for Counter {
+    fn build(&mut self, ctx: &Ctx<'_>) -> Node {
+        let (count, step) = (self.count.clone(), self.step);
+        Node::Column(vec![
+            Node::Text(format!(
+                "{}#{} count={}",
+                ctx.title,
+                ctx.frame,
+                self.count.get()
+            )),
+            Node::Button {
+                label: "+".to_string(),
+                on_press: Box::new(move || count.set(count.get() + step)),
+            },
+        ])
+    }
+    fn name(&self) -> String {
+        String::from("Counter")
+    }
+}
+pub fn start() -> App {
+    App::new(Counter {
+        count: Rc::new(Cell::new(0)),
+        step: 1,
+    })
+}
+
+fn tick(i: i32) -> i32 {
+    i * 10
+}
+/// Stays on the VM stack while `tick` is replaced underneath it.
+pub fn long_running() -> String {
+    let mut out = String::new();
+    for i in 1..=4 {
+        if i == 3 {
+            reload_point()
+        }
+        out.push_str(&format!("{} ", tick(i)));
+    }
+    out
+}

@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// AimerVM's compiler with everything it needs to know about the libraries.
+/// The driver, the compiler for hot reload, with everything it needs to know about the libraries.
 #[derive(Clone, Debug)]
 pub struct Compiler {
     /// The program, see [`find_driver`].
@@ -132,32 +132,30 @@ pub(crate) fn write_new(file: &Path, text: &str) -> Result<bool, String> {
     write(file, text).map(|()| true)
 }
 
-/// Finds AimerVM's compiler and makes sure that it fits the `rustc` of the project in `project`.
+/// Finds the driver and makes sure that it fits the `rustc` of the project in `project`.
 ///
-/// It is the program named by the environment variable `AIMER_DRIVER` or else the one of an `AimerVM` checkout beside
-/// `aimer`, which is built if necessary.
+/// It is the program named by the environment variable `AIMER_DRIVER` or else the one in `host/hot_driver` of the
+/// checkout `aimer`, which is built if necessary.
 pub fn find_driver(aimer: &Path, project: &Path) -> Result<PathBuf, String> {
     let driver = match std::env::var_os("AIMER_DRIVER") {
         Some(d) => PathBuf::from(d),
         None => {
-            // Beside the real checkout, also when the app reaches it through a link.
-            let aimer = aimer.canonicalize().unwrap_or(aimer.to_path_buf());
-            let vm = aimer.parent().unwrap_or(&aimer).join("AimerVM");
-            if !vm.join("driver/Cargo.toml").is_file() {
+            let source = aimer.join("host/hot_driver");
+            if !source.join("driver/Cargo.toml").is_file() {
                 return Err(format!(
-                    "Hot reload needs the compiler of AimerVM. Put its checkout at {}, or set AIMER_DRIVER to the compiler.",
-                    vm.display()
+                    "Hot reload needs its compiler, which is not in {}. Use a newer Aimer, or set AIMER_DRIVER to the compiler.",
+                    source.display()
                 ));
             }
-            let target = vm.join("target");
-            // An outer cargo may have set these for the app. The driver is built in its own checkout.
+            let target = source.join("target");
+            // An outer cargo may have set these for the app. The driver is a project of its own.
             run(Command::new("cargo")
                 .args(["build", "-q", "-p", "driver", "--target-dir"])
                 .arg(&target)
                 .env_remove("RUSTFLAGS")
                 .env_remove("RUSTUP_TOOLCHAIN")
-                .current_dir(&vm))
-            .map_err(|e| format!("The compiler of AimerVM could not be built.\n{e}"))?;
+                .current_dir(&source))
+            .map_err(|e| format!("The compiler for hot reload could not be built.\n{e}"))?;
             target.join("debug/driver")
         }
     };
@@ -174,7 +172,7 @@ pub fn find_driver(aimer: &Path, project: &Path) -> Result<PathBuf, String> {
     let (ours, theirs) = (version(&driver)?, version(Path::new("rustc"))?);
     if ours != theirs {
         return Err(format!(
-            "The compiler of AimerVM was built with another Rust ({ours}) than this project uses ({theirs}). Use the same rust-toolchain.toml in both."
+            "The compiler for hot reload was built with another Rust ({ours}) than this project uses ({theirs}). Use the same rust-toolchain.toml in both."
         ));
     }
     Ok(driver)

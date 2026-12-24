@@ -298,6 +298,8 @@ required-features = ["video"]
 
 [workspace]
 resolver = "3"
+# Has a workspace of its own, because it needs the `rustc-dev` component.
+exclude = ["host/hot_driver"]
 members = [
     ".",
     # cores

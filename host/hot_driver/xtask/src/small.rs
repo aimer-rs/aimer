@@ -1,0 +1,403 @@
+//! The checks on small programs that use only the library `mini`.
+use crate::tools::{Fail, at_once, cargo, command, driver, finish, krate, output, read, root, same, simulator, test, write};
+use crate::{diff, version};
+use aimer_hot_build::{Compiler, Libraries, Output};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Place {
+    Mac,
+    /// The Mac, with everything built for AddressSanitizer.
+    Asan,
+    Simulator,
+}
+impl Place {
+    fn target(self) -> &'static str {
+        match self {
+            Place::Simulator => "aarch64-apple-ios-sim",
+            _ => "aarch64-apple-darwin",
+        }
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Place::Mac => "mac",
+            Place::Asan => "asan",
+            Place::Simulator => "simulator",
+        }
+    }
+}
+/// Everything built for one place, in directories of its own.
+struct Setup {
+    place: Place,
+    compiler: Compiler,
+    out: PathBuf,
+}
+impl Setup {
+    fn new(place: Place) -> Fail<Setup> {
+        // A plain `cargo build` of the host uses the table for the Mac.
+        let out = if place == Place::Mac {
+            root().join("out")
+        } else {
+            root().join("out").join(place.name())
+        };
+        let mut flags: Vec<String> = vec!["--target".into(), place.target().into()];
+        if place == Place::Asan {
+            flags.push("-Zsanitizer=address".into())
+        }
+        let mut s = Setup {
+            place,
+            compiler: Compiler {
+                driver: driver()?,
+                symbols: out.clone(),
+                libraries: Libraries::default(),
+                flags,
+            },
+            out,
+        };
+        let id = output(&mut cargo(&root(), &["pkgid", "-p", "mini"]))?;
+        let messages = output(
+            s.cargo("mini")
+                .arg("--message-format=json-render-diagnostics"),
+        )?;
+        s.compiler.libraries = Libraries::read(
+            &messages,
+            &[("mini".into(), id.trim().into())],
+            Some(place.target()),
+        )?;
+        s.compiler.bindgen()?;
+        output(&mut s.cargo("host"))?;
+        Ok(s)
+    }
+    fn target_directory(&self) -> PathBuf {
+        match self.place {
+            Place::Asan => root().join("target/asan"),
+            _ => root().join("target"),
+        }
+    }
+    fn cargo(&self, package: &str) -> Command {
+        let mut c = cargo(
+            &root(),
+            &[
+                "build",
+                "-q",
+                "-p",
+                package,
+                "--target",
+                self.place.target(),
+            ],
+        );
+        c.arg("--target-dir")
+            .arg(self.target_directory())
+            .env("SYMBOLS", &self.out);
+        if self.place == Place::Asan {
+            // For `-Z` on a stable compiler.
+            c.env("RUSTC_BOOTSTRAP", "1")
+                .env("RUSTFLAGS", "-Zsanitizer=address -Awarnings");
+        }
+        c
+    }
+    fn compile(&self, name: &str, source: &Path, to: &Output) -> Fail<String> {
+        self.compiler
+            .compile(&krate(name, source), to)
+            .map_err(|e| format!("{} did not compile\n{e}", source.display()))
+    }
+    /// The host in one of its modes.
+    fn host(&self, mode: &str) -> Fail<Command> {
+        let program = self
+            .target_directory()
+            .join(self.place.target())
+            .join("debug/host");
+        let mut c = match self.place {
+            Place::Simulator => {
+                let mut c = command("xcrun", &["simctl", "spawn", &simulator()?]);
+                c.arg(program);
+                c
+            }
+            _ => Command::new(program),
+        };
+        c.arg(mode).arg(&self.out);
+        Ok(c)
+    }
+}
+
+/// Programs compiled one after the other as one editing session: the first is a fresh build, the others are patches.
+struct Session {
+    name: &'static str,
+    /// The file with the record of layouts.
+    layouts: Option<&'static str>,
+    sources: Vec<String>,
+}
+fn sessions() -> Vec<Session> {
+    let session = |name, layouts, sources: &[&str]| Session {
+        name,
+        layouts,
+        sources: sources.iter().map(|s| s.to_string()).collect(),
+    };
+    let mut all = vec![
+        session("features", None, &["features"]),
+        session("bench", None, &["bench"]),
+        session("app", None, &["app_v1"]),
+        session("app", None, &["app_v2"]),
+        session("app", None, &["app_v3_layout"]),
+        session(
+            "tail",
+            Some("tail"),
+            &["tail_v1", "tail_v2", "tail_v3", "tail_const"],
+        ),
+        session("tail", Some("race"), &["tail_race_v1", "tail_race_v2"]),
+        session(
+            "en",
+            Some("enum"),
+            &["enum_v1", "enum_v2", "enum_v3", "enum_gone"],
+        ),
+        session(
+            "gen_",
+            Some("gen"),
+            &["gen_v1", "gen_v2", "gen_v3", "gen_nodefault"],
+        ),
+    ];
+    for n in ["callback", "same", "generic", "frame", "thread", "enum"] {
+        all.push(Session {
+            name: "stale",
+            layouts: Some(n),
+            sources: ["v1", "v2"].map(|v| format!("stale_{n}_{v}")).into(),
+        })
+    }
+    all
+}
+impl Setup {
+    fn session(&self, s: &Session) -> Fail {
+        for (i, source) in s.sources.iter().enumerate() {
+            let to = Output {
+                module: self.out.join(format!("{source}.abc")),
+                layouts: s.layouts.map(|l| self.out.join(format!("{l}.layouts"))),
+                cache: None,
+                patch: i > 0,
+            };
+            self.compile(s.name, &user(source), &to)?;
+        }
+        Ok(())
+    }
+    /// The edit is refused when it is loaded, so it must not become part of the record `tail` goes on with.
+    fn refused_edit(&self) -> Fail {
+        let to = |module: &str, patch| Output {
+            module: self.out.join(module),
+            layouts: Some(self.out.join("nodefault.layouts")),
+            cache: None,
+            patch,
+        };
+        self.compile("tail", &user("tail_v1"), &to("nodefault_base.abc", false))?;
+        self.compile(
+            "tail",
+            &user("tail_nodefault"),
+            &to("tail_nodefault.abc", true),
+        )
+        .map(drop)
+    }
+}
+fn user(source: &str) -> PathBuf {
+    test(&format!("user/{source}.rs"))
+}
+
+pub fn run(place: Place) -> Fail {
+    println!("== small programs, {}", place.name());
+    let setup = Setup::new(place)?;
+    type Job = Box<dyn Fn(&Setup) -> Fail + Send + Sync>;
+    let mut jobs: Vec<Job> = vec![Box::new(Setup::refused_edit)];
+    jobs.extend(
+        sessions()
+            .into_iter()
+            .map(|s| Box::new(move |setup: &Setup| setup.session(&s)) as Job),
+    );
+    at_once(&jobs, |job| job(&setup))?;
+
+    let modes = ["features", "reload", "tail", "stale", "enum", "generic"];
+    // The modes that load one version over another do it again with only the changes between them.
+    let runs: Vec<(&str, bool)> = modes
+        .iter()
+        .map(|m| (*m, false))
+        .chain(modes[1..].iter().map(|m| (*m, true)))
+        .collect();
+    let mut result = Ok(());
+    for (mode, changes) in runs {
+        result = result.and(setup.mode(mode, changes));
+    }
+    if place != Place::Simulator {
+        // `simctl spawn` does not pass the signal on.
+        result = result.and(setup.aborts());
+    }
+    if place == Place::Mac {
+        result = result
+            .and(setup.shared_cache())
+            .and(version::run(&setup.compiler));
+    }
+    result
+}
+impl Setup {
+    fn mode(&self, mode: &str, changes: bool) -> Fail {
+        let name = if changes {
+            format!("{mode}, only changes")
+        } else {
+            mode.to_owned()
+        };
+        let mut c = self.host(mode)?;
+        if changes {
+            c.env("CHANGES", "1").env("SIMCTL_CHILD_CHANGES", "1");
+        }
+        let o = finish(&mut c)?;
+        let (text, errors) = (
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr),
+        );
+        write(
+            self.out.join(format!(
+                "{mode}{}.txt",
+                if changes { "_changes" } else { "" }
+            )),
+            &format!("{text}{errors}"),
+        )?;
+        for l in text.lines().filter(|l| {
+            l.starts_with("FAIL") || l.contains("match native") || l.starts_with("stack overflow")
+        }) {
+            println!("{}", l.chars().take(900).collect::<String>())
+        }
+        if let Some(e) = errors
+            .lines()
+            .chain(text.lines())
+            .find(|l| l.contains("ERROR: Address"))
+        {
+            return Err(format!("{name}: {e}"));
+        }
+        if !o.status.success() {
+            return Err(format!(
+                "{name}: {}\n{}",
+                o.status,
+                text.lines().last().unwrap_or("")
+            ));
+        }
+        let expected = match mode {
+            "features" => return Ok(()),
+            "reload" if changes => {
+                return same(
+                    &name,
+                    &read(self.out.join("reload.txt"))?,
+                    &format!("{text}{errors}"),
+                );
+            }
+            "reload" => {
+                println!("{}", text.lines().last().unwrap_or(""));
+                return Ok(());
+            }
+            "generic" => "gen",
+            m => m,
+        };
+        // The sizes of new code are different with every compiler.
+        let text: String = text.lines().map(|l| without_size(l) + "\n").collect();
+        same(
+            &name,
+            &read(test(&format!("user/{expected}_expected.txt")))?,
+            &text,
+        )
+    }
+    /// A panic in a destructor during a panic must end the program.
+    fn aborts(&self) -> Fail {
+        use std::os::unix::process::ExitStatusExt;
+        let status = finish(self.host("features")?.arg("aborts_in_drop"))?.status;
+        let abort = 6;
+        match status.signal() == Some(abort) || status.code() == Some(128 + abort) {
+            true => Ok(()),
+            false => Err(format!(
+                "a panic in a destructor during a panic ended the program with {status}"
+            )),
+        }
+    }
+    /// Different programs that share a cache must each get what they get without it. An entry point that another
+    /// program needed may come along unused. A missing one would crash compiled code.
+    fn shared_cache(&self) -> Fail {
+        let cache = self.out.join("share.abc");
+        let _ = std::fs::remove_file(&cache);
+        let _ = std::fs::remove_file(self.out.join("share.abc.types"));
+        for program in ["cache_direct", "cache_dyn", "cache_dyn", "cache_direct"] {
+            let compile = |name: &str, cache: Option<PathBuf>| {
+                let to = Output {
+                    module: self.out.join(name),
+                    cache,
+                    ..Output::default()
+                };
+                self.compile("cached", &user(program), &to)
+                    .map(|_| to.module)
+            };
+            let (a, b) = (
+                compile("plain.abc", None)?,
+                compile("shared.abc", Some(cache.clone()))?,
+            );
+            if let Some(l) = diff::files(&a, &b)?
+                .lines
+                .iter()
+                .find(|l| !l.starts_with("only in the second: entry "))
+            {
+                return Err(format!("{program} differs with a cache: {l}"));
+            }
+        }
+        println!("cache: as expected");
+        Ok(())
+    }
+}
+/// Cuts `, 123 bytes of new code []` off.
+fn without_size(line: &str) -> String {
+    let cut = line.strip_suffix(" bytes of new code []").and_then(|l| {
+        let (rest, size) = l.rsplit_once(", ")?;
+        size.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| rest.to_owned())
+    });
+    cut.unwrap_or_else(|| line.to_owned())
+}
+
+pub fn bench() -> Fail {
+    let setup = Setup::new(Place::Mac)?;
+    setup.session(&Session {
+        name: "bench",
+        layouts: None,
+        sources: vec!["bench".into()],
+    })?;
+    print!("{}", output(&mut setup.host("bench")?)?);
+    Ok(())
+}
+pub fn compile_programs(name: &str, files: &[&str]) -> Fail {
+    let setup = Setup::new(Place::Mac)?;
+    for f in files {
+        let stem = Path::new(f)
+            .file_stem()
+            .ok_or("that is no file")?
+            .to_string_lossy();
+        let to = Output {
+            module: setup.out.join(format!("{stem}.abc")),
+            ..Output::default()
+        };
+        print!("{}", setup.compile(name, Path::new(f), &to)?);
+        println!("{}", to.module.display())
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_size_of_new_code_is_cut_off() {
+        assert_eq!(
+            without_size("v2: 1 replaced, 0 new, 3 unchanged, 47 bytes of new code []"),
+            "v2: 1 replaced, 0 new, 3 unchanged"
+        );
+        for l in [
+            "v2: 1 replaced, 47 bytes of new code [\"f\"]",
+            "x, y bytes of new code []",
+            "",
+        ] {
+            assert_eq!(without_size(l), l)
+        }
+    }
+}

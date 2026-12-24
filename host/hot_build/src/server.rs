@@ -17,6 +17,8 @@ pub enum Event {
     Sent { bytes: usize, whole: bool },
     /// An app runs the newest program now.
     Current,
+    /// An app could not use the newest program, not even the whole of it. It says why before.
+    Refused,
     /// An app is gone.
     Disconnected,
 }
@@ -236,6 +238,8 @@ fn serve(shared: &Shared, stream: TcpStream, secret: &str) -> std::io::Result<()
             (state.runs, state.waiting) = (version, false);
             if apps.programs.last().is_some_and(|p| p.version() == version) {
                 (shared.tell)(Event::Current)
+            } else if apps.programs.last().is_some_and(|p| apps.apps[i].state.sent == Some((p.version(), true))) {
+                (shared.tell)(Event::Refused)
             }
             advance(&mut apps, i, shared)
         } else {

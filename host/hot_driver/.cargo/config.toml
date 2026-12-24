@@ -1,0 +1,7 @@
+# The driver links rustc's internals, which a stable compiler only allows for crates named here. Everything else,
+# the VM included, is ordinary stable Rust.
+[env]
+RUSTC_BOOTSTRAP = "driver"
+
+[alias]
+xtask = "run -q -p xtask --"

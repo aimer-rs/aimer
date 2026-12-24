@@ -1,0 +1,24 @@
+# Runs Saltty from bytecode. A workspace of its own, to be built like an app. It needs a checkout of Saltty beside Aimer's.
+[package]
+name = "saltty-host"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+# The same dependencies and features as Saltty, so both share one compiled copy.
+aimer = { path = "../../../..", features = ["cupid", "icons", "provider", "clipboard", "storage", "image", "file-picker", "hot-reload"] }
+portable-pty = "0.9.0"
+unicode-width = "0.2.3"
+vte = "0.15.0"
+# Compiled Saltty, only to compare against.
+saltty = { path = "../../../../../Saltty", features = ["lib"] }
+
+[workspace]
+[profile.dev.package.saltty-host]
+opt-level = 3
+[profile.dev.package.aimer_hot_reload]
+opt-level = 3
+[profile.dev.package.aimer_vm]
+opt-level = 3
+[profile.dev.package.aimer_bytecode]
+opt-level = 3

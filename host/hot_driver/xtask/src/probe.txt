@@ -1,0 +1,33 @@
+
+pub struct Steps(u32);
+impl Iterator for Steps { type Item = String; fn next(&mut self) -> Option<String> { if self.0 == 0 { None } else { self.0 -= 1; Some(self.0.to_string()) } } /*HINT*/ }
+pub struct Guard(pub u8);
+/*DROP*/
+pub trait Shape { const SIDES: usize = 3; fn make(&self) -> impl std::fmt::Debug + 'static; }
+impl Shape for Guard { /*SIDES*/ fn make(&self) -> impl std::fmt::Debug + 'static { self.0 } }
+pub fn sides<T: Shape>(xs: Vec<T>) -> Vec<String> { xs.iter().map(|x| format!("{:?}{}", x.make(), T::SIDES)).collect() }
+const fn width() -> usize { 2 }
+pub struct Wide([u8; width()]);
+// Only library code calls these.
+pub struct Wrap<T>(T);
+impl<T: Clone + PartialEq> PartialEq for Wrap<T> { fn eq(&self, o: &Self) -> bool { helper(&self.0) == helper(&o.0) } }
+impl<T> Drop for Wrap<T> { fn drop(&mut self) { let _ = std::mem::size_of::<T>(); } }
+fn helper<T: Clone>(t: &T) -> T { t.clone() }
+pub struct Count; impl Count { const N: usize = 7; } impl Default for Wide { fn default() -> Wide { Wide([Count::N as u8; width()]) } }
+pub trait Pick { const F: fn(u8) -> u8; } pub struct A; impl Pick for A { const F: fn(u8) -> u8 = pick; }
+fn pick(x: u8) -> u8 { x + 1 }
+pub struct By<P>(u8, std::marker::PhantomData<P>);
+impl<P: Pick> PartialEq for By<P> { fn eq(&self, o: &Self) -> bool { (P::F)(self.0) == (P::F)(o.0) } }
+fn hidden() -> impl Iterator<Item = u32> + Clone { (0..4u32).map(|x| x + 1) }
+async fn part(n: u8) -> u8 { n }
+async fn whole(n: u8) -> u8 { let a = part(n).await; a + part(1).await }
+pub fn probe() -> String {
+    let v: Vec<String> = Steps(4).collect(); let g = vec![std::rc::Rc::new(Guard(1))]; drop(g);
+    let eq = vec![Wrap(1u8)] == vec![Wrap(2)]; let by = vec![By::<A>(1, std::marker::PhantomData)] == vec![By(2, std::marker::PhantomData)];
+    let w: Vec<Wide> = (0..3).map(|_| Wide::default()).collect();
+    let (p, q) = (5u32, String::from("q")); let mut f: Vec<Box<dyn Fn(u32) -> u32>> = vec![]; f.push(Box::new(move |x| x + p));
+    let mut hid: Vec<_> = vec![hidden()]; hid.push(hidden()); let hid: u32 = hid.into_iter().flatten().sum();
+    let fut: Vec<std::pin::Pin<Box<dyn std::future::Future<Output = u8>>>> = vec![Box::pin(whole(3))];
+    let named: u8 = vec![1u8, 2].into_iter().map(pick).sum(); let futs: Vec<std::pin::Pin<Box<dyn std::future::Future<Output = u8>>>> = vec![1u8, 2].into_iter().map(whole).map(|f| Box::pin(f) as _).collect();
+    let mut order = vec![Wide::default(), Wide::default()]; order.sort_by_key(|w| w.0[0]);
+    format!("{v:?}{:?}{eq}{by}{}{}{hid}{}{q}{}{named}{}", sides(vec![Guard(2)]), w.len(), f[0](1), fut.len(), order.len(), futs.len()) }
