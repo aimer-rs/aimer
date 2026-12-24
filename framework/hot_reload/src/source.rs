@@ -1,0 +1,138 @@
+//! Where new bytecode comes from.
+use crate::reload::submit;
+use std::io::{Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::sync::Mutex;
+use std::time::Duration;
+
+/// Where a running app gets newer bytecode.
+pub enum Source {
+    /// Nowhere: the app stays as it was loaded.
+    None,
+    /// Another process, usually on another computer because a phone cannot compile. The app connects to
+    /// `address` and keeps trying. There may be several addresses, separated by commas, of which the first that
+    /// answers is used, and in front of them a password that ends with `@`: `secret@10.0.0.2:7878,[fd00::1]:7878`.
+    ///
+    /// The app sends lines of text. The first is the password. After that, a line `v` with a hexadecimal
+    /// number names the version that runs: once at the beginning, 0 when there is none, and once after every
+    /// module that arrived, whether it could be used or not. All other lines start with `t` and are for people.
+    ///
+    /// The other side sends modules, each after its length as a little-endian `u32`, and always waits for the
+    /// answer to the last one. If the version is one it knows, it may send only the change from it, see
+    /// `aimer_bytecode::Program`. When that does not fit, the answer is still the old version, and the whole module
+    /// has to follow. In place of a module, the length `u32::MAX` and two `f64` ask for `click` at that point.
+    Network {
+        address: String,
+        click: Option<fn(f64, f64)>,
+    },
+}
+impl Source {
+    /// The address in the environment variable `RELOAD`, or nowhere without it.
+    pub fn from_env() -> Source {
+        std::env::var("RELOAD").map_or(Source::None, |address| Source::Network { address, click: None })
+    }
+    /// Sets what a click asked for by the other computer does. For tests that cannot touch the screen.
+    pub fn on_click(mut self, f: fn(f64, f64)) -> Source {
+        if let Source::Network { click, .. } = &mut self {
+            *click = Some(f)
+        }
+        self
+    }
+}
+/// The other computer, while there is a connection.
+static PEER: Mutex<Option<TcpStream>> = Mutex::new(None);
+/// Shows a line in the app's own output and on the other computer.
+pub(crate) fn say(s: &str) {
+    eprintln!("[reload] {s}");
+    tell(|p| s.lines().try_for_each(|l| writeln!(p, "t {l}")))
+}
+/// Answers a module with the version that runs now.
+pub(crate) fn answer() {
+    let version = aimer_vm::vm().version();
+    tell(|p| writeln!(p, "v {version:x}"))
+}
+fn tell(what: impl FnOnce(&mut TcpStream) -> std::io::Result<()>) {
+    if let Some(p) = PEER.lock().expect("nothing panics while holding it").as_mut() {
+        // An error means that the other side is gone, which `listen` notices.
+        let _ = what(p);
+    }
+}
+pub(crate) fn start(source: Source) {
+    match source {
+        Source::None => {}
+        Source::Network { address, click } => {
+            std::thread::spawn(move || listen(&address, click));
+        }
+    }
+}
+/// Splits off the password.
+fn secret(address: &str) -> (&str, &str) {
+    address.rsplit_once('@').unwrap_or(("", address))
+}
+/// Connects to the first of the addresses that answers.
+fn connect(addresses: &str) -> Option<TcpStream> {
+    let all = addresses
+        .split(',')
+        .filter_map(|a| a.trim().to_socket_addrs().ok())
+        .flatten();
+    all.into_iter()
+        .find_map(|a| TcpStream::connect_timeout(&a, Duration::from_secs(2)).ok())
+}
+fn listen(address: &str, click: Option<fn(f64, f64)>) {
+    let (secret, addresses) = secret(address);
+    loop {
+        if let Some(mut peer) = connect(addresses) {
+            let _ = peer.set_nodelay(true);
+            let _ = writeln!(peer, "{secret}");
+            *PEER.lock().expect("nothing panics while holding it") = peer.try_clone().ok();
+            answer();
+            // An error only means that the other side is gone.
+            let _ = receive(peer, click);
+            *PEER.lock().expect("nothing panics while holding it") = None;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+}
+fn receive(mut peer: TcpStream, click: Option<fn(f64, f64)>) -> std::io::Result<()> {
+    loop {
+        let mut n = [0; 4];
+        peer.read_exact(&mut n)?;
+        if n == [255; 4] {
+            let (mut x, mut y) = ([0; 8], [0; 8]);
+            peer.read_exact(&mut x)?;
+            peer.read_exact(&mut y)?;
+            if let Some(f) = click {
+                f(f64::from_le_bytes(x), f64::from_le_bytes(y))
+            }
+            continue;
+        }
+        let mut b = vec![0; u32::from_le_bytes(n) as usize];
+        peer.read_exact(&mut b)?;
+        submit(b, "")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn a_password_is_what_comes_before_the_last_at_sign() {
+        assert_eq!(secret("abc@10.0.0.2:7878"), ("abc", "10.0.0.2:7878"));
+        assert_eq!(secret("10.0.0.2:7878,[::1]:1"), ("", "10.0.0.2:7878,[::1]:1"));
+    }
+
+    #[test]
+    fn the_first_address_that_answers_is_used() {
+        let closed = TcpListener::bind("127.0.0.1:0")
+            .expect("a port")
+            .local_addr()
+            .expect("bound");
+        let open = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let address = open.local_addr().expect("bound");
+        let peer = connect(&format!("nonsense, {closed},{address}")).expect("one is open");
+        assert_eq!(peer.peer_addr().expect("connected"), address);
+        assert!(connect(&closed.to_string()).is_none());
+    }
+}

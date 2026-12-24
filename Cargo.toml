@@ -107,6 +107,7 @@ aimer_i18n.workspace = true
 aimer_media = { workspace = true, optional = true }
 aimer_storage = { workspace = true, optional = true }
 aimer_persist = { workspace = true, optional = true }
+aimer_hot_reload = { workspace = true, optional = true }
 aimer_shape.workspace = true
 aimer_collapsible.workspace = true
 aimer_pan_region.workspace = true
@@ -212,6 +213,10 @@ passkey = ["dep:aimer_passkey"]
 # behind `aimer::daemon`. Deliberately not part of `full`: a daemon is the
 # alternative to the windowed application, and it draws nothing.
 daemon = ["dep:aimer_daemon"]
+# Run an app from bytecode and replace its code while it runs, behind
+# `aimer::hot_reload`. For development, and so not part of `full`. It exists on
+# AArch64 macOS and iOS only; elsewhere the feature does nothing.
+hot-reload = ["dep:aimer_hot_reload"]
 apple-core-text = [
     "aimer_cupid/apple-core-text",
     "aimer_canvas/apple-core-text",
@@ -241,6 +246,7 @@ markdown-syntect = ["aimer_markdown/syntect"]
 #   benchmark controls (`force-scalar` slows the flex path on purpose);
 # * `markdown-arborium`: with `markdown-syntect` on, syntect is the highlighter
 #   that wins, so compiling tree-sitter as well would be dead weight;
+# * `hot-reload`, a development tool for one kind of processor;
 # * `wgpu`, the optional alternative render backend: `native` and `web` already
 #   select each target's own backend;
 # * the deprecated `metal`, `dx12` and `webgl` aliases, which `native` and `web`
@@ -305,6 +311,8 @@ members = [
     "cores/simd",
     "cores/sum_tree",
     "cores/text_buffer",
+    "cores/bytecode",
+    "cores/vm",
     # contracts
     "contracts/accessibility",
     "contracts/inspect",
@@ -374,6 +382,7 @@ members = [
     "framework/style",
     "framework/provider",
     "framework/persist",
+    "framework/hot_reload",
     "framework/decoration",
     # layout
     "layout/container",
@@ -414,6 +423,7 @@ members = [
     "host/daemon",
     "host/frame_stats",
     "host/platform",
+    "host/hot_build",
     "host/prendre",
     "host/profiling",
     # app
@@ -430,6 +440,8 @@ aimer_cupid = { path = "graphic/cupid", version = "26.0.0-alpha", default-featur
 ] }
 aimer_simd = { path = "cores/simd", version = "26.0.0-alpha" }
 aimer_sum_tree = { path = "cores/sum_tree", version = "26.0.0-alpha" }
+aimer_bytecode = { path = "cores/bytecode", version = "26.0.0-alpha" }
+aimer_vm = { path = "cores/vm", version = "26.0.0-alpha" }
 aimer_text_buffer = { path = "cores/text_buffer", version = "26.0.0-alpha" }
 aimer_primitives = { path = "graphic/primitives", version = "26.0.0-alpha" }
 aimer_scene = { path = "graphic/scene", version = "26.0.0-alpha" }
@@ -516,6 +528,7 @@ aimer_data_view = { path = "contracts/data_view", version = "26.0.0-alpha" }
 aimer_i18n = { path = "contracts/i18n", version = "26.0.0-alpha" }
 aimer_media = { path = "contracts/media", version = "26.0.0-alpha" }
 aimer_storage = { path = "services/storage", version = "26.0.0-alpha" }
+aimer_hot_reload = { path = "framework/hot_reload", version = "26.0.0-alpha" }
 aimer_persist = { path = "framework/persist", version = "26.0.0-alpha" }
 aimer_vault = { path = "services/vault", version = "26.0.0-alpha" }
 aimer_passkey = { path = "services/passkey", version = "26.0.0-alpha" }
@@ -728,6 +741,17 @@ opt-level = 3
 # replaces (see `bench_scanning` in `kernels/bytes.rs`). Cargo reads this from the workspace root
 # only, so applications need the same lines (see `cores/simd/README.md`).
 [profile.dev.package.aimer_simd]
+opt-level = 3
+
+# The interpreter and what feeds it. Unoptimized, a hot reloaded app would run many times slower. Applications need
+# the same lines (see `framework/hot_reload/README.md`).
+[profile.dev.package.aimer_vm]
+opt-level = 3
+
+[profile.dev.package.aimer_bytecode]
+opt-level = 3
+
+[profile.dev.package.aimer_hot_reload]
 opt-level = 3
 
 # syntect parses every highlighted line with a regex engine, and decoding its

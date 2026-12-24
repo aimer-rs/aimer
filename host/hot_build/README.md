@@ -1,0 +1,20 @@
+# aimer_hot_build
+
+The side of hot reload that runs on the developer's computer. `aimer run --hot`
+is made of it, and so are the checks of AimerVM. `aimer_hot_reload` is the other
+side, in the running app.
+
+1. [`Project`] reads an app's manifest and writes a small program beside its
+   build output. It has the same dependencies as the app, but not the app.
+2. [`Compiler`] drives AimerVM's compiler: once to list what the libraries
+   export, which the small program needs to be built, and then on every edit to
+   turn the app into bytecode.
+3. [`Server`] sends the bytecode to every app that connects. An app that runs an
+   older version gets only what changed since. Working that out happens here,
+   because this computer is faster than a phone.
+
+[`Session`] puts the last two together.
+
+An app that already runs keeps its state, so nothing here restarts anything.
+What cannot be changed in a running app is everything outside its own crate:
+dependencies, the manifest and the platform project.

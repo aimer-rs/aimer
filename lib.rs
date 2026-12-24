@@ -59,6 +59,10 @@ pub use aimer_focus::{
 pub use aimer_form as form;
 #[cfg(feature = "haptics")]
 pub use aimer_haptics as haptics;
+/// Runs an app from bytecode and replaces its code while it runs; see
+/// [`hot_reload::Host`].
+#[cfg(all(feature = "hot-reload", target_arch = "aarch64", target_vendor = "apple"))]
+pub use aimer_hot_reload as hot_reload;
 pub use aimer_i18n as i18n;
 #[cfg(feature = "image-picker")]
 pub use aimer_image_picker as image_picker;

@@ -720,7 +720,7 @@ pub struct AimerApp<W = ()> {
     child: W,
     antialiasing: AntiAlias,
     render_mode: crate::RenderMode,
-    ui_memory_limit: usize,
+    pub(crate) ui_memory_limit: usize,
     startup_hooks: Vec<StartupHook>,
     window_attr: WindowAttr,
     exit_policy: crate::ExitPolicy,
@@ -1413,15 +1413,7 @@ impl AimerApp {
     /// Installs the root widget and completes the application builder.
     #[inline]
     pub fn child<W: Widget + 'static>(self, child: W) -> AimerApp<W> {
-        AimerApp {
-            child,
-            antialiasing: self.antialiasing,
-            render_mode: self.render_mode,
-            ui_memory_limit: self.ui_memory_limit,
-            startup_hooks: self.startup_hooks,
-            window_attr: self.window_attr,
-            exit_policy: self.exit_policy,
-        }
+        self.replace_child(child).0
     }
 
     /// Starts a native application with `widget` as its root widget.
@@ -1462,6 +1454,20 @@ impl AimerApp {
     }
 }
 
+#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+impl AimerApp<aimer_widget::AnyWidget> {
+    /// Takes the application apart for [`capture_app`](crate::capture::capture_app).
+    pub(crate) fn into_captured(self) -> crate::capture::Captured {
+        let (mut app, widget) = self.replace_child(());
+        let startup_hooks = std::mem::take(&mut app.startup_hooks);
+        crate::capture::Captured {
+            app,
+            widget,
+            startup_hooks,
+        }
+    }
+}
+
 impl Default for AimerApp {
     fn default() -> Self {
         Self::new()
@@ -1469,6 +1475,20 @@ impl Default for AimerApp {
 }
 
 impl<W> AimerApp<W> {
+    /// The same configuration with another root widget, and the old one.
+    fn replace_child<V>(self, child: V) -> (AimerApp<V>, W) {
+        let app = AimerApp {
+            child,
+            antialiasing: self.antialiasing,
+            render_mode: self.render_mode,
+            ui_memory_limit: self.ui_memory_limit,
+            startup_hooks: self.startup_hooks,
+            window_attr: self.window_attr,
+            exit_policy: self.exit_policy,
+        };
+        (app, self.child)
+    }
+
     /// Returns the selected mode; browser and headless drivers always execute inline.
     #[inline]
     pub fn configured_render_mode(&self) -> crate::RenderMode {
@@ -1485,6 +1505,12 @@ impl<W: Widget + 'static> AimerApp<W> {
 
     /// Starts this configured application on the native event loop.
     pub fn run(self) {
+        // Hot reload runs an application's `main` for what it would start.
+        #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+        if crate::capture::is_capturing() {
+            let (app, child) = self.replace_child(());
+            return crate::capture::hand_over(app.replace_child(child.boxed()).0);
+        }
         start_event_loop(
             ModalHost::new().child(self.child),
             native_startup_hooks(self.startup_hooks),
@@ -1500,15 +1526,7 @@ impl<W: Widget + 'static> AimerApp<W> {
     /// created, retaining the returned resource until shutdown.
     pub fn run_with_setup<R: 'static>(mut self, setup: impl FnOnce() -> R + 'static) {
         self.startup_hooks.push(Box::new(move || Box::new(setup())));
-        start_event_loop(
-            ModalHost::new().child(self.child),
-            native_startup_hooks(self.startup_hooks),
-            self.antialiasing,
-            self.render_mode,
-            self.window_attr,
-            self.ui_memory_limit,
-            self.exit_policy,
-        );
+        self.run();
     }
 
     /// Starts this configured application without creating a native window.

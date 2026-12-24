@@ -19,6 +19,10 @@ mod first_frame;
 mod frame_wake;
 #[cfg(any(target_os = "ios", test))]
 mod ios_input;
+/// For `aimer_hot_reload`, on the platforms it exists on.
+#[doc(hidden)]
+#[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
+pub mod capture;
 mod rebuild_all;
 mod window_locals;
 pub use aimer_render::RenderMode;

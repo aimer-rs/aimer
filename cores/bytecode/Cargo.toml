@@ -1,0 +1,14 @@
+[package]
+name = "aimer_bytecode"
+description = "The bytecode Aimer apps are hot reloaded with: its instructions, file format and compatibility checks"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_bytecode"
+version.workspace = true
+edition.workspace = true
+resolver = "3"
+
+[lints]
+workspace = true
+
+[dependencies]

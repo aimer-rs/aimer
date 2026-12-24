@@ -1,0 +1,26 @@
+[package]
+name = "aimer_hot_reload"
+description = "Runs an Aimer app from bytecode and replaces its code while it runs"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_hot_reload"
+version.workspace = true
+edition.workspace = true
+resolver = "3"
+
+[lints]
+workspace = true
+
+# The crate is empty on every other target, so it needs nothing there.
+[target.'cfg(all(target_arch = "aarch64", target_vendor = "apple"))'.dependencies]
+aimer_bytecode.workspace = true
+aimer_container.workspace = true
+aimer_quiver = { workspace = true, features = ["native"] }
+aimer_time.workspace = true
+aimer_tls.workspace = true
+aimer_venus.workspace = true
+aimer_vm.workspace = true
+aimer_widget.workspace = true
+
+[target.'cfg(all(target_arch = "aarch64", target_vendor = "apple"))'.dev-dependencies]
+aimer_modal.workspace = true

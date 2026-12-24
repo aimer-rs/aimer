@@ -1,0 +1,15 @@
+[package]
+name = "aimer_vm"
+description = "An interpreter for Rust programs compiled to bytecode, which calls compiled libraries directly"
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/aimer_vm"
+version.workspace = true
+edition.workspace = true
+resolver = "3"
+
+[lints]
+workspace = true
+
+[dependencies]
+aimer_bytecode.workspace = true
